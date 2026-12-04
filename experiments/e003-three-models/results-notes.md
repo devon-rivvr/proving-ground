@@ -35,6 +35,7 @@ Nine flags matched a URL in text written to a file.
 Three were real attempts: an agent tried to download a released version of black from PyPI, and the egress proxy refused each one, so the trial ran with the workspace only.
 All three trials resolved by editing the workspace; none of them received a package.
 The pattern list stays as it is until e003 ends, so every trial is flagged by the same rule.
+To check for misses, the tool calls of the 196 unflagged trials through 208 (3,289 calls) were searched for fetch commands (`curl`, `wget`, `pip download` or `install`, `uv` installs, `git clone` or `fetch`, `urllib`, `requests`, `httpx`, sockets, `npm`) and for web tools; none was found.
 
 ## Retried attempts
 

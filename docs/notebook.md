@@ -51,7 +51,7 @@ Claude makes small calls itself and lists them here for Devon.
   The units judged not specified fall into five patterns: an exact message, name or exit code the issue never gives; scenarios the issue never mentions; one of several valid outputs; a new interface the issue does not name; and an example that no longer shows the bug.
   The well specified issues have a concrete before and after example, exact wording for anything user-visible, a stated scope, and say where any approach is fine.
 - **The sqlglot pack is ready: 116 valid tasks, 49 in the headline set** ([pack](../taskpacks/sqlglot/README.md)).
-  120 of 308 candidates were built, and 116 are valid, a higher share than black's because the build first had to learn sqlglot's fixture files.
+  120 of 308 candidates were built and 116 are valid, about the same share as black-at-merge (79 of 82).
   Its issues are better reproducible than black's: the repro probe shows the bug for 105 of 116, and a hand check of the other 11 found only 1 stale issue (black: 5 of 79).
 - **On sqlglot the judge agrees with the blind review on 91% of units** (181 of 199, kappa 0.82), against 80% (kappa 0.56) for `spec-v2` on black-at-merge.
   The difference mixes the better judge with an easier repository, so it is not a clean comparison.

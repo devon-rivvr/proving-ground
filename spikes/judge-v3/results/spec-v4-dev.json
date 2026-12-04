@@ -1,0 +1,1642 @@
+{
+ "5170": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/yield_singleton_tuple.py": {
+   "behaviors_checked": [
+    "A single-element tuple used as a yield expression value (`yield x,`) should be parenthesized to `yield (x,)`, as the issue's desired output shows.",
+    "The test's --preview flag does not add a requirement: the expected output is the same whether the change is gated under preview or applied always."
+   ],
+   "behaviors_not_in_issue": [
+    "Gating the change behind the preview flag is not stated in the issue, but a fix that either gates or does not gate it passes this test."
+   ],
+   "specified": true,
+   "reason": "The issue explicitly asks that `yield f,` become `yield (f,)`. The hidden test checks exactly that for `yield x,` inside a function, and the failure before the fix is the unparenthesized `yield x,` output. The test's only extra detail is the --preview flag, which does not change the expected output, so any reasonable fix that produces `yield (x,)` passes."
+  }
+ },
+ "5175": {
+  "tests/test_black.py::BlackTestCase.test_line_ranges_preserves_unselected_prefix_trailing_whitespace": {
+   "behaviors_checked": [
+    "Lines inside the selected range (1-3) are formatted: the indented comment loses its leading indentation and trailing whitespace, the print call is normalized, and the whitespace-only line 3 becomes empty.",
+    "Lines outside the selected range are left untouched: the blank line 4 and the indented comment, print call, and whitespace-only line after it (lines 5-7) keep their original text, including the leading indentation and trailing spaces.",
+    "The output contains exactly the expected blank-line structure, with the two blank lines between the formatted print and the unselected comment preserved."
+   ],
+   "behaviors_not_in_issue": [
+    "Trailing whitespace stripping on in-range comment lines is not spelled out in the issue, but it is ordinary Black formatting of the selected lines."
+   ],
+   "specified": true,
+   "reason": "The issue states that --line-ranges must not modify code outside the selected range, and that indentation and blank-line spacing outside the range must be preserved. The hidden test checks exactly that for lines 5-7 with range (1, 3). The in-range results (dedenting the comment, normalizing the print call, and emptying the whitespace-only line) are what a normal Black format of the selected lines produces, and the issue's expected output already shows the in-range comment being dedented. The test's failure before the fix is the unselected comment at line 5 being reformatted, which is the bug the issue describes. A reasonable fix should pass it."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/line_ranges_preserve_outside_prefix.py": {
+   "behaviors_checked": [
+    "Lines inside --line-ranges (2-10) are formatted, including dedenting in-range comments and reformatting the in-range print calls",
+    "Lines outside the range (the 'don't format me' block, including its indentation and blank lines) are left unchanged",
+    "Blank lines between in-range and out-of-range code are preserved"
+   ],
+   "behaviors_not_in_issue": [
+    "Exact handling of the '# flags' header line, which is outside the range and already passes"
+   ],
+   "specified": true,
+   "reason": "The issue reports that --line-ranges reformats code outside the given range and gives expected output where out-of-range lines, their indentation, and the blank-line separation are preserved, while in-range lines are formatted. The hidden test checks exactly this with --line-ranges=2-10: in-range lines are formatted, and the out-of-range block (with its indentation and three blank lines) is kept as-is. The failure before the fix is the out-of-range block being reformatted, which is the bug the issue describes. No unstated names, messages or options are required."
+  }
+ },
+ "5211": {
+  "tests/test_black.py::BlackTestCase.test_invalid_black_num_workers": {
+   "behaviors_checked": [
+    "Invalid BLACK_NUM_WORKERS values ('abc', '0', '-1') must not produce a raw traceback",
+    "Invalid value is reported as a parameter/configuration error (Click usage error, exit code 2, consistent with --workers' click.IntRange validation)",
+    "The error message names the BLACK_NUM_WORKERS environment variable",
+    "No 'Traceback' in stderr"
+   ],
+   "behaviors_not_in_issue": [
+    "The exact wording of the error message beyond naming BLACK_NUM_WORKERS (the test only checks the variable name appears)"
+   ],
+   "specified": true,
+   "reason": "The issue asks that invalid BLACK_NUM_WORKERS values be reported as a user-facing parameter error instead of a ValueError traceback. It lists exactly the three invalid inputs the test uses (\"abc\", \"0\", \"-1\"). It says the error should be like the --workers Click validation (a parameter error, which Click reports with exit code 2) and should name the environment variable (\"names the environment variable\"). The test only checks exit code 2, that \"BLACK_NUM_WORKERS\" appears in stderr, and that no traceback is printed. A reasonable fix that uses click.IntRange-style validation or a BadParameter/UsageError naming the variable would pass. The exact message text is not checked, so nothing essential is left to guesswork."
+  }
+ },
+ "5237": {
+  "tests/test_black.py::BlackTestCase.test_for_handled_unexpected_eof_error": {
+   "behaviors_checked": [
+    "Parse error message from lib2to3_parse starts with lowercase 'cannot parse:' (issue example shows 'cannot parse:')",
+    "Line:column format for the no-filename case ('1:6' followed by source line, caret, TokenError line) is unchanged, as the test keeps it"
+   ],
+   "behaviors_not_in_issue": [
+    "Adding a filename to the parse error from lib2to3_parse (the test calls it without a filename, so no filename is expected)"
+   ],
+   "specified": true,
+   "reason": "The test's only change is \"Cannot parse\" to \"cannot parse\" in the error text. The issue's requested output uses lowercase \"cannot parse:\", and the rest of the expected message (line:column, source line, caret, TokenError line) matches the existing format in src/black/parsing.py, so a reasonable fix would produce it."
+  },
+  "tests/test_black.py::BlackTestCase.test_format_file_contents": {
+   "behaviors_checked": [
+    "The InvalidInput message from format_file_contents for unparseable input starts with lowercase \"cannot parse:\" instead of \"Cannot parse:\".",
+    "The remainder of the message (the 1:7 line:column, the source line, the caret line, and the ParseError suffix) is unchanged and already produced by the current code."
+   ],
+   "behaviors_not_in_issue": [
+    "No new message wording, option or interface beyond the lowercase \"cannot parse\" that the issue's example shows."
+   ],
+   "specified": true,
+   "reason": "The issue asks for the error to read \"error: cannot parse: foo/bar.py:1187:8: ...\", which uses lowercase \"cannot parse\". The hidden test's only change is that the InvalidInput text changes from \"Cannot parse: 1:7\" to \"cannot parse: 1:7\". The failure before the fix shows exactly that capitalization difference, and the line:column part and the rest of the message already match. A competent fix that adopts the issue's lowercase wording would pass this test."
+  },
+  "tests/test_black.py::BlackTestCase.test_lib2to3_parse": {
+   "behaviors_checked": [
+    "lib2to3_parse raises InvalidInput for invalid source (already present behavior)",
+    "InvalidInput exposes lineno and column attributes with values (1, 8) for 'invalid syntax'",
+    "InvalidInput survives a pickle round-trip with the same str() and lineno/column",
+    "Error message format changed to file:line:column (from the issue)"
+   ],
+   "behaviors_not_in_issue": [
+    "InvalidInput must have public `lineno` and `column` attributes",
+    "InvalidInput must be picklable and round-trip through pickle.dumps/loads",
+    "The exact column value 8 reported for the 'invalid syntax' parse error",
+    "Exact structure of the exception object's attributes"
+   ],
+   "specified": false,
+   "reason": "The issue only asks that the error report be printed as file:line:column. The hidden test instead requires a new interface on black.InvalidInput: `lineno` and `column` attributes, plus pickle support so the exception round-trips with identical str() and attributes. The failure shows exactly this missing attribute (AttributeError: 'InvalidInput' object has no attribute 'lineno'). The issue gives no names for these attributes, no requirement that the exception be picklable, and no statement of the expected column value. A reasonable fix that only changes the printed message format would not pass, so the test is not specified by the issue."
+  },
+  "tests/test_black.py::test_invalid_input_error_includes_path_location": {
+   "specified": true,
+   "behaviors_checked": [
+    "Parse error report prefix changes to 'error: cannot parse: <path>:<line>:<column>' as the issue requests",
+    "Exit code 123 is kept for invalid input",
+    "Line:column values follow the existing parse error computation (1:7 for 'return if you can', 1:6 for 'print(')",
+    "The snippet and caret lines and the 'ParseError: bad input' line are kept as they already are, following the location line",
+    "Multiple invalid files each get their own 'error: cannot parse' line with their own path and location"
+   ],
+   "behaviors_not_in_issue": [
+    "A trailing colon after the column number: the test expects '<path>:1:7\\n' with no colon, which follows the existing 'L:C' format, not the issue's example text",
+    "Snippet placement on its own line: the issue example shows the snippet on the same line, but the test expects a newline, which matches the existing message layout"
+   ],
+   "reason": "The issue explicitly asks for the message 'error: cannot parse: foo/bar.py:1187:8:' with the file path, line and column. The test checks that exact prefix, the path as passed on the command line, and the line:column values. Those line:column values come from the existing parse-error code (src/black/parsing.py builds 'Cannot parse: {lineno}:{column}\\n' followed by the snippet and caret). The test's expected layout (location line, then indented snippet, caret, and ParseError line) matches the current layout, so a fix that only moves the path and changes the prefix passes. The issue's example has a trailing colon and the snippet on the same line, but the test's expected output follows the existing newline-based layout, which a competent engineer keeping the current format would produce. Exit code 123 is already in use. The second assertion, on two files, follows from the same per-file behavior, so the test is specified."
+  },
+  "tests/test_blackd.py::BlackDTestCase.test_blackd_request_syntax_error": {
+   "behaviors_checked": [
+    "The parse error message should begin with lowercase 'cannot parse' (the issue's example shows 'error: cannot parse: foo/bar.py:1187:8:...')",
+    "blackd's syntax-error response body is the InvalidInput message from parsing.py, so changing that message to lowercase 'cannot parse' makes the response start with 'cannot parse'"
+   ],
+   "behaviors_not_in_issue": [
+    "The blackd test does not check the filename or the file:line:column layout, only the prefix"
+   ],
+   "specified": true,
+   "reason": "The current message is 'Cannot parse: 1:5...' generated in src/black/parsing.py, and blackd returns that exception text as the 400 body. The issue explicitly asks for the parse error to read 'cannot parse: ...' in lowercase, so the test's startswith('cannot parse') check follows directly from the issue. The test only checks the prefix, so any reasonable fix that lowercases the message passes."
+  },
+  "tests/test_format.py::test_patma_invalid": {
+   "behaviors_checked": [
+    "The parse error message begins with lowercase 'cannot parse' (the only change in the hidden test's diff), matching the issue's example 'error: cannot parse: foo/bar.py:1187:8: ...'",
+    "The 'for target version Python 3.10: 10:11' wording and the line:column and caret lines in the expected message already exist in the current output and are unchanged by the diff"
+   ],
+   "behaviors_not_in_issue": [
+    "Any change to the target-version wording or the ParseError line, which the diff does not touch"
+   ],
+   "specified": true,
+   "reason": "The diff changes only the capitalization of the leading word, from \"Cannot parse\" to \"cannot parse\". The issue's requested output is \"error: cannot parse: foo/bar.py:1187:8: ...\", which uses lowercase \"cannot parse\". A reasonable fix that adopts the issue's style would lowercase the message. The rest of the expected text (\"for target version Python 3.10: 10:11\", the source line, the caret, and \"ParseError: bad input\") already matches the current output, as the failure output shows. So the test's requirement follows from the issue."
+  }
+ },
+ "5238": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_fmt_off_class_blank_lines.py": {
+   "behaviors_checked": [
+    "After an import, a class preceded by '# fmt: off' should get two blank lines, matching the issue's reproduction and expected behavior ('Always 2 lines in this case').",
+    "The failing diff shows only the blank-line count between the import and the '# fmt: off' comment (1 actual vs 2 expected), which is the bug the issue reports.",
+    "Trailing whitespace/blank-line handling in the test output is standard black behavior and already passes before the fix."
+   ],
+   "behaviors_not_in_issue": [
+    "Trailing blank-line removal at end of file is not mentioned, but it is ordinary formatting already passing before the fix."
+   ],
+   "specified": true,
+   "reason": "The issue's reproduction is exactly the hidden test's input: `import sys`, then `# fmt: off`, then `class C:`. The issue states the expected result is always 2 blank lines in this case, and the test expects two blank lines. The pre-fix failure differs only in that blank-line count, which is the reported bug. Nothing else in the expectation requires an unstated choice."
+  }
+ },
+ "5297": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/type_ignore_attribute_chain.py": {
+   "behaviors_checked": [
+    "Inline `# type:` comments attached to lines inside a multi-line attribute chain must be preserved and not moved to the end of the line (issue's stated expected behavior).",
+    "The exact output layout in the test: the `app  # type: ignore[no-any-return]` comment stays on its own line, `.builder.highlighter` is joined on one line with its `# type: ignore[attr-defined]` comment, and `.formatter_args[\"style\"]` follows on its own line inside the parentheses.",
+    "Black must not produce the failing output (collapsing the whole chain onto one line with both comments moved after `formatter_args[`), which is the behavior the issue reports."
+   ],
+   "behaviors_not_in_issue": [
+    "The precise line-splitting choice in the expected output: that `.builder` and `.highlighter` share a line while `.formatter_args[...]` is on its own line.",
+    "That the fix must keep the original parenthesized `return (...)` wrapper rather than some other valid split.",
+    "Exact placement of the type comment relative to the dot-delimited segments."
+   ],
+   "specified": false,
+   "reason": "The issue clearly requires that inline type comments be preserved and that the INTERNAL ERROR go away, and the failure before the fix shows the comments being moved onto a collapsed `formatter_args[` line, which the issue does describe. But the hidden test pins one exact layout for the output: `app  # type: ignore[no-any-return]` on its own line, `.builder.highlighter  # type: ignore[attr-defined]` joined on one line, and `.formatter_args[\"style\"]` on another, all inside the original parentheses. The issue gives no rule for how the attribute chain should be split across lines, and several outputs would preserve the comments and be AST-equivalent (for example, one attribute per line). A reasonable fix could legitimately produce a different layout and fail the exact-match comparison, so the expected output is not determined by the issue."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/type_ignore_attribute_chain_unstable.py": {
+   "behaviors_checked": [
+    "Black must not fail with INTERNAL ERROR when formatting inline type comments inside a multi-line attribute access chain",
+    "Inline type comments must be preserved in the output (attached to the lines they were on)",
+    "The exact expected layout: app on its own line with its type comment, '.builder.highlighter' joined on one line with its type comment, then '.formatter_args[\"style\"]' on a separate line"
+   ],
+   "behaviors_not_in_issue": [
+    "The exact line-break layout of the attribute chain in the expected output (grouping '.builder.highlighter' together, keeping '.formatter_args' on its own line)",
+    "That the type comment for 'highlighter' stays on the '.builder.highlighter' line rather than some other valid placement"
+   ],
+   "specified": false,
+   "reason": "The issue requires only that Black stop producing non-equivalent output and preserve the inline type comments. The hidden test, however, pins one particular layout: `app  # type: ignore[no-any-return]`, then `.builder.highlighter  # type: ignore[attr-defined]`, then `.formatter_args[\"style\"]`. The issue does not say how the attribute chain should be split or which dots should be grouped onto a line. Several equivalent outputs preserve comments and avoid the internal error (for example, keeping `.builder` on its own line, or a different split), and a reasonable fix could produce any of them. The failure before the fix shows the current output collapsing into a single `formatter_args[...]` line with both comments, which the issue describes, but the exact expected layout is a choice the issue does not make. The test therefore checks an output the issue does not determine."
+  }
+ },
+ "5304": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_generator_parentheses.py": {
+   "behaviors_checked": [
+    "Redundant generator parentheses removed when the generator is the sole argument of a call (e.g. any((x for x in items)) -> any(x for x in items))",
+    "Multi-line split of any((...)) with the generator wrapped in parentheses when the line is too long",
+    "Generator parentheses kept for power trailers (.send, [0], .attribute, call) and when the generator is not the sole argument",
+    "Generator parentheses kept when an inline comment is present inside the generator",
+    "Removal of double parentheses in non-call contexts: bare expression statements, tuple elements, list elements, dict values, nested call args, walrus, async generators",
+    "Trailing-comma handling for single-element tuple-like call arguments such as consume((item for item in iterable),)"
+   ],
+   "behaviors_not_in_issue": [
+    "Removing redundant generator parentheses in non-call contexts such as bare statements, list elements, dict values, and tuples",
+    "Removing double parentheses around generators in nested or wrapped positions like outer(inner(((...))))",
+    "Exact output layout of the inline-comment case and the trailing-comma tuple case",
+    "Preservation of generator parentheses in power-trailer contexts, which the issue does not discuss"
+   ],
+   "specified": false,
+   "reason": "The issue asks only that redundant parentheses around a generator passed inside a function call be removed (or allowed to stick to neighbouring parentheses). The hidden test, run with --preview, checks much more: it expects double parentheses to be stripped in bare expression statements, tuples, list and dict values, and walrus/async generators, none of which are function calls. It also pins exact layouts (e.g. the inline-comment case keeping its parentheses, and the single-element tuple call `consume((item for item in iterable),)` exploding with a trailing comma), and it requires power-trailer cases to keep their parentheses. The failure output confirms that the required change goes beyond the issue's scope. A reasonable fix limited to call arguments would fail several of these expectations, so the test is not specified by the issue."
+  }
+ },
+ "5311": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip10.py": {
+   "behaviors_checked": [
+    "Black no longer crashes on `async with`/`async for`/`async def` one-liners with semicolons and a trailing `# fmt: skip`, as the issue describes.",
+    "The fmt:skip one-liners inside an `async def` body (`async with ...: print(\"a\"); print(\"b\")  # fmt: skip`, `async for ...`, and a nested `async def inner(): x = 1; return x  # fmt: skip`) parse and are left unchanged, the same way the already-passing non-async fmt:skip lines in the same file are."
+   ],
+   "behaviors_not_in_issue": [
+    "The nested, indented placement of the async one-liners inside `async def afn()` is not spelled out, but it is the same crash in the same fmt:skip path, so a fix to that path covers it.",
+    "The exact expected output is not stated separately. It follows from the existing fmt:skip behavior, which leaves such lines untouched and already passes for non-async one-liners in the same file."
+   ],
+   "specified": true,
+   "reason": "The issue reports that Black crashes on `async with`/`async def` one-liners with a semicolon and `# fmt: skip`. The hidden test fails with a parse error (\"cannot parse: 25:9 async\") on exactly that construct. The added section of the data file only exercises the same bug class: async with, async for and async def one-liners with semicolons and `# fmt: skip`, including inside an `async def` body. The expected output is the unchanged input, which is what fmt:skip already does for the non-async one-liners earlier in the same file and which passes today. A reasonable fix to the crash produces that output, so the test is specified."
+  }
+ },
+ "5386": {
+  "tests/test_black.py::BlackTestCase.test_find_project_root_no_common_parent": {
+   "behaviors_checked": [
+    "Empty intersection of source parent sets in _find_project_root_cached must not raise ValueError from max()",
+    "Sources on different Windows drives must not crash find_project_root",
+    "Expected return value (None, None) for no-common-parent inputs from _find_project_root_cached and find_project_root"
+   ],
+   "behaviors_not_in_issue": [
+    "The return value (None, None) for no-common-parent inputs, where the function is annotated to return tuple[Path, str]",
+    "Silently returning None for the project root instead of a fallback Path or a CLI error"
+   ],
+   "specified": false,
+   "reason": "The issue requires only that the empty-intersection case stop raising an internal ValueError. It offers two options: a fallback root or a user-facing CLI error. The test instead requires the specific return value (None, None) from both _find_project_root_cached and find_project_root. Neither offered option produces (None, None), and the function is annotated to return tuple[Path, str]. A reasonable fix could return the file-system root or raise a clear error and still fail this test, so the expected value is not determined by the issue."
+  },
+  "tests/test_black.py::BlackTestCase.test_no_common_parent_warns_and_formats": {
+   "behaviors_checked": [
+    "Sources on different drives/parents no longer raise an internal ValueError during project-root detection",
+    "Black still exits 0 and reformats files when no common project root exists",
+    "A warning containing the exact text 'No project root could be identified' is printed",
+    "The warning is suppressed by --quiet",
+    "The warning is suppressed when --config is given explicitly"
+   ],
+   "behaviors_not_in_issue": [
+    "The exact warning text 'No project root could be identified'",
+    "That the warning is emitted on normal runs but suppressed by --quiet",
+    "That an explicit --config suppresses the warning",
+    "That the run continues and formats the files after the warning (issue allows either a fallback root or a user-facing error)"
+   ],
+   "specified": false,
+   "reason": "The issue says the fix could either return a fallback root or raise a user-facing error, and leaves the choice open. The hidden test instead requires one specific behavior: exit code 0, formatting continues, and a warning with the exact text \"No project root could be identified\". That text appears nowhere in the issue. The test also requires the warning to be suppressed by --quiet and by an explicit --config, and none of this is stated. The failure before the fix is a TypeError from None / \"pyproject.toml\", which confirms that the test expects a particular fallback and message, not just the removal of the ValueError. A reasonable fix could fail these checks, so the test is not specified."
+  }
+ },
+ "5395": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/trailing_comment_after_optional_parens.py": {
+   "behaviors_checked": [
+    "A trailing comment after the closing parenthesis of a wrapped expression stays after that parenthesis, not moved inside (the issue's del case).",
+    "The same rule applied to other statements: assignment RHS, return, assert, and for-loop headers.",
+    "Existing behavior the test also expects, such as removing redundant parentheses in `del (x)` and `assert ..., (message)`; these already pass before the fix."
+   ],
+   "behaviors_not_in_issue": [
+    "The value=, return, assert and for-statement cases are not literal examples in the issue, but they are the same comment-attachment bug in other statement types, so a general fix covers them."
+   ],
+   "specified": true,
+   "reason": "The issue describes a trailing comment after a closing paren that is moved inside the parentheses. The hidden test checks the same bug in several other statement forms (assignment, return, assert, for). The failure output shows the same symptom in each: the comment moves inside the closing paren. The expected output follows from the issue's stated correct behavior, which is to keep the comment after `)`. The other expectations (removing redundant parens in `del (x)` and `assert ..., (message)`) already pass before the fix and are not changed by it. A reasonable general fix to comment handling around invisible parentheses should produce this output, so the test is specified."
+  }
+ },
+ "5401": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_paired_header.py": {
+   "behaviors_checked": [
+    "Paired `# fmt: skip` on the `if (` header and `):` line formats without InvalidInput and keeps the header unchanged (the first case in the data file, matching the issue).",
+    "Nested `# fmt: skip` on an inner bracketed line of an if header combined with a trailing `# fmt: skip` on the `):` line.",
+    "Recognition of the comment variants `#  fmt:skip` (double space) and `# foobar # fmt:skip` as skip directives, with verbatim output."
+   ],
+   "behaviors_not_in_issue": [
+    "Recognition of `#  fmt:skip` with extra whitespace inside the comment.",
+    "Recognition of `# fmt:skip` appearing after other comment text, as in `# foobar # fmt:skip`.",
+    "Inner-line skip inside a bracket in an if header, beyond the reported two-directive case."
+   ],
+   "specified": false,
+   "reason": "The issue clearly specifies the main case: paired skip directives on a parenthesized `if` header should format successfully and keep the skipped header valid. The first case in the hidden data file matches that. However, the same test also checks comment-recognition variants the issue never mentions: `#  fmt:skip` with a double space, and `# foobar # fmt:skip` where the directive follows other comment text. The expected output keeps these verbatim, which only holds if they are recognized as skip directives. The repository's FMT_SKIP set only lists `# fmt: skip` and `# fmt:skip`, so the double-space and trailing-directive forms depend on existing comment handling that the issue does not describe. A reasonable fix for the reported bug could still reformat those lines and fail, so the test is not fully specified."
+  }
+ },
+ "5408": {
+  "tests/test_black.py::BlackTestCase.test_github_output_in_cli": {
+   "behaviors_checked": [
+    "Black reports in some form whether it changed/formatted files, so a later workflow step can use the result (issue's core request)",
+    "Writing the result to the file named by the GITHUB_OUTPUT environment variable",
+    "Output key named exactly is_formatted with value true/false",
+    "is_formatted=false when no changes are needed, true when formatting changes the file or when --check fails with exit code 1"
+   ],
+   "behaviors_not_in_issue": [
+    "Using the GITHUB_OUTPUT environment variable as the output mechanism",
+    "The exact output key name is_formatted",
+    "Key=value line format written to a file",
+    "Behavior with --quiet and --check flags as the reporting path"
+   ],
+   "specified": false,
+   "reason": "The issue asks only that black return a status or count of changed files for use by later GitHub Actions steps. The hidden test requires a specific mechanism and name: it writes to the file named by the GITHUB_OUTPUT environment variable and expects the exact line \"is_formatted=true\" or \"is_formatted=false\". Neither the GITHUB_OUTPUT mechanism nor the is_formatted key appears in the issue. A reasonable fix could report via stdout, a different key, or a count, so the test checks an interface the issue does not give. The failure before the fix (the output file is never created) confirms that the test depends on this specific mechanism."
+  },
+  "tests/test_black.py::BlackTestCase.test_report_write_github_outputs": {
+   "behaviors_checked": [
+    "Report gains a write_github_outputs(path) method that writes results to a file",
+    "Output keys is_formatted, change_count, same_count, failure_count with lowercase true/false values",
+    "is_formatted is true when files changed in a non-quiet and quiet report"
+   ],
+   "behaviors_not_in_issue": [
+    "The method name write_github_outputs and its signature",
+    "The exact key names (is_formatted, change_count, same_count, failure_count)",
+    "The file format: key=value lines, newline-terminated, lowercase booleans",
+    "Writing to a file path argument rather than the GITHUB_OUTPUT env var"
+   ],
+   "specified": false,
+   "reason": "The issue asks only that black return a status or count of changed files for use by later GitHub Action steps. The hidden test calls a new method, Report.write_github_outputs(path), which does not exist in src/black/report.py. It also checks exact output key names (is_formatted, change_count, same_count, failure_count), lowercase true/false values, and a key=value line format. None of these are given in the issue, and a reasonable fix could choose different names, a different method, or the GITHUB_OUTPUT env var mechanism. The test is therefore not specified by the issue."
+  }
+ },
+ "5431": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_list_parentheses.py": {
+   "behaviors_checked": [
+    "Redundant parentheses around a list literal are removed: `([])` -> `[]`, `([1, 2])` -> `[1, 2]`",
+    "Redundant parentheses around a function call are removed: `(list())` -> `list()`",
+    "Nested redundant parentheses are removed: `(([]))` -> `[]`",
+    "Parentheses around lists in many contexts are removed: call arguments, keyword arguments, starred arguments, assignments, binary operators, `not`, `in`, subscripts, attribute access, if/while/for/with, return, yield, lambda bodies, container elements",
+    "Multiline parenthesized list is unwrapped to a bare multiline list",
+    "Parentheses are kept for a tuple containing a list: `([1, 2],)`",
+    "The behavior is gated behind the `--preview` flag"
+   ],
+   "behaviors_not_in_issue": [
+    "The `--preview` flag and preview-gated behavior, which the issue never mentions",
+    "Removing redundant parentheses around lists in operator, subscript, attribute, lambda, return, yield, keyword-argument, starred and comprehension contexts, which the issue does not list",
+    "Removing parentheses around a multiline list, and the comment-handling cases",
+    "Nested-parentheses cases such as `((([1, 2])))`",
+    "Exact boundaries of which parenthesized expressions count as redundant (for example, keeping parentheses for a tuple that contains a list), which the issue does not settle"
+   ],
+   "specified": false,
+   "reason": "The issue only reports that `([])` should become `[]` and that `(list())` should become `list()`. The hidden test is a broad preview-mode case file that checks many more contexts: call and keyword arguments, starred arguments, binary operators, `not`, `in`, subscripts, attribute access, control-flow headers, return/yield, lambda bodies, container elements, multiline lists, and comments. It also requires the `--preview` flag, which the issue never mentions. A reasonable fix that handles only the issue's examples, or that gates the change differently, would fail this test. Some of these expectations (for example, keeping parentheses for tuples that contain lists) are also choices the issue does not settle. The test is therefore not specified by the issue."
+  }
+ },
+ "5433": {
+  "tests/test_black.py::BlackTestCase.test_multi_file_force_py36": {
+   "behaviors_checked": [
+    "Cache.read accepts a cache directory as a second positional argument (the failure: TypeError, read() takes 2 positional arguments but 3 were given)",
+    "Separate cache files for --target-version py36 vs default mode, read from the given workspace directory",
+    "Existing src/black/cache.py: Cache.read(cls, mode) with a module-level CACHE_DIR from BLACK_CACHE_DIR"
+   ],
+   "behaviors_not_in_issue": [
+    "The internal Cache.read signature taking a cache_dir argument in second position",
+    "Any Python API for passing a cache directory into the cache layer"
+   ],
+   "specified": false,
+   "reason": "The issue asks for a --cache-dir style command-line option that takes precedence over BLACK_CACHE_DIR. It does not specify the internal Python API. The hidden test requires Cache.read(mode, cache_dir) with the directory as a second positional argument, which the current code (Cache.read(cls, mode) in src/black/cache.py) does not accept. A reasonable fix could thread the directory through a different parameter name, position, or mechanism, so the test checks an interface the issue leaves open."
+  },
+  "tests/test_black.py::BlackTestCase.test_multi_file_force_pyi": {
+   "behaviors_checked": [
+    "Cache.read accepts a second positional argument giving the cache directory (the hidden test calls black.Cache.read(mode, workspace))",
+    "Cache files for --pyi and normal mode are kept separate within the given directory"
+   ],
+   "behaviors_not_in_issue": [
+    "Internal signature of black.Cache.read taking a cache directory argument",
+    "Passing a workspace directory as the cache location in the Python API"
+   ],
+   "specified": false,
+   "reason": "The issue asks for a command-line option to set the cache directory, with precedence over BLACK_CACHE_DIR. It says nothing about the Python-level API. The hidden test fails before the fix only because Cache.read() in src/black/cache.py takes just `mode` and the test passes a second positional argument, a directory. The test depends on that exact internal signature change. A reasonable fix that adds a CLI option, for example by threading the path through the main command or a different internal parameter, would still fail this test. The test's expectation about the Cache.read signature is therefore not determined by the issue."
+  },
+  "tests/test_black.py::BlackTestCase.test_single_file_force_py36": {
+   "behaviors_checked": [
+    "Cache.read accepts a cache directory as a second positional argument (the change the diff makes)",
+    "Cache writes and reads are separated per mode within a given cache directory",
+    "Existing behavior of Cache.read(mode) and BLACK_CACHE_DIR in src/black/cache.py"
+   ],
+   "behaviors_not_in_issue": [
+    "Signature of Cache.read: the issue does not mention changing Cache.read or its parameters",
+    "Passing the cache directory into the internal Cache API rather than through the environment or a CLI flag"
+   ],
+   "specified": false,
+   "reason": "The issue asks for a command-line option to set the cache directory. The hidden test instead calls black.Cache.read(mode, workspace), which needs a new second positional parameter on an internal API. The current code is Cache.read(cls, mode) and reads the directory from get_cache_dir() via BLACK_CACHE_DIR. The issue does not give this signature or say how the directory should reach Cache.read, and a reasonable CLI fix could leave Cache.read(mode) unchanged. The test's failure (TypeError: takes 2 positional arguments but 3 were given) turns on that unspecified signature."
+  },
+  "tests/test_black.py::BlackTestCase.test_single_file_force_pyi": {
+   "behaviors_checked": [
+    "Cache.read accepts a second positional argument giving the cache directory (the test calls black.Cache.read(mode, workspace))",
+    "Separate cache files for --pyi vs normal mode, stored under the given directory",
+    "Current get_cache_dir only reads BLACK_CACHE_DIR env var; Cache.read(cls, mode) takes one argument"
+   ],
+   "behaviors_not_in_issue": [
+    "Changing the Cache.read API signature to take a cache directory argument",
+    "Passing the cache directory explicitly into the Cache class rather than via environment/global state"
+   ],
+   "specified": false,
+   "reason": "The issue asks for a command-line option for the cache directory, with precedence over BLACK_CACHE_DIR. The hidden test instead calls black.Cache.read(mode, workspace), which needs a new second parameter on the Cache.read API. The current code has Cache.read(cls, mode) and reads the directory only from the environment via get_cache_dir(). The issue never mentions the Cache API or a signature change. A reasonable fix that adds a CLI flag through global state or another mechanism would leave read() with one argument and fail with the same TypeError. So the test depends on an interface the issue does not give."
+  },
+  "tests/test_black.py::TestCaching.test_cache_broken_file": {
+   "behaviors_checked": [
+    "Cache.read and get_cache_file accept a cache directory as a second positional argument",
+    "Broken cache file is treated as empty and is overwritten by a subsequent run",
+    "Cache file location is derived from the passed directory"
+   ],
+   "behaviors_not_in_issue": [
+    "Internal signature of get_cache_file(mode, cache_dir) and Cache.read(mode, cache_dir) taking the directory positionally",
+    "Module-level helpers in black.cache being parameterized by directory"
+   ],
+   "specified": false,
+   "reason": "The issue asks for a command-line option to set the cache directory, with precedence over BLACK_CACHE_DIR. It does not name any internal API. The hidden test, however, depends on the exact internal signatures: get_cache_file(mode, workspace) and Cache.read(mode, workspace) must accept the directory as a second positional argument. In the repo, get_cache_file(mode) and Cache.read(mode) take only the mode and read the module-level CACHE_DIR. A reasonable fix could add a CLI option while keeping these helpers with a different parameter name, a keyword-only argument, or a different shape, and then fail this test. The failure (TypeError: get_cache_file() takes 1 positional argument) turns on that signature, which the issue does not give."
+  },
+  "tests/test_black.py::TestCaching.test_cache_dir_creation_error_disables_cache": {
+   "behaviors_checked": [
+    "A --cache-dir command-line option is accepted by black.main (the issue's core request).",
+    "When the cache directory cannot be created, black prints 'Unable to use cache directory' and 'Disabling the cache' to stderr and still exits 0.",
+    "When the cache is disabled, Cache.read is not called and pygram.initialize is not called.",
+    "black exposes a 'pygram' attribute at module level (the test patches black.pygram.initialize)."
+   ],
+   "behaviors_not_in_issue": [
+    "The exact warning text 'Unable to use cache directory' and 'Disabling the cache' appears nowhere in the issue or the current code.",
+    "Falling back to disabling the cache when the cache directory cannot be created (the issue does not mention error handling).",
+    "Skipping pygram.initialize when the cache is disabled, which is an internal implementation detail.",
+    "Exposing black.pygram as a module attribute; the issue says nothing about it."
+   ],
+   "specified": false,
+   "reason": "The issue asks for a --cache-dir option that takes precedence over BLACK_CACHE_DIR. The hidden test goes further. It requires an unreachable cache directory to produce specific stderr messages (\"Unable to use cache directory\", \"Disabling the cache\") and exit 0. It also requires that Cache.read and pygram.initialize are not called in that case, and that black.pygram is a module attribute. None of these appear in the issue, and the repository contains no such messages. A reasonable fix that adds --cache-dir could handle a bad path differently, for example by erroring out, and would fail this test. So the test checks behavior and exact strings the issue does not specify."
+  },
+  "tests/test_black.py::TestCaching.test_cache_dir_option": {
+   "behaviors_checked": [
+    "A command-line option sets the cache directory, overriding BLACK_CACHE_DIR",
+    "Cache file is written under the CLI-specified directory and not the env directory",
+    "Grammar pickles are written into the cache directory",
+    "Test calls get_cache_dir(path) and get_cache_file(mode, dir) with new signatures"
+   ],
+   "behaviors_not_in_issue": [
+    "The exact option name `--cache-dir` (the issue only asks for 'a command-line argument')",
+    "New signature of get_cache_dir accepting an optional path argument",
+    "New signature of get_cache_file accepting a cache directory argument",
+    "Grammar pickle files being placed in the CLI cache directory"
+   ],
+   "specified": false,
+   "reason": "The issue asks for a command-line argument for the cache directory that takes precedence over BLACK_CACHE_DIR, but never names the flag. The test invokes `--cache-dir`, which the current code rejects (the failure is \"No such option '--cache-dir'\"). The test also depends on new helper signatures: `get_cache_dir(path)` and `get_cache_file(mode, cache_dir)`, neither of which exists in src/black/cache.py (where `get_cache_dir()` takes no arguments and `get_cache_file(mode)` takes one). It further asserts that the grammar pickles land in the CLI directory, which is an implementation detail of how the fix threads the path into the blib2to3 grammar loader. A reasonable fix could pick a different flag name or internal API and still satisfy the issue, so the test is not fully specified by the issue."
+  },
+  "tests/test_black.py::TestCaching.test_cache_dir_option_does_not_write_grammar_cache_to_env": {
+   "behaviors_checked": [
+    "A new command-line option that sets the cache directory (test passes it as --cache-dir)",
+    "The CLI cache dir takes precedence over BLACK_CACHE_DIR",
+    "get_cache_dir accepts a directory argument (test calls get_cache_dir(path))",
+    "Grammar pickle cache files are written to the CLI-specified directory rather than the env directory"
+   ],
+   "behaviors_not_in_issue": [
+    "The exact flag name --cache-dir (the issue only says 'a command-line argument')",
+    "The get_cache_dir(path) helper signature in src/black/cache.py",
+    "Grammar pickle caches (Grammar*.pickle, PatternGrammar*.pickle) being relocated to the CLI cache directory"
+   ],
+   "specified": false,
+   "reason": "The issue asks for a command-line option that sets the cache directory and says it should override BLACK_CACHE_DIR, but it never names the flag. The test uses `--cache-dir`, which is a plausible guess but not stated. The test also calls `get_cache_dir(path)` with an argument, while the current function takes none, and the issue says nothing about that helper's signature. The test further requires the grammar pickle caches (Grammar*.pickle, PatternGrammar*.pickle) to be written to the CLI directory and not the env directory. The issue does not mention grammar caches at all, so a reasonable fix could legitimately leave them in the default location and fail this test."
+  },
+  "tests/test_black.py::TestCaching.test_cache_dir_option_with_no_cache_does_not_create_directory": {
+   "behaviors_checked": [
+    "A command-line option for the cache directory is accepted (test invokes it as --cache-dir)",
+    "With --no-cache given alongside the cache-dir option, no cache directory is created"
+   ],
+   "behaviors_not_in_issue": [
+    "The exact flag name --cache-dir; the issue only says 'a command-line argument' and never names it",
+    "Explicit guarantee that --no-cache suppresses creation of a CLI-specified directory (the issue only suggests an empty path could mean no caching)"
+   ],
+   "specified": false,
+   "reason": "The issue asks for a command-line argument to set the cache directory but never gives its name. The test calls `--cache-dir`, and the repo's existing options (only `--no-cache` exists at src/black/__init__.py:547) give no name for it. The issue mentions `--no-cache-dir`, which does not exist in the repo, so it is no help. A reasonable fix could name the flag differently and fail the test. The test also checks that `--no-cache` combined with the new option creates no directory. The issue only floats the idea that an empty path could mean no caching, so that interaction is not clearly specified either. The option name alone makes this test not specified."
+  },
+  "tests/test_black.py::TestCaching.test_cache_empty_file": {
+   "specified": false,
+   "reason": "The hidden test calls get_cache_file(mode, workspace) and Cache.read(mode, workspace), passing the cache directory as a positional second argument. In the current code, get_cache_file(mode) and Cache.read(mode) take only the mode and read the module-level CACHE_DIR (src/black/cache.py:51, 62). The issue asks for a command-line option to set the cache directory. It does not mention changing these internal function signatures or the positional parameter. A reasonable fix could add a CLI option while keeping the global CACHE_DIR, or could add the directory as a keyword argument or in a different position, and then fail this test. The required internal API is not specified by the issue.",
+   "behaviors_checked": [
+    "get_cache_file signature and its use of CACHE_DIR in src/black/cache.py",
+    "Cache.read signature in src/black/cache.py",
+    "cache_dir test helper in tests/test_black.py patching black.cache.CACHE_DIR",
+    "issue request for a command-line cache directory option"
+   ],
+   "behaviors_not_in_issue": [
+    "get_cache_file and Cache.read accepting the cache directory as a positional argument",
+    "the cache directory being passed explicitly instead of read from the module-level CACHE_DIR"
+   ]
+  },
+  "tests/test_black.py::TestCaching.test_cache_file_length": {
+   "behaviors_checked": [
+    "get_cache_file accepts a second positional argument (a Path) in addition to the Mode",
+    "cache file name length stays at or below 96 characters for the listed modes"
+   ],
+   "behaviors_not_in_issue": [
+    "The get_cache_file(mode, cache_dir) signature, i.e. a new second positional parameter on the cache-file helper",
+    "The cache-file helper receiving the directory as an argument rather than resolving it internally"
+   ],
+   "specified": false,
+   "reason": "The failure is a TypeError: get_cache_file() takes one positional argument but the test passes two. The issue asks for a command-line option to set the cache directory, which is a user-facing feature. It does not mention the internal helper get_cache_file or any change to its signature. A reasonable fix could resolve the cache directory inside the function, pass it differently, or keep the one-argument helper, and the test would then fail on the call. The length assertion (<= 96 characters) is only a pre-existing check. The required interface change, passing a directory into get_cache_file, is not specified by the issue."
+  },
+  "tests/test_black.py::TestCaching.test_cache_file_path_ignores_python_cell_magic_separators": {
+   "behaviors_checked": [
+    "get_cache_file accepts a cache directory argument and returns a file inside it",
+    "cache file name excludes path separators and '..' when python_cell_magics contains traversal text",
+    "mode.get_cache_key() does not include the raw traversal string"
+   ],
+   "behaviors_not_in_issue": [
+    "New second parameter on the internal get_cache_file function",
+    "Sanitizing python_cell_magics values in the cache key or cache file name"
+   ],
+   "specified": false,
+   "reason": "The test calls get_cache_file(mode, workspace), but the current function in src/black/cache.py is get_cache_file(mode: Mode) with no directory parameter, so the test needs a new internal signature the issue never gives. It also requires the cache file name to omit '/' and '..' when python_cell_magics contains a traversal string, which is a cache-key sanitization behavior the issue does not mention. The issue only asks for a CLI option to set the cache directory, so this test checks details a reasonable fix could get wrong."
+  },
+  "tests/test_black.py::TestCaching.test_cache_multiple_files": {
+   "behaviors_checked": [
+    "Cache.read accepts a second positional argument for the cache directory (test calls black.Cache.read(mode, workspace))",
+    "Cache writes/reads are keyed to that directory so a file already in the cache is skipped on a later run"
+   ],
+   "behaviors_not_in_issue": [
+    "The Python API signature of Cache.read gaining a cache-directory parameter in second position",
+    "Parameter naming/typing of the new Cache.read argument"
+   ],
+   "specified": false,
+   "reason": "The issue asks for a command-line option to set the cache directory, but says nothing about the Python API. The hidden test fails before the fix only because Cache.read(cls, mode) takes no directory argument (src/black/cache.py:62), and it calls Cache.read(mode, workspace) directly. A reasonable fix could add a CLI flag while leaving Cache.read's signature unchanged, or could add the parameter under a different name or position. Nothing in the issue fixes the signature the test needs, so the test is not specified by the issue."
+  },
+  "tests/test_black.py::TestCaching.test_cache_single_file_already_cached": {
+   "behaviors_checked": [
+    "Cache.read accepts a second positional argument giving the cache directory (the TypeError failure before the fix)",
+    "invokeBlack with no cache option still uses the default cache dir (black.cache.CACHE_DIR) and skips re-formatting a cached file"
+   ],
+   "behaviors_not_in_issue": [
+    "The Python-level signature of black.cache.Cache.read, which the issue does not mention",
+    "Whether the cache directory is passed to Cache.read as a positional parameter"
+   ],
+   "specified": false,
+   "reason": "The issue asks for a command-line option to set the cache directory, with precedence over BLACK_CACHE_DIR. It does not specify any change to the internal Python API. The hidden test's failure is a TypeError from calling black.Cache.read(mode, workspace) with a second positional argument, which the current code (src/black/cache.py line 62, `def read(cls, mode: Mode)`) does not accept. A reasonable fix that adds a CLI option without changing Cache.read's signature, or that uses a different parameter layout, would fail this test. So the test checks an interface the issue does not give."
+  },
+  "tests/test_black.py::TestCaching.test_failed_formatting_does_not_get_cached": {
+   "behaviors_checked": [
+    "Cache.read must accept a second positional argument giving the cache directory (the failure is a TypeError from calling read(mode, workspace))",
+    "The test patches black.cache.CACHE_DIR to the workspace, so the default directory behavior already works once the signature accepts the directory"
+   ],
+   "behaviors_not_in_issue": [
+    "Python API signature of black.Cache.read gaining a second positional cache_dir parameter",
+    "Any change to how Cache.read is called internally"
+   ],
+   "specified": false,
+   "reason": "The issue asks for a command-line option to set the cache directory, but says nothing about the Python API. The only failure is the test calling black.Cache.read(mode, workspace), which fails today with a TypeError because read() takes only mode (src/black/cache.py line 62). The test requires a new second positional parameter giving the cache directory. The issue does not name or describe that parameter, and a reasonable fix could take the directory differently, for example as a keyword argument, a different name, or not at all in Cache.read. So the test depends on an interface the issue does not specify."
+  },
+  "tests/test_black.py::TestCaching.test_get_cache_dir": {
+   "behaviors_checked": [
+    "get_cache_dir() with no argument falls back to user_cache_dir when BLACK_CACHE_DIR is unset (existing behavior)",
+    "get_cache_dir() uses BLACK_CACHE_DIR when set (existing behavior)",
+    "get_cache_dir(path) accepts an explicit directory as a positional argument and returns a path under it (version subfolder kept, as the existing code does)",
+    "an explicit directory takes precedence over BLACK_CACHE_DIR"
+   ],
+   "behaviors_not_in_issue": [
+    "The exact parameter name of get_cache_dir (test passes it positionally)"
+   ],
+   "specified": true,
+   "reason": "The issue asks for a command-line path for the cache dir that should take precedence over BLACK_CACHE_DIR, the same way --workers overrides BLACK_NUM_WORKERS. The hidden test checks exactly that precedence: an explicit directory passed to get_cache_dir wins over the env var. The test calls the function positionally, so the parameter name does not matter. The return value keeps the existing layout (the version subfolder under the given directory), which is the current behavior, so `.parent == workspace3` follows from existing code. The fallback behaviors (user_cache_dir and BLACK_CACHE_DIR) already exist and already pass. The failure is only the missing positional argument, which a reasonable fix adds."
+  },
+  "tests/test_black.py::TestCaching.test_no_cache_flag_prevents_writes": {
+   "behaviors_checked": [
+    "--no-cache skips reading and writing the cache (already existing behavior)",
+    "Cache.read accepts a second positional argument (the cache directory/workspace), which the failure shows as a TypeError"
+   ],
+   "behaviors_not_in_issue": [
+    "Changing the signature of Cache.read to take a second positional argument",
+    "Passing a directory object into Cache.read as the second argument"
+   ],
+   "specified": false,
+   "reason": "The failure is a TypeError because Cache.read currently takes only `mode`, and the test calls it with `(mode, workspace)`. The issue asks for a command-line option to set the cache directory, but it does not mention changing the `Cache.read` signature or how the cache directory is passed into it. A reasonable fix could add the CLI option without changing `Cache.read(mode)`, and would then fail this test. The `--no-cache` behavior the test checks already exists, so the only new requirement is an unspecified interface."
+  },
+  "tests/test_black.py::TestCaching.test_no_cache_when_stdin": {
+   "behaviors_checked": [
+    "Stdin invocation (`-`) does not write a cache file in the cache directory",
+    "get_cache_file accepts a second positional cache-directory argument (the failure before the fix)"
+   ],
+   "behaviors_not_in_issue": [
+    "The signature of black.cache.get_cache_file, which must accept the cache directory as a second positional argument"
+   ],
+   "specified": false,
+   "reason": "The issue asks for a command-line option to set the cache directory, taking precedence over BLACK_CACHE_DIR. The hidden test instead calls get_cache_file(mode, workspace), which fails before the fix with \"takes 1 positional argument but 2 were given\". The issue never names this helper or specifies a second parameter, so a reasonable fix that adds the CLI option but keeps get_cache_file(mode) would fail the test. The stdin no-cache behaviour itself already exists in the codebase, so the only new requirement the test enforces is this unstated signature."
+  },
+  "tests/test_black.py::TestCaching.test_no_cache_when_writeback_diff": {
+   "behaviors_checked": [
+    "get_cache_file accepts a second positional argument (the cache directory) and returns the cache file path inside it",
+    "With --diff and a changed file, the cache file is not written and Cache.read is called once",
+    "The hidden test's failure: TypeError because get_cache_file takes one positional argument"
+   ],
+   "behaviors_not_in_issue": [
+    "Changing the signature of the internal helper get_cache_file to take a directory argument",
+    "Passing the cache directory explicitly into get_cache_file rather than using the module-level CACHE_DIR"
+   ],
+   "specified": false,
+   "reason": "The issue asks for a command-line option to choose the cache directory, with precedence over BLACK_CACHE_DIR. The hidden test does not use that option. It only fails because it calls the internal helper get_cache_file(mode, workspace), which currently takes only the mode. The issue gives no signature for that helper, so a reasonable fix that adds the CLI option without changing get_cache_file would still fail with the same TypeError. The test's existence check on the cache file also depends on how that helper resolves the path, which the issue does not specify."
+  },
+  "tests/test_black.py::TestCaching.test_no_cache_with_multiple_files": {
+   "behaviors_checked": [
+    "Cache.read must accept a second argument (workspace/cache directory) in addition to mode",
+    "invoking black with --no-cache over multiple files skips cache read/write and formats files",
+    "the existing failure: TypeError because Cache.read takes only (mode)"
+   ],
+   "behaviors_not_in_issue": [
+    "The Python-level signature of Cache.read: a second positional parameter taking the cache location",
+    "Whether that second parameter is a cache directory or a project root from which the cache dir is derived"
+   ],
+   "specified": false,
+   "reason": "The failure is a TypeError from the current signature `Cache.read(mode)` in src/black/cache.py, which the test calls as `Cache.read(mode, workspace)`. The issue asks for a command-line option to set the cache directory, and it does not mention any change to the `Cache.read` Python API. A reasonable fix could add a CLI option without changing `Cache.read`, or could add a parameter with a different meaning, so the test's interface requirement is not given by the issue. The `--no-cache` behavior the test exercises already exists; the only new requirement the failure shows is the extra positional argument."
+  },
+  "tests/test_black.py::TestCaching.test_read_cache_line_lengths": {
+   "specified": false,
+   "behaviors_checked": [
+    "Cache.read accepts a second argument and uses it as the cache location (test fails with TypeError: Cache.read() takes 2 positional arguments but 3 were given)",
+    "Cache written and read back under the same location is treated as unchanged for the same mode and changed for a different mode (existing behavior, unaffected by the fix)"
+   ],
+   "behaviors_not_in_issue": [
+    "A new positional second parameter on the internal black.Cache.read API",
+    "The second argument being the cache directory (the test passes a workspace path; the issue does not name the parameter or its meaning)"
+   ],
+   "reason": "The issue asks for a command-line option to set the cache directory, with precedence over BLACK_CACHE_DIR. It does not describe the internal Python API. The hidden test fails before the fix only because black.Cache.read(mode) takes one argument and the test calls it with a second positional argument. The issue never says Cache.read should take a cache directory, nor that the parameter should be positional, nor what it means (cache dir versus project root). A reasonable fix that threads the directory through as a keyword argument or as keyword-only would not pass this test. So the test checks an internal signature the issue does not give."
+  },
+  "tests/test_black.py::TestCaching.test_read_cache_no_cachefile": {
+   "behaviors_checked": [
+    "Cache.read accepts a second positional argument giving the cache directory, and returns empty file_data when no cache file exists there."
+   ],
+   "behaviors_not_in_issue": [
+    "The internal signature of Cache.read, specifically that it takes the cache directory as a second positional parameter.",
+    "The cache directory being passed as a Path argument to Cache.read rather than kept as a module-level setting."
+   ],
+   "specified": false,
+   "reason": "The issue asks for a command-line option to set the cache directory, but says nothing about the internal API. The test fails before the fix only because Cache.read(mode) takes one argument, and it passes the cache directory as a second positional argument. That signature is an internal interface choice the issue does not give. Currently Cache.read(mode) uses the module-level CACHE_DIR (src/black/cache.py:62). A reasonable fix could keep that signature and select the directory another way, so the test does not follow from the issue alone."
+  },
+  "tests/test_black.py::TestCaching.test_relative_cache_dir_from_config_is_relative_to_config": {
+   "behaviors_checked": [
+    "A cache directory can be set via a command-line argument (feature request in the issue)",
+    "A cache-dir key in pyproject.toml is read and relative paths resolve relative to the config file's directory",
+    "get_cache_dir accepts a path argument and returns the versioned cache directory under it",
+    "Cache file is written to the configured directory and not to the working directory"
+   ],
+   "behaviors_not_in_issue": [
+    "A cache-dir option in pyproject.toml / config file",
+    "Relative cache-dir paths resolved relative to the config file location rather than the cwd",
+    "get_cache_dir taking an explicit directory argument (current signature takes none)"
+   ],
+   "specified": false,
+   "reason": "The issue requests a command-line argument for the cache directory, taking precedence over BLACK_CACHE_DIR. The hidden test instead checks a `cache-dir` setting in pyproject.toml and expects relative paths to resolve against the config file's directory, which the issue never mentions. The test also calls get_cache_dir with a path argument, while the current function in src/black/cache.py takes no arguments, and the issue does not specify that signature. A reasonable CLI-only fix could fail this test, so it is not specified."
+  },
+  "tests/test_black.py::TestCaching.test_write_cache_creates_directory_if_needed": {
+   "behaviors_checked": [
+    "Cache.read accepts a second argument giving the cache directory (currently TypeError: takes 2 positional arguments)",
+    "Cache.write creates the cache directory when it does not exist"
+   ],
+   "behaviors_not_in_issue": [
+    "Signature of Cache.read: a second positional parameter that carries the cache directory",
+    "Cache.read/write API changes that bypass the module-level CACHE_DIR constant"
+   ],
+   "specified": false,
+   "reason": "The issue asks for a command-line option to set the cache directory, with precedence over BLACK_CACHE_DIR. It never mentions Cache.read or its signature. The hidden test calls Cache.read(mode, workspace), which needs a new second positional parameter that carries the directory. The failure before the fix is exactly that TypeError. A reasonable fix could expose the directory through another internal interface, such as a different parameter design or a changed CACHE_DIR handling, and would then fail this test. The required interface is not given by the issue, so the test is not specified."
+  },
+  "tests/test_black.py::TestCaching.test_write_cache_read_cache": {
+   "behaviors_checked": [
+    "Cache.read(mode) currently takes only a mode argument and resolves the cache location from the global CACHE_DIR (set from BLACK_CACHE_DIR).",
+    "The hidden test calls Cache.read(mode, workspace) and expects a write followed by a read against that same directory to report the file as unchanged.",
+    "The issue asks for a command-line option to set the cache directory, taking precedence over BLACK_CACHE_DIR, and possibly an empty path to disable caching."
+   ],
+   "behaviors_not_in_issue": [
+    "A second positional parameter on Cache.read that takes the cache directory.",
+    "Cache.read depending on the directory passed in rather than the module-level CACHE_DIR."
+   ],
+   "specified": false,
+   "reason": "The issue asks for a user-facing command-line option for the cache directory. It does not name any internal API. The hidden test's failure is a TypeError because Cache.read takes only mode and the test passes a second positional argument, a directory. A reasonable fix could plumb the directory through under a different parameter name, order, or keyword, or keep a module-level setting, and still satisfy the issue. The test therefore depends on an internal signature the issue never specifies."
+  },
+  "tests/test_black.py::TestCaching.test_write_cache_write_fail": {
+   "behaviors_checked": [
+    "Cache.read accepts a cache directory as a second positional argument (current signature is read(cls, mode) and fails with TypeError)",
+    "Cache.write then runs with the patched Path.open raising OSError and does not propagate the error (existing behavior)"
+   ],
+   "behaviors_not_in_issue": [
+    "The internal signature of Cache.read taking a directory argument",
+    "Passing the cache directory explicitly to Cache.read instead of through module-level CACHE_DIR"
+   ],
+   "specified": false,
+   "reason": "The issue asks for a command-line option for the cache directory, with precedence over BLACK_CACHE_DIR. The hidden test instead requires an internal API change: Cache.read(mode, cache_dir) with the directory as a second positional argument. The current code is read(cls, mode) using the module-level CACHE_DIR, and the failure is a TypeError on that signature. The issue gives no internal signature, so a reasonable fix could thread the directory differently and fail this test."
+  }
+ },
+ "5436": {
+  "tests/test_black.py::BlackTestCase.test_disjoint_line_ranges_leave_repeated_middle_line_unchanged": {
+   "behaviors_checked": [
+    "With --line-ranges on disjoint ranges (1-1 and 3-3) over three identical unformatted lines, only the formatted lines change and the middle line stays unchanged.",
+    "format_str accepts a lines= argument with (start, end) tuples; this interface already exists and the test does not depend on a new name or option."
+   ],
+   "behaviors_not_in_issue": [
+    "Any specific new API, message, or option; the test uses only the existing format_str(lines=...) interface."
+   ],
+   "specified": true,
+   "reason": "The issue explicitly states the bug: with identical unformatted lines, line-range processing formats lines outside the requested ranges because adjusted_lines' SequenceMatcher-based diff mis-maps repeated lines. The hidden test is a concrete instance of that: formatting lines 1 and 3 of three identical lines should leave line 2 untouched. The expected output (formatted, original, formatted) is the only one consistent with the requested ranges, and the failure before the fix shows exactly the middle line being wrongly reformatted, which is the behavior the issue asks to fix. The test uses only the existing format_str(lines=...) signature."
+  },
+  "tests/test_black.py::BlackTestCase.test_line_ranges_do_not_format_later_identical_lines": {
+   "behaviors_checked": [
+    "With lines=[(2, 3)] on five identical unformatted `print ( \"format me\" )` lines, only lines 2 and 3 are reformatted and lines 1, 4 and 5 stay unchanged.",
+    "The output is exactly the original line, two formatted lines, then two original lines."
+   ],
+   "behaviors_not_in_issue": [],
+   "specified": true,
+   "reason": "The issue gives this exact scenario: five identical `print ( \"format me\" )` lines with --line-ranges=2-3. It states the bug as --line-range formatting extra lines when unformatted lines have identical content. The implied correct behavior is that only lines 2-3 get formatted, and the test checks exactly that. The output format follows from the existing formatter, and the only thing the fix must change is the line-range mapping that the failure shows (lines 4-5 were wrongly reformatted). No new names, messages or options are needed, so a reasonable fix to adjusted_lines would pass."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/line_ranges_diff_edge_case.py": {
+   "behaviors_checked": [
+    "With --line-ranges=10-11 on five identical unformatted print lines, only the two selected lines (the 2nd and 3rd print) are reformatted and the others stay unchanged, including on the second pass used by the stability check.",
+    "The failure before the fix is that the unselected 4th and 5th identical print lines get reformatted in the second pass, which is the extra-lines bug the issue describes for identical unformatted lines.",
+    "The test's comment text changes and the Regression comments do not affect formatting behavior."
+   ],
+   "behaviors_not_in_issue": [
+    "No new names, messages, options, or interfaces are required; the test uses existing --line-ranges behavior."
+   ],
+   "specified": true,
+   "reason": "The issue states the bug directly: with --line-ranges on repeated identical unformatted lines, Black formats lines outside the requested range (the adjusted_lines diff mismatches them), and the stability check fails. The hidden test asserts the correct behavior the issue implies: only the selected lines are formatted and the identical lines outside the range stay as written. The failing diff shows exactly that extra formatting of lines 12-13, which the issue describes. The expected output follows from the issue's own example (lines 2-3 formatted, the rest left alone). The comment changes in the data file do not affect formatting, so the test is specified."
+  },
+  "tests/test_ranges.py::test_repeated_lines_between_disjoint_ranges_stay_unselected": {
+   "behaviors_checked": [
+    "adjusted_lines on disjoint selected ranges (1,1) and (3,3) over three identical unformatted lines, where the first pass formats lines 1 and 3 and leaves line 2 unformatted, must return (1,1) and (3,3), so the unselected identical line 2 is not selected.",
+    "The existing adjusted_lines(lines, original, modified) signature and return format (list of tuples) is already present; the failure is a mismatch in the returned ranges, not a missing name or message."
+   ],
+   "behaviors_not_in_issue": [],
+   "specified": true,
+   "reason": "The issue states the required outcome: with repeated identical lines, --line-ranges must not format extra lines, and adjusted_lines must compute the correct ranges for the second pass. In the hidden test, the original file is three identical unformatted lines and the first pass formatted lines 1 and 3 only. The only correct mapping of the selected lines into the modified file is (1,1) and (3,3), since those are the formatted lines and line 2 is the unselected unformatted line. The current output [(2,2),(3,3)] is exactly the mis-match the issue describes, where SequenceMatcher pairs the unformatted original line 1 with the unformatted line 2. Any reasonable fix that addresses the issue must produce the correct line mapping here, so the expectation follows from the issue and is not an arbitrary choice."
+  },
+  "tests/test_ranges.py::test_repeated_lines_map_to_their_original_positions": {
+   "behaviors_checked": [
+    "Given original code of five identical unformatted lines and a modified version where two adjacent identical lines at the requested range are reformatted, adjusted_lines must return the same range (start, end) that was requested.",
+    "The four parametrized positions (1-2, 2-3, 3-4, 4-5) each must map back to their own original positions rather than the diff's first-match position."
+   ],
+   "behaviors_not_in_issue": [
+    "No new function name, message, signature, or option is needed; the test uses the existing adjusted_lines(lines, original, modified) signature."
+   ],
+   "specified": true,
+   "reason": "The issue explicitly says adjusted_lines mis-maps ranges when unformatted lines have identical content (e.g. requesting lines 2-3 yields 5-5 instead of 2-3), and that the goal is to fix this so line-ranges format only the intended lines. The hidden test checks exactly that: when the lines at the requested range are the ones reformatted, the adjusted range should equal the requested range. The expected output is the only sensible answer in each case and follows directly from the issue's example, and the signature used already exists. The failures shown (returning (3,4) for (1,2), and (5,5) for (2,3) and (3,4)) are exactly the mis-mapping the issue describes."
+  }
+ },
+ "5448": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_magic_trailing_comma_trailer_split.py": {
+   "behaviors_checked": [
+    "A magic trailing comma inside a subscript-trailer bracket pair (e.g. `[1,][2]()`) splits the bracket that has the comma, not the later subscript.",
+    "For `[1,][2](3)` the output is `[`, `1,`, `][2](3)`, matching the issue's expected output for the minimal example.",
+    "The same rule applies to call brackets followed by subscripts or calls (`foo(1,)[2](3)`, `foo(1,)[2][3]`), which splits `foo(` as the issue's first example suggests.",
+    "Nested magic trailing commas (`foo(1, [2,])(3)`) explode both the inner list and the outer call."
+   ],
+   "behaviors_not_in_issue": [
+    "Use of the --preview flag in the test is an infrastructure detail; the behavior it checks is not gated on a new option."
+   ],
+   "specified": true,
+   "reason": "The issue gives the expected output for `a = [1,][2]()` and `b = [1,][2](3)`, and the failure before the fix is exactly the bug the issue describes: for `b`, the output splits `[2]` instead of `[1,]`. The remaining cases (`c`, `d`, `e`) follow the same rule: the bracket holding the magic trailing comma is the one that splits, and the issue's first example (splitting `foo(...)` rather than `[0]`) is consistent with that. The nested case `e` is a direct consequence of the existing magic-trailing-comma behavior. A competent fix that targets the issue's described bug should produce this output."
+  }
+ },
+ "5449": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__duplicate_comments.py": {
+   "behaviors_checked": [
+    "Removing redundant parentheses around a string argument in a multi-line call does not duplicate the trailing comment (`a = b.c(d, \"e\")  # comment`).",
+    "A backslash-continued string concatenated with `+ y` and carrying a trailing comment keeps the comment once (`x = \"aaabbb\" + y  # comment`)."
+   ],
+   "behaviors_not_in_issue": [
+    "Comment duplication on a line with a backslash-continued string literal (`\"aaa\\` newline `bbb\"`), which is a separate scenario from the multi-line call in the issue.",
+    "Joining of backslash-continued string literals into a single string as part of the expected output."
+   ],
+   "specified": false,
+   "reason": "The issue describes only one scenario: a multi-line call with a comment inside it and redundant parentheses around a string argument, which duplicates the comment. The hidden test covers that case, and it is plausibly specified. But it also has a second case, `x = \"aaa\\` newline `bbb\" + y  # comment`, which the failure output shows is also duplicated. That is a backslash-continued string with a trailing comment, not a multi-line call, and the issue never mentions it. A reasonable fix to the parenthesis-removal bug could leave this case unchanged, so the test checks behavior the issue does not ask for."
+  }
+ },
+ "5473": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_avoid_parens_for_unbreakable_rhs_in_assignments.py": {
+   "behaviors_checked": [
+    "Annotated assignment (`attr1: str = \"...\"`) with an unbreakable over-long string should not be wrapped in parens, matching unannotated assignments (stated in the issue).",
+    "Annotated assignment with a subscripted annotation (`attr3: list[str]`) follows the same rule, which is the same annotated-vs-unannotated consistency the issue asks for.",
+    "Annotated assignment with an unbreakable over-long identifier on the RHS (`attr4`) is not wrapped. This is the same unbreakable-RHS rule applied to a non-string atom.",
+    "Redundant parens around an unbreakable string in an annotated assignment are stripped (`attr7`). This matches the unannotated behavior the issue describes.",
+    "Cases that already pass before the fix (`attr2`, `a[0]`, `attr5` wrapping when the string fits, `attr6` splitting a sum) are unchanged. The failure diff only touches the annotated unbreakable lines."
+   ],
+   "behaviors_not_in_issue": [
+    "Exact handling of the subscript target `a[0] = ...` and of the identifier-only RHS, beyond the general unannotated-consistency rule."
+   ],
+   "specified": true,
+   "reason": "The issue asks that annotated assignments with an unbreakable over-long string stay unwrapped, as unannotated ones do, and that the result fits the line-length rule. The hidden test's failing lines are all annotated or parenthesis-related cases of that same rule: attr1, attr3 and attr4 (annotated, unbreakable) and attr7 (redundant parens stripped). A competent fix that makes annotated assignments follow the unannotated path produces these outputs. The cases that already pass before the fix (attr2, a[0], attr5, attr6) are unchanged and are not new requirements. Nothing in the test needs a new name, message or option."
+  }
+ },
+ "5475": {
+  "tests/test_black.py::TestDeFactoAPI.test_subscript_chain_long_line_performance": {
+   "behaviors_checked": [
+    "Formatting a long line made only of consecutive subscript trailers (`a[0][1]...[99]`) must not take quadratic time.",
+    "The number of `right_hand_split` calls while formatting that line must grow linearly with the number of subscripts, as the issue's 'roughly linear' expectation requires.",
+    "The test patches `black.linegen.right_hand_split`, which already exists under that name, so no new interface is needed.",
+    "The output of the formatting is not asserted, so the test does not depend on the exact stable style."
+   ],
+   "behaviors_not_in_issue": [
+    "The specific bound of fewer than 2n `right_hand_split` calls (200 for n=100) is a constant the issue never states. A linear fix with a larger constant could fail it.",
+    "The test does not check formatted output, so it does not pin down the stable style."
+   ],
+   "specified": true,
+   "reason": "The issue asks for roughly linear formatting time for a run of subscripts, and the test checks that the RHS call count stays under 2n for n=100. Before the fix the count is 2574, so the failure reflects the quadratic behaviour the issue describes. A reasonable linear fix should get the count near n, which passes the 2n bound. The exact constant is a margin on a linear requirement rather than a new interface or message. The residual risk is a fix whose constant is above 2, which the issue does not rule out, so confidence is moderate."
+  }
+ },
+ "5476": {
+  "tests/test_black.py::TestCaching.test_no_cache_when_line_ranges": {
+   "behaviors_checked": [
+    "A --line-ranges run (with and without --check) must not record the file as formatted in the cache, so is_changed(src) remains True afterwards.",
+    "A subsequent full black --check on the same file must not trust the cache and must exit 1 because line 2 is still unformatted."
+   ],
+   "behaviors_not_in_issue": [],
+   "specified": true,
+   "reason": "The issue states that a --line-ranges run should not mark the file as formatted in the cache, and that a later full --check should exit 1 on the partially formatted file. The test checks exactly these two things. It uses existing APIs (black.Cache.read, is_changed, invokeBlack), and the failure before the fix (exit 0 instead of 1) is the bug the issue describes. No new names, messages, or options are required."
+  }
+ },
+ "5487": {
+  "tests/test_black.py::BlackTestCase.test_ignored_encoding_declaration_stays_ignored": {
+   "behaviors_checked": [
+    "Leading blank lines are kept when removing them would move an encoding declaration from line 3+ onto line 1 or 2, so the file still decodes the same way.",
+    "Exact output for a file with two leading blank lines and a comment before a vim modeline: exactly one blank line is kept.",
+    "Exact output for an unknown-encoding cookie on line 3: both leading blank lines are kept.",
+    "Exact output for four leading blank lines before a latin-1 cookie: trimmed to exactly two blank lines."
+   ],
+   "behaviors_not_in_issue": [
+    "The specific rule of retaining up to two leading blank lines (versus refusing to format, which the issue also allows).",
+    "Retaining exactly one blank line when a comment precedes the modeline.",
+    "Keeping blank lines for an unknown or invalid encoding name such as unknown-encoding, which the issue never mentions."
+   ],
+   "specified": false,
+   "reason": "The issue says Black should either keep the file decoding the same way or refuse to format it, and leaves that choice open. The hidden test requires one specific resolution: keep up to two leading blank lines. Any reasonable fix that instead refuses to format, or that keeps the cookie off lines 1-2 by a different rule, would fail it. The test also pins exact outputs the issue does not determine. For example, it expects exactly one blank line kept when a comment precedes the modeline, exactly two kept when there are four, and blank lines kept even for the unknown-encoding cookie. The issue does not describe any of these details. The failure before the fix (the blank lines are stripped) is the bug, but the expected post-fix output is one of several valid outputs the issue does not choose between."
+  },
+  "tests/test_black.py::BlackTestCase.test_ignored_encoding_declaration_stays_ignored_in_file": {
+   "behaviors_checked": [
+    "Leading blank lines before a coding cookie on line 3 must not be removed, so the cookie stays ignored by Python",
+    "The file is still reformatted (returns True) and other formatting (spacing around '=') is still applied",
+    "Output is written back with the same encoding and BOM prefix as the input"
+   ],
+   "behaviors_not_in_issue": [
+    "The test requires the output to keep the two leading blank lines, i.e. the fix must preserve blank lines instead of refusing to format",
+    "The issue explicitly offers two options, either keep the decoding the same or refuse to format with an error. The test picks the keep-blank-lines option and asserts the file is reformatted and written, so a reasonable fix that refuses the file would fail it"
+   ],
+   "specified": false,
+   "reason": "The issue says Black should either keep the file decoding the same way or refuse to format it with an error. The hidden test assumes one specific resolution: it expects format_file_in_place to succeed (return True) and the output to keep the two leading blank lines before the coding cookie, so the cookie stays on line 3 and remains ignored. A fix that refuses to format the file, which the issue explicitly allows, would fail this test. The issue does not choose between these outcomes, so the expected output is not determined by the issue. The failure before the fix confirms this: the output drops the blank lines and moves the cookie to line 1, which is the bug, but the exact correct output is one of several acceptable choices."
+  }
+ },
+ "5496": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_subscript_parentheses.py": {
+   "behaviors_checked": [
+    "Removing redundant parentheses around a single subscript expression (a[(1)] -> a[1])",
+    "Converting a parenthesized tuple subscript to bare commas (a[(1, 2)] -> a[1, 2])",
+    "Single-element tuple handling (a[(1,)] -> a[1,], and a[(1,),] unchanged)",
+    "Parentheses around non-tuple expressions such as a[((1, 2) + (3, 4))] being removed",
+    "Generator, starred, walrus and empty tuple subscripts left unchanged",
+    "Multi-line parenthesized subscript tuples being exploded one element per line with trailing comma",
+    "Magic trailing comma inside d[(1, 2,)] causing expansion",
+    "Comment preservation when parentheses are removed (comment before paren, inside paren, after 2, after 1-tuple)",
+    "Multidimensional subscripts such as a[:, (1, 2)] left unchanged"
+   ],
+   "behaviors_not_in_issue": [
+    "Comment placement when redundant parentheses are removed, e.g. a[(1, 2  # comment after 2\\n)] becoming a[1, 2]  # comment after 2",
+    "Exploding long or magic-trailing-comma subscript tuples into one element per line with trailing comma",
+    "Removing parentheses around non-tuple binary expressions like a[((1, 2) + (3, 4))]",
+    "Multidimensional subscript handling beyond the issue's examples",
+    "Exact line-splitting layout for 16-element tuple subscripts"
+   ],
+   "specified": false,
+   "reason": "The issue gives only five simple examples at the top level (a[(1)], a[(1,)], a[(1, 2)], and the trailing-comma variants). The hidden test checks much more: how comments are placed when parentheses are removed, how multi-line or magic-trailing-comma subscripts are exploded one element per line, removal of parentheses around a non-tuple expression like ((1, 2) + (3, 4)), and multidimensional cases. The issue says nothing about line splitting, comment handling, or those extra cases. Several of these outputs are choices a reasonable fix could make differently, so the test goes beyond what the issue specifies."
+  }
+ },
+ "5513": {
+  "tests/test_concurrency_manager_shutdown.py::test_is_tempdir_too_long_for_unix_sockets": {
+   "behaviors_checked": [
+    "The hidden test calls concurrency._is_tempdir_too_long_for_unix_sockets(), a private helper that must exist in black.concurrency. Its failure before the fix is an AttributeError for that name.",
+    "The helper returns False on win32 regardless of temp dir length.",
+    "The helper returns True on darwin for a temp dir of '/var/folders/' plus 80 characters, and False for '/tmp'.",
+    "The helper returns True on linux for a temp dir of '/tmp/' plus 80 characters, and False for '/tmp'."
+   ],
+   "behaviors_not_in_issue": [
+    "The private function name _is_tempdir_too_long_for_unix_sockets, which the issue never mentions.",
+    "The exact length threshold separating 'too long' from 'fine' on darwin and linux. The test's values (e.g. 80 extra characters) are not derived from anything the issue states.",
+    "The platform-specific branching (win32 returns False, darwin and linux use a length check), which the issue does not describe.",
+    "The test expects the helper to be called with no arguments and to return a bool, which the issue does not specify."
+   ],
+   "specified": false,
+   "reason": "The issue describes a confusing AF_UNIX 'path too long' OSError when the temp directory is long, and asks for either correct diff output or a clear error. It does not name any helper function, and it gives no threshold or platform rules. The hidden test calls a private function `concurrency._is_tempdir_too_long_for_unix_sockets()` that does not exist before the fix. A competent fix could reasonably handle this with a different name, a different check, or a different error path, so the test's exact interface and its platform-specific boolean expectations are not specified by the issue."
+  },
+  "tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_long_tempdir_error": {
+   "behaviors_checked": [
+    "On darwin with a very long temp dir, schedule_formatting should not crash with an unhandled Manager error",
+    "It should report an error to the user via concurrency.err",
+    "It should exit with code 1"
+   ],
+   "behaviors_not_in_issue": [
+    "The error message must contain the exact phrase 'AF_UNIX path limit'",
+    "The length check must be gated on sys.platform == 'darwin' specifically",
+    "The check uses tempfile.gettempdir() length as the trigger"
+   ],
+   "specified": false,
+   "reason": "The issue asks only for either the diff to work or \"a clear error\". The test requires a clear error (SystemExit with code 1 via concurrency.err) and that the message contains the exact phrase \"AF_UNIX path limit\". That phrase does not appear anywhere in the repository and the issue does not give it, so a reasonable fix could word the error differently and fail. The test also forces darwin platform behavior and a specific detection path (monkeypatching gettempdir to a long path), which the issue does not describe as the required trigger. The exit-code-1 and \"clear error\" parts are reasonably implied, but the exact message and platform gating are not."
+  },
+  "tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_manager_failure_error": {
+   "behaviors_checked": [
+    "Manager() failure (OSError or EOFError) during --diff in schedule_formatting should be caught and reported as a clear error",
+    "Exit code 1 after the failure",
+    "Error message contains 'Cannot start multiprocessing manager for --diff'"
+   ],
+   "behaviors_not_in_issue": [
+    "The exact message text 'Cannot start multiprocessing manager for --diff'",
+    "Handling of EOFError alongside OSError"
+   ],
+   "specified": false,
+   "reason": "The issue asks for a clear error when the multiprocessing manager cannot start, and the test checks that behavior. But the test requires an exact message substring, \"Cannot start multiprocessing manager for --diff\", which the issue does not give. The repo has no such string; src/black/concurrency.py:197 calls Manager() with no handling. A reasonable fix could word the error differently and still meet the issue, so the test would fail on the message alone. The test also expects EOFError to be handled, which the issue never mentions."
+  }
+ },
+ "5516": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_list_parentheses.py": {
+   "behaviors_checked": [
+    "Removing redundant parentheses around a list literal that is a top-level expression statement, e.g. ([]) and ([1, 2]) becoming [] and [1, 2]",
+    "Removing nested redundant parentheses around a top-level list expression, e.g. (([])) and ((([1, 2])))",
+    "Removing parentheses around list literals in the test's other contexts: function call arguments, keyword arguments, assignment right-hand sides, operands of operators, subscripts and attribute access, if/while/for/with headers, return and yield, lambda bodies, and container elements",
+    "Keeping parentheses around a single-element tuple that contains a list, e.g. (([1, 2],)) becoming ([1, 2],) in the diff",
+    "Keeping parentheses for tuples containing lists and for multiline lists, and keeping comments in place"
+   ],
+   "behaviors_not_in_issue": [
+    "Removing parentheses around list literals in non-statement contexts such as call arguments, assignments, return/yield, operators, subscripts, control-flow headers, lambdas and containers. The issue only covers simple top-level expressions (ast.Expr).",
+    "The --preview flag gating and the feature name 'redundant_list_parentheses'. The issue does not mention a preview feature or list-specific handling.",
+    "Handling of list literals specifically. The issue speaks of general simple expressions such as (x), (1), (a + b), and does not say that lists should be treated differently or that nested parentheses should be collapsed.",
+    "The exact treatment of single-element tuples containing a list, such as (([1, 2],)) becoming ([1, 2],). The issue does not address tuples. The diff changes this expectation, and a reasonable fix could keep the parentheses."
+   ],
+   "specified": false,
+   "reason": "The issue asks to remove redundant parentheses around simple top-level expression statements, such as (x), (1), and (a + b). The hidden test is a preview-gated case file about list literals. It expects parentheses to be removed in many non-top-level contexts, including call arguments, keyword arguments, assignments, return and yield, operators, subscripts, control-flow headers, lambdas and containers. None of these are in the issue. The test also covers nested parentheses and tuple-with-list cases, and the diff changes the expected output for (([1, 2],)) to ([1, 2],). The issue does not determine these outcomes, so a competent fix limited to the issue's described behavior could fail them. The test is therefore not specified by the issue."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_top_level_parentheses.py": {
+   "specified": false,
+   "behaviors_checked": [
+    "Removing redundant parentheses around simple top-level expression statements (x, 1, None, ..., strings, containers, attribute/subscript/call expressions)",
+    "Removing nested redundant parentheses such as ((x)) and ((1 + 2))",
+    "Removing parentheses around yield, yield from, await, lambda and single-line ternary statements",
+    "Keeping parentheses around standalone comments, multiline ternaries and multiline implicit string concatenations",
+    "Collapsing parenthesized expressions with inline comments into a trailing comment",
+    "Keeping parentheses for walrus, tuples, generator expressions, and implicitly concatenated strings like (\"a\" \"b\")",
+    "Semicolon-separated top-level parenthesized statements"
+   ],
+   "behaviors_not_in_issue": [
+    "Keeping parentheses around implicit string concatenation on a single line, e.g. (\"a\" \"b\") stays while (((\"a\" \"b\"))) becomes (\"a\" \"b\")",
+    "Keeping parentheses around walrus, tuple and generator expressions at statement level",
+    "Moving an inline comment inside parentheses onto the collapsed line as a trailing comment (x  # comment)",
+    "Keeping parentheses around a parenthesized yield inside a function call argument versus the statement-level case",
+    "Exact handling of (x)  # trailing comment with a leading comment above it",
+    "Exact blank-line counts around the transformed blocks"
+   ],
+   "reason": "The issue asks to drop redundant parentheses around simple top-level expression statements and to keep them when there is an associated comment or a multi-line ternary. The hidden test goes much further. It requires that single-line implicit string concatenations such as (\"a\" \"b\") keep their parentheses while (((\"a\" \"b\"))) collapses to (\"a\" \"b\"). It requires that walrus, tuple and generator expressions keep statement-level parentheses. It requires that inline comments inside parentheses collapse into trailing comments on one line. None of these rules are stated in the issue, and a reasonable fix could reasonably choose differently on the string-concatenation, tuple, walrus and comment-placement cases. The failing output also shows the test's expected output differs from current behavior in all of these areas, so the test checks specific choices the issue does not make."
+  }
+ },
+ "5518": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_method_chain_comment.py": {
+   "behaviors_checked": [
+    "Comments placed between calls in a parenthesized method chain should not change the fluent formatting of the chain (the issue's core example).",
+    "A comment inside a fluent chain's call should keep the chain formatting intact.",
+    "The hidden test runs with the --preview flag, which the issue never mentions.",
+    "Exact output for a comment placed after a trailing dot (`.` then comment then `f()`), which the issue does not address.",
+    "Exact output for a comment inside a call argument list in a chain, where the expected result explodes all arguments one per line and moves `.f()` onto the closing line.",
+    "Exact output for a comment before the first chained call, where the expected result keeps `.f().g()` on one line after the comment."
+   ],
+   "behaviors_not_in_issue": [
+    "Gating the behavior behind a --preview flag.",
+    "Specific output for a comment after the dot in a chain.",
+    "Specific output when a comment sits inside a call's argument list within a chain (exploding all arguments one per line).",
+    "Specific output for a comment before the first chained call, including the exact layout of `.f().g()` after it.",
+    "Exact splitting choices for multiple comment placements (between attribute and call, repeated comments, and comments with multiple lines)."
+   ],
+   "specified": false,
+   "reason": "The issue asks only that a comment between calls in a fluent chain should not change the chain's formatting, with one example. The hidden test is a preview-mode case (`# flags: --preview`) that the issue never mentions, and it pins down many exact layouts the issue does not choose among: a comment after a trailing dot, a comment inside a call's argument list that explodes every argument one per line and moves `.f()` onto the closing line, a comment before the first chained call that keeps `.f().g()` joined, and comments between attribute and call. A reasonable fix could format these differently, so the test checks behavior beyond what the issue specifies."
+  }
+ },
+ "5526": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/pep_701.py": {
+   "behaviors_checked": [
+    "Lowercasing hex escapes inside f-string replacement fields, e.g. f\"{'\\xFF'}\" -> f\"{'\\xff'}\", which the issue states.",
+    "Skipping escapes in f-string debug expressions (f\"{'\\xFF'=}\" left unchanged), which the issue's caution about debug statements implies.",
+    "Normalizing escapes in the literal (non-brace) part of an f-string, e.g. f\"outside \\xAA\" -> f\"outside \\xaa\", and \\N{ox} -> \\N{OX}, \uface -> \uface.",
+    "Leaving raw string literals nested inside f-string expressions untouched, e.g. f\"{r'\\xFF'}\" stays unchanged."
+   ],
+   "behaviors_not_in_issue": [
+    "Lowercasing escapes in the literal text outside the braces of an f-string; the issue only discusses escapes inside replacement fields.",
+    "Leaving raw strings nested inside f-string replacement fields unchanged; the issue never mentions nested raw strings.",
+    "Changing the uppercase \\N{...} name and \\u/\\U handling inside f-strings is only implied by reusing the existing string normalization, not stated in the issue."
+   ],
+   "specified": false,
+   "reason": "The issue asks that hex codes inside f-string braces be lowercased (f\"{'\\xFF'}\" -> f\"{'\\xff'}\") and warns that debug (`=`) expressions must not change. The hidden test's expected output goes further: it also lowercases hex and named escapes in the literal text outside the braces (f\"outside \\xAA\" -> \\xaa, \\N{ox} -> \\N{OX}, \uface -> \uface), and it leaves raw string literals nested inside replacement fields (f\"{r'\\xFF'}\") untouched. The issue says nothing about the literal portion of an f-string or about nested raw strings, and a reasonable fix limited to replacement-field contents would fail these assertions. The test therefore checks behavior the issue does not determine."
+  }
+ },
+ "5533": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/comments_in_lambda_default.py": {
+   "behaviors_checked": [
+    "A trailing comma must not be added after a lambda body when the lambda sits in parentheses and its default contains a standalone comment (the `help(...)` case and the `(  # comment` case).",
+    "The same no-comma behavior when the parenthesized expression is followed by `.__name__`, which the issue explicitly names as getting the extra comma.",
+    "The same no-comma behavior for a lambda inside a function's return statement.",
+    "The existing output indentation of standalone comments inside lambda defaults, which is already produced by the current code and appears in the pre-existing expected output in the same data file."
+   ],
+   "behaviors_not_in_issue": [
+    "The exact comment indentation inside the lambda default brackets. The failure diff shows only the added trailing commas differ, so the indentation already matches the existing behavior."
+   ],
+   "specified": true,
+   "reason": "The issue states the bug and the expected behavior: black adds a comma after a lambda body when the lambda is inside parentheses and its default has a standalone comment, and the expected result is no comma so the lambda stays a function. The test's expected output differs from the pre-fix output only by those added trailing commas (the failure diff shows only `): x,` / `): False,` / `]: x,` lines differing). The comment indentation in the expected output matches what the current code already emits and what the file's existing cases already expect, so it is not a new requirement. The `.__name__` and function-return variants are the same bug the issue describes. A reasonable fix that removes the spurious trailing comma produces the expected output."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/skip_magic_trailing_comma.py": {
+   "behaviors_checked": [
+    "With --skip-magic-trailing-comma, a standalone comment splitting a single-element subscript default `a[1,]` inside a lambda must keep the trailing comma (the failing line `1,]: x` vs actual `1]: x`).",
+    "Multi-element subscript default `a[1, 2,]` in the same split shape still drops its trailing comma, which is existing behavior for multi-element subscripts stated in the data file's own comments.",
+    "Existing single-element tuple, subscript, list, set, and chained-call cases in the same data file, which already pass."
+   ],
+   "behaviors_not_in_issue": [
+    "The exact line layout of the split output for the multi-element subscript case, which follows from existing formatting behavior rather than new logic."
+   ],
+   "specified": true,
+   "reason": "The only failing line before the fix is the single-element subscript default `lambda x=a[  # comment  1,]: x`, where the trailing comma is dropped under --skip-magic-trailing-comma. The issue explicitly calls this out: \"the same split with --skip-magic-trailing-comma also drops the needed comma in a one element subscript like a[1,] used as a lambda default\". The expected behavior (keep the comma for one-element subscripts, which the file's existing comments already state) is therefore specified. The multi-element case relies on existing comma-removal behavior for multi-element subscripts, which a reasonable fix would preserve, so it does not make the test unspecified."
+  }
+ },
+ "5539": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_comparison_parentheses.py": {
+   "behaviors_checked": [
+    "Removing redundant parentheses around the operands of a comparison so that the issue's example formats as a single-line right operand instead of splitting the assert",
+    "Running the redundant-parentheses removal only under the --preview flag",
+    "Removing parentheses around literals, identifiers, calls, subscripts, containers, unary expressions, and nested parentheses on both sides of comparisons",
+    "Stripping doubled parentheses like ((a)) and ((1, 2)) and the hugging of ** operands in the expected output",
+    "Preserving parentheses around tuples, generators, binary operators with lower precedence, and multiline operands with comments"
+   ],
+   "behaviors_not_in_issue": [
+    "The --preview flag and preview-only gating of the new behavior, which the issue never mentions",
+    "Removing parentheses from both operands of a comparison (the issue only shows the right-hand operand case)",
+    "Removing parentheses around literals, names, calls, subscripts, container displays, unary operators, and nested or doubled parentheses",
+    "Removing parentheses around a binary expression such as (a + b) == (c - d) -> (a + b) == c, which the issue does not discuss",
+    "Exact output for the many edge cases in the test (e.g. ((1, 2)) == ((3, 4)) becoming (1, 2) == (3, 4), and (a + b) == (c) becoming (a + b) == c)",
+    "The expected line-splitting and wrapping of the issue repro in a specific layout, which depends on the precise rules chosen for removal"
+   ],
+   "specified": false,
+   "reason": "The issue reports one example: redundant parentheses on the right side of == around a comparison cause an assert to be split badly. It asks for the parentheses to not change the formatting. The hidden test goes much further. It is a --preview test that requires stripping redundant parentheses from both operands of comparisons across many expression kinds: literals, names, calls, subscripts, containers, unary operators, nested and doubled parentheses, and binary expressions. It also requires keeping parentheses around tuples, generators, and multiline operands. None of this scope, the preview gating, or the exact outputs (such as ((a + b)) == (c) becoming a + b == c, and c**d hugging) is stated or implied by the issue. A reasonable fix could remove parentheses in only the right-hand operand, or only for some node types, and still fix the issue but fail this test."
+  }
+ },
+ "5542": {
+  "tests/test_black.py::TestCaching.test_interrupted_run_is_not_reported_as_success": {
+   "behaviors_checked": [
+    "Interrupted multi-file run (SIGINT) exits with code 1 instead of 0",
+    "'All done!' is not printed after an interrupted run",
+    "'Aborted!' is printed on interruption (already existing in cancel() in concurrency.py)",
+    "'Aborting...' message is printed on interruption",
+    "pending file left unchanged on disk and not recorded in cache; finished clean file recorded in cache"
+   ],
+   "behaviors_not_in_issue": [
+    "The literal 'Aborting...' message on stderr, which does not exist anywhere in the repo and is not mentioned in the issue",
+    "Exact cache-state expectations for finished vs pending files across the interrupted run"
+   ],
+   "specified": false,
+   "reason": "The issue clearly specifies the core behavior: an interrupted multi-file run must exit non-zero (like the single-file case, which exits 1) and must not print \"All done\". The test's exit-code and \"All done!\" not-in-stderr checks follow from that. However, the test also asserts `\"Aborting...\" in result.stderr`. No such string exists in the repository (grep finds nothing; the existing message is \"Aborted!\" from `cancel()` in concurrency.py), and the issue never mentions an \"Aborting...\" message. A reasonable fix that keeps the existing \"Aborted!\" output would fail this assertion, so the test checks an unspecified exact message. The cache and file-content assertions are also tied to implementation choices the issue does not spell out, though they are plausible consequences of not caching cancelled files."
+  }
+ },
+ "5544": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__edge_case.py": {
+   "behaviors_checked": [
+    "Unsplittable f-string as the sole argument of a call gets no extra parentheses in preview mode (issue example 1)",
+    "Unsplittable normal string with a space near the start, as a call argument, gets no extra parentheses (issue example 2)",
+    "Unsplittable f-string as the sole element of a list literal gets no extra parentheses (hidden test's added case; the only assertion that fails before the fix)",
+    "Output for all pre-existing cases in the data file stays unchanged"
+   ],
+   "behaviors_not_in_issue": [
+    "The list literal case is not one of the issue's examples, which only show call arguments.",
+    "The `--unstable` flag and the other pre-existing cases are unchanged behavior, so they are not new requirements."
+   ],
+   "specified": true,
+   "reason": "The issue's bug is general: in preview style, a string that cannot be split gets extra parentheses added even though it stays on one line. The two examples are call arguments, but the failing assertion in the hidden test is a list literal holding the same kind of unsplittable f-string. A competent fix for \"extra parentheses when the string isn't split\" should cover that collection context too, and the expected output follows from the same rule. The rest of the test covers existing behavior that already passes. The list case is a closely related variant of the same bug rather than a new scenario, so the test is specified, though the list case is the least directly stated part."
+  },
+  "tests/test_trans.py::test_can_be_split": {
+   "specified": false,
+   "behaviors_checked": [
+    "Long f-string / string with no spaces outside the expression should not get wrapped in parentheses when not split",
+    "Strings with a space near the start or end of a long string should not be wrapped in parentheses",
+    "Strings with real spaces that can be split should still be splittable"
+   ],
+   "behaviors_not_in_issue": [
+    "A public method StringSplitter.can_be_split(str) returning bool, which the test calls directly",
+    "The StringSplitter constructor signature StringSplitter(88, True) as used by the test"
+   ],
+   "reason": "The hidden test calls `StringSplitter(88, True).can_be_split(<string>)`, a method that does not exist in the repo (`grep` finds only a module-level `can_be_split(line: Line)` in lines.py and the `StringSplitter` class in trans.py). The issue describes only the user-visible symptom, extra parentheses around unsplittable long strings, and never names this method or asks for a new API. A reasonable fix could implement the check inline or under a different name, so the test's interface is not specified by the issue. The behavioral expectations (unsplittable strings are not wrapped, splittable strings are) are reasonable inferences from the issue, but the test checks them through an unnamed interface."
+  }
+ },
+ "5562": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__overloaded_operators.py": {
+   "behaviors_checked": [
+    "Augmented assignment operators (+=, -=, *=, @=, /=, //=, %=, **=, <<=, >>=, &=, |=, ^=) with a long string RHS are wrapped in parentheses and split",
+    "Binary operators with a long string operand are wrapped in parentheses",
+    "Which operand is wrapped when multiple strings or chained %/** operators appear",
+    "Layout of a .replace() call on a string inside the wrapped parentheses",
+    "Splitting of f(x * \"...\" % y) and of a trailing comment case"
+   ],
+   "behaviors_not_in_issue": [
+    "Exact parenthesization choices for binary operators (x + (...) vs (x + ...)) beyond augmented assignment",
+    "Choice of which operand gets wrapped when several strings or a %/** chain are present",
+    "Exact layout of a method call on a string inside the wrapped expression",
+    "Output for the nested f(...) call split",
+    "Comment preservation on the expanded expression"
+   ],
+   "specified": false,
+   "reason": "The issue only gives one example (`x /= \"...\"`) and asks generally for overloaded operators to be handled when splitting long strings. The hidden test pins exact formatter output for roughly 50 cases across all augmented and binary operators, including which operand is parenthesized in chained %/** expressions, how a .replace() call is laid out, and how a nested f(...) call splits. The issue does not choose among these reasonable outputs, so a competent fix could pass the issue and still fail the test."
+  }
+ },
+ "5568": {
+  "tests/test_black.py::BlackTestCase.test_python315": {
+   "behaviors_checked": [
+    "`sum(*x for x in y)` parses (grammar `argument` rule accepts starred argument with comp_for)",
+    "The parsed form is formatted unchanged in the expected output",
+    "Stability and equivalence checks on the formatted output",
+    "Running black with --target-version py315 on the file succeeds"
+   ],
+   "behaviors_not_in_issue": [
+    "Exact feature-inference assertions are not checked by this test (target version is passed explicitly)"
+   ],
+   "specified": true,
+   "reason": "The failure before the fix is a ParseError on `total = sum(*item for item in items)`, the same construct the issue describes. The issue states that this form should parse and be left unchanged on Python 3.15 target. The other checks (stability, equivalence, and the --target-version py315 run) follow from a successful parse with unchanged output. The test does not assert the UNPACKING_IN_COMPREHENSIONS feature detection directly, so no unstated name or message is needed."
+  },
+  "tests/test_black.py::BlackTestCase.test_python315_version_detection": {
+   "behaviors_checked": [
+    "`f(*x for x in y)` parses without error when it is the only call argument, matching the issue's expected behavior that `sum(*x for x in y)` parses and is left unchanged.",
+    "The parsed `f(*x for x in y)` source is detected as using the UNPACKING_IN_COMPREHENSIONS feature, as the issue asks for target version inference.",
+    "The existing checks in the test (LAZY_IMPORTS detection in the python315 data file, PY315 target version detection, and `lazy = 1` not flagging LAZY_IMPORTS) are already present and unchanged by the diff."
+   ],
+   "behaviors_not_in_issue": [
+    "Any new error message, option, or interface.",
+    "Specific handling of `f(**x for x in y)`, which the test does not check."
+   ],
+   "specified": true,
+   "reason": "The diff adds a single assertion: `black.lib2to3_parse(\"f(*x for x in y)\\n\")` must yield UNPACKING_IN_COMPREHENSIONS in its features. The issue states exactly this case: `sum(*x for x in y)` must parse, stay unchanged, and count as a Python 3.15 unpacking-in-comprehension feature like `(*x for x in y)` does. The failure before the fix is a parse error on the `*item for item in items` line, which is the bug the issue describes. The issue also names the cause (the `argument` grammar rule and `is_unpacking_comprehension`), so a reasonable fix that makes the call-argument form parse and be detected will pass. Nothing in the added assertion depends on an unstated name or message."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/python315.py": {
+   "behaviors_checked": [
+    "`sum(*x for x in y)` parses without error (the call's only argument is a starred generator with a comp_for), as the issue reports.",
+    "The line is left unchanged on output, matching the issue's expected behavior that the form 'parses and is left unchanged'.",
+    "The same form in the data file's other sections (e.g. the `(*x for x in y)` generator) is already supported, so the new line only exercises the call-argument case the issue describes."
+   ],
+   "behaviors_not_in_issue": [
+    "Target version inference is not asserted by this test, since the case uses `--fast` with no explicit target version. The issue's mention of feature detection is not what this test checks."
+   ],
+   "specified": true,
+   "reason": "The issue states that `sum(*x for x in y)` should parse and be left unchanged, which is exactly what the added line in the hidden test checks. The expected output is identical to the input, so no formatting choice is involved. The failure before the fix is a parse error on that line, which the issue describes. The test does not depend on any new name, message, or option."
+  }
+ },
+ "5585": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtonoff_comments_before_fmt_on.py": {
+   "behaviors_checked": [
+    "Code inside a `# fmt: off` region is emitted verbatim, including the return-annotation case from the issue (the trailing comments and the `# fmt: off` line position are kept).",
+    "Trailing and standalone comments inside a `# fmt: off` region within call, list, and return-annotation brackets are kept unchanged, not split or moved.",
+    "The `# fmt: on # noqa:E125` line after `):` is preserved as written.",
+    "Code outside the fmt: off regions is still normally formatted (e.g. `\"b\":   3` becomes `\"b\": 3`)."
+   ],
+   "behaviors_not_in_issue": [
+    "Exact handling of blank lines inside fmt: off regions beyond the general rule that the region is left untouched.",
+    "Any new message, option, or API name."
+   ],
+   "specified": true,
+   "reason": "The issue states the expected behavior: no reformatting inside a `# fmt: off` block, and the `# fmt: off` marker should not be moved. The hidden test's failing output shows black reformatting and splitting comments inside `# fmt: off` regions in several bracketed contexts (return annotation, call args, list literals, dict values). Keeping those regions verbatim is the same rule the issue asks for, so a reasonable fix that honors \"no reformatting inside fmt: off\" should produce the expected output. The only code outside the regions (`\"b\":   3` -> `\"b\": 3`) is ordinary formatting that already happens. No new names or messages are needed."
+  }
+ },
+ "5637": {
+  "tests/test_black.py::BlackTestCase.test_is_filesystem_root": {
+   "behaviors_checked": [
+    "Warning when reformatting the filesystem root (issue's requested behavior)",
+    "black.files.is_filesystem_root returns True for '/' (resolved and unresolved)",
+    "black.files.is_filesystem_root returns False for a temporary directory and for a file inside it"
+   ],
+   "behaviors_not_in_issue": [
+    "A public helper named is_filesystem_root in black.files",
+    "A helper that takes a Path and returns a bool"
+   ],
+   "specified": false,
+   "reason": "The issue asks only for a warning when the user tries to reformat the filesystem root, like `rm -rf /`. The hidden test does not test a warning. It calls `black.files.is_filesystem_root(...)`, a function that does not exist before the fix (the failure is an AttributeError on that name). The issue names no such function, module location, or signature. A reasonable fix could add the warning inline or under a different helper name, and would still fail this test. The test's expectations about the boolean return values for '/', a temp dir, and a file within it are therefore tied to an interface the issue never gives, so the test is not specified."
+  },
+  "tests/test_black.py::BlackTestCase.test_is_filesystem_root_error_handling": {
+   "behaviors_checked": [
+    "Calling black.files.is_filesystem_root(Path('/')) must return False when Path.resolve raises OSError",
+    "Calling black.files.is_filesystem_root(Path('/')) must return False when Path.resolve raises RuntimeError"
+   ],
+   "behaviors_not_in_issue": [
+    "A public helper named is_filesystem_root in the black.files module",
+    "Its signature: accepting a Path and returning a bool",
+    "Its error handling: swallowing OSError and RuntimeError from Path.resolve and returning False"
+   ],
+   "specified": false,
+   "reason": "The issue only asks for a warning when the user tries to reformat the filesystem root, similar to `rm -rf /`. It names no function, module, or interface. The failure before the fix is an AttributeError because black.files has no is_filesystem_root, so the test requires a specific helper name and location that a reasonable fix could choose differently. The test also pins down a specific error-handling contract: resolve() raising OSError or RuntimeError must make the helper return False. The issue says nothing about that, so a fix could reasonably handle these cases differently and still satisfy the issue."
+  },
+  "tests/test_black.py::BlackTestCase.test_warn_on_reformatting_root": {
+   "behaviors_checked": [
+    "Black prints a warning to stderr when the filesystem root is passed as a source path",
+    "The root warning is emitted only once when the root is given multiple times",
+    "No root warning for a normal directory or for stdin ('-')"
+   ],
+   "behaviors_not_in_issue": [
+    "The exact warning text 'Warning: formatting the filesystem root can affect files outside your project.'",
+    "The warning being printed to stderr specifically",
+    "Deduplicating repeated root paths so the warning appears exactly once"
+   ],
+   "specified": false,
+   "reason": "The issue asks for a warning when the user tries to reformat root, modeled on `rm -rf /`, but gives no wording. The test asserts an exact message, \"Warning: formatting the filesystem root can affect files outside your project.\", which does not exist anywhere in the repository (grep finds nothing). A reasonable fix could word the warning differently, so the test checks an unspecified string. The non-warning cases (normal directory, stdin) and the once-only behavior for repeated root paths are also not stated in the issue."
+  }
+ },
+ "5638": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/overlong_commented_rhs.py": {
+   "behaviors_checked": [
+    "Overlong line produced by black when formatting a parenthesized assignment RHS with a comment-containing binary expression must not exceed the line length.",
+    "The exact expected output: the RHS is split with the leading '-' operator on its own line and the inner parenthesized subexpression kept on one line, with the outer assignment keeping its parenthesized RHS."
+   ],
+   "behaviors_not_in_issue": [
+    "The exact split layout expected by the test (operator-leading '-' line, specific parenthesization of the RHS).",
+    "Choosing this particular layout over other line-length-compliant outputs, such as keeping the original parenthesized form."
+   ],
+   "specified": false,
+   "reason": "The issue says black should either keep the code as is or propose something that stays within the default line length. It does not pick a specific reformatting. The hidden test compares against one exact output: the assignment RHS is wrapped in parentheses, the '|' and '-' operators are split across lines in a particular way, and the inner '(...)' group is kept on one line. Before the fix, black emits a 94-character line, so the fix must avoid that, but many different compliant layouts would satisfy the issue, and a reasonable fix could produce a different one (for example, leaving the input unchanged). The test's exact expected string therefore goes beyond what the issue specifies."
+  }
+ },
+ "5669": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_keep_long_single_imports.py": {
+   "behaviors_checked": [
+    "A single import with redundant parentheses that is too long is unwrapped to one line (aliased and non-aliased cases).",
+    "A multi-name import that is too long is still wrapped in parentheses with one name per line.",
+    "A single import with a magic trailing comma stays exploded across lines.",
+    "A single import with a comment inside the parentheses stays wrapped.",
+    "A single import followed by a '# noqa: F401' trailing comment on a too-long line is wrapped, with the comment moved after the closing parenthesis."
+   ],
+   "behaviors_not_in_issue": [
+    "Trailing '# noqa' pragma comments on a too-long single import are wrapped instead of kept on one line; the issue does not mention comments or pragmas.",
+    "Single imports containing an internal comment keep their parentheses; the issue does not address comments.",
+    "Single imports with a magic trailing comma stay exploded; the issue does not mention trailing commas."
+   ],
+   "specified": false,
+   "reason": "The issue asks that a too-long line with a single imported symbol not be wrapped, and that multi-symbol imports keep wrapping. The first part of the test (unwrapping single imports, including aliased ones with redundant parentheses, and keeping multi-name imports wrapped) follows from the issue. However, the test also expects specific behavior the issue never describes: a single import with a trailing '# noqa: F401' comment on a too-long line is still wrapped, with the comment moved after the closing parenthesis. Since that line is also too long and imports one symbol, the issue's rule would suggest leaving it unwrapped, so a reasonable fix could easily get this case wrong. The comment-inside-parentheses case and the magic-trailing-comma case are likewise not addressed by the issue. The test therefore checks details a competent fix could reasonably choose differently."
+  }
+ },
+ "5687": {
+  "tests/test_black.py::test_docstring_doctests_remain_executable + tests/data/cases/docstring_doctest_tabs.py": {
+   "behaviors_checked": [
+    "Black preserves trailing whitespace inside doctest output lines in docstrings (the issue's core bug)",
+    "Black's handling of tab-indented docstrings and doctests, including re-indenting docstring lines and keeping tab characters in doctest lines (docstring_doctest_tabs data file)",
+    "Doctest examples inside docstrings remain executable after formatting, with the attempted count of 18 for the tabs file"
+   ],
+   "behaviors_not_in_issue": [
+    "Tab-indented docstrings: the issue never mentions tabs, and the expected output in the data file depends on specific choices about how tab-indented docstring lines are re-indented and whether tabs are kept verbatim",
+    "Exact expected output for 2-space and 3-space indented class bodies in the tabs data file, which relies on a specific re-indentation policy the issue does not describe",
+    "The preview=True variant of docstring handling, which the issue does not mention"
+   ],
+   "specified": false,
+   "reason": "The issue is about black stripping trailing whitespace on a doctest output line. The hidden test's failure, however, centers on the docstring_doctest_tabs data file: tab-indented class bodies and docstrings, tab characters inside doctest output and source lines, and 2-/3-space indentation. The expected output requires a specific policy: some docstring lines are re-indented while tab-containing doctest lines are kept verbatim. The issue says nothing about tabs or about how docstring indentation should change. A reasonable fix for the trailing-whitespace bug could produce different tab/indent handling and still fail this test. The tabs scenario is therefore a separate behavior the issue does not specify."
+  },
+  "tests/test_black.py::test_docstring_doctests_remain_executable + tests/data/cases/docstring_doctest_whitespace.py": {
+   "behaviors_checked": [
+    "Black must not strip trailing whitespace on lines inside docstring doctests, so doctest output lines like `value ` still match after formatting.",
+    "Doctests in the formatted output must still run with the same number of examples (6) and zero failures, in both preview=False and preview=True modes.",
+    "The test reads the data file docstring_doctest_whitespace.py and checks the original source too, which already passes."
+   ],
+   "behaviors_not_in_issue": [
+    "The docstring_doctest_tabs case (18 attempts) is not in the failing list, so it is not a requirement of this task.",
+    "Exact formatting of the docstring's non-doctest lines (such as the trailing spaces on 'Summary.' and 'More prose.') is not checked, since only doctest failures are asserted."
+   ],
+   "specified": true,
+   "reason": "The issue states that black removes trailing blanks in doctest output lines and that it should not. The failure before the fix shows exactly that: formatted output lines like \"value \" and \"first \" lose their trailing space, so the doctests fail. Any reasonable fix that preserves trailing whitespace on doctest lines would make the formatted doctests pass with the same 6 examples and zero failures. The test does not check exact formatting beyond doctest behavior, and the issue's general expectation covers both preview modes without choosing a different outcome. The tabs case is not in the failing set, so it is not required."
+  },
+  "tests/test_black.py::test_docstring_with_custom_doctest_option": {
+   "specified": true,
+   "behaviors_checked": [
+    "Black must not strip trailing whitespace from doctest expected-output lines inside docstrings (stated in the issue, and the failure shows exactly this: 'value ' becomes 'value').",
+    "Formatted output must still be a valid doctest that runs and passes after formatting (follows from preserving doctest content; the test registers the custom option only in the harness, not in black).",
+    "Black's output for the rest of the docstring/code matches the expected data file (ordinary docstring handling that black already does)."
+   ],
+   "behaviors_not_in_issue": [
+    "The custom doctest option name (BLACK_TEST_OPTION) is registered by the test harness, not by black, so black does not need to know about it; a fix that just preserves doctest text verbatim satisfies this.",
+    "The exact layout of the data file is not visible, but the issue's scenario (trailing blank in doctest output preserved) is what the failing diff shows."
+   ],
+   "reason": "The issue explicitly asks that Black not remove the trailing blank in doctest output, and the failing assertion shows precisely that: the expected output keeps \"value \" with its trailing space while the pre-fix output strips it. A reasonable fix that leaves doctest example/output lines untouched would produce the expected formatted output. The second half of the test only runs doctest on the source and formatted output with a harness-registered option, so it does not require any black-specific option handling beyond preserving the doctest text. The main residual uncertainty is the unseen data file's contents, but the behavior it checks follows from the issue."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_custom_option.py": {
+   "behaviors_checked": [
+    "Black must not strip trailing whitespace on doctest output lines inside a docstring (the issue's bug).",
+    "The doctest directive comment (# doctest: +BLACK_TEST_OPTION) on a >>> line does not change the expected preservation of the output line's trailing space."
+   ],
+   "behaviors_not_in_issue": [
+    "Special handling of custom doctest option names; the test only needs the >>> example's output line to keep its trailing space, and a fix that detects >>> prompts regardless of trailing directive comments passes it."
+   ],
+   "specified": true,
+   "reason": "The issue says Black removes trailing blanks in doctest output inside docstrings and should not. The hidden test's input is a docstring with a >>> example whose output line ends in a space; the failure is exactly that the space is stripped (\"value \" becomes \"value\"). The only extra element is a \"# doctest: +BLACK_TEST_OPTION\" directive on the prompt line, which the issue doesn't mention. But that comment is just part of the >>> line; any reasonable fix that recognizes doctest examples by their >>> prompt preserves the trailing space regardless of directives. The repo has no existing doctest handling, so the fix must add it, and the expected behavior follows from the issue."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_malformed.py": {
+   "behaviors_checked": [
+    "Black keeps trailing whitespace on doctest lines inside docstrings (issue's example: output line 'Texthero ' after '>>>' line)",
+    "Test expects trailing whitespace preserved on a non-doctest summary line 'Summary.  ' in a docstring",
+    "Test expects trailing whitespace preserved on a malformed doctest line '>>>print(\"value\")  ' (no space after >>>)",
+    "Current code (src/black/strings.py fix_docstring) rstrips every docstring line, which causes the failure"
+   ],
+   "behaviors_not_in_issue": [
+    "Preserving trailing whitespace on the summary/first line of a docstring that is not a doctest",
+    "Treating '>>>' without a following space as a doctest line for whitespace preservation",
+    "Scope of the fix: whether trailing whitespace is preserved for all docstring lines or only doctest blocks"
+   ],
+   "specified": false,
+   "reason": "The issue asks only that trailing whitespace inside doctests be preserved (e.g. the output line 'Texthero '). The hidden test goes further: it expects trailing whitespace preserved on a plain summary line 'Summary.  ' that is not a doctest, and on a malformed '>>>print' line lacking the space required by doctest syntax. The issue does not say whether whitespace should be kept for all docstring lines or only doctest blocks, nor how a malformed '>>>' line should be classified. A reasonable fix limited to doctest blocks would leave 'Summary.  ' stripped and fail this test, so the expected output is not determined by the issue."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_tabs.py": {
+   "behaviors_checked": [
+    "Black preserves trailing whitespace inside doctest output lines in docstrings (the issue's stated bug)",
+    "Black leaves doctest lines (>>> and ...) inside docstrings unchanged when they are indented with tabs or with non-4-space indentation (Indent1Plain, Indent1R, Indent2Plain, Indent2R cases)",
+    "Black keeps the expected output lines after a doctest prompt, including literal tab characters, unchanged"
+   ],
+   "behaviors_not_in_issue": [
+    "Doctest lines indented with literal tabs are kept verbatim while the surrounding docstring lines are re-indented to spaces",
+    "Doctest lines with 2-space or 6-space indentation inside a 4-space-indented method are left unchanged while other docstring lines are re-indented",
+    "Tab-indented docstrings with a mix of tabs and spaces inside doctest source lines are not re-indented"
+   ],
+   "specified": false,
+   "reason": "The issue only describes black stripping trailing whitespace on a doctest output line (the \"Texthero \" example). The hidden test instead checks a much more specific docstring behavior: doctest lines (>>>, ..., and their output) that are indented with literal tabs or with non-4-space indentation must be left exactly as-is, while the rest of the docstring is re-indented. The pre-fix failure diff shows exactly these lines being re-indented to spaces, which the issue never mentions. Tabs and doctest-specific indentation handling are not described, and a reasonable fix that only addresses trailing whitespace could re-indent these lines differently, so the expected output is not determined by the issue."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_whitespace.py": {
+   "behaviors_checked": [
+    "Trailing whitespace on doctest output lines (e.g. 'value ', 'first ', 'second ') must be preserved in docstrings.",
+    "Trailing whitespace on doctest source/continuation lines ('... second ') must be preserved.",
+    "Trailing whitespace on ordinary prose lines ('Summary.  ', 'More prose.  ') must be preserved.",
+    "Behavior is identical for raw (r\"\"\") and plain docstrings."
+   ],
+   "behaviors_not_in_issue": [
+    "Preserving trailing whitespace on non-doctest prose lines such as 'Summary.  ' and 'More prose.  ' in docstrings. The issue only mentions blanks in doctest output. The current code (fix_multiline_docstring in linegen.py) strips trailing whitespace on every docstring line, so the test needs a broader change than the issue describes."
+   ],
+   "specified": false,
+   "reason": "The issue asks only that black not remove the trailing blank in doctest output. The hidden test's expected output also keeps trailing whitespace on ordinary prose lines (\"Summary.  \" and \"More prose.  \"), and the failure diff shows those lines changing too. A fix that protects only doctest lines would still fail on those prose lines, so the test checks a behavior the issue does not state and a reasonable fix could get wrong."
+  }
+ },
+ "5690": {
+  "tests/test_blackd_format.py::test_build_headers": {
+   "behaviors_checked": [
+    "Existence of a module named blackd_format exposing parse_args and build_headers",
+    "Mapping of CLI flags (-l, -t, -S, -C, --skip-source-first-line, --preview, --unstable, --enable-unstable-feature, --fast) to blackd X-* header names and values",
+    "Header value formats (\"yes\", comma-joined python variants, \"fast\" for X-Fast-Or-Safe)"
+   ],
+   "behaviors_not_in_issue": [
+    "A module named blackd_format at tests/ or any importable path",
+    "The parse_args and build_headers function names and signatures",
+    "The exact dict of header names and value encodings, including X-Fast-Or-Safe and X-Python-Variant joining",
+    "Any requirement to support the full set of blackd options and their flags"
+   ],
+   "specified": false,
+   "reason": "The issue only says a simple standard-library CLI client for blackd would be welcome and that supporting more blackd options would be nice. It names no module, no functions (parse_args, build_headers), no CLI flags, and no mapping from flags to X-* headers. The test imports blackd_format (absent from the repo; the only related code is src/blackd/client.py and the existing tests/test_blackd.py) and asserts an exact header dictionary, including the header names and value encodings such as \"yes\", \"fast\" and comma-joined python variants. None of this is determined by the issue, so a reasonable fix could easily differ."
+  },
+  "tests/test_blackd_format.py::test_build_headers_defaults": {
+   "behaviors_checked": [
+    "A module named blackd_format is importable from tests/test_blackd_format.py",
+    "blackd_format.parse_args(['f.py']) returns an args object",
+    "blackd_format.build_headers(args) returns {'X-Protocol-Version': '1'} with default args"
+   ],
+   "behaviors_not_in_issue": [
+    "The module name blackd_format for the client script",
+    "The parse_args and build_headers function names and signatures",
+    "The default header dictionary contents for the client"
+   ],
+   "specified": false,
+   "reason": "The issue only asks for a simple standard-library CLI client for blackd, and it gives no module name, function names (parse_args, build_headers), or argument-parsing interface. The test imports a module called blackd_format that does not exist in the repo (the failure is a ModuleNotFoundError) and calls two functions with specific signatures. The X-Protocol-Version header does exist in the server code (src/blackd/__init__.py), so the header value is inferable, but the required module and function names are not given by the issue, and a reasonable fix could easily name them differently. The test is therefore not specified by the issue."
+  },
+  "tests/test_blackd_format.py::test_build_headers_pyi": {
+   "behaviors_checked": [
+    "A module named blackd_format exists and is importable from tests",
+    "blackd_format.parse_args accepts a --pyi flag and a file argument",
+    "blackd_format.build_headers returns a dict with an X-Python-Variant header set to 'pyi' when --pyi is passed"
+   ],
+   "behaviors_not_in_issue": [
+    "The module name blackd_format",
+    "The parse_args and build_headers function names and signatures",
+    "The --pyi command-line option",
+    "The X-Python-Variant header name and its value 'pyi'"
+   ],
+   "specified": false,
+   "reason": "The issue only asks, in general terms, for a simple standard-library CLI client for blackd that could later support more blackd options. It names no module, no parse_args or build_headers functions, no --pyi flag, and no X-Python-Variant header. The test's failure is a ModuleNotFoundError for blackd_format, and a reasonable fix could implement a client under any name with any interface. Passing this test requires guessing those exact names and the header mapping, so it is not specified by the issue."
+  },
+  "tests/test_blackd_format.py::test_check": {
+   "behaviors_checked": [
+    "A module named blackd_format exposing main(argv) that takes --url and file paths",
+    "A --check flag that returns exit code 1 without modifying the file",
+    "Output text 'would reformat <path>' on stderr and '1 file would be reformatted.' summary",
+    "Stdout stays empty in check mode"
+   ],
+   "behaviors_not_in_issue": [
+    "The module name blackd_format and its location under the tests-imported path",
+    "The main(argv) function signature and its integer return code",
+    "The --url option and the --check flag",
+    "The exact 'would reformat' and 'file would be reformatted' message wording on stderr",
+    "Routing all diagnostic output to stderr and leaving stdout empty"
+   ],
+   "specified": false,
+   "reason": "The issue only says a simple standard-library CLI \"client\" for blackd would be useful and offers to build one. It names no module, no entry point, no --url or --check options, no exit code convention, and no output wording. The test imports a module called blackd_format and calls main() with --url and --check, then checks exact stderr messages (\"would reformat {src}\", \"1 file would be reformatted.\") and that stdout is empty. A reasonable fix could pick any of these names or formats differently, so the test checks interface and message details the issue does not give. The failure before the fix is just the missing module, which the issue also does not specify."
+  },
+  "tests/test_blackd_format.py::test_check_unchanged": {
+   "behaviors_checked": [
+    "Importability of a `blackd_format` module from the tests directory (no such module exists in the repo)",
+    "A `main([...])` entry point taking an argv-style list and returning an integer exit code",
+    "A `--url=` option pointing at a blackd server",
+    "A `--check` flag that returns 0 when the file is already formatted"
+   ],
+   "behaviors_not_in_issue": [
+    "The module name `blackd_format` and its location",
+    "The `main(argv)` function signature and its return-value convention",
+    "The `--url` and `--check` command-line option names",
+    "Use of a `blackd_url` pytest fixture",
+    "Exit code 0 meaning the file is unchanged"
+   ],
+   "specified": false,
+   "reason": "The hidden test imports a module named `blackd_format` and calls `blackd_format.main([...])` with `--url=` and `--check` options, expecting exit code 0. The issue only says the author has a simple CLI script (a gist) that they might contribute. It names no module, file location, entry point, argument syntax, or exit-code convention. The repo has no `blackd_format` module (grep finds only `src/blackd/__init__.py` and `tests/test_blackd.py`). A reasonable fix could pick any of these interfaces, so the test's expectations are not determined by the issue."
+  },
+  "tests/test_blackd_format.py::test_diff": {
+   "behaviors_checked": [
+    "blackd_format module is importable from tests, with a main(argv) entry point returning an exit code",
+    "--url=<url> option selects the blackd server",
+    "--diff option prints a unified diff with '--- <path>\\t' and '+++ <path>\\t' headers and leaves the file unchanged",
+    "diff body shows the '-print('hello')' to '+print(\"hello\")' change"
+   ],
+   "behaviors_not_in_issue": [
+    "The module name blackd_format and its location in the repo",
+    "The main(argv) function signature and its integer return value",
+    "The --url and --diff command-line flags",
+    "The exact unified-diff header format, including the tab after the file path",
+    "A pytest 'blackd' marker and a blackd_url fixture that starts a server"
+   ],
+   "specified": false,
+   "reason": "The issue only asks, in general terms, for a simple standard-library CLI client for blackd that could support more of blackd's options. It names no module, function, flags, or output format. The hidden test imports a module called blackd_format and calls main([...]) with --url and --diff flags. It expects a unified diff with specific tab-separated headers, and it expects the source file to be left unchanged. A reasonable implementation could choose a different module name, entry point, flag names, or diff format, so the test depends on details the issue does not give. The failure before the fix is only a ModuleNotFoundError for blackd_format, which confirms the test needs that specific module to exist."
+  },
+  "tests/test_blackd_format.py::test_diff_matches_black": {
+   "behaviors_checked": [
+    "A module named blackd_format must be importable from the tests directory (test imports `blackd_format`).",
+    "blackd_format.diff(a, b, 'In', 'Out') must return the same output as black.output.diff for several input pairs, including CRLF line endings and form feeds."
+   ],
+   "behaviors_not_in_issue": [
+    "A module named `blackd_format` with a `diff` function.",
+    "A `diff` function that mirrors black.output.diff's signature and output format.",
+    "Handling of form feed characters and CRLF line endings in the diff output."
+   ],
+   "specified": false,
+   "reason": "The issue only asks for a simple standard-library CLI client for blackd. It names no module, no `diff` function, and no requirement that the client's diff output match black.output.diff. The test fails at import because `blackd_format` does not exist, and its assertions require a `diff(a, b, \"In\", \"Out\")` function whose output equals black's diff, including edge cases like form feeds, CRLF endings, and empty input. None of this is stated in the issue, and a reasonable CLI implementation could name the module or structure its diff differently. The test is therefore not specified by the issue."
+  },
+  "tests/test_blackd_format.py::test_directory_is_rejected": {
+   "behaviors_checked": [
+    "blackd_format.main accepts an argv list and takes a --url option",
+    "passing a directory path is rejected",
+    "the rejection returns exit code 123",
+    "the error message to stderr contains 'is a directory'"
+   ],
+   "behaviors_not_in_issue": [
+    "A module named blackd_format must exist in the repository",
+    "main(argv) entry point signature",
+    "exit code 123 for a directory argument",
+    "the exact wording 'is a directory' on stderr",
+    "the --url option name for the client"
+   ],
+   "specified": false,
+   "reason": "The issue only asks for a simple standalone CLI client for blackd, with no mention of a module name, entry-point signature, or argument handling. The hidden test imports a module `blackd_format` and calls `main([\"--url=...\", path])`, expecting exit code 123 and the stderr text \"is a directory\" when given a directory. None of these names, the exit code, or the message appear in the issue, and a reasonable implementation could choose different ones. The test therefore checks details the issue does not specify."
+  },
+  "tests/test_blackd_format.py::test_formats_files_in_place": {
+   "behaviors_checked": [
+    "A module named blackd_format is importable from the tests and exposes main(argv) returning an exit code",
+    "The --url=<blackd url> option selects the blackd server",
+    "Given file paths, the client POSTs each file's contents to blackd and writes the formatted result back in place",
+    "Exit code 0 on success",
+    "Stderr reports 'reformatted <path>' for each changed file",
+    "Stderr summary line '1 file reformatted, 1 file left unchanged.'"
+   ],
+   "behaviors_not_in_issue": [
+    "The module name blackd_format and its main(argv) entry point",
+    "The --url command-line flag name and format",
+    "The exact stderr wording 'reformatted <path>' and the pluralized summary line '1 file reformatted, 1 file left unchanged.'",
+    "Accepting multiple file paths as positional arguments",
+    "Writing results in place rather than printing to stdout"
+   ],
+   "specified": false,
+   "reason": "The issue is only a feature request for a simple standard-library CLI client for blackd, and it names no module, function, flags, or output. The hidden test imports a module `blackd_format` and calls `blackd_format.main([f\"--url=...\", paths...])`, which the issue never mentions. It also asserts exact stderr text (\"reformatted {path}\" and \"1 file reformatted, 1 file left unchanged.\") and an exit code of 0, none of which the issue specifies. The failure before the fix is an ImportError for `blackd_format`, which confirms the test depends on a new module that does not exist. A reasonable fix that implements a blackd client could easily choose different names, flags, and messages, so the test's requirements are not determined by the issue."
+  },
+  "tests/test_blackd_format.py::test_imports_only_stdlib": {
+   "behaviors_checked": [
+    "A module named `blackd_format` is importable with PYTHONPATH set to the project's `src` directory",
+    "Importing that module does not load black, blackd, aiohttp, or click"
+   ],
+   "behaviors_not_in_issue": [
+    "The client script must be named `blackd_format.py`",
+    "The script must live under `src/` so that PYTHONPATH=src makes it importable",
+    "The test module must be named `tests/test_blackd_format.py`"
+   ],
+   "specified": false,
+   "reason": "The test imports a module called `blackd_format` from `src/` (via PYTHONPATH). The failure before the fix is `ModuleNotFoundError: No module named 'blackd_format'`. The issue only links to a third-party gist for a stdlib-only blackd CLI client. It never names the module, its file name, or its location in the repo. A reasonable fix could add the client under any name or path, so the test's central requirement is not specified. The stdlib-only constraint is implied by the issue, but the module name and location are not."
+  },
+  "tests/test_blackd_format.py::test_incomplete_response": {
+   "behaviors_checked": [
+    "Existence of a blackd client module importable as `blackd_format` with a `main(argv)` entry point",
+    "Exit code 123 when files fail to reformat",
+    "Error message 'error: cannot format <path>: error talking to blackd' on http.client.IncompleteRead",
+    "Summary line '2 files failed to reformat.' on stderr",
+    "Handling of --url argument and multiple file arguments"
+   ],
+   "behaviors_not_in_issue": [
+    "A repository module named blackd_format exposing main(argv) and a urllib.request.urlopen call path",
+    "Exit code 123 for failed reformats",
+    "Exact error text 'error talking to blackd' and the 'N files failed to reformat.' summary",
+    "Catching http.client.IncompleteRead specifically"
+   ],
+   "specified": false,
+   "reason": "The issue is only a feature request suggesting a standalone CLI client for blackd, linked to an external gist. It does not ask for a module in the repository, nor name `blackd_format`, a `main(argv)` function, a `--url` option, or a particular exit code (123). The hidden test also requires exact output strings (\"error: cannot format ... error talking to blackd\" and \"2 files failed to reformat.\") that the issue never gives. The failure before the fix is simply that `blackd_format` does not exist, and nothing in the issue determines its name, location, or interface. A reasonable fix could easily differ on all of these, so the test is not specified by the issue."
+  },
+  "tests/test_blackd_format.py::test_invalid_arguments": {
+   "behaviors_checked": [
+    "Existence of a module named blackd_format that the test imports",
+    "A parse_args(argv) function in that module",
+    "Argument validation: --pyi with -t, --fast with --safe, -t with a version-like value, --workers 0, and '-' given twice each cause SystemExit with code 2"
+   ],
+   "behaviors_not_in_issue": [
+    "The module name blackd_format and its location in the repo",
+    "A parse_args function with argv-list input",
+    "Any specific set of invalid argument combinations, including the rules for target versions, --fast/--safe, --workers and stdin/stdout as '-'",
+    "Exit code 2 on argparse-style errors"
+   ],
+   "specified": false,
+   "reason": "The issue only asks, in general terms, for a simple standard-library CLI client for blackd that could support more blackd options. It does not name a module (blackd_format), a parse_args function, or any argument-validation rules. The hidden test imports blackd_format, calls parse_args with specific argv lists, and expects SystemExit code 2 for five specific invalid combinations. None of these are given in the issue, and the repository has no blackd_format module (the grep found only unrelated references to parse_args in other files). A reasonable fix could implement a CLI with different names or different validation, so the test is not specified by the issue."
+  },
+  "tests/test_blackd_format.py::test_keeps_source_encoding": {
+   "behaviors_checked": [
+    "Test imports a module named blackd_format, which the issue does not name and which does not exist in the repo (only tests/test_blackd.py and blackd data files match).",
+    "main([--url=..., -q, path]) entry point with a list argv and a --url option; the issue gives neither a module name, function signature, nor flag names.",
+    "Return code 0 on success and -q quiet flag behavior; not stated in the issue.",
+    "Preservation of the source file's latin-1 encoding when reformatting; the issue only asks for a simple CLI client and says nothing about encoding handling.",
+    "The blackd_url fixture used by the test; not described in the issue."
+   ],
+   "behaviors_not_in_issue": [
+    "Module name blackd_format and its main(argv) interface",
+    "--url and -q command-line options",
+    "Exit code 0 contract",
+    "Encoding-preserving rewrite of files with a PEP 263 coding declaration",
+    "blackd_url pytest fixture"
+   ],
+   "specified": false,
+   "reason": "The issue only asks, in general terms, for a simple standard-library CLI client for blackd. The hidden test requires a specific module named `blackd_format` exposing `main(argv)` with `--url` and `-q` options and a 0 return code. None of these are given in the issue, and the repo contains no such module, so the failure is an ImportError on a name the issue never specifies. The test also checks that a latin-1 source file keeps its encoding after formatting, a behavior the issue never mentions. A reasonable implementation could easily differ on the module name, interface, and encoding handling, so the test is not specified."
+  },
+  "tests/test_blackd_format.py::test_many_files": {
+   "behaviors_checked": [
+    "A module named blackd_format exists and exposes main(argv) returning an exit code",
+    "Accepts --url, -q, and -W <workers> flags and multiple file paths",
+    "Each file is rewritten in place by formatting through blackd"
+   ],
+   "behaviors_not_in_issue": [
+    "The module name blackd_format",
+    "A main() entry point with a list-of-strings argv signature",
+    "The -q quiet flag and the -W worker-count flag",
+    "Concurrent multi-file processing",
+    "A blackd_url pytest fixture"
+   ],
+   "specified": false,
+   "reason": "The issue only proposes a simple standard-library CLI client for blackd and leaves its design open. The test imports a module named blackd_format, which the issue never names. It calls main() with a particular argv, including --url, -q and -W 4 flags, and expects a return code of 0. None of these interfaces appear in the issue, and the repository has no blackd_format module. The test also relies on a blackd_url fixture the issue does not mention. A reasonable CLI would choose different names and flags, so the test cannot be passed from the issue alone."
+  },
+  "tests/test_blackd_format.py::test_options_reach_blackd": {
+   "behaviors_checked": [
+    "A module named blackd_format must exist and expose main(argv) returning an exit code",
+    "The CLI accepts --url=, -l (line length), -S (skip string normalization) and multiple file paths",
+    "Files are formatted in place via blackd with options forwarded, and a file is left unchanged when string normalization is skipped"
+   ],
+   "behaviors_not_in_issue": [
+    "The module name blackd_format and its location in the tests/ or scripts directory",
+    "The main(argv) function signature and its return-code semantics",
+    "Command-line flag names --url, -l, -S, and that they are the way options are passed",
+    "The blackd_url fixture and the pytest 'blackd' marker setup"
+   ],
+   "specified": false,
+   "reason": "The hidden test imports a module `blackd_format` and calls `blackd_format.main([...])` with flags `--url=`, `-l`, `-S` and multiple file paths. None of this exists in the repo (the import fails with ModuleNotFoundError), and the issue only describes a wish for a simple standard-library CLI client for blackd. It names no module, function, flags, or return-code convention. It also does not say that line length and skip-string-normalization must be forwarded to blackd as options. A reasonable implementation could use different names or interfaces and still fail this test, so the test checks interface details the issue does not give."
+  },
+  "tests/test_blackd_format.py::test_skip_source_first_line_reads_encoding_after_it": {
+   "behaviors_checked": [
+    "A `blackd_format` module exposing `main(argv)` that accepts `--url=`, `-q`, and a file path, and rewrites the file in place",
+    "A `--skip-source-first-line` option that skips the first line of the file before formatting",
+    "Encoding detection after the skipped first line, so a `# coding: latin-1` header is honored and the file is rewritten as latin-1 with double quotes"
+   ],
+   "behaviors_not_in_issue": [
+    "The module name `blackd_format` and its `main` entry point",
+    "The `--url`, `-q`, and `--skip-source-first-line` command-line options",
+    "The exit code contract (returns 0 on success)",
+    "In-place rewriting of the target file and its latin-1 re-encoding"
+   ],
+   "specified": false,
+   "reason": "The hidden test imports a `blackd_format` module that does not exist in the repository before the fix (the failure is a ModuleNotFoundError). The issue is only a feature request for a simple standard-library CLI client for blackd, linked to a gist. It names no module, entry point, flags, or exit-code contract. The test requires a `main(argv)` function, a `--skip-source-first-line` option, and specific encoding handling, none of which the issue gives. A reasonable implementation could use different names or options, so the test is not specified by the issue."
+  },
+  "tests/test_blackd_format.py::test_stdin": {
+   "behaviors_checked": [
+    "A module named blackd_format is importable and exposes main(argv)",
+    "Passing --url=<blackd url> selects the blackd server",
+    "The -q flag suppresses output",
+    "A '-' argument reads source from stdin and writes the formatted result to stdout as bytes",
+    "main returns exit code 0 on success"
+   ],
+   "behaviors_not_in_issue": [
+    "The module name blackd_format and its location in tests/ import path",
+    "The main(argv) function signature and its return-code convention",
+    "The --url option name and its syntax",
+    "The -q quiet flag",
+    "The '-' convention for stdin input",
+    "Writing formatted bytes to stdout"
+   ],
+   "specified": false,
+   "reason": "The issue only asks, in general terms, for a simple standard-library CLI client for blackd. It does not name a module (blackd_format), a main(argv) entry point, a --url option, a -q flag, or a '-' convention for reading stdin and writing formatted bytes to stdout. The hidden test depends on all of these exact interfaces, and a reasonable fix could choose different names or structure. The failure before the fix is only an ImportError for the missing module, which confirms the test needs a new file with an interface the issue does not give."
+  },
+  "tests/test_blackd_format.py::test_syntax_error_does_not_stop_other_files": {
+   "behaviors_checked": [
+    "blackd_format module exists with a main(argv) entry point taking --url and file paths",
+    "Exit code 123 when some files fail to format",
+    "Error message format 'error: cannot format <path>: cannot parse: 1:6' on stderr",
+    "Summary line '1 file reformatted, 1 file failed to reformat.'",
+    "Syntax error in one file does not stop formatting of other files"
+   ],
+   "behaviors_not_in_issue": [
+    "The module name blackd_format and its main() function signature",
+    "Exit code 123 for partial failure",
+    "Exact stderr error and summary message wording",
+    "Use of 1:6 position reporting for syntax errors"
+   ],
+   "specified": false,
+   "reason": "The issue only asks, in general terms, for a simple standard-library CLI client for blackd. It does not name a module (blackd_format), a main(argv) entry point, the --url option, an exit code (123), or the exact error and summary wording the test asserts. The failure before the fix is an ImportError for the missing blackd_format module, so the test cannot pass without guessing these interface details. Whether a syntax error in one file continues to the next file is only loosely implied, and the exact messages and exit code are not determined by the issue."
+  },
+  "tests/test_blackd_format.py::test_unreachable_server": {
+   "behaviors_checked": [
+    "Module named blackd_format exposing main(argv) that the test imports",
+    "Exit code 123 when blackd is unreachable",
+    "Error message containing 'cannot reach blackd' written to stderr",
+    "Source file left unchanged when the server cannot be reached",
+    "--url option pointing at the blackd server"
+   ],
+   "behaviors_not_in_issue": [
+    "A script named blackd_format.py with a main() entry point",
+    "The specific exit code 123 for an unreachable server",
+    "The exact stderr message 'cannot reach blackd'",
+    "A --url command-line option",
+    "Positional file-path arguments passed to main()"
+   ],
+   "specified": false,
+   "reason": "The issue only asks, in general terms, for a simple standard-library CLI client for blackd. It names no module, function, file, command-line option, exit code, or error message. The hidden test imports `blackd_format` (the failure is a ModuleNotFoundError for that name), calls `blackd_format.main([...])` with a `--url=` option, expects exit code 123, and expects the exact substring \"cannot reach blackd\" on stderr. None of these are given by the issue, and a reasonable fix could choose different names, codes, or messages. The test is therefore not specified."
+  }
+ },
+ "5777": {
+  "tests/test_blackd.py::BlackDTestCase.test_blackd_invalid_line_length": {
+   "behaviors_checked": [
+    "Non-positive X-Line-Length values (0, -5) must return HTTP 400 from blackd",
+    "Non-integer X-Line-Length ('NaN') continues to return 400",
+    "blackd.LINE_LENGTH_HEADER constant exists in the codebase"
+   ],
+   "behaviors_not_in_issue": [],
+   "specified": true,
+   "reason": "The issue explicitly asks for a 400 response for non-positive X-Line-Length values, mirroring the CLI's rejection of --line-length < 1. The test checks exactly that for \"0\" and \"-5\", plus the already-working \"NaN\" case. The needed constant LINE_LENGTH_HEADER already exists, and HeaderError already maps to a 400 response, so a range check after parsing satisfies the test without any unstated names or messages."
+  }
+ },
+ "5787": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__comparison_operand.py": {
+   "behaviors_checked": [
+    "A parenthesized multi-line implicit string concatenation used as the left operand of `in` inside assert keeps its parentheses and the `in proc.stderr` stays on the closing line, rather than splitting before `in`.",
+    "The same layout for the `not in` operator with a parenthesized multi-line string operand.",
+    "A short parenthesized implicit concatenation `(\"not \" \"found\") in message` collapses to `\"not found\" in message` (already passes before the fix)."
+   ],
+   "behaviors_not_in_issue": [
+    "Explicit handling of `not in` is not mentioned, but it is the same comparison-operator layout as `in`, so a fix covering comparison operators generally would produce it.",
+    "The exact choice of split point is not stated, but the issue's complaint (string separated from the contains, line too long) directly implies the expected layout."
+   ],
+   "specified": true,
+   "reason": "The issue gives a concrete input and says the current output (splitting before `in` so the string is detached from the operator) is worse. The hidden test's expected output for the first case is the original input layout, which is the natural correction the issue asks for. The `not in` case is the same comparison-operator situation, and the short-string case already passes before the fix. A competent fix to comparison-operand splitting should produce the expected output for these cases."
+  }
+ }
+}

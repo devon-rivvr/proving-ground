@@ -1,6 +1,6 @@
 """Measure a task statement judge prompt against the reviewed labels of the black-at-merge pack.
 
-Usage: python spikes/judge-v3/run.py {dev,test} [--version spec-v3] [--score-only]
+Usage: python spikes/judge-v3/run.py {dev,test} [--version spec-v3] [--score-only] [--against spec-v2]
 
 The pack's 79 valid tasks are split once, by a fixed seed, into a dev half (to look at
 errors and change the prompt) and a test half (judged once, at the end). The truth for a
@@ -77,6 +77,29 @@ def score(labels: dict[str, dict[str, bool]], part: str) -> dict:
     }
 
 
+def per_task_agreement(labels: dict[str, dict[str, bool]], part: str) -> dict[int, float]:
+    tasks = {t.number: t for t in load_tasks(TARGET)}
+    out = {}
+    for number in split()[part]:
+        task = tasks[number]
+        keys = [u["key"] for u in task.spec["units"]]  # type: ignore[index]
+        out[number] = sum(labels[str(number)][k] == unit_label(task, k) for k in keys) / len(keys)
+    return out
+
+
+def paired_interval(a: dict[int, float], b: dict[int, float], resamples: int = 10_000) -> tuple[float, float, float]:
+    """Mean over tasks of b minus a, with a 95% percentile bootstrap interval over tasks."""
+    diffs = [b[t] - a[t] for t in sorted(a)]
+    rng = random.Random(SEED)
+    means = sorted(sum(rng.choice(diffs) for _ in diffs) / len(diffs) for _ in range(resamples))
+    return sum(diffs) / len(diffs), means[int(0.025 * resamples)], means[int(0.975 * resamples) - 1]
+
+
+def load_labels(version: str, part: str) -> dict[str, dict[str, bool]]:
+    new = json.loads(results_path(version, part).read_text())
+    return {t: {k: v["specified"] for k, v in units.items()} for t, units in new.items()}
+
+
 def stored_v2() -> dict[str, dict[str, bool]]:
     return {
         str(t.number): {u["key"]: u["specified"] for u in t.spec["units"]}  # type: ignore[index]
@@ -90,12 +113,17 @@ def main() -> None:
     parser.add_argument("part", choices=["dev", "test"])
     parser.add_argument("--version", default="spec-v3")
     parser.add_argument("--score-only", action="store_true")
+    parser.add_argument("--against", help="a version already run on this part, to compare with a paired interval")
     args = parser.parse_args()
     if not args.score_only:
         run(args.version, args.part)
-    new = json.loads(results_path(args.version, args.part).read_text())
-    labels = {t: {k: v["specified"] for k, v in units.items()} for t, units in new.items()}
+    labels = load_labels(args.version, args.part)
     scores = {"spec-v2 (stored)": score(stored_v2(), args.part), args.version: score(labels, args.part)}
+    if args.against:
+        base = load_labels(args.against, args.part)
+        scores[args.against] = score(base, args.part)
+        mean, lo, hi = paired_interval(per_task_agreement(base, args.part), per_task_agreement(labels, args.part))
+        scores["difference"] = {"of": f"{args.version} minus {args.against}", "mean": mean, "low": lo, "high": hi}
     print(json.dumps(scores, indent=1))
 
 

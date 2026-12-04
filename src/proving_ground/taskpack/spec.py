@@ -72,7 +72,26 @@ on an exact message, name, signature, exit code or value that the issue does not
 reasonable fix could choose differently, the test is not specified. A test stops at its first failed \
 assertion, so judge any later assertions from the test code and the diff."""
 
-SYSTEM_PROMPTS = {"spec-v2": SYSTEM_PROMPT, "spec-v3": SYSTEM_PROMPT + FAILURE_GUIDANCE}
+# spec-v4 also lets the judge read the code before the fix. On the dev half of the
+# black-at-merge pack, most of spec-v3's errors were claims about the code it could not
+# check: where a message is built, whether a string or a function already exists.
+CODE_GUIDANCE = """
+
+The repository as it was before the fix is in the current directory, and you can read it with the \
+Read, Grep and Glob tools; it does not contain the hidden tests. Before deciding, check every claim \
+your decision depends on: where a message, function or option the test uses is defined and what it \
+does now, and whether a string the test expects already exists. A test that needs a new name, \
+signature, message or option that neither the issue nor the code gives is not specified. A test whose \
+expectation follows from the code's existing behavior once the issue's bug is fixed is specified."""
+
+SYSTEM_PROMPTS = {
+    "spec-v2": SYSTEM_PROMPT,
+    "spec-v3": SYSTEM_PROMPT + FAILURE_GUIDANCE,
+    "spec-v4": SYSTEM_PROMPT + FAILURE_GUIDANCE + CODE_GUIDANCE,
+}
+NEEDS_FAILURE = {"spec-v3", "spec-v4"}
+READS_CODE = {"spec-v4"}
+JUDGE_MAX_TURNS = 30
 
 SCHEMA = {
     "type": "object",
@@ -220,23 +239,33 @@ def units_for(target: Target, task: Task) -> list[Unit]:
     return list(units.values())
 
 
-def judge(task: Task, unit: Unit, version: str = PROMPT_VERSION, failure: str | None = None) -> dict[str, Any]:
+def judge(
+    task: Task, unit: Unit, version: str = PROMPT_VERSION, failure: str | None = None, workspace: Path | None = None
+) -> dict[str, Any]:
     prompt = (
         f"<issue>\n{task.statement}\n</issue>\n\n"
         f'<hidden_test ids="{", ".join(unit.tests)}">\n{unit.source}\n</hidden_test>\n\n'
         f"<change_made_by_the_pull_request>\n{unit.change}\n</change_made_by_the_pull_request>"
     )
-    if version == "spec-v3":
+    if version in NEEDS_FAILURE:
         if failure is None:
-            raise ValueError("spec-v3 needs the test's failure before the fix")
+            raise ValueError(f"{version} needs the test's failure before the fix")
         prompt += f"\n\n<failure_before_fix>\n{failure}\n</failure_before_fix>"
     args = [
         "--model", JUDGE_MODEL, "--tools", "", "--no-session-persistence",
         "--system-prompt", SYSTEM_PROMPTS[version], "--json-schema", json.dumps(SCHEMA),
         "--output-format", "json",
     ]  # fmt: skip
+    mounts = None
+    if version in READS_CODE:
+        if workspace is None:
+            raise ValueError(f"{version} needs the pre-fix workspace")
+        tools = "Read,Grep,Glob"
+        args[args.index("--tools") + 1] = tools
+        args += ["--allowedTools", tools, "--max-turns", str(JUDGE_MAX_TURNS)]
+        mounts = {workspace: "/work:ro"}
     # The task's own agent image has the CLI; the black-at-merge pack has no default image.
-    proc = run_claude(args, prompt, timeout=300, image=agent_image(task.env))
+    proc = run_claude(args, prompt, mounts=mounts, timeout=600, image=agent_image(task.env))
     try:
         out = json.loads(proc.stdout)
     except json.JSONDecodeError as e:
@@ -250,11 +279,12 @@ def judge(task: Task, unit: Unit, version: str = PROMPT_VERSION, failure: str | 
 def judge_units(target: Target, task: Task, version: str = PROMPT_VERSION) -> list[tuple[Unit, dict[str, Any]]]:
     """Every unit of the task with the judge's label, under one prompt version."""
     units = units_for(target, task)
-    failures = evidence.failures_at_base(target, task) if version == "spec-v3" else {}
+    failures = evidence.failures_at_base(target, task) if version in NEEDS_FAILURE else {}
+    workspace = target.workspace(task.number) if version in READS_CODE else None
 
     def one(unit: Unit) -> dict[str, Any]:
-        failure = evidence.unit_failure(failures, unit.tests) if version == "spec-v3" else None
-        return judge(task, unit, version, failure)
+        failure = evidence.unit_failure(failures, unit.tests) if version in NEEDS_FAILURE else None
+        return judge(task, unit, version, failure, workspace)
 
     with ThreadPoolExecutor(PARALLEL_JUDGES) as pool:
         labels = list(pool.map(one, units))

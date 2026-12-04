@@ -67,3 +67,18 @@ def paired_differences(rates: dict[int, dict[str, tuple[int, int]]], base: str, 
         if nb and no:
             out.append(ro / no - rb / nb)
     return out
+
+
+def bootstrap_diff_unpaired(
+    a: Sequence[float], b: Sequence[float], *, resamples: int, alpha: float, seed: int
+) -> tuple[float, float]:
+    """Interval for mean(b) - mean(a) when a and b are different tasks: resample each group."""
+    if not a or not b:
+        return (float("nan"), float("nan"))
+    rng = random.Random(seed)
+    draws = sorted(
+        statistics.fmean([b[rng.randrange(len(b))] for _ in b])
+        - statistics.fmean([a[rng.randrange(len(a))] for _ in a])
+        for _ in range(resamples)
+    )
+    return draws[int((alpha / 2) * resamples)], draws[min(int((1 - alpha / 2) * resamples), resamples - 1)]

@@ -11,7 +11,7 @@ import statistics
 from collections import Counter
 from typing import Any
 
-from proving_ground.arena import stats
+from proving_ground.arena import stats, units
 from proving_ground.arena.experiment import Experiment, final_rows, load_trials
 
 
@@ -127,9 +127,19 @@ def render(experiment: Experiment) -> str:
             f"| {arm} | {med('turns'):.0f} | {med('api_seconds'):.0f} s | {med('wall_seconds'):.0f} s "
             f"| ${cost:.2f} | {med('output_tokens'):.0f} |"
         )
+    outcomes = units.unit_outcomes(experiment.target, settled)
     out += [
         "",
         "The list-price estimate is computed by Claude Code. It is not billed: runs use the subscription.",
+        "",
+        "## Per test unit, by task statement label",
+        "",
+        "A unit passes in a trial when all of its FAIL_TO_PASS tests pass.",
+        "Rates are the mean over units of each unit's pass rate.",
+        "",
+    ]
+    out += units.label_table(outcomes, arms)
+    out += [
         "",
         "## Per task",
         "",

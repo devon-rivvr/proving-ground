@@ -1,0 +1,52 @@
+{
+  "name": "e002-unspecified",
+  "target": "black",
+  "tasks": [
+    5259,
+    5271,
+    5427,
+    5449,
+    5475,
+    5518,
+    5521,
+    5542,
+    5637,
+    5660,
+    5669,
+    5686,
+    5687,
+    5748,
+    5785,
+    5787
+  ],
+  "arms": [
+    {
+      "name": "haiku-5-5",
+      "model": "claude-haiku-5-5"
+    },
+    {
+      "name": "sonnet-5-5",
+      "model": "claude-sonnet-5-5"
+    }
+  ],
+  "baseline_arm": "haiku-5-5",
+  "trials": 3,
+  "seed": 20261205,
+  "max_turns": 60,
+  "trial_timeout_seconds": 1800,
+  "infra_retries": 2,
+  "network": "api_only",
+  "five_hour_max": 0.6,
+  "seven_day_max": 0.25,
+  "alpha": 0.05,
+  "power": 0.8,
+  "assumed_sd": 0.4,
+  "bootstrap_resamples": 10000,
+  "notes": {
+    "task_set": "The 16 valid black tasks that are not fully specified after the 2026-12-04 review.",
+    "compare_with": "e001-calibration",
+    "claude_code_version": "2.1.336",
+    "agent_image": "pg-agent (docker/agent/Dockerfile)",
+    "network_proxy": "pg-egress-proxy (docker/egress-proxy)"
+  }
+}

@@ -85,3 +85,9 @@ def test_classify() -> None:
 def test_network_flags() -> None:
     commands = ["pytest -q tests/test_black.py", "git clone https://github.com/psf/black /tmp/b", "pip install black"]
     assert network_flags(commands) == commands[1:]
+
+
+def test_bootstrap_diff_unpaired() -> None:
+    lo, hi = stats.bootstrap_diff_unpaired([0.0, 0.2, 0.1], [0.9, 1.0, 0.8], resamples=2000, alpha=0.05, seed=3)
+    assert 0.6 < lo <= hi < 1.0
+    assert all(math.isnan(x) for x in stats.bootstrap_diff_unpaired([], [1.0], resamples=10, alpha=0.05, seed=1))

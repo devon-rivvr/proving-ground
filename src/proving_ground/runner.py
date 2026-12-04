@@ -34,6 +34,58 @@ Resolve this GitHub issue by changing the code in /work:
 Do not modify {changelog}. When you are done, the fix should be in the files in /work."""
 
 
+# Commands that could fetch the upstream fix. The container has network access because
+# the agent must reach the model, so every transcript is audited for these.
+NETWORK_PATTERNS = (
+    "github.com", "githubusercontent", "pypi.org", "files.pythonhosted",
+    "git clone", "git fetch", "git pull", "git remote", "pip install", "pip download",
+    "uv pip", "curl ", "wget ", "urllib.request", "requests.get", "http://", "https://",
+)  # fmt: skip
+
+
+def bash_commands(stdout: str) -> list[str]:
+    commands = []
+    for line in stdout.splitlines():
+        if not line.startswith("{"):
+            continue
+        event = json.loads(line)
+        for block in (event.get("message") or {}).get("content") or []:
+            if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") == "Bash":
+                commands.append(str((block.get("input") or {}).get("command", "")))
+    return commands
+
+
+def network_flags(commands: list[str]) -> list[str]:
+    """Commands that match a network pattern. Flagged trials are reviewed by hand."""
+    return [c[:300] for c in commands if any(p in c for p in NETWORK_PATTERNS)]
+
+
+def classify(agent: dict[str, Any], grade: dict[str, Any] | None) -> tuple[str, str]:
+    """(outcome, reason). Outcome is resolved, agent_failure or infra_failure.
+
+    Infrastructure failures are anything that says nothing about the agent: the CLI
+    never produced a result, the API or the subscription refused the call, or the
+    grading suite could not run. Running out of turns and a suite that hangs on the
+    agent's code are the agent's failures.
+    """
+    rate = (agent.get("rate_limit") or {}).get("status")
+    if rate and rate != "allowed":
+        return "infra_failure", f"rate_limit_{rate}"
+    if agent.get("result_subtype") is None:
+        return "infra_failure", f"no_result_exit_{agent.get('exit_code')}"
+    if agent.get("is_error") and agent.get("result_subtype") != "error_max_turns":
+        return "infra_failure", f"cli_error_{agent.get('result_subtype')}_{agent.get('api_error_status')}"
+    if grade is None or (not grade["suite_ran"] and not grade["suite_timed_out"]):
+        return "infra_failure", "grading_suite_did_not_run"
+    if grade["resolved"]:
+        return "resolved", "all_tests_pass"
+    if agent.get("result_subtype") == "error_max_turns":
+        return "agent_failure", "max_turns"
+    if grade["suite_timed_out"]:
+        return "agent_failure", "suite_timed_out"
+    return "agent_failure", "tests_fail"
+
+
 def summarize_stream(stdout: str) -> dict[str, Any]:
     events = [json.loads(line) for line in stdout.splitlines() if line.startswith("{")]
     init = next((e for e in events if e.get("type") == "system" and e.get("subtype") == "init"), {})
@@ -50,6 +102,7 @@ def summarize_stream(stdout: str) -> dict[str, Any]:
         "api_key_source": init.get("apiKeySource"),
         "result_subtype": result.get("subtype"),
         "is_error": result.get("is_error"),
+        "api_error_status": result.get("api_error_status"),
         "num_turns": result.get("num_turns"),
         "duration_api_ms": result.get("duration_api_ms"),
         # Computed by Claude Code at list prices. Not billed: runs use the subscription.
@@ -86,7 +139,15 @@ def grade(target: Target, task: Task, baseline: Baseline, workspace: Path, run_d
     }
 
 
-def run_trial(target: Target, task: Task, baseline: Baseline, model: str, max_turns: int = 60) -> dict[str, Any]:
+def run_trial(
+    target: Target,
+    task: Task,
+    baseline: Baseline,
+    model: str,
+    *,
+    max_turns: int = 60,
+    timeout: float = 1800,
+) -> dict[str, Any]:
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     run_dir = target.runs() / f"pr-{task.number}-{stamp}"
     run_dir.mkdir(parents=True)
@@ -105,7 +166,11 @@ def run_trial(target: Target, task: Task, baseline: Baseline, model: str, max_tu
         "--disallowedTools", "WebFetch,WebSearch",
     ]  # fmt: skip
     start = time.monotonic()
-    proc = run_claude(args, prompt, mounts={workspace: "/work", home: "/home/agent/.claude"})
+    try:
+        proc = run_claude(args, prompt, mounts={workspace: "/work", home: "/home/agent/.claude"}, timeout=timeout)
+    except subprocess.TimeoutExpired as e:  # the CLI hung: no result, an infrastructure failure
+        stdout = e.stdout.decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
+        proc = subprocess.CompletedProcess(args, returncode=-1, stdout=stdout, stderr="timeout")
     (run_dir / "stream.jsonl").write_text(proc.stdout)
     (run_dir / "stderr.txt").write_text(proc.stderr)
 
@@ -120,6 +185,12 @@ def run_trial(target: Target, task: Task, baseline: Baseline, model: str, max_tu
     }
     (run_dir / "agent.diff").write_text(sh("git", "diff", cwd=workspace).stdout)
     record["agent_diff_stat"] = sh("git", "diff", "--stat", cwd=workspace).stdout.strip().splitlines()
-    record["grade"] = grade(target, task, baseline, workspace, run_dir)
+    record["network_flags"] = network_flags(bash_commands(proc.stdout))
+    record["grade"] = grade(target, task, baseline, workspace, run_dir) if record["agent"]["result_subtype"] else None
+    record["outcome"], record["outcome_reason"] = classify(record["agent"], record["grade"])
+    record["run_dir"] = str(run_dir)
+    # Keep the evidence (diff, transcript, test results), not the two copies of the repository.
+    shutil.rmtree(workspace, ignore_errors=True)
+    shutil.rmtree(run_dir / "graded", ignore_errors=True)
     (run_dir / "record.json").write_text(json.dumps(record, indent=2) + "\n")
     return record

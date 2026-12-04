@@ -54,6 +54,16 @@
         "reason": "The issue describes exactly the core behavior the hidden test checks: a magic trailing comma in a type-parameter list containing *TypeVarTuple or **ParamSpec must explode the list one-per-line, as it already does for plain type vars, for def, async def, class, and type aliases. The expected output in the data file (one param per line with trailing comma) is the same format the issue says plain type vars already produce, so any reasonable fix yields it. The remaining cases in the file (normalization, long-line splitting, bounds) are existing behavior unaffected by the issue, so they do not introduce unspecified requirements."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/type_params.py": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

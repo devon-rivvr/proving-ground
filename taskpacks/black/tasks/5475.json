@@ -53,6 +53,16 @@
         "reason": "The issue clearly describes the bug: formatting a long consecutive-subscript line is quadratic (7s at n=160) while attribute/call chains are linear, and the expected behavior is \"roughly linear.\" The hidden test, however, does not check timing; it checks that the internal function right_hand_split is called fewer than 2*n = 200 times for n=100. The issue never gives a call-count target or ties the requirement to that internal function. A reasonable linear fix (for example one that changes how rhs recurses or adds a delimiter priority, both of which the issue says it is undecided between) could plausibly make a few more than 2n calls and fail this assertion, so the test pins down an unstated implementation-specific bound."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_black.py::TestDeFactoAPI.test_subscript_chain_long_line_performance": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

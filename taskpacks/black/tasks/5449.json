@@ -52,6 +52,16 @@
         "reason": "The issue covers only the duplicated-comment bug for a multi-line call where redundant parentheses around a string argument are removed. The hidden test's first case matches that. Its second case, a backslash-continued string concatenated with `+ y` and a trailing comment, checks a different behavior the issue never mentions, namely how backslash line continuations inside strings are joined. A reasonable fix to the issue could leave that output different, so the test is not fully specified by the issue."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__duplicate_comments.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

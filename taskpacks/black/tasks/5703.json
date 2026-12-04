@@ -75,6 +75,22 @@
         "reason": "The issue explicitly states that unselected async statements with '# fmt: skip' headers (async def, async with, async for, including decorated async def) should remain unchanged without inserted blank lines, and that formatting should be idempotent. The hidden test checks exactly that: with --line-ranges selecting only the lines for x = 1 and y = 2 (lines 4 and 18 of the data file, counting the flag comment lines), the async statements must be emitted verbatim. Selected lines are simply formatted normally, which any reasonable fix does. Nothing in the test requires an unstated message, name, or interface."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_line_ranges_line_by_line + tests/data/line_ranges_formatted/fmt_skip_async.py": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        },
+        "tests/test_format.py::test_simple_format + tests/data/cases/line_ranges_fmt_skip_async.py": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

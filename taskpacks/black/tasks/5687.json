@@ -178,6 +178,52 @@
         "reason": "The issue asks only that Black stop removing the trailing blank in doctest output (e.g. \"Texthero \"). The hidden test also requires that trailing whitespace on ordinary prose lines (\"Summary.  \", \"More prose.  \") is preserved, which the issue does not mention. Existing Black docstring handling strips trailing whitespace from every line, so a reasonable fix limited to doctest lines would still strip prose whitespace and fail the expected output. The test also covers multi-line string literals inside doctest inputs, whose exact expected handling the issue does not describe. Those extra behaviors are not determined by the issue, so the test is not fully specified."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_black.py::test_docstring_doctests_remain_executable + tests/data/cases/docstring_doctest_tabs.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        },
+        "tests/test_black.py::test_docstring_doctests_remain_executable + tests/data/cases/docstring_doctest_whitespace.py": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        },
+        "tests/test_black.py::test_docstring_with_custom_doctest_option": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        },
+        "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_custom_option.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled a judge/blind-reviewer disagreement. A docstring with an unregistered doctest option must be left alone; a fix that finds doctests with doctest.DocTestParser would fail. The issue does not mention option directives.",
+          "at": "2026-12-04T05:22:59+00:00"
+        },
+        "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_malformed.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        },
+        "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_tabs.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        },
+        "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_whitespace.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

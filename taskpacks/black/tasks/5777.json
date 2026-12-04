@@ -53,6 +53,16 @@
         "reason": "The issue explicitly asks for a 400 when X-Line-Length is non-positive (0 or -5), with the CLI's --line-length < 1 rejection as the reference. The issue also states that non-integer values already get a 400, which covers the \"NaN\" case. The test only checks the status code, and the issue's reproduction checks that same thing. A reasonable fix (a range check after int parsing that raises HeaderError) would pass. The only unstated detail is the existing LINE_LENGTH_HEADER constant name, which is not a new interface."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_blackd.py::BlackDTestCase.test_blackd_invalid_line_length": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

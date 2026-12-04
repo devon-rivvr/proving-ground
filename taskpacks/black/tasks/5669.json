@@ -62,6 +62,16 @@
         "reason": "The issue asks only that a too-long import with a single symbol not be wrapped, and that multi-symbol imports keep wrapping. The hidden test also checks several behaviors the issue never mentions: aliased imports (`as`) left unwrapped, a magic trailing comma forcing a single import to explode, comments inside the parentheses forcing the wrapped form, and a `# noqa` pragma that the expected output wraps with the pragma moved after the closing parenthesis. A reasonable fix could handle any of these differently, so the test goes beyond what the issue specifies."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_keep_long_single_imports.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

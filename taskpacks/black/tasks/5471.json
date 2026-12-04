@@ -53,6 +53,16 @@
         "reason": "The issue states the bug directly: a path containing '..' is matched against --force-exclude in its un-normalized form (/src/../generated/gen.py), so excluded files get formatted. The expected behavior is that such files be skipped the same way as the equivalent path without '..', both for file arguments and for --stdin-filename. The hidden test checks exactly these cases: relative '..' path, absolute path with '..', stdin with --stdin-filename containing '..', and a non-excluded '..' path still being collected. All of these follow from the issue's described fix (collapsing '..' before the regex check, without resolving symlinks). The returned path for the non-excluded file is unchanged from how it was passed, which is the existing behavior, so a reasonable fix would not get it wrong."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_black.py::TestFileCollection.test_get_sources_force_exclude_with_parent_dir_path": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

@@ -37,7 +37,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v1",
     "judged_at": "2026-12-04T04:48:25+00:00",
-    "fully_specified": false,
+    "fully_specified": true,
     "units": [
       {
         "key": "tests/test_black.py::BlackTestCase.test_python315",
@@ -96,6 +96,28 @@
         "reason": "The issue is only about parsing `f(*x for x in y)` (starred unpacking in a sole-argument generator) and detecting it as UNPACKING_IN_COMPREHENSIONS for target-version inference. The hidden test data file `python315.py` contains that case, but it also exercises a large set of PEP 810 `lazy import` / `lazy from` statements and `lazy` used as an identifier in many positions. None of this is mentioned in the issue, and a reasonable fix for the described bug would not necessarily support or format these statements. So the test checks behavior the issue does not ask for."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_black.py::BlackTestCase.test_python315": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        },
+        "tests/test_black.py::BlackTestCase.test_python315_version_detection": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled a judge/blind-reviewer disagreement. The pull request only added the issue's own example to python315.py; the lazy-import content the judge objected to was already there and already supported before the fix.",
+          "at": "2026-12-04T05:22:59+00:00"
+        },
+        "tests/test_format.py::test_simple_format + tests/data/cases/python315.py": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled a judge/blind-reviewer disagreement. Same as the version-detection unit: the only new input is the issue's example, sum(*x for x in y).",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

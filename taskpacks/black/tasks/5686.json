@@ -57,6 +57,16 @@
         "reason": "The issue clearly describes the core bug (two type-ignore comments joined onto one line when redundant parentheses around a bracket-ending value are removed) and the expectation that such code stays valid. However, the hidden test's data file pins down exact output layouts that the issue never describes: for the nested-parentheses case, the expected output moves '# type: ignore[assignment]' onto its own line inside the outer parentheses; for the get_runner case, the expected output keeps the inner call's arguments at their original indentation after parentheses are removed (a non-obvious, not-reindented layout). A reasonable fix could legitimately produce different but equivalent output for these inputs (e.g., leaving parentheses in place, or reindenting), so the test checks behavior the issue does not determine."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/type_ignore_parenthesized_expression.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

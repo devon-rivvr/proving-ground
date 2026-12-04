@@ -74,6 +74,22 @@
         "reason": "The issue states that trailing empty lines are trimmed even though the file is under '# fmt: off', so the expected behavior is that content inside an fmt: off region is emitted verbatim. The hidden test applies that same principle to an unclosed fmt: off region that runs to end of file, including the simple top-level case from the issue, nested-block variants, multiple trailing blank lines, and CRLF input. A competent fix that keeps fmt: off regions verbatim through EOF would produce output identical to input for all of these, and the test's expectation (no change, bytes identical) follows from that. The nested and CRLF variants are extensions of the same rule rather than new requested behaviors, so I judge the test specified, with some uncertainty about the nested-block cases."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_formats_preceding_code_and_preserves_trailing": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        },
+        "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_trailing_blank_lines": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

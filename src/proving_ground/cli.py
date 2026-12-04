@@ -8,6 +8,9 @@ import sys
 import traceback
 
 from proving_ground import github
+from proving_ground.arena import batch as arena_batch
+from proving_ground.arena import report as arena_report
+from proving_ground.arena.experiment import load_experiment
 from proving_ground.config import TARGETS, Target
 from proving_ground.runner import run_trial
 from proving_ground.taskpack import build, report, spec
@@ -83,8 +86,21 @@ def cmd_label(target: Target, args: argparse.Namespace) -> None:
 
 
 def cmd_run(target: Target, args: argparse.Namespace) -> None:
-    record = run_trial(target, load_task(target, args.pr), load_baseline(target), args.model, args.max_turns)
-    print(json.dumps({k: record[k] for k in ("task", "model", "grade")}, indent=2))
+    record = run_trial(target, load_task(target, args.pr), load_baseline(target), args.model, max_turns=args.max_turns)
+    print(json.dumps({k: record[k] for k in ("task", "model", "outcome", "outcome_reason", "grade")}, indent=2))
+
+
+def cmd_arena_run(target: Target, args: argparse.Namespace) -> None:
+    experiment = load_experiment(args.name)
+    try:
+        arena_batch.run_experiment(experiment, log=lambda m: print(m, flush=True))
+    except arena_batch.WindowExhaustedError as e:
+        print(f"stopped: {e}", flush=True)
+    print(arena_report.write_report(experiment))
+
+
+def cmd_arena_report(target: Target, args: argparse.Namespace) -> None:
+    print(arena_report.write_report(load_experiment(args.name)))
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -115,6 +131,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--by", required=True)
     p.add_argument("--note", required=True)
 
+    p = sub.add_parser("arena-run", help="run (or resume) an experiment's trials")
+    p.add_argument("name")
+    p = sub.add_parser("arena-report", help="write an experiment's results.md from its trials")
+    p.add_argument("name")
+
     args = parser.parse_args(argv)
     target = TARGETS[args.target]
     commands = {
@@ -126,5 +147,7 @@ def main(argv: list[str] | None = None) -> None:
         "summary": cmd_summary,
         "review-sheet": cmd_review_sheet,
         "label": cmd_label,
+        "arena-run": cmd_arena_run,
+        "arena-report": cmd_arena_report,
     }
     commands[args.command](target, args)

@@ -34,7 +34,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v1",
     "judged_at": "2026-12-04T04:47:30+00:00",
-    "fully_specified": true,
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_return_annotation_brackets_string.py",
@@ -54,6 +54,16 @@
         "reason": "The issue asks that the second function (a long string return annotation with a parameter) be formatted exactly like the first (no parameters), and it points to the existing preview test file that the hidden test extends. The main new behavior, splitting the string when parameters are present, is clearly stated. The other cases in the data file (pragma-suppressed splitting, unsplittable strings, and the no-parameter output) are existing behavior already covered by the referenced test file, so a fix that keeps them unchanged would pass. Nothing in the expected output requires an unstated name, message, or interface."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_return_annotation_brackets_string.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled a judge/blind-reviewer disagreement. The pull request added cases beyond the issue: pragma lines left alone, and an unsplittable string that must keep the parameter split rather than be wrapped in parentheses. A reasonable fix could wrap it. Borderline.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

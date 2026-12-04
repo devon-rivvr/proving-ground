@@ -33,7 +33,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v1",
     "judged_at": "2026-12-04T04:47:23+00:00",
-    "fully_specified": false,
+    "fully_specified": true,
     "units": [
       {
         "key": "tests/test_format.py::test_simple_format + tests/data/cases/trailing_comment_after_optional_parens.py",
@@ -56,6 +56,16 @@
         "reason": "The issue covers only the `del (...)` case where a same-block trailing comment after the closing paren is moved inside the parentheses. The hidden test data file is a much broader regression suite. It also checks `value = (...)`, `return (...)`, `assert (...)`, `for ... in (...)` with trailing comments, redundant-paren removal in `assert ..., (message)` and `del (x)`, and exact output for each. The issue does not say that these other statement forms or the paren-removal cases must keep or change their output. A reasonable fix could get some of these exact outputs wrong, so the test is not fully specified by the issue."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/trailing_comment_after_optional_parens.py": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled a judge/blind-reviewer disagreement. The issue frames the bug as a trailing comment moved into any paren-wrapped expression. The failing cases (del, assignment, return, assert) share one root cause; the other cases already pass before the fix. Borderline: a del-only fix would fail.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

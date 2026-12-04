@@ -29,23 +29,34 @@ Any other test that breaks makes the task invalid.
 Each FAIL_TO_PASS test is labeled by a judge (`claude-haiku-5-5`, prompt `spec-v1`): would a competent engineer who reads only the issue pass it?
 A task is fully specified when all of its tests are.
 
-- 12 tasks are fully specified.
-  They form the headline set.
-- 15 tasks have at least one test the judge found not specified.
-  They stay in the pack and are reported apart.
-- Across 47 test units, 23 were labeled specified.
-
 The judge was run twice on every unit and agreed with itself on 43 of 47 (91%).
-The 4 units that changed label are the first to review:
 
-- #5521 `preview_long_strings__small_line_length.py`
-- #5568 `python315.py`
-- #5634 `test_fmt_off_unclosed_trailing_blank_lines`
-- #5787 `preview_long_strings__comparison_operand.py`
+### First-batch review (2026-12-04)
 
-People review the labels on this first batch to check the judge.
-`spec-review.md` lists every label with the judge's reasons, and `proving-ground label` records a reviewed decision in the task file.
-A reviewed decision overrides the judge.
+Four blind reviewers (Claude agents) labeled all 47 units without seeing the judge's labels or the original fix.
+They could read the pre-fix code.
+They agreed with the judge on 36 units.
+Claude then settled each of the 11 disagreements by checking the claims against the code, and recorded every decision in the task files (`spec.review`).
+
+After review:
+
+- 11 tasks are fully specified and form the headline set: #5167, #5244, #5312, #5395, #5436, #5471, #5568, #5634, #5703, #5728 and #5777.
+- 16 tasks have at least one test that is not specified.
+  They stay in the pack and are reported apart.
+- The judge's label held for 38 of 47 units (81%), and its task verdict for 22 of 27 tasks.
+  It let 3 unfair tasks into the headline set (#5427, #5521, #5542) and kept 2 fair ones out (#5395, #5568).
+
+What the judge gets wrong, and what to change in `spec-v2`:
+
+- It sees the whole test file, so it cannot tell what the pull request added from what was already there.
+  On #5568 it objected to lazy-import syntax that black supported long before the fix.
+  The judge should see the pull request's change to each test, not only the final file.
+- It does not check that the issue still reproduces.
+  On #5271 the issue's example already formats correctly on the pre-fix code, because later changes fixed that path.
+  Reversing a pull request onto today's code can make an old issue stale, so the task builder should run the issue's example when it has one.
+
+Units flagged for Devon to check: #5395 and #5427 (borderline calls), and #5271 (stale issue).
+`spec-review.md` lists every label with the judge's reasons and the review notes.
 
 ## Known limits
 

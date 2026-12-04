@@ -38,7 +38,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v1",
     "judged_at": "2026-12-04T04:48:15+00:00",
-    "fully_specified": true,
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/test_black.py::TestCaching.test_interrupted_run_is_not_reported_as_success",
@@ -65,6 +65,16 @@
         "reason": "The issue asks that an interrupted multi-file run not look like success: it should exit non-zero (as the single-file path does, exit 1), and not print \"All done\". The test's exit code 1, \"Aborted!\" and absent \"All done!\" checks follow from that. The \"Aborting...\" message and the existing Ctrl+C behavior are already present in the codebase. The file-state assertions (unfinished files left unformatted, finished files cached and unfinished ones not) describe existing cache and interruption behavior that a reasonable fix leaves intact. The mocked executor is only a mechanism for simulating Ctrl+C and does not add a requirement beyond the issue."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_black.py::TestCaching.test_interrupted_run_is_not_reported_as_success": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled a judge/blind-reviewer disagreement. The test asserts an 'Aborting...' message that the issue never mentions and pre-fix code never prints, and checks cache writes the issue does not ask for.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

@@ -1,0 +1,87 @@
+import math
+
+from proving_ground.arena import stats
+from proving_ground.arena.batch import window_share
+from proving_ground.arena.experiment import Arm, Experiment, final_rows
+from proving_ground.runner import classify, network_flags
+
+
+def experiment(**kw) -> Experiment:
+    base = {"name": "e", "target": "black", "tasks": [1, 2], "arms": [Arm("a", "m-a"), Arm("b", "m-b")],
+            "baseline_arm": "a", "trials": 2, "seed": 7}  # fmt: skip
+    return Experiment(**(base | kw))
+
+
+def test_schedule_covers_every_cell_once_in_a_seeded_order() -> None:
+    e = experiment()
+    cells = e.schedule()
+    assert sorted(cells) == sorted((t, a, i) for t in (1, 2) for a in ("a", "b") for i in (1, 2))
+    assert cells == experiment().schedule()
+    assert cells != experiment(seed=8).schedule()
+
+
+def test_final_rows_takes_first_real_attempt_and_excludes_after_retries() -> None:
+    e = experiment(infra_retries=1)
+    rows = [
+        {"task": 1, "arm": "a", "trial": 1, "outcome": "infra_failure"},
+        {"task": 1, "arm": "a", "trial": 1, "outcome": "resolved"},
+        {"task": 2, "arm": "a", "trial": 1, "outcome": "infra_failure"},
+        {"task": 2, "arm": "b", "trial": 1, "outcome": "infra_failure"},
+        {"task": 2, "arm": "b", "trial": 1, "outcome": "infra_failure"},
+    ]
+    settled = final_rows(e, rows)
+    assert settled[(1, "a", 1)]["outcome"] == "resolved"
+    assert (2, "a", 1) not in settled  # one retry left
+    assert settled[(2, "b", 1)]["outcome"] == "excluded"
+
+
+def test_paired_rates_and_differences() -> None:
+    rows = [
+        {"task": 1, "arm": "a", "outcome": "resolved"},
+        {"task": 1, "arm": "a", "outcome": "agent_failure"},
+        {"task": 1, "arm": "b", "outcome": "resolved"},
+        {"task": 2, "arm": "a", "outcome": "agent_failure"},
+        {"task": 2, "arm": "b", "outcome": "excluded"},
+    ]
+    rates = stats.per_task_rates(rows, ["a", "b"], [1, 2])
+    assert rates == {1: {"a": (1, 2), "b": (1, 1)}, 2: {"a": (0, 1), "b": (0, 0)}}
+    assert stats.paired_differences(rates, "a", "b") == [0.5]  # task 2 has no scored b trial
+    assert stats.arm_values(rates, "a") == [0.5, 0.0]
+
+
+def test_bootstrap_ci_brackets_the_mean_and_is_seeded() -> None:
+    values = [0.0, 0.5, 1.0, 1.0, 0.0, 0.5]
+    lo, hi = stats.bootstrap_ci(values, resamples=2000, alpha=0.05, seed=1)
+    assert lo <= sum(values) / len(values) <= hi
+    assert (lo, hi) == stats.bootstrap_ci(values, resamples=2000, alpha=0.05, seed=1)
+    assert all(math.isnan(x) for x in stats.bootstrap_ci([], resamples=10, alpha=0.05, seed=1))
+
+
+def test_mde_shrinks_with_more_tasks() -> None:
+    assert math.isclose(stats.mde(12, 0.4, alpha=0.05, power=0.8), 2.8016 * 0.4 / 12**0.5, rel_tol=1e-3)
+    assert stats.mde(48, 0.4, alpha=0.05, power=0.8) < stats.mde(12, 0.4, alpha=0.05, power=0.8)
+
+
+def test_window_share_reads_fractions_and_percentages() -> None:
+    info = {"unifiedWindows": {"five_hour": {"utilization": 42, "resetsAt": 100}, "seven_day": {"utilization": 0.1}}}
+    assert window_share(info, "five_hour") == (0.42, 100)
+    assert window_share(info, "seven_day") == (0.1, None)
+    assert window_share(None, "five_hour") == (0.0, None)
+
+
+def test_classify() -> None:
+    grade_ok = {"suite_ran": True, "suite_timed_out": False, "resolved": True}
+    grade_fail = grade_ok | {"resolved": False}
+    ok = {"result_subtype": "success", "is_error": False, "rate_limit": {"status": "allowed"}}
+    assert classify(ok, grade_ok) == ("resolved", "all_tests_pass")
+    assert classify(ok, grade_fail) == ("agent_failure", "tests_fail")
+    assert classify(ok | {"result_subtype": "error_max_turns", "is_error": True}, grade_fail)[1] == "max_turns"
+    assert classify(ok | {"rate_limit": {"status": "rejected"}}, None) == ("infra_failure", "rate_limit_rejected")
+    assert classify({"result_subtype": None, "exit_code": 1}, None)[0] == "infra_failure"
+    assert classify(ok, {"suite_ran": False, "suite_timed_out": False, "resolved": False})[0] == "infra_failure"
+    assert classify(ok, {"suite_ran": False, "suite_timed_out": True, "resolved": False})[1] == "suite_timed_out"
+
+
+def test_network_flags() -> None:
+    commands = ["pytest -q tests/test_black.py", "git clone https://github.com/psf/black /tmp/b", "pip install black"]
+    assert network_flags(commands) == commands[1:]

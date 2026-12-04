@@ -126,6 +126,40 @@
         "reason": "The issue explicitly describes the failure: with five identical unformatted lines and a formatted range of 2-3, adjusted_lines wrongly returns 5-5 instead of the correct original positions. The hidden test checks that for the same pattern at several positions (1-2 through 4-5), the adjusted range equals the input range. A reasonable fix that makes the diff map repeated identical lines to their original positions would pass this. The expected output is the only sensible answer given the issue's goal of not formatting extra lines, so nothing here requires an unstated interface or choice."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_black.py::BlackTestCase.test_disjoint_line_ranges_leave_repeated_middle_line_unchanged": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        },
+        "tests/test_black.py::BlackTestCase.test_line_ranges_do_not_format_later_identical_lines": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        },
+        "tests/test_format.py::test_simple_format + tests/data/cases/line_ranges_diff_edge_case.py": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        },
+        "tests/test_ranges.py::test_repeated_lines_between_disjoint_ranges_stay_unselected": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        },
+        "tests/test_ranges.py::test_repeated_lines_map_to_their_original_positions": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

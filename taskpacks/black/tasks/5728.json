@@ -79,6 +79,22 @@
         "reason": "The issue explicitly describes the bug for t-strings (PEP 750, --target-version py314) and enumerates the exact scenarios in the hidden test: trailing and standalone `# fmt: skip` inside `{...}`, before `=}` debug fields, `!r`/`:spec` boundaries, dynamic format specs, container items, subsequent blank lines, and statement-level trailing `# fmt: skip`. The expected behavior is to preserve newlines, keep skipped expressions and following tokens intact, and produce valid idempotent output. A competent fix that stops dropping the newline around `# fmt: skip` in replacement fields would produce the unchanged source the test expects. Only the standard t-string target version flag is needed, which the issue names."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_in_fstring.py": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        },
+        "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_in_tstring.py": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

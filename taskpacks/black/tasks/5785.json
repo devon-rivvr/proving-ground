@@ -70,6 +70,22 @@
         "reason": "The issue asks that malformed pyproject.toml produce a clean error rather than a traceback. It does not say what should happen when a valid --config is passed while a malformed pyproject.toml sits in the source's directory tree. The hidden test requires exit code 0 in that case, i.e. the malformed pyproject.toml must be skipped entirely when --config is given. A reasonable fix that keeps project-root discovery and reports a clean error for the malformed file would fail this test, so the required behavior is not stated in the issue."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_black.py::BlackTestCase.test_cli_rejects_malformed_pyproject_toml_without_traceback": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled a judge/blind-reviewer disagreement. The issue asks for the same clean error as --config, whose handler catches (OSError, ValueError); UnicodeDecodeError is a ValueError, so mirroring it passes. Both Sonnet trials passed this test.",
+          "at": "2026-12-04T05:22:59+00:00"
+        },
+        "tests/test_black.py::BlackTestCase.test_cli_with_explicit_valid_config_ignores_malformed_project_toml": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

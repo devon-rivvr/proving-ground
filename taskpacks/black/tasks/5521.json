@@ -33,7 +33,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v1",
     "judged_at": "2026-12-04T04:48:09+00:00",
-    "fully_specified": true,
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__small_line_length.py",
@@ -54,6 +54,16 @@
         "reason": "The issue reports that formatting at line length 8 is unstable (the second pass changes the output). The hidden test runs the formatter with --unstable and --line-length=8 on collection literals with trailing commas, checking that the output is the exploded, stable form. The behaviors it checks are existing ones: the magic trailing comma forces one-element-per-line output, and comments stay attached to their elements. A reasonable fix to the instability would keep these behaviors. The test does not depend on any new option, message, or naming choice. The file's inputs are already in their expected form, so the only thing the test needs is that the fixed formatter is idempotent and keeps the existing trailing-comma behavior."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__small_line_length.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled a judge/blind-reviewer disagreement. The issue reports an instability in a print() call; the test checks list, tuple and set literals and expects them unchanged. A fix that stabilizes on a different output fails.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

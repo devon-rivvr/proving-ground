@@ -51,6 +51,16 @@
         "reason": "The issue states the expected behavior explicitly: running `black --line-ranges 2-2` on an already-formatted function with a docstring should produce no change. The hidden test's data file is exactly that example, and it checks every single-line range of that already-formatted file (lines 1 through 3) against an unchanged expected output. Any reasonable fix that stops line-range formatting from inserting a blank line after the docstring satisfies this. Nothing about exact messages, interfaces, or alternative outputs is required, since the expected output is the unchanged source."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_line_ranges_line_by_line + tests/data/line_ranges_formatted/function_docstring.py": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

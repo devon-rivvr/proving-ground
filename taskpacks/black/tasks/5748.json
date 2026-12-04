@@ -55,6 +55,16 @@
         "reason": "The issue requires that `code` not be accepted from pyproject.toml and that Black either reject it as an invalid key or reject it like `line-ranges`. The hidden test additionally asserts exit code 2 (plausible given the BadOptionUsage pattern) and the exact stderr message \"Cannot use code in the pyproject.toml file.\", which appears nowhere in the issue. A reasonable fix that rejects `code` with a different wording, or treats it as an unknown key, would fail this test, so the test checks an unspecified exact message."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_black.py::BlackTestCase.test_code_in_pyproject_toml": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

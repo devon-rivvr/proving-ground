@@ -64,6 +64,16 @@
         "reason": "The issue only describes one scenario: a comment between chained calls in a fluent expression should not change the surrounding fluent formatting. The hidden test is a formatter data file that checks many additional behaviors and exact outputs the issue never mentions: comments after a trailing dot, a comment inside call arguments (which forces an explode with a trailing comma and collapses the chain to `).f()`), comments before the chain head, multiple consecutive comments, and attribute-versus-call comment placement. It also runs under a `--preview` flag. The exact expected output for these cases is not determined by the issue, so a reasonable fix could produce a different valid output and fail."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_method_chain_comment.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

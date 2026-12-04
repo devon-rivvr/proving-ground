@@ -61,6 +61,16 @@
         "reason": "The issue reports one narrow case: a standalone comment inside parentheses before `1 == 2` causes a spurious break at `==`, which is unstable under Black. The hidden test is a large preview-mode data file that also checks many behaviors the issue never mentions: comments inside lists and call arguments before arithmetic, bitwise, logical, ternary, and comprehension expressions; splitting long attribute/division chains; exploding `1, 2, 3` with an added trailing comma; and where a long comparison breaks when a trailing comment follows it. The issue does not choose between these outputs, so a reasonable fix could produce different formatting and fail the test. The test also cites issues #4026 and #3713, which are not in the issue, so it is not specified."
       }
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_keep_commented_expressions_together.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T05:22:59+00:00"
+        }
+      },
+      "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."
+    }
   }
 }

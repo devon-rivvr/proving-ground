@@ -1,9 +1,10 @@
+import json
 import math
 
 from proving_ground.arena import stats
 from proving_ground.arena.batch import window_share
 from proving_ground.arena.experiment import Arm, Experiment, final_rows
-from proving_ground.runner import classify, network_flags
+from proving_ground.runner import bash_commands, classify, network_flags, summarize_stream
 
 
 def experiment(**kw) -> Experiment:
@@ -91,3 +92,23 @@ def test_bootstrap_diff_unpaired() -> None:
     lo, hi = stats.bootstrap_diff_unpaired([0.0, 0.2, 0.1], [0.9, 1.0, 0.8], resamples=2000, alpha=0.05, seed=3)
     assert 0.6 < lo <= hi < 1.0
     assert all(math.isnan(x) for x in stats.bootstrap_diff_unpaired([], [1.0], resamples=10, alpha=0.05, seed=1))
+
+
+def test_summarize_stream_and_bash_commands() -> None:
+    events = [
+        {"type": "system", "subtype": "init", "model": "claude-x", "apiKeySource": "none", "claude_code_version": "2"},
+        {
+            "type": "assistant",
+            "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "ls"}}]},
+        },
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read", "input": {"file": "a"}}]}},
+        {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed"}},
+        {"type": "result", "subtype": "success", "is_error": False, "num_turns": 3, "total_cost_usd": 0.1},
+    ]
+    stream = "\n".join(json.dumps(e) for e in events) + "\nnot json\n"
+    summary = summarize_stream(stream)
+    assert summary["api_key_source"] == "none"
+    assert summary["num_turns"] == 3
+    assert summary["tool_calls"] == {"Bash": 1, "Read": 1}
+    assert summary["rate_limit"] == {"status": "allowed"}
+    assert bash_commands(stream) == ["ls"]

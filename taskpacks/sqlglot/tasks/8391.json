@@ -31,8 +31,127 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 36.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:11+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "spark",
+        "trino"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:04:11+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_trino.py::TestTrino.test_concat_ws",
+        "tests": [
+          "tests.dialects.test_trino.TestTrino::test_concat_ws"
+        ],
+        "new_strings": [
+          "ARRAY[CAST(NULL AS VARCHAR)], ARRAY[CAST('y' AS VARCHAR)]))",
+          "ARRAY[]), ARRAY[CAST('ghi' AS VARCHAR)]))",
+          "ARRAY[]), COALESCE(CAST(ARRAY['bla', 'bob'] AS ARRAY(VARCHAR)), ARRAY[])))",
+          "COALESCE(CAST(ARRAY[NULL] AS ARRAY(VARCHAR)), ARRAY[]), ",
+          "COALESCE(CAST(ARRAY[] AS ARRAY(VARCHAR)), ARRAY[]), ",
+          "COALESCE(TRY_CAST(NULL AS ARRAY(VARCHAR)), ARRAY[]), ",
+          "CONCAT_WS('', COALESCE(CAST(ARRAY['a', 'b'] AS ARRAY(VARCHAR)), ARRAY[]))",
+          "CONCAT_WS('-', 'x', ARRAY(), ARRAY(NULL), CAST(NULL AS ARRAY<STRING>), NULL, 'y')",
+          "CONCAT_WS('-', 1, NULL, 'a')",
+          "CONCAT_WS('-', ARRAY('a', NULL, '', 'b'))",
+          "CONCAT_WS('-', ARRAY('abc', 'def'), 'ghi')",
+          "CONCAT_WS('-', ARRAY('abc', 'def'), ARRAY('bla', 'bob'))",
+          "CONCAT_WS('-', ARRAY())",
+          "CONCAT_WS('-', CAST(1 AS VARCHAR), CAST(NULL AS VARCHAR), CAST('a' AS VARCHAR))",
+          "CONCAT_WS('-', CAST(NULL AS ARRAY<STRING>))",
+          "CONCAT_WS('-', COALESCE(CAST(ARRAY['a', NULL, '', 'b'] AS ARRAY(VARCHAR)), ARRAY[]))",
+          "CONCAT_WS('-', COALESCE(CAST(ARRAY[] AS ARRAY(VARCHAR)), ARRAY[]))",
+          "CONCAT_WS('-', COALESCE(TRY_CAST(NULL AS ARRAY(VARCHAR)), ARRAY[]))",
+          "CONCAT_WS('-', CONCAT(ARRAY[CAST('x' AS VARCHAR)], ",
+          "CONCAT_WS('-', CONCAT(COALESCE(CAST(ARRAY['abc', 'def'] AS ARRAY(VARCHAR)), ",
+          "CONCAT_WS(NULL, CAST(NULL AS ARRAY<STRING>))",
+          "CONCAT_WS(NULL, COALESCE(TRY_CAST(NULL AS ARRAY(VARCHAR)), ARRAY[]))",
+          "SELECT CONCAT_WS('-', ARRAY['a', NULL, 'b'])",
+          "SELECT CONCAT_WS('-', CAST(NULL AS ARRAY(VARCHAR)))"
+        ],
+        "behaviors_checked": [
+          "Spark CONCAT_WS with an array literal argument transpiled to Trino must not cast the array to a scalar VARCHAR (the reported bug, which the failure output shows).",
+          "The exact Trino output for array arguments: CONCAT_WS retained, array wrapped in COALESCE(CAST(... AS ARRAY(VARCHAR)), ARRAY[]), NULL typed arrays rendered as TRY_CAST(NULL AS ARRAY(VARCHAR)).",
+          "Scalar arguments rendered as CAST(x AS VARCHAR), including CAST(NULL AS VARCHAR) for NULL separators/elements.",
+          "Mixed arguments combined with CONCAT(...) of ARRAY[...] wrappers, and the empty-array case ARRAY[] fallback."
+        ],
+        "behaviors_not_in_issue": [
+          "The specific COALESCE(CAST(... AS ARRAY(VARCHAR)), ARRAY[]) output shape. The issue only offers COALESCE(ARRAY_JOIN(ARRAY['a', 'b'], ''), '') as one valid target and explicitly says a general fix should preserve Spark semantics, leaving the rewrite open.",
+          "Retaining CONCAT_WS with array arguments in Trino rather than rewriting to ARRAY_JOIN. The issue does not choose between these.",
+          "The TRY_CAST form for CAST(NULL AS ARRAY<STRING>) and the CONCAT(...) merging of multiple array arguments. Neither is described in the issue.",
+          "Exact CAST(x AS VARCHAR) rendering of scalar literals (e.g. CAST(1 AS VARCHAR)) in the Trino output. The issue says scalar arguments should be retained but not how they are rendered."
+        ],
+        "specified": false,
+        "reason": "The issue reports a real bug: Spark CONCAT_WS with an array argument becomes CAST(ARRAY[...] AS VARCHAR) in Trino, which fails. The failure output confirms that the current output differs from the expected one. However, the hidden test asserts one exact Trino output shape that the issue does not give. The expected output is CONCAT_WS('', COALESCE(CAST(ARRAY['a', 'b'] AS ARRAY(VARCHAR)), ARRAY[])), with TRY_CAST for typed NULLs, CONCAT(...) when several arguments are combined, and CAST(... AS VARCHAR) for scalars. The issue only offers ARRAY_JOIN with a COALESCE as \"one valid target expression\" and asks for behaviour (skip nulls, empty string for null/empty arrays, keep scalar and null separator support). A reasonable fix that is correct on those points could produce ARRAY_JOIN or another valid form and still fail this test. The test therefore checks exact formatting that is a design choice the issue leaves open."
+      },
+      {
+        "key": "tests/dialects/test_trino.py::TestTrino.test_concat_ws_typed",
+        "tests": [
+          "tests.dialects.test_trino.TestTrino::test_concat_ws_typed"
+        ],
+        "new_strings": [
+          ": a_type, ",
+          "ARRAY[CAST(t.b AS VARCHAR)]))",
+          "COALESCE(CAST(t.b AS ARRAY(VARCHAR)), ARRAY[])))",
+          "CONCAT_WS(t.sep, CONCAT(COALESCE(CAST(t.a AS ARRAY(VARCHAR)), ARRAY[]), ",
+          "SELECT CONCAT_WS(t.sep, t.a, t.b) FROM t"
+        ],
+        "behaviors_checked": [
+          "Spark CONCAT_WS with array arguments transpiled to Trino must not cast the array to VARCHAR (the reported bug).",
+          "Scalar arguments and null separators must still work in CONCAT_WS transpilation.",
+          "Null/empty array handling should yield empty string, skipping null elements (Spark semantics)."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact Trino SQL shape for column arguments with schema-annotated types: CONCAT(COALESCE(CAST(t.a AS ARRAY(VARCHAR)), ARRAY[]), ARRAY[CAST(t.b AS VARCHAR)]).",
+          "Use of CONCAT of arrays and COALESCE to ARRAY[] rather than the ARRAY_JOIN form the issue gives as one valid option.",
+          "Requirement that the output depend on annotate_types with a schema (ARRAY<STRING> vs ARRAY<INT> vs scalar STRING) and produce these specific per-type outputs.",
+          "Expected output for the ARRAY<STRING>, ARRAY<STRING> combination, where both arguments are wrapped in COALESCE(CAST(... AS ARRAY(VARCHAR)), ARRAY[])."
+        ],
+        "specified": false,
+        "reason": "The issue reports that Spark CONCAT_WS with an array argument transpiles to Trino with a VARCHAR cast, which Trino cannot run. It gives one example output (COALESCE(ARRAY_JOIN(ARRAY['a','b'], ''), '')) and explicitly says it is only \"one valid target expression.\" The hidden test, however, asserts exact SQL strings for column arguments under schema-annotated types: CONCAT of COALESCE(CAST(t.a AS ARRAY(VARCHAR)), ARRAY[]) with ARRAY[CAST(t.b AS VARCHAR)] for scalar args, and COALESCE-wrapped CASTs for array args. The failure before the fix shows the output differs in exactly this structure, so the fix must produce this particular form. The issue does not choose this representation, nor does it mention annotate_types, schemas, or per-type branching. A reasonable fix (for example ARRAY_JOIN-based, or a different CONCAT/ARRAY composition) would fail these exact string assertions. So the test checks output details the issue leaves open, and it is not specified."
+      },
+      {
+        "key": "tests/dialects/test_trino.py::TestTrino.test_concat_ws_unknown_types",
+        "tests": [
+          "tests.dialects.test_trino.TestTrino::test_concat_ws_unknown_types"
+        ],
+        "new_strings": [
+          "CONCAT_WS with unknown argument types",
+          "SELECT CONCAT_WS('-', ARRAY('a'), t.b) FROM t",
+          "SELECT CONCAT_WS('-', t.a, t.b) FROM t",
+          "unknown argument types"
+        ],
+        "behaviors_checked": [
+          "Spark CONCAT_WS with array arguments transpiled to Trino without a scalar VARCHAR cast (the issue's bug)",
+          "Trino generator logs a warning for CONCAT_WS with unknown argument types (checked: no 'unknown argument types' message exists in the repo)",
+          "Trino generator raises UnsupportedError with ErrorLevel.RAISE for CONCAT_WS with unknown argument types (checked: no such error path exists)"
+        ],
+        "behaviors_not_in_issue": [
+          "Logging a warning via generator_logger when CONCAT_WS argument types are unknown",
+          "Raising UnsupportedError 'unknown argument types' for CONCAT_WS on columns of unannotated type",
+          "Exact message text 'CONCAT_WS with unknown argument types'"
+        ],
+        "specified": false,
+        "reason": "The issue is about CONCAT_WS wrongly casting array arguments to VARCHAR when transpiling Spark to Trino, and asks for array elements to be concatenated (e.g. via ARRAY_JOIN) while preserving null-skipping and scalar/null-separator support. The hidden test instead requires a new unsupported-type diagnostic: for CONCAT_WS on unannotated column arguments, the Trino generator must emit a log containing \"CONCAT_WS with unknown argument types\" and raise UnsupportedError matching \"unknown argument types\" under ErrorLevel.RAISE. The repository has no such message or error path (grep finds none), and the issue never mentions logging, unsupported-level handling, or this wording. The failure shown (no logs emitted) reflects this missing behavior. A reasonable fix for the issue would not necessarily add this warning, so the test checks behavior the issue does not specify."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "7a050d062eb2"
 }

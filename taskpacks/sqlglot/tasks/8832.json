@@ -30,8 +30,87 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 37.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:56+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "snowflake",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:29:55+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_ddl",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_ddl"
+        ],
+        "new_strings": [
+          "CREATE TABLE orders_clone_restore CLONE orders AT (TIMESTAMP => TO_TIMESTAMP_TZ('04/05/2013 01:02:03', 'mm/DD/yyyy hh24:mi:ss'))",
+          "CREATE TABLE orders_clone_restore CLONE orders AT (TIMESTAMP => TO_TIMESTAMP_TZ('04/05/2013 01:02:03', 'mm/dd/yyyy hh24:mi:ss'))"
+        ],
+        "behaviors_checked": [
+          "Lowercase 'dd' in a Snowflake TO_TIMESTAMP_TZ format string should be treated like the upper-case 'DD' element (the issue says every case variant should convert like the upper-case form).",
+          "The hidden test's failing assertion: Snowflake-to-Snowflake identity output for 'mm/dd/yyyy' should become 'mm/DD/yyyy' (the current output is 'mm/dd/yyyy')."
+        ],
+        "behaviors_not_in_issue": [
+          "The identity (Snowflake-to-Snowflake) output of the format string inside CLONE ... AT (TIMESTAMP => TO_TIMESTAMP_TZ(...)) is not discussed explicitly; the issue only covers DuckDB transpilation.",
+          "The other assertions in test_ddl (masking policies, tags, stages, dynamic tables, etc.) already pass before the fix and are not changed by the diff."
+        ],
+        "specified": true,
+        "reason": "The diff adds one expectation: the Snowflake identity output for 'mm/dd/yyyy' inside TO_TIMESTAMP_TZ should become 'mm/DD/yyyy'. The failure output confirms the direction: the expected value is 'mm/DD/yyyy' and the current output is 'mm/dd/yyyy'. The issue says lowercase elements must convert like their upper-case forms (lowercase 'dd' currently maps to a different directive than 'DD'). Since 'DD' round-trips as 'DD' in Snowflake, making 'dd' normalise to 'DD' follows from the requested fix. The issue does not spell out the Snowflake-to-Snowflake case explicitly, so this is a modest inference rather than a stated requirement, which is why I'm not fully certain. I judge it specified."
+      },
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_time_format_case",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_time_format_case"
+        ],
+        "new_strings": [
+          "%b xZz",
+          "DD mon yyyy",
+          "Mon xZz",
+          "SELECT STRPTIME('2024-5-9', '%Y-%m-%-d')",
+          "SELECT TO_TIMESTAMP('2024-5-9', 'yyyy-mm-DD')",
+          "STRFTIME(CAST('2024-05-09 13:02:03.123' AS TIMESTAMP), '%Y-%m-%dT%H:%M:%S.%g')",
+          "STRPTIME('2024-05-09 01:02:03 PM', '%Y-%m-%d %I:%M:%S %p')",
+          "TO_CHAR(CAST('2024-05-09 13:02:03.123' AS TIMESTAMP), 'yyyy-mm-DDThh24:mi:ss.ff3')",
+          "TO_CHAR(TIMESTAMP '2024-05-09 13:02:03.123', 'YyYy-Mm-dD",
+          "TO_TIMESTAMP('2024-05-09 01:02:03 PM', 'YyYy-Mm-dD Hh12:mI:sS pM')",
+          "TO_TIMESTAMP('2024-05-09 01:02:03 PM', 'yyyy-mm-DD hh12:mi:ss pm')",
+          "mon xZz"
+        ],
+        "behaviors_checked": [
+          "Mixed-case Snowflake format elements (Mon, mOn, Dy, dY, Dd, dD, Mmmm, mMmM, Yy) convert to the same DuckDB directives as their upper-case forms",
+          "Lower-case 'dy' and 'dd' map to %a and %d, matching the upper-case forms",
+          "Compound formats such as 'DD Mon YYYY' and 'dDyYyYmM' convert element-by-element",
+          "Reverse direction (DuckDB to Snowflake) output spelling for %d, %a, %B, %b, %y, %Y, %m, %g, %I, %p",
+          "Literal text such as 'xZz' and quoted \"T\" passes through unchanged"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact canonical Snowflake spelling emitted for DuckDB directives (the test expects 'DD' for %d and 'DY' for %a, while the code currently emits 'dd'; the issue does not choose between spellings)",
+          "The exact Snowflake output for %B ('mmmm'), %b ('mon'), %y ('yy') and %Y ('yyyy') when generating Snowflake from DuckDB",
+          "The DuckDB-to-Snowflake read case for 'yyyy-mm-DD' with '%Y-%m-%-d'"
+        ],
+        "specified": false,
+        "reason": "The issue covers the Snowflake-to-DuckDB direction: mixed-case elements such as Mon, Dy, and Mmmm should convert like their upper-case forms, and lower-case dy and dd should map like DY and DD. The test also checks the reverse direction, DuckDB to Snowflake, and the failure before the fix shows this. The first assertion fails because DuckDB '%d' is written to Snowflake as 'dd', while the test expects 'DD'. The issue never says which canonical spelling Snowflake output should use, so 'DD', 'DY', 'mon', 'mmmm' and 'yy' are choices the issue leaves open. A reasonable fix could emit different case and still be correct, so the test checks details the issue does not determine."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_ddl"
+    ],
+    "review": null
+  },
   "env": "ad571b7185e8"
 }

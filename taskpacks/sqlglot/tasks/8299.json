@@ -29,8 +29,70 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 30.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:40:54+00:00",
+      "snippets": 3,
+      "scripts": 3,
+      "dialects": [
+        "snowflake",
+        "spark"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script",
+        "block2 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:00:02+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_ddl",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_ddl"
+        ],
+        "new_strings": [
+          "CREATE TABLE t (a ARRAY(INT), b ARRAY(ARRAY(INT)), c OBJECT(x INT), d MAP(VARCHAR, INT))"
+        ],
+        "behaviors_checked": [
+          "Snowflake identity round-trip of `CREATE TABLE t (a ARRAY(INT), b ARRAY(ARRAY(INT)), c OBJECT(x INT), d MAP(VARCHAR, INT))` on a standard (non-Iceberg, no special properties) table must keep the nested type arguments.",
+          "The failure before the fix shows the nested type args being stripped to bare ARRAY/OBJECT/MAP on a standard CREATE TABLE, which is the bug the issue describes."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact output of the Iceberg CREATE TABLE identity line, which already passed before the fix and is outside the diff.",
+          "Other test_ddl assertions unchanged by the diff, such as the dynamic/external table flattening, which the issue's test section also describes but the hidden diff does not add."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug directly: on every non-Iceberg CREATE TABLE, Snowflake flattens ARRAY/OBJECT/MAP type args, and the reproduction shows `CREATE TABLE t (a ARRAY(INT))` losing `(INT)`. Its Tests section explicitly says standard and Iceberg CREATE must keep ARRAY(INT) / OBJECT(...) / MAP(...). The added hidden assertion is a standard-table identity round trip with exactly that behavior, and the failure before the fix (ARRAY, ARRAY, OBJECT, MAP instead of the typed forms) is the bug the issue describes. A reasonable fix that limits flattening to dynamic/external tables would pass it, so nothing here depends on an unstated name, message, or option."
+      },
+      {
+        "key": "tests/dialects/test_spark.py::TestSpark.test_ddl",
+        "tests": [
+          "tests.dialects.test_spark.TestSpark::test_ddl"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Spark CREATE TABLE with array<int> and array<array<int>> transpiled to Snowflake must keep nested type args: ARRAY(INT) and ARRAY(ARRAY(INT))",
+          "The failing assertion (before fix) shows Snowflake output 'ARRAY, ARRAY' where the expected output is 'ARRAY(INT), ARRAY(ARRAY(INT))', i.e. the nested type args are being stripped for a plain CREATE TABLE"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact name of the helper function (the issue proposes a rename but the test does not reference it)",
+          "Any dynamic/external/hybrid table behavior is not exercised by this hidden test"
+        ],
+        "specified": true,
+        "reason": "The hidden test's only changed expectation is the Snowflake output for a plain (non-Iceberg, no dynamic/external property) Spark CREATE TABLE, changing from 'ARRAY, ARRAY' to 'ARRAY(INT), ARRAY(ARRAY(INT))'. The issue explicitly states that structured types are GA on standard tables, that stripping them for standard tables is the bug, and gives this exact Spark -> Snowflake case with the expected output 'CREATE TABLE db.example_table (col_a ARRAY(INT), col_b ARRAY(ARRAY(INT)))'. The Snowflake-side behavior the test needs therefore follows directly from the issue's described fix. The rest of test_ddl is unchanged and already passes, so it adds no new requirement."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_ddl"
+    ],
+    "review": null
+  },
   "env": "08f571bc2ca1"
 }

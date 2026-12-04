@@ -27,8 +27,47 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 39.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:19+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "bigquery"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:40:10+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A TIMESTAMP_TRUNC/DATE_TRUNC call with a time-zone argument is left unchanged by simplify, both on its own and inside comparisons such as '=' and '>='.",
+          "A constant truncation with a zone (e.g. TIMESTAMP_TRUNC(TIMESTAMP '...', DAY, 'America/New_York')) is not folded to a literal."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact formatting of the unchanged output (it is the existing generator output for the original expression, so any fix that leaves it alone produces the same string).",
+          "Behavior for truncations without a zone, which the existing fixture cases already cover and which the issue does not change."
+        ],
+        "specified": true,
+        "reason": "The failing assertion compares the fixture's expected output, DATE_TRUNC('DAY', x, 'America/New_York') = CAST('2024-01-01 00:00:00' AS TIMESTAMP), with the simplified rewrite. The issue explicitly says the expected output is that such expressions stay unchanged when a zone is present. The fixed code's output is then the existing generator output of the original expression, so a fix that skips zoned truncations in simplify_datetrunc produces the expected string. The other hidden-test assertions in test_simplify are unchanged from before the fix. I did not inspect the full fixture file for every added case, but the issue's examples cover the behavior the failure shows."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

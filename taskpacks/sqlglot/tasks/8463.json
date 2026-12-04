@@ -30,8 +30,73 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 26.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:14+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    },
+    "issue_repro_review": {
+      "by": "claude",
+      "verdict": "shows_bug",
+      "note": "Shows the bug once the SQL error line pasted into the Python block is dropped: pre-fix LATERAL UNNEST ... WITH ORDINALITY AS r(v, idx) loses idx.",
+      "at": "2026-12-04T22:34:21+00:00"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:05:28+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_unnest",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_unnest"
+        ],
+        "new_strings": [
+          "SELECT * FROM t, LATERAL UNNEST(t.a) WITH ORDINALITY AS r",
+          "SELECT * FROM t, LATERAL UNNEST(t.a, t.b) WITH ORDINALITY AS r(x, y, idx)",
+          "SELECT r.v, r.idx FROM t CROSS JOIN LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v, idx)",
+          "SELECT r.v, r.idx FROM t LATERAL VIEW POSEXPLODE(t.a) r AS idx, v"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "Postgres round-trip of LATERAL UNNEST ... WITH ORDINALITY AS r(v, idx) keeps the idx column (the issue's bug, specified)",
+          "Postgres/DuckDB identity output for CROSS JOIN LATERAL and multi-argument LATERAL UNNEST with ordinality (follows from the same fix)",
+          "Spark output of LATERAL UNNEST WITH ORDINALITY as LATERAL VIEW POSEXPLODE(t.a) r AS idx, v (new cross-dialect behavior, not in the issue)"
+        ],
+        "behaviors_not_in_issue": [
+          "Spark generation: rewriting an UNNEST WITH ORDINALITY into `LATERAL VIEW POSEXPLODE(...) r AS idx, v`, with the column order and no 0-based index adjustment",
+          "The exact Spark expected string"
+        ],
+        "reason": "The issue is about Postgres round-trip dropping the WITH ORDINALITY alias column under LATERAL UNNEST, which the identity assertions in the hidden test cover. However, the test's validate_all also asserts a Spark output, `SELECT r.v, r.idx FROM t LATERAL VIEW POSEXPLODE(t.a) r AS idx, v`. The issue never mentions Spark or any conversion from UNNEST WITH ORDINALITY to LATERAL VIEW POSEXPLODE. The existing code only converts the other direction (Spark POSEXPLODE to UNNEST in explode_to_unnest_sql). A reasonable fix could produce a different Spark output, such as keeping the UNNEST form or using a CROSS JOIN LATERAL subquery, so this expectation is not determined by the issue."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "LATERAL UNNEST ... WITH ORDINALITY AS r(v, idx) must keep the second alias column (idx) so that r.idx resolves, both in round-trip generation and in qualify_columns, which is the failure 'Unknown column: idx' shown before the fix.",
+          "Parser path _parse_lateral (sqlglot/parser.py ~4603-4658) moves the Unnest alias onto the Lateral node, which is where the column list gets lost."
+        ],
+        "behaviors_not_in_issue": [
+          "The other assertions in the hidden test (VALUES set operations, recursive CTE qualification, Trino quoted aliases, BigQuery UNPIVOT, and so on) are not described by the issue, but they either already pass before the fix or come after the first failure. The shown failure is at the check_file fixture call, so they are not what the fix is judged on."
+        ],
+        "specified": true,
+        "reason": "The failing assertion is the qualify_columns fixture check, which fails with 'Unknown column: idx'. This is the same bug the issue reports: a LATERAL UNNEST WITH ORDINALITY alias drops its second column, so r.idx cannot be resolved. A reasonable fix that keeps the alias column list through parsing and generation would make the fixture resolve r.idx, and the expected qualified output follows from existing qualification behavior. The rest of the test's assertions either already pass before the fix or come after the first failure, so they are not the requirement this task is judged on."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "4c9ed7a84835"
 }

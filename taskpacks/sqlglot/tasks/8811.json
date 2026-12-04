@@ -27,8 +27,48 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 38.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:53+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "snowflake"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:28:02+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_reserved_keyword_identifiers",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_reserved_keyword_identifiers"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "exp.column(keyword).sql('duckdb') returns a quoted identifier for each keyword in the hidden test list",
+          "Keywords in the test that are not yet in DuckDB.Generator.RESERVED_KEYWORDS (anti, asof, at, ... verbose) match the issue's list of missing DuckDB reserved words",
+          "Keywords already in RESERVED_KEYWORDS (asc, check, create, desc, describe, end, false, group, in, lambda, lateral, null, pivot, qualify, show, summarize, true, unpivot) stay quoted"
+        ],
+        "behaviors_not_in_issue": [
+          "No keyword in the test is outside the issue's list of missing reserved words or the already-handled set."
+        ],
+        "specified": true,
+        "reason": "The issue asks that DuckDB's reserved words be quoted when written by the DuckDB generator, and it names the missing ones: ANTI, ASOF, AT, AUTHORIZATION, BINARY, BY, COLLATION, COLUMNS, CONCURRENTLY, CROSS, FREEZE, FULL, GENERATED, GLOB, ILIKE, INNER, IS, ISNULL, JOIN, LEFT, LIKE, MAP, NATURAL, NOTNULL, OUTER, OVERLAPS, POSITIONAL, RIGHT, SEMI, SIMILAR, STRUCT, TABLESAMPLE, TRY_CAST, TUPLE, UNPACK, VERBOSE. Every new keyword in the hidden test is in that list. The other keywords in the test (asc, check, create, desc, describe, end, false, group, in, lambda, lateral, null, pivot, qualify, show, summarize, true, unpivot) are already in RESERVED_KEYWORDS in sqlglot/generators/duckdb.py. The expected output is just the standard quoting of an identifier that is in RESERVED_KEYWORDS, so a reasonable fix that adds the listed words passes. The failure, 'anti' unquoted, is the behavior the issue describes."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "568cffacfe94"
 }

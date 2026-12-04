@@ -29,8 +29,76 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 48.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:47+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    },
+    "issue_repro_review": {
+      "by": "claude",
+      "verdict": "shows_bug",
+      "note": "Shows the bug in the transpiled SQL (ROUND(123.45, -1) before, ROUND(123.45, 0) after); the issue's duckdb .fetchone() call fails on this duckdb version on both trees, which hid it from the probe.",
+      "at": "2026-12-04T22:34:21+00:00"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:55:23+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_round",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_round"
+        ],
+        "new_strings": [
+          "ROUND(-123.45, -1)",
+          "ROUND(-123.45, 0)",
+          "ROUND(123.45, -2)",
+          "ROUND(123.45, 0)",
+          "ROUND(123.45, 1)",
+          "ROUND(123.45, NULL)",
+          "ROUND(123.45, n)",
+          "ROUND(CAST(123.45 AS DOUBLE), CASE WHEN NULL < 0 THEN 0 ELSE NULL END)",
+          "ROUND(CAST(123.45 AS DOUBLE), CASE WHEN n < 0 THEN 0 ELSE n END)",
+          "ROUND(CAST(x AS DOUBLE), CASE WHEN (n - 1) < 0 THEN 0 ELSE n - 1 END)",
+          "ROUND(CAST(x AS DOUBLE), CASE WHEN n < 0 THEN 0 ELSE n END)",
+          "ROUND(NULL, -1)",
+          "ROUND(NULL, 0)",
+          "ROUND(x, n - 1)",
+          "ROUND(x, n)",
+          "SELECT ROUND(CAST(x AS DOUBLE), CASE WHEN n < 0 THEN 0 ELSE n END) FROM t",
+          "SELECT ROUND(x, n) FROM t"
+        ],
+        "behaviors_checked": [
+          "SQLite ROUND with a literal negative precision is translated to DuckDB as precision 0 (ROUND(123.45, -1) -> ROUND(123.45, 0)), which the issue asks for.",
+          "ROUND with a literal or NULL precision keeps its behavior when translated to DuckDB.",
+          "ROUND with a non-literal precision (column or expression) must be clamped to zero when negative, so SQLite's result is preserved.",
+          "Exact generated DuckDB SQL for non-literal precision: ROUND(CAST(x AS DOUBLE), CASE WHEN n < 0 THEN 0 ELSE n END), including the CAST to DOUBLE of the first argument and the CASE WHEN ... IS NULL-style template shape.",
+          "Repeated SQLite generation is stable and the input expression is not mutated.",
+          "Other dialects (duckdb, postgres, snowflake) parsing ROUND(123.45, -1) and generating it as duckdb SQL unchanged."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact CASE WHEN template for non-literal precision, and the CAST(x AS DOUBLE) wrapping of the first argument, are not described by the issue.",
+          "The exact expected output for ROUND(123.45, NULL), which is written as CASE WHEN NULL < 0 THEN 0 ELSE NULL END, is an implementation detail the issue does not choose.",
+          "The issue only says the fix clamps SQLite precision before generation and keeps NULL behavior. It does not say how the clamp is spelled in DuckDB SQL, so a reasonable fix could produce different but equivalent text (for example GREATEST(n, 0) or a different CASE form) and fail these exact string assertions.",
+          "Behavior for other dialects (postgres, snowflake) leaving literal -1 unchanged is also not stated in the issue, which discusses only SQLite-to-DuckDB translation."
+        ],
+        "specified": false,
+        "reason": "The issue specifies the bug: SQLite treats a negative precision as zero, and the DuckDB translation must preserve that. The hidden test goes further and asserts exact generated SQL strings. Literal negative precision mapping to 0 follows from the issue. But for non-literal precision the test requires one specific form: CAST(x AS DOUBLE) on the first argument and CASE WHEN n < 0 THEN 0 ELSE n END as the second. The NULL-literal case expects a CASE WHEN NULL < 0 form too. The issue does not choose any of these. A reasonable clamp (for example GREATEST, or a different CASE shape, or no CAST) would be semantically correct but fail the string comparisons. Those exact expectations are not determined by the issue, so the test is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

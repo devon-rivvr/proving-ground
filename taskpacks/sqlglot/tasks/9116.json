@@ -27,8 +27,54 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 41.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:40+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "postgres",
+        "duckdb",
+        "mysql"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:49:25+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_cast",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_cast"
+        ],
+        "new_strings": [
+          ": 1}' AS JSONB)"
+        ],
+        "behaviors_checked": [
+          "CAST(x AS JSON) and CAST(x AS JSONB) written to SQLite become JSON(x), matching the existing DATE/DATETIME/TIME cast mapping",
+          "Subtests with plain string, column and NULL values produce the same JSON(...) form",
+          "Reading Postgres CAST(... AS JSON/JSONB) and DuckDB CAST(... AS JSON) and writing them to SQLite yields SELECT JSON('{\"a\": 1}')"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact choice between JSON(x) and plain x is not an issue; the issue states JSON(x) as the expected output and the test uses it"
+        ],
+        "specified": true,
+        "reason": "The issue asks that JSON/JSONB casts written to SQLite become JSON(x) (or x), explicitly naming JSON(x) as the expected form and modeling it on the existing temporal cast-to-function mapping (DATETIME(x), TIME(x)). The hidden test checks exactly that: CAST(... AS JSON) and CAST(... AS JSONB) map to JSON(...) in the sqlite dialect, across plain strings, columns and NULL, and from postgres/duckdb sources. The failure before the fix is the unchanged CAST(... AS JSON) output, which is the behavior the issue asks to change. The test does not depend on any new name, message or option beyond the JSON(x) output the issue gives."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_sqlite.py::TestSQLite.test_cast"
+    ],
+    "review": null
+  },
   "env": "62114677be27"
 }

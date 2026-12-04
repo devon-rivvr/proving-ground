@@ -30,8 +30,71 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 35.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:06+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "databricks",
+        "spark",
+        "hive",
+        "bigquery"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:02:45+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_databricks.py::TestDatabricks.test_databricks",
+        "tests": [
+          "tests.dialects.test_databricks.TestDatabricks::test_databricks"
+        ],
+        "new_strings": [
+          "CREATE FUNCTION f(col STRING) RETURNS STRING NOT DETERMINISTIC RETURN col"
+        ],
+        "behaviors_checked": [
+          "CREATE FUNCTION with DETERMINISTIC round-trips unchanged in the databricks dialect (issue's expected behavior)",
+          "CREATE FUNCTION with NOT DETERMINISTIC round-trips unchanged in the databricks dialect (valid syntax named in the issue, covered by the no-op round-trip requirement)"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact internal mapping of NOT DETERMINISTIC (e.g. to VOLATILE) is not stated, but the test only checks the rendered text, which the round-trip requirement fixes"
+        ],
+        "specified": true,
+        "reason": "The issue states that DETERMINISTIC should round-trip as a no-op for databricks/spark/hive and names DETERMINISTIC/NOT DETERMINISTIC as the only valid forms in that position. The hidden test's added assertions check exactly these two round-trips for databricks. The before-fix failure (IMMUTABLE emitted in place of DETERMINISTIC) is the bug the issue describes. The NOT DETERMINISTIC case is not spelled out as an example, but it is the other valid form the issue names and falls under the same round-trip requirement, so a reasonable fix would produce the same text."
+      },
+      {
+        "key": "tests/dialects/test_spark.py::TestSpark.test_ddl",
+        "tests": [
+          "tests.dialects.test_spark.TestSpark::test_ddl"
+        ],
+        "new_strings": [
+          "CREATE FUNCTION f(col STRING) RETURNS STRING NOT DETERMINISTIC RETURN col"
+        ],
+        "behaviors_checked": [
+          "Spark round-trip of CREATE FUNCTION ... DETERMINISTIC RETURN col yields DETERMINISTIC (stated in issue as expected behavior)",
+          "Spark round-trip of CREATE FUNCTION ... NOT DETERMINISTIC yields NOT DETERMINISTIC (the issue names DETERMINISTIC/NOT DETERMINISTIC as the only valid forms in this position, and the fix should emit valid syntax)",
+          "Existing base parser maps NOT DETERMINISTIC/VOLATILE via StabilityProperty; BigQuery and Trino generators already show the mapping pattern (IMMUTABLE->DETERMINISTIC, otherwise NOT DETERMINISTIC)"
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue explicitly states that round-tripping `CREATE FUNCTION f(col STRING) RETURNS STRING DETERMINISTIC RETURN col` through the spark/databricks/hive dialects should be a no-op, and that DETERMINISTIC/NOT DETERMINISTIC are the only valid forms in that position. The added test's second case, NOT DETERMINISTIC, is the other valid form the issue names, so a fix that emits valid syntax for stability properties should round-trip it. The failure before the fix is the IMMUTABLE output, which the issue describes. The existing BigQuery and Trino generators show the same mapping pattern, so a reasonable fix would reproduce these outputs without needing any unstated name, message, or option."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_databricks.py::TestDatabricks.test_databricks",
+      "tests/dialects/test_spark.py::TestSpark.test_ddl"
+    ],
+    "review": null
+  },
   "env": "6be81e98469a"
 }

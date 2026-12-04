@@ -30,8 +30,83 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 41.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:55+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "snowflake",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:28:54+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_date_trunc_preserves_date",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_date_trunc_preserves_date"
+        ],
+        "new_strings": [
+          "CAST(DATE_TRUNC('MONTH', CAST(DATE_TRUNC('HOUR', CAST('2024-05-09' AS DATE)) AS DATE)) AS DATE)",
+          "CAST(DATE_TRUNC('WEEK', CURRENT_DATE) AS DATE)",
+          "DATE_TRUNC('MONTH', DATE_TRUNC('HOUR', CAST('2024-05-09' AS DATE)))",
+          "DATE_TRUNC('MONTH', d)",
+          "DATE_TRUNC('WEEK', CURRENT_DATE)"
+        ],
+        "behaviors_checked": [
+          "Snowflake DATE_TRUNC on a CAST(... AS DATE) argument (with a string literal and NULL) transpiles to DuckDB as CAST(DATE_TRUNC(...) AS DATE)",
+          "TRUNC(<date>, unit) gets the same CAST wrapping",
+          "TRUNCATE(<date>, unit) gets the same CAST wrapping (Snowflake parses TRUNCATE via the same build_trunc path as TRUNC)",
+          "DATE_TRUNC with a time unit (HOUR) on a DATE also keeps the DATE type",
+          "Column with a schema-annotated DATE type gets the CAST wrapping",
+          "Unannotated column stays unwrapped in DuckDB output",
+          "CURRENT_DATE argument with WEEK unit and nested DATE_TRUNC get the CAST wrapping"
+        ],
+        "behaviors_not_in_issue": [
+          "TRUNCATE alias is never mentioned; only TRUNC and DATE_TRUNC are named",
+          "Nested DATE_TRUNC and CURRENT_DATE/WEEK cases are not mentioned explicitly, though they follow from the known-DATE rule"
+        ],
+        "specified": true,
+        "reason": "The issue states the core rule: when the argument is known to be a DATE, Snowflake's DATE_TRUNC/TRUNC should return a DATE, so DuckDB output should be wrapped in CAST(... AS DATE). The failing assertion matches this exactly. The remaining checks mostly follow from that rule: the HOUR unit on a date, the schema-annotated column, the NULL cast, and the nested and CURRENT_DATE cases. The unannotated column case follows from the \"when known\" qualifier. The one loose point is TRUNCATE, which the issue does not name. It is parsed by the same Snowflake build_trunc path as TRUNC, so a fix covering TRUNC would normally cover it too. The test is therefore largely determined by the issue."
+      },
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_timestamps",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_timestamps"
+        ],
+        "new_strings": [
+          "CAST(DATE_TRUNC('HOUR', CAST('2026-01-01 00:00:00' AS TIMESTAMP)) AS TIMESTAMP)",
+          "CAST(DATE_TRUNC('YEAR', CAST('2024-06-15' AS DATE)) AS DATE)"
+        ],
+        "behaviors_checked": [
+          "DATE_TRUNC on a DATE argument in Snowflake -> DuckDB is wrapped in CAST(... AS DATE), as the issue requests",
+          "DATE_TRUNC with a time part on a DATE argument (HOUR) is wrapped in CAST(... AS DATE)",
+          "DATE_TRUNC on TIMESTAMP and TIMESTAMPTZ arguments is wrapped in CAST(... AS TIMESTAMP / TIMESTAMPTZ) for DuckDB",
+          "TIME argument DATE_TRUNC expectation with the dummy date (existing behavior)"
+        ],
+        "behaviors_not_in_issue": [
+          "Wrapping DATE_TRUNC on TIMESTAMP inputs (e.g. DATE_TRUNC('HOUR', CAST(... AS TIMESTAMP)), DATE_TRUNC(YEAR, TIMESTAMP ...)) in a CAST to TIMESTAMP for DuckDB",
+          "Wrapping DATE_TRUNC on TIMESTAMPTZ inputs in a CAST to TIMESTAMPTZ for DuckDB"
+        ],
+        "specified": false,
+        "reason": "The diff changes the DuckDB expectation for DATE_TRUNC on TIMESTAMP and TIMESTAMPTZ inputs from a bare DATE_TRUNC to a CAST-wrapped expression. The issue only describes DATE inputs, where DuckDB's TIMESTAMP return type differs from Snowflake's DATE. DuckDB already returns TIMESTAMP for TIMESTAMP input and TIMESTAMPTZ for TIMESTAMPTZ input, so those casts are redundant and the issue gives no reason to add them. A reasonable fix that only handles DATE inputs would leave those outputs unchanged and fail these assertions. The DATE-input expectations (YEAR and HOUR on a DATE) are specified by the issue, but the test as a whole also requires the unstated timestamp casts."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_date_trunc_preserves_date"
+    ],
+    "review": null
+  },
   "env": "568cffacfe94"
 }

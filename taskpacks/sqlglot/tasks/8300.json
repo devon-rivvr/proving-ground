@@ -29,8 +29,77 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 27.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:40:57+00:00",
+      "snippets": 4,
+      "scripts": 2,
+      "dialects": [
+        "spark",
+        "databricks",
+        "hive",
+        "materialize"
+      ],
+      "jobs": 4,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:00:48+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_spark.py::TestSpark.test_ddl",
+        "tests": [
+          "tests.dialects.test_spark.TestSpark::test_ddl"
+        ],
+        "new_strings": [
+          "CREATE TABLE t (a INT, b STRING)",
+          "CREATE TABLE t (a INT, b TEXT)"
+        ],
+        "behaviors_checked": [
+          "Unnamed table-level UNIQUE (a) on Spark, Databricks, Hive, Spark2 and Materialize should be dropped while the rest of CREATE TABLE stays (issue's core request)",
+          "Materialize, Spark, Spark2, Hive and Databricks outputs keep the table name and other columns, e.g. 'CREATE TABLE t (a INT, b STRING)'",
+          "DuckDB output keeps 'UNIQUE (a)' unchanged, which is existing behavior the issue says is correct",
+          "Column type mapping in the expected outputs (STRING for Spark/Hive, TEXT for Materialize/DuckDB) follows existing generator behavior, as the issue's own example outputs show"
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue states the bug precisely: for Spark, Databricks, Hive, Spark2 and Materialize, an unnamed table-level UNIQUE (a) makes the whole CREATE TABLE disappear. It asks that only the constraint be dropped and the rest of the table kept, which is what the other spellings of the constraint already do. The hidden test's expected outputs (\"CREATE TABLE t (a INT, b STRING)\" for Spark-family and Hive, \"CREATE TABLE t (a INT, b TEXT)\" for Materialize) are exactly that behavior, with the existing type mappings. DuckDB keeping UNIQUE (a) is unchanged existing behavior, and the issue treats that output as correct. The failure before the fix ('CREATE TABLE' != 'CREATE TABLE t (a INT, b STRING)') is the bug the issue describes. A reasonable fix that drops only the constraint produces the expected strings, so nothing in the test goes beyond the issue."
+      },
+      {
+        "key": "tests/test_transforms.py::TestTransforms.test_remove_unique_constraints",
+        "tests": [
+          "tests.test_transforms.TestTransforms::test_remove_unique_constraints"
+        ],
+        "new_strings": [
+          "CREATE TABLE t (a INT, PRIMARY KEY (a), FOREIGN KEY (a) REFERENCES u (b))",
+          "CREATE TABLE t (a INT, UNIQUE (a), PRIMARY KEY (a), FOREIGN KEY (a) REFERENCES u (b))",
+          "CREATE TABLE t (a INT, b INT)",
+          "CREATE TABLE t (a INT, b INT, UNIQUE (a))",
+          "CREATE TABLE t (a INT, b INT, UNIQUE (a), UNIQUE (b))",
+          "CREATE TABLE t (a INT, b INT, UNIQUE KEY (a), UNIQUE INDEX idx (b))"
+        ],
+        "behaviors_checked": [
+          "Unnamed table-level UNIQUE (a) inside CREATE TABLE is removed without dropping the table, Name-less and named column-level UNIQUE still removed, Multiple table-level UNIQUE constraints are all removed, PRIMARY KEY and FOREIGN KEY table constraints are kept, MySQL UNIQUE KEY / UNIQUE INDEX table constraints are removed"
+        ],
+        "behaviors_not_in_issue": [
+          "MySQL-specific UNIQUE KEY / UNIQUE INDEX spellings, which the issue does not mention but which are the same UniqueColumnConstraint node and are removed by the same transform"
+        ],
+        "specified": true,
+        "reason": "The issue describes the bug: remove_unique_constraints pops the Schema (Create.this) when a table-level unnamed UNIQUE is present, wiping the table. The expected fix is to drop only the constraint, leaving the rest of the table, which is exactly what the test's first, third and fourth cases assert. The existing column-level and named-constraint cases already behave this way, and the PRIMARY KEY/FOREIGN KEY case matches the issue's note that those are fine. The multiple-UNIQUE case follows from \"the constraint gets dropped and the rest of the table stays.\" The MySQL UNIQUE KEY/INDEX assertion is a small extension, but those are still UniqueColumnConstraint nodes in the same position, and the transform's stated purpose is to remove unique constraints, so a reasonable fix would produce the same output. The failure shown (`'CREATE TABLE' != 'CREATE TABLE t (a INT, b INT)'`) is the reported bug."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_spark.py::TestSpark.test_ddl",
+      "tests/test_transforms.py::TestTransforms.test_remove_unique_constraints"
+    ],
+    "review": null
+  },
   "env": "08f571bc2ca1"
 }

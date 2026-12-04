@@ -32,8 +32,87 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 51.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:09+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "dialects": [
+        "databricks",
+        "spark",
+        "postgres",
+        "duckdb"
+      ],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    },
+    "issue_repro_review": {
+      "by": "claude",
+      "verdict": "shows_bug",
+      "note": "The issue has no fenced code; its snippet run by hand shows the bug: PERCENTILE_CONT ... WITHIN GROUP becomes PERCENTILE_APPROX for databricks and spark before the fix.",
+      "at": "2026-12-04T22:34:21+00:00"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:16:34+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_postgres"
+        ],
+        "new_strings": [
+          "SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY amount NULLS LAST)"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "Databricks and Spark output for a Postgres PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY amount) keeps the exact WITHIN GROUP form instead of being rewritten to PERCENTILE_APPROX, as the issue asks.",
+          "The ORDER BY sort direction is preserved in the output, as the issue asks.",
+          "The added explicit NULLS LAST in the expected string follows from existing generator behavior: Postgres sorts nulls as large, Spark uses the base null ordering (nulls small), so the generator adds an explicit NULLS LAST when the Order node is kept."
+        ],
+        "behaviors_not_in_issue": [
+          "The explicit NULLS LAST suffix is not spelled out in the issue, but it comes from the existing null-ordering normalization in the generator, not from a new choice."
+        ],
+        "reason": "The issue asks that Databricks and Spark keep exact PERCENTILE_CONT/DISC WITHIN GROUP instead of rewriting to PERCENTILE_APPROX, and that the sort order be preserved. The hidden test's changed expectation is exactly that exact form for databricks and spark. The only detail beyond the issue's examples is the NULLS LAST suffix on an ascending order. Postgres defaults to nulls-large ordering while Spark uses the base nulls-small default, so the existing generator adds an explicit NULLS LAST whenever it keeps the Order node. A reasonable fix that stops the rewrite and keeps the Order node would produce this output, so the test follows from the issue plus existing behavior."
+      },
+      {
+        "key": "tests/dialects/test_spark.py::TestSpark.test_ordered_percentiles",
+        "tests": [
+          "tests.dialects.test_spark.TestSpark::test_ordered_percentiles"
+        ],
+        "new_strings": [
+          "FROM VALUES (0), (10) AS t(x)",
+          "PERCENTILE_DISC(0.25) WITHIN GROUP (ORDER BY x DESC)",
+          "databricks, version=10.3",
+          "databricks, version=10.4",
+          "databricks, version=11.3",
+          "spark, version=3.2",
+          "spark, version=3.3"
+        ],
+        "behaviors_checked": [
+          "Spark 2 falls back to PERCENTILE_APPROX(col, p) with the sort direction dropped",
+          "Spark 3.2 falls back; Spark 3.3 keeps PERCENTILE_CONT/DISC WITHIN GROUP (ORDER BY ... DESC)",
+          "Databricks 10.3 falls back for both functions",
+          "Databricks 10.4 keeps PERCENTILE_CONT but falls back for PERCENTILE_DISC",
+          "Databricks 11.3 and default Databricks keep both WITHIN GROUP forms",
+          "Databricks-to-Databricks round trip keeps the exact form"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact fallback string format beyond the existing PERCENTILE_APPROX(x, p) rewrite"
+        ],
+        "specified": true,
+        "reason": "The issue asks that exact PERCENTILE_CONT/DISC WITHIN GROUP be preserved on Databricks and Spark 3+ instead of being rewritten to PERCENTILE_APPROX, which drops the sort direction. The test's version gates match the issue's documented thresholds: Spark 3.3.0 for the WITHIN GROUP form, Databricks Runtime 10.4 for percentile_cont and 11.3 for percentile_disc. Spark 2 and older versions keep the existing fallback, which the issue says is correct for Spark 2. The version= dialect syntax already exists in the codebase (used in test_dialect.py), and the default dialect version is the latest, so the default Databricks expectation follows as well. The fallback string PERCENTILE_APPROX(x, 0.25) is the existing rewrite output. The test is specified by the issue."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+      "tests/dialects/test_spark.py::TestSpark.test_ordered_percentiles"
+    ],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

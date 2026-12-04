@@ -30,8 +30,94 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 51.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:26+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "spark",
+        "duckdb"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:10:07+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_spark_array_slice",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_spark_array_slice"
+        ],
+        "new_strings": [
+          "SELECT SLICE(SPLIT('abcdef', ''), 2, 4) AS chars"
+        ],
+        "behaviors_checked": [
+          "Spark slice(x, start, length) with literal positive start and length translates to DuckDB ARRAY_SLICE with end index start + length - 1 (2, 4 -> 2, 5).",
+          "Round-trip: parsing the Spark slice SQL with spark2, spark and databricks and regenerating it in the same dialect yields the source unchanged.",
+          "The DuckDB output for the same input is the ARRAY_SLICE form shown in the test."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact output form when the start or length are non-literal expressions (the test only uses literals)."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug precisely: Spark's third slice argument is a length, DuckDB's is an inclusive end index, and for positive start and length the translated end should be start + length - 1, which is 5 for this input. The hidden test's only behavioral change is that expected end index (2, 4 -> 2, 5), which the issue spells out, including the exact SQL. The Spark-to-Spark round trip for spark2/spark/databricks is existing behavior that the fix should not change. The one residual ambiguity (how non-literal arguments are rendered) is not exercised by the test, so a reasonable fix passes it."
+      },
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_spark_array_slice_bounds",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_spark_array_slice_bounds"
+        ],
+        "new_strings": [
+          ": source, ",
+          "ARRAY_SLICE(NULL, 2, 2)",
+          "ARRAY_SLICE([1, 2, 3], 1, 2)",
+          "ARRAY_SLICE([1, 2, 3], 2, 2147483648)",
+          "ARRAY_SLICE([1, 2, 3], 2, 5)",
+          "ARRAY_SLICE([1, 2, 3], 3, 2)",
+          "ARRAY_SLICE([1, 2, 3], CASE WHEN -2 < -ARRAY_LENGTH([1, 2, 3]) THEN ARRAY_LENGTH([1, 2, 3]) + 1 WHEN -2 < 0 THEN ARRAY_LENGTH([1, 2, 3]) + -2 + 1 ELSE -2 END, (CASE WHEN -2 < -ARRAY_LENGTH([1, 2, 3]) THEN ARRAY_LENGTH([1, 2, 3]) + 1 WHEN -2 < 0 THEN ARRAY_LENGTH([1, 2, 3]) + -2 + 1 ELSE -2 END + CAST(2 AS BIGINT)) - 1)",
+          "ARRAY_SLICE([1, 2, 3], CASE WHEN -4 < -ARRAY_LENGTH([1, 2, 3]) THEN ARRAY_LENGTH([1, 2, 3]) + 1 WHEN -4 < 0 THEN ARRAY_LENGTH([1, 2, 3]) + -4 + 1 ELSE -4 END, (CASE WHEN -4 < -ARRAY_LENGTH([1, 2, 3]) THEN ARRAY_LENGTH([1, 2, 3]) + 1 WHEN -4 < 0 THEN ARRAY_LENGTH([1, 2, 3]) + -4 + 1 ELSE -4 END + CAST(2 AS BIGINT)) - 1)",
+          "ARRAY_SLICE(a, 2, (2 + CAST(n AS BIGINT)) - 1)",
+          "ARRAY_SLICE(a, CASE WHEN s < -ARRAY_LENGTH(a) THEN ARRAY_LENGTH(a) + 1 WHEN s < 0 THEN ARRAY_LENGTH(a) + s + 1 ELSE s END, (CASE WHEN s < -ARRAY_LENGTH(a) THEN ARRAY_LENGTH(a) + 1 WHEN s < 0 THEN ARRAY_LENGTH(a) + s + 1 ELSE s END + CAST(2 AS BIGINT)) - 1)",
+          "ARRAY_SLICE(a, CASE WHEN s < -ARRAY_LENGTH(a) THEN ARRAY_LENGTH(a) + 1 WHEN s < 0 THEN ARRAY_LENGTH(a) + s + 1 ELSE s END, (CASE WHEN s < -ARRAY_LENGTH(a) THEN ARRAY_LENGTH(a) + 1 WHEN s < 0 THEN ARRAY_LENGTH(a) + s + 1 ELSE s END + CAST(n AS BIGINT)) - 1)",
+          "SLICE(ARRAY(1, 2, 3), -2, 2)",
+          "SLICE(ARRAY(1, 2, 3), -4, 2)",
+          "SLICE(ARRAY(1, 2, 3), 1, 2)",
+          "SLICE(ARRAY(1, 2, 3), 2, 2147483647)",
+          "SLICE(ARRAY(1, 2, 3), 2, 4)",
+          "SLICE(ARRAY(1, 2, 3), 3, 0)",
+          "SLICE(NULL, 2, 1)",
+          "SLICE(a, 2, n)",
+          "SLICE(a, s, 2)",
+          "SLICE(a, s, n)"
+        ],
+        "behaviors_checked": [
+          "Spark slice(x, start, length) with positive start and length translates to DuckDB ARRAY_SLICE with end = start + length - 1 (e.g. slice(..., 2, 4) -> ARRAY_SLICE(..., 2, 5)).",
+          "Exact generated SQL for negative start values (CASE WHEN ... ARRAY_LENGTH(...) + 1 ... structure), CAST(length AS BIGINT) in the end expression, and the parenthesized (start + CAST(n AS BIGINT)) - 1 form for column/variable arguments.",
+          "Literal NULL array handling (SLICE(NULL, 2, 1) -> ARRAY_SLICE(NULL, 2, 2)) and large-length handling (2147483647 -> 2147483648)."
+        ],
+        "behaviors_not_in_issue": [
+          "The specific CASE WHEN expansion for negative start indices, including its exact text and ARRAY_LENGTH usage.",
+          "The CAST(... AS BIGINT) wrapping of the length term and the parenthesization of the end expression.",
+          "Translation of non-literal start/length arguments (columns a, s, n) into the CASE/CAST form.",
+          "Behavior for a NULL array literal and for a length of 2147483647 beyond the issue's example."
+        ],
+        "specified": false,
+        "reason": "The issue specifies only the core rule for positive start and literal length: the DuckDB end index should be start + length - 1, so slice(..., 2, 4) becomes ARRAY_SLICE(..., 2, 5). The hidden test asserts many exact output strings the issue never describes: a CASE WHEN rewrite for negative Spark start indices (with ARRAY_LENGTH arithmetic), CAST(... AS BIGINT) around the length term, a specific parenthesization of the end expression, the handling of NULL array literals, and the 2147483647 -> 2147483648 case. A reasonable fix could produce semantically correct but differently formatted SQL, or handle negative starts differently, and would fail these exact-string checks. The test is therefore not fully specified by the issue."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_duckdb.py::TestDuckDB.test_spark_array_slice"
+    ],
+    "review": null
+  },
   "env": "a657e99b058a"
 }

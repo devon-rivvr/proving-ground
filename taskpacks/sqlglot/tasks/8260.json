@@ -29,8 +29,67 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 33.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:40:47+00:00",
+      "snippets": 5,
+      "scripts": 2,
+      "dialects": [
+        "duckdb",
+        "sqlite"
+      ],
+      "jobs": 5,
+      "showing_bug": [
+        "block2 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:58:03+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_duckdb"
+        ],
+        "new_strings": [
+          "SELECT a ->> 'it''s' FROM t"
+        ],
+        "behaviors_checked": [
+          "DuckDB parses `SELECT a -> 'it''s' FROM t` without raising TokenError",
+          "DuckDB round-trips `SELECT a -> 'it''s' FROM t` unchanged (escaping kept, operand stays a plain literal)",
+          "DuckDB round-trips `SELECT a ->> 'it''s' FROM t` unchanged (same behavior for the ->> operator)"
+        ],
+        "behaviors_not_in_issue": [
+          "Any new output format for the JSON path, such as converting the key into a '$.' path with different escaping",
+          "Any change to the existing `x -> '$.family'` or other previously passing identity tests"
+        ],
+        "specified": true,
+        "reason": "The added lines are two validate_identity checks, one for `->` and one for `->>`, with the apostrophe-escaped key. The failure before the fix is the TokenError raised from the JSON path re-read in Dialect.to_json_path, which the issue describes exactly. The issue states the expected behavior: the statement parses with the key preserved, and the operand \"stays a plain literal so it round-trips with the escaping intact\". That is precisely what validate_identity checks (output equals input SQL). A reasonable fix, such as widening the except clause to catch TokenError and falling back to the literal, yields the same output. The issue's ->> reproduction is not explicitly listed, but the same code path handles both operators (both go through JSON_OPERATORS and to_json_path), so the behavior follows from the same fix."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+        ],
+        "new_strings": [
+          "SELECT a ->> 'it''s' FROM t"
+        ],
+        "behaviors_checked": [],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "placeholder"
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb",
+      "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite"
+    ],
+    "review": null
+  },
   "env": "08f571bc2ca1"
 }

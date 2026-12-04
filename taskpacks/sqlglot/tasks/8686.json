@@ -29,8 +29,77 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 50.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:44+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "mysql"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:21:38+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_mysql.py::TestMySQL.test_xor_precedence",
+        "tests": [
+          "tests.dialects.test_mysql.TestMySQL::test_xor_precedence"
+        ],
+        "new_strings": [
+          "SELECT BOOLXOR(TRUE, FALSE AND FALSE)",
+          "TRUE AND FALSE XOR TRUE",
+          "TRUE OR TRUE XOR TRUE",
+          "TRUE XOR (TRUE OR FALSE)",
+          "TRUE XOR FALSE && FALSE",
+          "TRUE XOR FALSE XOR TRUE",
+          "TRUE XOR TRUE OR TRUE",
+          "TRUE || TRUE XOR TRUE"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "MySQL XOR binds looser than AND (TRUE XOR FALSE AND FALSE parses as Xor(TRUE, And))",
+          "AND/XOR grouping in both directions, parenthesized overrides, && and || aliases",
+          "XOR chaining is left-associative",
+          "XOR sits between OR and AND so OR binds loosest",
+          "Snowflake rendering of Xor as BOOLXOR(TRUE, FALSE AND FALSE)"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact AST shapes for the extra cases (OR vs XOR ordering) are not spelled out in the issue beyond the MySQL precedence doc it cites"
+        ],
+        "reason": "The issue states the bug: MySQL XOR is parsed at AND precedence, but MySQL binds AND above XOR (linked doc). The hidden test's parse-tree expectations follow from that documented ordering (AND > XOR > OR), with left associativity and parenthesis overrides as ordinary parser behavior. The `||`/`&&` cases use existing DPIPE/DAMP mappings. The Snowflake check is already supported: snowflake.py maps exp.Xor to BOOLXOR, so the output follows once the tree is correct. The issue fixes the grouping the test checks, so a reasonable fix following the cited MySQL precedence passes."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "MySQL XOR must bind looser than AND, so `TRUE XOR FALSE AND FALSE` parses as `TRUE XOR (FALSE AND FALSE)` and the optimizer must not fold it to FALSE.",
+          "The optimizer's simplify output for the new fixture case follows from the corrected MySQL precedence (the failure 'FALSE XOR TRUE' != 'FALSE' is the mis-grouped tree being folded)."
+        ],
+        "behaviors_not_in_issue": [
+          "Changes to base-dialect XOR precedence (the issue is scoped to MySQL).",
+          "Exact simplify output format for the other existing assertions in test_simplify, which already pass before the fix."
+        ],
+        "specified": true,
+        "reason": "The only failing assertion comes from the simplify fixture check, and the issue directly specifies the required behavior: in MySQL, AND binds tighter than XOR, so the source must be grouped as TRUE XOR (FALSE AND FALSE) and simplify to TRUE rather than FALSE. Currently mysql.py places TokenType.XOR in CONJUNCTION alongside AND, which yields the wrong grouping and the wrong fold. A reasonable fix (moving XOR to a lower-precedence tier for MySQL) produces the output the fixture expects. The other assertions in test_simplify are unchanged from before the fix and already pass, so they are not new requirements."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_mysql.py::TestMySQL.test_xor_precedence"
+    ],
+    "review": null
+  },
   "env": "cb1f7efa69a7"
 }

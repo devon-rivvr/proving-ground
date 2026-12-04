@@ -36,8 +36,122 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 44.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:40+00:00",
+      "snippets": 3,
+      "scripts": 2,
+      "dialects": [
+        "oracle"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script",
+        "block2 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:18:34+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_alternative_quoting",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_alternative_quoting"
+        ],
+        "new_strings": [
+          "SELECT Q'Ait'sA' FROM dual",
+          "SELECT q''it's'' FROM dual",
+          "SELECT q')it's)' FROM dual",
+          "SELECT q'0it's0' FROM dual",
+          "SELECT q'>it's>' FROM dual",
+          "SELECT q']it's]' FROM dual",
+          "SELECT q'ait'sa' FROM dual",
+          "SELECT q'}it's}' FROM dual"
+        ],
+        "behaviors_checked": [
+          "Oracle q'...' literals with bracket delimiters ([, {, (, <) and the same-character delimiters (!, #), which the issue gives explicitly",
+          "The documented rule that the quote delimiter may be any single character except space, tab, and return, so ']', '}', ')', '>' openers with a matching closer, quote-character delimiters like q''...'', and alphanumeric delimiters like q'a...a' follow from the issue's quoted Oracle docs",
+          "The closing delimiter must be immediately followed by a quote, so q'ait'sa' yields it's rather than ending early",
+          "Case-insensitive prefixes Q and nq, and the q'|\\n|' backslash case, which keeps existing Oracle string output behavior",
+          "Multi-statement splitting of INSERT ... VALUES (q'[a;b]'); CREATE TABLE, which the issue describes"
+        ],
+        "behaviors_not_in_issue": [
+          "Backslash content in q'|\\n|' being emitted unchanged as '\\n' is an existing Oracle string-escape behavior and is not described in the issue, though it is a consequence of the existing tokenizer rules rather than new behavior"
+        ],
+        "specified": true,
+        "reason": "The issue quotes the Oracle documentation: the quote delimiter may be any single or multibyte character except space, tab, and return. When the opener is [, {, <, or (, the closer must be the matching bracket. Otherwise the opener and closer must be the same character. The hidden test's cases (']', '}', ')', '>', a quote character, letters, digits, and the Q/nq prefixes) all follow from that rule. The test's expected outputs ('it''s', 'a;b' splitting) also follow from the issue's expected AST. The issue explicitly asks for a general solution if a fixed pair table is insufficient, so a reasonable fix implementing the documented rule would pass these cases. The only minor detail is the backslash output for q'|\\n|', which follows the existing Oracle string handling."
+      },
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_national_alternative_quoting",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_national_alternative_quoting"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "q'[...]', q'{...}', q'(...)', q'<...>', q'!...!' alternative quoting with a doubled-quote-escape-free closing delimiter, yielding a string literal with content it's",
+          "nq/nQ/Nq/NQ prefixes tokenizing and round-tripping as N'...' with the same content",
+          "Alphanumeric and quote-character delimiters, repeated delimiters inside content, newlines and backslashes kept verbatim, and empty content"
+        ],
+        "behaviors_not_in_issue": [
+          "The nq'...' forms must produce an exp.National node (the test asserts isinstance National); the issue's expected result says every statement, including nq'[it's]', should be a plain string literal equal to SELECT 'it''s'",
+          "Output rendering of the nq forms as N'it''s' with the National class, which the issue never specifies",
+          "Alphanumeric delimiters such as A, 0 and the single quote itself as delimiters, and content like a]b or a''b kept verbatim, are only implied by the general Oracle rule quoted in the issue"
+        ],
+        "specified": false,
+        "reason": "The issue's expected behavior is that all four statements, including nq'[it's]', parse to a string literal equal to 'it''s'. The hidden test instead requires the nq/NQ forms to produce exp.National and render as N'...'. The issue never states that the national variant should be a National node, so a competent fix returning a plain string literal for nq would fail. The test also covers many edge cases (alphanumeric and quote delimiters, verbatim backslashes, empty content) that go beyond the issue's examples. Some of these follow from Oracle's documented rules, but the National class choice is not specified."
+      },
+      {
+        "key": "tests/test_anonymize.py::TestAnonymize.test_quotes_preserved",
+        "tests": [
+          "tests.test_anonymize.TestAnonymize::test_quotes_preserved"
+        ],
+        "new_strings": [
+          "SELECT nq'[aaaaaa]'",
+          "SELECT nq'[secret]'"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "Oracle nq'[...]' literal tokenizes and parses as a string literal (issue's stated behavior)",
+          "anonymize() of an nq'[secret]' literal keeps the nq'[ ... ]' delimiters and masks the content to the same width (expected 'SELECT nq'[aaaaaa]'')",
+          "render() length-preservation invariant, already covered by the existing cases"
+        ],
+        "behaviors_not_in_issue": [
+          "Anonymization output: the issue never mentions anonymize(), render(), or how masked literals should look",
+          "Keeping the q-prefix and bracket delimiters verbatim in the anonymized output, which depends on the delimiter pairs being registered in the tokenizer's quote table",
+          "Exact masked string 'nq'[aaaaaa]'' as the one output a fix must produce"
+        ],
+        "reason": "The issue is about Oracle alternative-quoted literals failing to tokenize/parse. The hidden test's new case goes further: it requires anonymize() to render the literal as \"SELECT nq'[aaaaaa]'\". The failure before the fix (\"SELECT aa'aaaaaaab'\") shows the literal is currently mis-tokenized, so tokenization is in scope. But the exact anonymized rendering is not something the issue specifies. In anonymize.py, _fit() keeps delimiters only when the token's span starts and ends with a pair registered in the tokenizer's _QUOTES/_FORMAT_STRINGS. The issue's suggested fix (registering fixed pairs in QUOTES) would produce exactly the expected string, but the issue also describes a general custom-scan alternative, and that alternative would not register any quote pair. It would then give a different masked output. So the expected \"nq'[aaaaaa]'\" is one of several reasonable outputs the issue does not choose between, and the test is not specified by the issue alone."
+      },
+      {
+        "key": "tests/test_parser.py::TestParser.test_text_match_excludes_delimited_tokens",
+        "tests": [
+          "tests.test_parser.TestParser::test_text_match_excludes_delimited_tokens"
+        ],
+        "new_strings": [
+          "SELECT TRIM(N'both')",
+          "SELECT TRIM(nq'[both]')"
+        ],
+        "behaviors_checked": [
+          "Oracle q'[...]' alternative-quoted literals tokenize and parse (issue's core bug)",
+          "Oracle nq'[...]' is the national-character variant, so the test expects it to round-trip as N'both' (National expression)",
+          "Other cases in the hidden test (postgres $$, tsql N'', mysql backticks, etc.) already pass before the fix, so they are not requirements"
+        ],
+        "behaviors_not_in_issue": [
+          "The added case expects nq'[both]' to generate as N'both', i.e. to map to a National expression rather than a plain string literal"
+        ],
+        "specified": false,
+        "reason": "The only behavior the diff adds is the Oracle case \"SELECT TRIM(nq'[both]')\" expecting output \"SELECT TRIM(N'both')\". The issue says q'...' forms should yield a plain string literal, the same AST as 'it''s'. It also calls nq the national variant but never says how it should be represented. The repo's tokenizer maps national prefixes to NATIONAL_STRING (sqlglot/tokens.py:89), which generates N'...'. So the test's expected output depends on choosing the National representation for nq. A reasonable fix that follows the issue's literal \"string literal\" expectation, or treats nq like q, would output 'both' and fail. The test therefore pins a choice the issue does not make. The other cases in the test already pass before the fix and are not requirements."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_oracle.py::TestOracle.test_alternative_quoting"
+    ],
+    "review": null
+  },
   "env": "fbb984668e7c"
 }

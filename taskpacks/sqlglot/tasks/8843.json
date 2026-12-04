@@ -28,8 +28,109 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 42.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:58+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "postgres",
+        "sqlite"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:30:42+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_subquery_modifier_conflicts",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_subquery_modifier_conflicts"
+        ],
+        "new_strings": [
+          "(SELECT 1 AS x UNION ALL SELECT 2 LIMIT 1) LIMIT 2",
+          "(SELECT 1 AS x UNION ALL SELECT 2 UNION ALL SELECT 3 ORDER BY 1 LIMIT 2 OFFSET 1) LIMIT 1 OFFSET 1",
+          "(SELECT 1 AS x UNION ALL SELECT 2 UNION ALL SELECT 3 ORDER BY 1 LIMIT 2) ORDER BY 1 DESC",
+          "(SELECT 1 AS x UNION ALL SELECT 2 UNION ALL SELECT 3 ORDER BY 1 LIMIT 2) ORDER BY 1 DESC LIMIT 1",
+          "SELECT * FROM (SELECT 1 AS x UNION ALL SELECT 2 LIMIT 1) LIMIT 2",
+          "SELECT * FROM (SELECT 1 AS x UNION ALL SELECT 2 UNION ALL SELECT 3 ORDER BY 1 LIMIT 2 OFFSET 1) LIMIT 1 OFFSET 1",
+          "SELECT * FROM (SELECT 1 AS x UNION ALL SELECT 2 UNION ALL SELECT 3 ORDER BY 1 LIMIT 2) ORDER BY 1 DESC",
+          "SELECT * FROM (SELECT 1 AS x UNION ALL SELECT 2 UNION ALL SELECT 3 ORDER BY 1 LIMIT 2) ORDER BY 1 DESC LIMIT 1",
+          "WITH a AS (SELECT 1 AS x) (WITH a AS (SELECT 2 AS x) SELECT * FROM a) LIMIT 1",
+          "WITH a AS (SELECT 1 AS x) (WITH b AS (SELECT 2 AS x) SELECT * FROM b) LIMIT 1",
+          "WITH a AS (SELECT 1 AS x) SELECT * FROM (WITH a AS (SELECT 2 AS x) SELECT * FROM a) LIMIT 1",
+          "WITH a AS (SELECT 1 AS x) SELECT * FROM (WITH b AS (SELECT 2 AS x) SELECT * FROM b) LIMIT 1"
+        ],
+        "behaviors_checked": [
+          "Parenthesized set operation with inner ORDER BY/LIMIT and an outer ORDER BY/LIMIT is wrapped as SELECT * FROM (...) when generating SQLite (the issue's core bug)",
+          "Parenthesized set operation with only an outer LIMIT is wrapped as SELECT * FROM (...) LIMIT",
+          "Parenthesized set operation with an outer ORDER BY and no LIMIT is wrapped",
+          "WITH clause on the outer parenthesized query is hoisted to the outer statement before SELECT * FROM (...) (two subtests)"
+        ],
+        "behaviors_not_in_issue": [
+          "Hoisting an outer WITH clause above a wrapping SELECT * FROM (...) when the parenthesized subquery itself starts with WITH, including the case where CTE names collide",
+          "The exact wrapping form 'SELECT * FROM (...)' is not dictated by the issue, which only says the generated SQL is invalid",
+          "Test reads from mysql dialect rather than the postgres case in the issue, so the expected outputs for these mysql-parsed inputs are not given by the issue"
+        ],
+        "specified": false,
+        "reason": "The issue describes one bug: a PostgreSQL parenthesized set operation with an inner ORDER BY, placed in a UNION ALL, produces SQLite that fails to parse. The hidden test covers that class of problem but also adds several scenarios the issue never mentions. The two WITH cases require hoisting an outer WITH clause above a SELECT * FROM (...) wrapper, which is a separate behavior, and the second case involves CTE name shadowing. The test also fixes the exact wrapper shape and the exact hoisting output, which the issue does not choose. A reasonable fix addressing the ORDER BY/LIMIT conflict could produce valid SQL that differs in these exact strings, so the test is not fully specified by the issue."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_subquery_modifiers",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_subquery_modifiers"
+        ],
+        "new_strings": [
+          "((SELECT 2 INTERSECT SELECT 2) ORDER BY 1) UNION ALL SELECT 3",
+          "(SELECT 1 UNION ALL SELECT 2) OFFSET 1",
+          "(SELECT 1) LIMIT 1",
+          "(SELECT 1) OFFSET 1",
+          "SELECT ((SELECT 1 UNION ALL SELECT 2) ORDER BY 1 DESC LIMIT 1)",
+          "SELECT (SELECT 1 UNION ALL SELECT 2 ORDER BY 1 DESC NULLS FIRST LIMIT 1)",
+          "SELECT * FROM ((SELECT 1 UNION ALL SELECT 2) ORDER BY 1 DESC LIMIT 1) AS t",
+          "SELECT * FROM (SELECT 1 UNION ALL SELECT 2 ORDER BY 1 DESC NULLS FIRST LIMIT 1) AS t",
+          "SELECT * FROM (SELECT 2 INTERSECT SELECT 2 ORDER BY 1 NULLS LAST) UNION ALL SELECT 3",
+          "SELECT 1 LIMIT -1 OFFSET 1",
+          "SELECT 1 LIMIT ALL OFFSET 1",
+          "SELECT 1 UNION ALL SELECT 2 LIMIT -1 OFFSET 1",
+          "SELECT 1 UNION ALL SELECT 2 LIMIT ALL OFFSET 1",
+          "SELECT 3 UNION ALL SELECT * FROM (SELECT 2 INTERSECT SELECT 2 ORDER BY 1 NULLS LAST)",
+          "SELECT 9 UNION ALL (((SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3) ORDER BY 1 LIMIT 2) OFFSET 1)",
+          "SELECT 9 UNION ALL ((SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3) ORDER BY 1 DESC LIMIT 1 OFFSET 1)",
+          "SELECT 9 UNION ALL ((SELECT 1 UNION ALL SELECT 2) OFFSET 1)",
+          "SELECT 9 UNION ALL SELECT * FROM (SELECT 1 UNION ALL SELECT 2 LIMIT -1 OFFSET 1)",
+          "SELECT 9 UNION ALL SELECT * FROM (SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 ORDER BY 1 DESC NULLS FIRST LIMIT 1 OFFSET 1)",
+          "SELECT 9 UNION ALL SELECT * FROM (SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 ORDER BY 1 NULLS LAST LIMIT 2 OFFSET 1)",
+          "WITH t AS (SELECT 1 AS x) (SELECT x FROM t UNION ALL SELECT 2) ORDER BY 1 DESC LIMIT 1",
+          "WITH t AS (SELECT 1 AS x) SELECT x FROM t UNION ALL SELECT 2 ORDER BY 1 DESC NULLS FIRST LIMIT 1"
+        ],
+        "behaviors_checked": [
+          "Parenthesized set operation with ORDER BY inside a UNION ALL is emitted as a bare subquery in SQLite (the issue's example, and the first assertion that fails before the fix)",
+          "Parenthesized ORDER BY/LIMIT on set operations in other positions (leading, in FROM, in scalar subquery, inside WITH)",
+          "OFFSET without LIMIT being emitted as LIMIT -1 OFFSET n for SQLite",
+          "LIMIT ALL being emitted as LIMIT -1 for SQLite",
+          "NULLS FIRST/LAST choice on ORDER BY within the transpiled subqueries"
+        ],
+        "behaviors_not_in_issue": [
+          "Emitting LIMIT -1 when only OFFSET is present (e.g. '(SELECT 1) OFFSET 1' -> 'SELECT 1 LIMIT -1 OFFSET 1')",
+          "Translating Postgres 'LIMIT ALL' to SQLite 'LIMIT -1'",
+          "Behavior of parenthesized set operations with LIMIT/OFFSET in non-ORDER BY positions, the WITH-prefixed case, and the scalar subquery case",
+          "Exact output shape for the many subcases beyond the single ORDER BY example in the issue"
+        ],
+        "specified": false,
+        "reason": "The issue reports one case: a parenthesized set operation with ORDER BY in a UNION ALL, transpiled from Postgres to SQLite, yields a syntax error. The hidden test is a table of twelve cases. Only the first (and the ORDER BY-in-subquery pattern it shares with a few others) is clearly what the issue describes. The rest test behaviors the issue never mentions: OFFSET without LIMIT becoming 'LIMIT -1 OFFSET n', 'LIMIT ALL' becoming 'LIMIT -1', and LIMIT/OFFSET handling in leading, scalar, FROM and WITH positions. I checked the SQLite dialect and generator: there is no existing LIMIT -1 or LIMIT ALL handling there, so these outputs do not follow from fixing the reported bug. A reasonable fix could correctly leave them unchanged, so the test is not specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "ad571b7185e8"
 }

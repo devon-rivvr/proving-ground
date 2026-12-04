@@ -31,8 +31,77 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 37.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:31+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "oracle"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:14:36+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_recursive_cte",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_recursive_cte"
+        ],
+        "new_strings": [
+          "SELECT LPAD(' ', 2 * reportLevel) || emp_last AS emp_name, eid, mgr_id, hire_date, job_id",
+          "WITH dup_hiredate(eid, emp_last, mgr_id, reportLevel, hire_date, job_id) AS (SELECT employee_id, last_name, manager_id, 0 AS reportLevel, hire_date, job_id FROM employees WHERE manager_id IS NULL UNION ALL SELECT e.employee_id, e.last_name, e.manager_id, r.reportLevel + 1 AS reportLevel, e.hire_date, e.job_id FROM dup_hiredate r, employees e WHERE r.eid = e.manager_id)",
+          "], exp.Literal.string("
+        ],
+        "behaviors_checked": [
+          "Oracle WITH clause accepts SEARCH DEPTH/BREADTH FIRST BY ... SET ... before the main SELECT and round-trips the text unchanged",
+          "Oracle WITH clause accepts CYCLE ... SET ... TO ... DEFAULT ... and round-trips the text unchanged",
+          "Both SEARCH and CYCLE can appear together before the main SELECT and round-trip unchanged",
+          "AST shape: with_.args['search'].args['kind'] == 'DEPTH'",
+          "AST shape: with_.args['cycle'].args['kind'] == 'CYCLE', with 'to' and 'default' args holding string literals 'Y' and 'N'"
+        ],
+        "behaviors_not_in_issue": [
+          "The internal AST node shape for CYCLE: a 'cycle' key on the With node, with 'kind', 'to' and 'default' args. The issue does not name these, and the repo only has exp.RecursiveWithSearch (kind/this/expression/using), which the generator and parser handle only for SEARCH.",
+          "The specific arg names 'to' and 'default' for the CYCLE clause and the requirement that CYCLE's 'kind' be the string 'CYCLE'."
+        ],
+        "specified": false,
+        "reason": "The issue asks only that Oracle recursive CTEs with SEARCH and CYCLE clauses parse without error. The round-trip SQL strings in the test are taken from the issue's example, so those parts are specified. The test also asserts internal AST structure: with_.args[\"cycle\"] with kind 'CYCLE', 'to' and 'default' args. The repo has exp.RecursiveWithSearch (kind/this/expression/using) for SEARCH only, and no CYCLE node. The issue does not name a CYCLE expression, its arg names, or how it attaches to the With node. A reasonable fix could model CYCLE differently, so these assertions are not determined by the issue."
+      },
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_recursive_cte",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_recursive_cte"
+        ],
+        "new_strings": [
+          "WITH RECURSIVE search_graph(id, link, data, depth) AS (SELECT g.id, g.link, g.data, 1 FROM graph AS g UNION ALL SELECT g.id, g.link, g.data, sg.depth + 1 FROM graph AS g, search_graph AS sg WHERE g.id = sg.link) CYCLE id SET is_cycle TO 'Y' DEFAULT 'N' USING path SELECT * FROM search_graph",
+          "WITH RECURSIVE search_graph(id, link, data, depth) AS (SELECT g.id, g.link, g.data, 1 FROM graph AS g UNION ALL SELECT g.id, g.link, g.data, sg.depth + 1 FROM graph AS g, search_graph AS sg WHERE g.id = sg.link) SEARCH DEPTH FIRST BY id SET ordercol CYCLE id SET is_cycle USING path SELECT * FROM search_graph ORDER BY ordercol"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "Parsing and round-tripping `CYCLE <col> SET <mark> TO 'Y' DEFAULT 'N'` (the exact clause form in the issue's Oracle example), with the existing `USING path` suffix.",
+          "Parsing and round-tripping a combined `SEARCH DEPTH FIRST BY <col> SET <ord>` followed by `CYCLE ...` and a trailing `ORDER BY`, which is the same combined SEARCH + CYCLE shape as the issue's example.",
+          "The existing `CYCLE id SET is_cycle USING path` and single `SEARCH ... SET ...` forms, which already pass before the fix."
+        ],
+        "behaviors_not_in_issue": [
+          "Postgres-specific dialect behavior: the test runs in the postgres dialect, though the issue reports Oracle. The parser is shared, so a generic fix covers it.",
+          "The exact internal AST structure used to hold both SEARCH and CYCLE clauses. The test only checks SQL round-trip, so any structure that regenerates the same text passes."
+        ],
+        "reason": "The issue reports that the Oracle recursive CTE clauses `SEARCH DEPTH FIRST BY ... SET ...` and `CYCLE ... SET ... TO 'Y' DEFAULT 'N'` fail to parse. The hidden test checks round-trip identity of the same clause shapes in the Postgres dialect. Before the fix it fails at `TO 'Y' DEFAULT 'N'`. Round-tripping that exact text is what a reasonable fix to parse and regenerate these clauses would produce, and the combined SEARCH + CYCLE ordering matches the issue's example. The Postgres-only `USING path` suffix already works in the existing code. The test does not require a specific class name, message or option that the issue leaves open, so a competent fix can pass it."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_postgres.py::TestPostgres.test_recursive_cte"
+    ],
+    "review": null
+  },
   "env": "a657e99b058a"
 }

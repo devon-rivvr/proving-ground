@@ -27,8 +27,44 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 27.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:40:39+00:00",
+      "snippets": 2,
+      "scripts": 2,
+      "dialects": [
+        "presto"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script",
+        "block2 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:56:01+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_expressions.py::TestExprs.test_cast",
+        "tests": [
+          "tests.test_expressions.TestExprs::test_cast"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "exp.cast() on an input that is already a Cast to INTERVAL HOUR, with a different target type (BIGINT), must not crash and must wrap the input: CAST(CAST(-1 AS INTERVAL HOUR) AS BIGINT)."
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue reproduces exactly this case: exp.cast(parse_one(\"CAST(-1 AS INTERVAL HOUR)\"), \"BIGINT\") raises AttributeError, and the issue states the expected output is CAST(CAST(-1 AS INTERVAL HOUR) AS BIGINT). The hidden test's new assertion checks that same input and expected string. The failure before the fix is the same AttributeError from reading `.value` on the nested Interval expression in the cast's same-type shortcut. A reasonable fix (comparing types without assuming `to.this` is an enum) yields the expected wrap. The other assertions in the test (DATE recast, VARCHAR recast, dialect-aware string casting) already exist and pass before the fix, so they are not new requirements."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "0b8e22913a4b"
 }

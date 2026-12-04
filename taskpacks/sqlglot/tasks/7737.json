@@ -27,8 +27,55 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 32.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:39:56+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:44:58+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_validate_columns",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_validate_columns"
+        ],
+        "new_strings": [
+          "ARRAY<STRUCT<name STRING, age INT>>",
+          "Column 'ITEMS' could not be resolved",
+          "SELECT `ci`.`name` AS `name` FROM `my_table` AS `my_table` LATERAL VIEW EXPLODE(`my_table`.`items`) ci AS `ci`",
+          "SELECT name FROM my_table LATERAL VIEW EXPLODE(items) ci AS ci"
+        ],
+        "behaviors_checked": [
+          "Qualifying an unqualified LATERAL FLATTEN column over a table missing from the schema must not recurse infinitely (issue's core bug)",
+          "The snowflake case must raise OptimizeError with \"Column 'ITEMS' could not be resolved\"",
+          "Spark LATERAL VIEW EXPLODE(items) with unqualified struct field `name` must be disambiguated to `ci`.`name`",
+          "Existing spark LATERAL VIEW / EXPLODE qualification and type annotation outputs (unchanged by the diff)"
+        ],
+        "behaviors_not_in_issue": [
+          "Unqualified struct field `name` being resolved through a LATERAL VIEW EXPLODE source's struct fields (spark), which the issue never mentions",
+          "The specific error outcome (OptimizeError with uppercase 'ITEMS' in the message) for the snowflake case; the issue only says it must not recurse and does not say to raise or what message",
+          "The issue's suggested fix (excluding the lateral source being resolved) would make the spark `name` case unresolved, so this expectation is a choice among reasonable fixes"
+        ],
+        "specified": false,
+        "reason": "The hidden test's diff adds two checks beyond the issue's stated bug. The first is a Spark case, `SELECT name FROM my_table LATERAL VIEW EXPLODE(items) ci AS ci`, which must resolve the unqualified struct field `name` to `ci`.`name`. The issue never mentions this disambiguation. Its suggested fix of excluding the lateral source from disambiguation would leave `name` unresolved and fail this expectation, so a reasonable fix could get it wrong. The second is the snowflake case, which requires an OptimizeError with the exact message \"Column 'ITEMS' could not be resolved\". The issue asks only that the recursion stop and does not say to raise an error or which message to use. The core no-recursion behavior is specified, but the test also asserts these unstated outcomes, so it is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "380f287da5c8"
 }

@@ -29,8 +29,65 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 50.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:15+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "doris",
+        "mysql",
+        "postgres"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script",
+        "block2 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:21:22+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_doris.py::TestDoris.test_array_constructor",
+        "tests": [
+          "tests.dialects.test_doris.TestDoris::test_array_constructor"
+        ],
+        "new_strings": [
+          "SELECT ARRAY((SELECT 1))",
+          "SELECT ARRAY((SELECT 1), 2)",
+          "SELECT ARRAY(1, 1)",
+          "SELECT ARRAY(ARRAY(1), ARRAY(2))",
+          "SELECT ARRAY[(SELECT 1), 2]",
+          "SELECT ARRAY[(SELECT 1)]",
+          "SELECT ARRAY[]::INT[]",
+          "SELECT CAST(ARRAY() AS ARRAY<INT>)",
+          "SELECT [1, 1]"
+        ],
+        "behaviors_checked": [
+          "Doris generation of a PostgreSQL array constructor with NULLs (ARRAY[1, NULL, 2] -> ARRAY(1, NULL, 2)) with no unsupported error",
+          "Empty array cast to INT[] generating CAST(ARRAY() AS ARRAY<INT>)",
+          "Array constructors whose elements are scalar subqueries, e.g. ARRAY[(SELECT 1)] -> ARRAY((SELECT 1))",
+          "BigQuery [1, 1] array literal generating ARRAY(1, 1) in Doris",
+          "Doris native ARRAY(ARRAY(1), ARRAY(2)) round trip",
+          "MySQL still raising UnsupportedError for ARRAY(1, NULL, 2)"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact handling of empty arrays (ARRAY() output) is not spelled out, though it follows from the ARRAY(...) format the issue gives"
+        ],
+        "specified": true,
+        "reason": "The issue asks that Doris generate array value constructors as ARRAY(...) without MySQL's unsupported diagnostic, and gives the exact expected output for the sample. It also says the constructor form (not square brackets) is the target, and that native constructors, NULLs, nested arrays, scalar-subquery elements, and cross-dialect inputs are covered. The current code confirms the bug: MySQLGenerator.array_sql in generators/mysql.py always calls self.unsupported(\"Arrays are not supported by MySQL\"), and Doris inherits it without overriding. The other expectations follow from existing behavior: the ARRAY(...) format, the existing Doris cast of INT[] to ARRAY<INT>, and the unchanged MySQL rejection. The empty-array and subquery outputs are the natural result of a reasonable Doris array_sql. A competent fix should pass this test."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_doris.py::TestDoris.test_array_constructor"
+    ],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

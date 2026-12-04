@@ -31,8 +31,57 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 38.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:38+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:17:29+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_expressions.py::TestExprs.test_eq_case_sensitive_text",
+        "tests": [
+          "tests.test_expressions.TestExprs::test_eq_case_sensitive_text"
+        ],
+        "new_strings": [
+          "\", read=\"postgres\"), parse_one(\"x",
+          "), read=read), parse_one(sql.format(",
+          "GRANT A",
+          "JSON_EXTRACT(x, '$[",
+          "VACUUM a",
+          "vacuum a"
+        ],
+        "behaviors_checked": [
+          "Case-sensitive inequality for text-carrying nodes: postgres E'', dollar-quoted, U&'', N'', arrow/JSON path strings, singlestore ::?, colon placeholders, mysql DEFINER, and ClickHouse aggregate names (AnonymousAggFunc, CombinedAggFunc, ParameterizedAgg, CombinedParameterizedAgg)",
+          "Hex string equality: x'FF' equals x'ff' in postgres",
+          "Command fallback: keyword case-insensitive while payload is case-sensitive (GRANT a vs GRANT A unequal; VACUUM a equals vacuum a), with parser logging"
+        ],
+        "behaviors_not_in_issue": [
+          "Hex string case-insensitive equality (x'FF' == x'ff') is a specific choice the issue never mentions",
+          "Command node payload vs keyword case-sensitivity split and the assertLogs parser_logger expectation",
+          "The explicit list of which node types (ByteString, dollar-quoted, unicode, national, JSON path, placeholders, DEFINER, ClickHouse aggregates) must be case-sensitive",
+          "ClickHouse aggregate classes constructed directly with exact-case names"
+        ],
+        "specified": false,
+        "reason": "The issue describes only the general problem that some case-sensitive nodes (its example is a JSON ->> 'Key' string) compare equal when they should not. The hidden test goes much further. It checks about ten specific node families, including ByteString, dollar-quoted, unicode, national, JSON path, singlestore and colon placeholders, the mysql DEFINER, and four ClickHouse aggregate classes. The issue names none of these. It also asserts behaviors a reasonable fix could get differently. Hex strings must compare equal case-insensitively (x'FF' == x'ff'), which the issue never mentions. Command nodes must treat the keyword as case-insensitive and the payload as case-sensitive, with a parser log assertion. A fix that fixes only the issue's example, or makes hex strings case-sensitive, would fail. The failure shown (ByteString(this=a) == ByteString(this=A)) is consistent with this, but the test's expectations go well beyond what the issue specifies."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "fbb984668e7c"
 }

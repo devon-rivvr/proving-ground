@@ -30,8 +30,71 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 55.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:42+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "mysql",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:20:44+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_duckdb"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "MySQL write of VariancePop renders as VAR_POP (the failing assertion: actual VARIANCE_POP vs expected VAR_POP)",
+          "MySQL write of Variance renders as VAR_SAMP and Stddev as STDDEV_SAMP, matching the issue's duckdb->mysql expectation 'STDDEV_SAMP(x), VAR_SAMP(x)'",
+          "StarRocks, Doris and SingleStore expectations, which inherit from MySQL (verified: StarRocks, Doris and SingleStore subclass MySQL in sqlglot/dialects), so the MySQL-level fix applies to them too"
+        ],
+        "behaviors_not_in_issue": [
+          "Explicit StarRocks, Doris and SingleStore behavior: the issue mentions only MySQL, but these dialects inherit MySQL's generator, so a reasonable MySQL-level fix covers them without extra choices"
+        ],
+        "specified": true,
+        "reason": "The issue states that MySQL STDDEV/VARIANCE are population/sample aliases and gives the exact expected outputs for duckdb->mysql (STDDEV_SAMP(x), VAR_SAMP(x)) and mysql->duckdb (STDDEV_POP, VAR_POP). The hidden test's added expectations for mysql (VAR_POP, VAR_SAMP, STDDEV_SAMP) follow directly from that. The failure shown (VARIANCE_POP emitted by MySQL where VAR_POP is expected) is the bug the issue describes. The starrocks, doris and singlestore expectations are for MySQL subclasses that inherit the generator, so they follow from the same fix and are not a separate choice."
+      },
+      {
+        "key": "tests/dialects/test_mysql.py::TestMySQL.test_statistical_aggregates",
+        "tests": [
+          "tests.dialects.test_mysql.TestMySQL::test_statistical_aggregates"
+        ],
+        "new_strings": [
+          "SELECT STD(x), STDDEV(x), VARIANCE(x) FROM t",
+          "SELECT STDDEV_POP(x), STDDEV_POP(x), VAR_POP(x) FROM t",
+          "SELECT STDDEV_POP(x), VAR_POP(x), STDDEV_SAMP(x), VAR_SAMP(x) FROM t"
+        ],
+        "behaviors_checked": [
+          "MySQL STD(x) and STDDEV(x) read as population (StddevPop) and VARIANCE(x) read as VariancePop, written as STDDEV_POP / VAR_POP to DuckDB",
+          "StarRocks, Doris and SingleStore read the same functions as population, since they inherit from the MySQL dialect (SingleStore already maps VARIANCE to VariancePop)",
+          "Identity round-trip of STDDEV_POP, VAR_POP, STDDEV_SAMP, VAR_SAMP, which uses existing class names"
+        ],
+        "behaviors_not_in_issue": [
+          "Explicit STARROCKS/DORIS/SINGLESTORE reads are not named in the issue, but they inherit from MySQL, so the MySQL fix covers them"
+        ],
+        "specified": true,
+        "reason": "The issue states that MySQL STDDEV, VARIANCE and STD are population functions that should map to STDDEV_POP and VAR_POP, and that DuckDB output should be STDDEV_POP and VAR_POP. The failing assertion is exactly that mapping (MySQL STDDEV/STD read as sample). The other read dialects in the test (StarRocks, Doris, SingleStore) all subclass MySQL in this codebase, so the same parser change makes them pass; SingleStore already maps VARIANCE to VariancePop. The identity line uses existing expression classes that already round-trip. No new names, messages or options are needed, so a reasonable fix to the MySQL parser would pass the test."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_mysql.py::TestMySQL.test_statistical_aggregates"
+    ],
+    "review": null
+  },
   "env": "fbb984668e7c"
 }

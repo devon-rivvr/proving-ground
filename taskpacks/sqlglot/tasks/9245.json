@@ -29,8 +29,66 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 41.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:56+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "postgres",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:03:24+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_absolute_value_operator",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_absolute_value_operator"
+        ],
+        "new_strings": [
+          "SELECT 2 * @ -3",
+          "SELECT 2 * ABS(-3)",
+          "SELECT @ -3 & 3",
+          "SELECT @ DECIMAL '-1.25'",
+          "SELECT @ x > 1",
+          "SELECT ABS(-3 + 1)",
+          "SELECT ABS(-3) & 3",
+          "SELECT ABS(-5.0)",
+          "SELECT ABS(CAST('-1.25' AS DECIMAL))",
+          "SELECT ABS(x) > 1"
+        ],
+        "behaviors_checked": [
+          "`SELECT @ x` is written back as `SELECT ABS(x)` instead of `$x` (stated in the issue)",
+          "`@ -5.0` parses and becomes `ABS(-5.0)` (stated in the issue)",
+          "`@ -3 + 1` becomes `ABS(-3 + 1)`, so `@` binds looser than `+` (stated in the issue, which says it returns 2, same as ABS(-3+1))",
+          "`@ x > 1` becomes `ABS(x) > 1` (follows from a reasonable precedence choice, not explicitly stated)",
+          "`@ -3 & 3` becomes `ABS(-3) & 3`, so `@` binds tighter than `&` (not stated in the issue; Postgres's own precedence for prefix operators would not give this grouping)",
+          "`2 * @ -3` becomes `2 * ABS(-3)` (not explicitly stated, but consistent with prefix-operator behavior)",
+          "`@ DECIMAL '-1.25'` becomes `ABS(CAST('-1.25' AS DECIMAL))` (a typed-literal operand; not mentioned in the issue)",
+          "`SELECT @` raises ParseError (not stated in the issue)"
+        ],
+        "behaviors_not_in_issue": [
+          "The precedence of `@` relative to `&` and `>`, which the test pins to `ABS(-3) & 3` and `ABS(x) > 1`",
+          "Handling of a typed literal operand like `DECIMAL '-1.25'` after `@`",
+          "Raising ParseError for a bare `SELECT @` with no operand"
+        ],
+        "specified": false,
+        "reason": "The issue specifies the core behavior: `@ x` should become `ABS(x)` rather than `$x`, `@ -5.0` should parse, and `@ -3 + 1` should equal `ABS(-3 + 1)`. The hidden test goes further and pins several details the issue does not give. First, it requires `@ -3 & 3` to produce `ABS(-3) & 3`, which means `@` binds tighter than `&`. That grouping is not stated and does not match Postgres's own precedence for prefix operators, where the operand of `@` would take `-3 & 3`. A reasonable fix could group this differently and still satisfy the issue. Second, it requires a typed-literal operand (`@ DECIMAL '-1.25'`) to become `ABS(CAST('-1.25' AS DECIMAL))`, which the issue never mentions. Third, it requires a bare `SELECT @` to raise ParseError, which is also unmentioned. Because the test checks these unspecified behaviors, a competent fix that follows the issue could still fail it, so the test is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

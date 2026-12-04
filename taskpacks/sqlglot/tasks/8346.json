@@ -27,8 +27,56 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 31.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:04+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "tsql"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:02:06+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_datediff",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_datediff"
+        ],
+        "new_strings": [
+          "CAST((JULIANDAY(a) - JULIANDAY(b)) * 86400000000000.0 AS INTEGER)",
+          "DATEDIFF(NANOSECOND, b, a)",
+          "DATEDIFF(a, b, 'nanosecond')",
+          "DATEDIFF_BIG(NANOSECOND, b, a)"
+        ],
+        "behaviors_checked": [
+          "SQLite DATEDIFF with NANOSECOND unit must use a multiplier of 86400000000000.0 (86400 * 10^9), per the issue's stated correct factor.",
+          "The generated SQLite form CAST((JULIANDAY(a) - JULIANDAY(b)) * ... AS INTEGER) follows the existing format used by the other units (day, hour, year), so the expected string shape is already established.",
+          "Reading T-SQL DATEDIFF_BIG(NANOSECOND, b, a) and Snowflake DATEDIFF(NANOSECOND, b, a) into the same SQLite output; the issue reproduces the T-SQL path and states the factor, so the same corrected output is expected."
+        ],
+        "behaviors_not_in_issue": [
+          "Nanosecond precision in SQLite floating-point arithmetic, which the issue explicitly excludes.",
+          "Any new output format or option beyond fixing the multiplier."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug precisely: the SQLite NANOSECOND branch of datediff_sql uses 8640000000000.0 when it should be 86400 * 10**9, which is 86400000000000.0. The hidden test's failing assertion is exactly that mismatch (8640000000000.0 vs 86400000000000.0), and the expected output shape (CAST(... * factor AS INTEGER)) matches the existing format used for the other units. The added read assertions from Snowflake and T-SQL produce the same expected string once the multiplier is corrected, and the issue reproduces the T-SQL DATEDIFF_BIG path. A competent fix that corrects the factor passes this test, so nothing here requires an unstated name, message, or option."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_sqlite.py::TestSQLite.test_datediff"
+    ],
+    "review": null
+  },
   "env": "6be81e98469a"
 }

@@ -27,8 +27,60 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 37.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:38+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "bigquery",
+        "duckdb",
+        "snowflake",
+        "presto"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:26:14+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_bigquery.py::TestBigQuery.test_bigquery",
+        "tests": [
+          "tests.dialects.test_bigquery.TestBigQuery::test_bigquery"
+        ],
+        "new_strings": [
+          "SELECT CAST('2024-01-15 12:00:00' AS TIMESTAMP) AT TIME ZONE ",
+          "SELECT CAST(dt AS TIMESTAMP) AT TIME ZONE 'GMT-03:30' FROM t",
+          "SELECT TIMESTAMP(DATETIME '2024-01-15 12:00:00', tz) FROM (SELECT '+05:30' AS tz)",
+          "SELECT TIMESTAMP(dt, '-03:30') FROM t",
+          "SELECT TIMESTAMP(dt, CONCAT('America/', city)) FROM t"
+        ],
+        "behaviors_checked": [
+          "BigQuery TIMESTAMP(x, zone) with a column zone transpiles to DuckDB AT TIME ZONE (the behavior the issue describes)",
+          "DuckDB output for a column zone: the issue's expected output is `AT TIME ZONE tz`",
+          "New test cases in the diff: TIMESTAMP(DATETIME '...', tz) expecting REGEXP_REPLACE(tz, '^(?:UTC)?([+-])', 'GMT\\1') in DuckDB",
+          "New test case: TIMESTAMP(dt, '-03:30') expecting AT TIME ZONE 'GMT-03:30'",
+          "New test case: TIMESTAMP(dt, CONCAT('America/', city)) expecting a REGEXP_REPLACE wrapper around the concatenation"
+        ],
+        "behaviors_not_in_issue": [
+          "Rewriting UTC-offset zone strings like '+05:30' or '-03:30' to DuckDB's 'GMT+05:30'-style names (the sign-flipping/GMT prefix via REGEXP_REPLACE)",
+          "Wrapping non-literal zone expressions (e.g. CONCAT results) in a REGEXP_REPLACE normalization",
+          "Literal offset zone '-03:30' changing output from the current form, which the issue does not mention"
+        ],
+        "specified": false,
+        "reason": "The issue asks only that TIMESTAMP(x, zone) with a column zone become `AT TIME ZONE <zone>` in DuckDB, with the example expecting `AT TIME ZONE tz`. The hidden test's added cases go further: they expect the column zone to be wrapped in `REGEXP_REPLACE(tz, '^(?:UTC)?([+-])', 'GMT\\1')`, which normalizes UTC-offset strings into DuckDB's GMT-style names. The issue never mentions offset normalization or a specific regex rewrite, and a reasonable fix following the issue's suggested change would produce `AT TIME ZONE tz` and fail these assertions. The test also checks a literal '-03:30' zone becoming 'GMT-03:30' and a CONCAT zone getting the same wrapper, neither of which the issue describes. The failure output confirms the mismatch: the expected string includes the REGEXP_REPLACE wrapper that the issue does not request."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "c05cd254768a"
 }

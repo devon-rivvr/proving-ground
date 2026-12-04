@@ -31,8 +31,53 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 25.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:40:27+00:00",
+      "snippets": 5,
+      "scripts": 1,
+      "dialects": [
+        "postgres",
+        "duckdb",
+        "snowflake",
+        "clickhouse"
+      ],
+      "jobs": 5,
+      "showing_bug": [
+        "block1 script",
+        "block4 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:53:36+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_postgres"
+        ],
+        "new_strings": [
+          "CAST(x AS JSON) -> 'duration' ->> -1"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "Left-associative grouping of `x::JSON -> 'duration' ->> -1` (the AST shape asserted via JSONExtractScalar(this=JSONExtract)) and the postgres round-trip spelling `CAST(x AS JSON) -> 'duration' ->> -1`",
+          "Postgres rendering of `json_data.data -> field_ids.field_id` changing from JSON_EXTRACT_PATH(...) to the `->` operator form",
+          "Existing generator behavior: postgres `->`/`->>` with literal paths round-trips already (e.g. `CAST('[1,2,3]' AS JSON) ->> 2`)"
+        ],
+        "behaviors_not_in_issue": [
+          "The postgres output spelling for an arrow whose right operand is a column reference: the diff changes it from JSON_EXTRACT_PATH(json_data.data, field_ids.field_id) to json_data.data -> field_ids.field_id. The issue never states this output form, and its own 'want' outputs for postgres (e.g. JSON_EXTRACT_PATH(a, b[1]) and JSON_EXTRACT_PATH(JSON_EXTRACT_PATH(a, b.c), d)) point toward the JSON_EXTRACT_PATH spelling for non-literal paths, so a reasonable fix could keep JSON_EXTRACT_PATH and fail this assertion."
+        ],
+        "reason": "The hidden test's diff changes two expectations. The first (`x::JSON -> 'duration' ->> -1` now grouping as a left-associative chain and round-tripping as `CAST(x AS JSON) -> 'duration' ->> -1`) follows from the issue's requested fix: the arrows become binary operators at the bitwise tier, with left associativity. The second changes the postgres rendering of an arrow whose path is a column, from JSON_EXTRACT_PATH(json_data.data, field_ids.field_id) to json_data.data -> field_ids.field_id. The issue does not specify that output form. Its own expected postgres outputs for cases 2 and 3 use JSON_EXTRACT_PATH for non-literal paths, so this assertion depends on a generator choice the issue does not determine, and a reasonable fix could fail it."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "0b8e22913a4b"
 }

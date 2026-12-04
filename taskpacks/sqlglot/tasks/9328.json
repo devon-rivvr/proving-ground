@@ -34,8 +34,97 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 48.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:11+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "dialects": [
+        "clickhouse"
+      ],
+      "jobs": 1,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    },
+    "issue_repro_review": {
+      "by": "claude",
+      "verdict": "shows_bug",
+      "note": "Shows the bug in a close variant: the issue's example has a typo (derived as src * 2); with src * 2 AS derived, pre-fix optimize fails with Column 'src' could not be resolved, and post-fix it resolves.",
+      "at": "2026-12-04T22:34:21+00:00"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:19:00+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_lineage.py::TestLineage.test_clickhouse_forward_alias",
+        "tests": [
+          "tests.test_lineage.TestLineage::test_clickhouse_forward_alias"
+        ],
+        "new_strings": [
+          "SELECT if(visible, val, 'CENSORED') AS val, id = 1 AS visible FROM src"
+        ],
+        "behaviors_checked": [
+          "ClickHouse forward alias reference (`visible`, defined later as `id = 1 AS visible`) is resolved to its definition so lineage reaches `src.id`",
+          "Self-referencing alias `val` inside its own definition (`AS val`) resolves to the source column `src.val`, as standard name resolution does",
+          "Lineage of `val` returns downstream nodes `src.val` and `src.id`"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact lineage output format or any new API; the test only checks downstream node names, which follow from the existing lineage API",
+          "Any particular internal mechanism for forward-alias expansion; any reasonable fix producing these downstream names passes"
+        ],
+        "specified": true,
+        "reason": "The issue asks that ClickHouse alias references usable before their definition be accepted by the optimizer. The test's query uses exactly that: `visible` is referenced in the first projection and defined later as `id = 1 AS visible`. The failure before the fix shows lineage reporting `src.visible` (the unresolved alias) instead of `src.id`, which is the defect the issue describes. Once forward aliases are resolved to their definitions, the expected downstream set {src.val, src.id} follows directly: `visible` expands to `id = 1` and the inner `val` refers to the source column, consistent with ClickHouse semantics and the existing resolution of `val AS val` in other dialects. The test does not depend on any new names, messages or options."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_projection_alias_flags",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_projection_alias_flags"
+        ],
+        "new_strings": [
+          "), (False, True, ",
+          "SELECT src * 2 AS derived, t.x AS src, t.s AS obj FROM t WHERE obj.f > 0",
+          "Tuple(f Int32)"
+        ],
+        "behaviors_checked": [
+          "Existence of SUPPORTS_FORWARD_ALIAS_REFS dialect flag (absent in repo; patch.multiple fails on it)",
+          "Existence and behavior of PREFER_PROJECTION_ALIASES_IN_DOT_PATHS (exists in dialect.py and clickhouse.py)",
+          "Expected qualified SQL output for the forward/dotted flag combinations"
+        ],
+        "behaviors_not_in_issue": [
+          "A flag named SUPPORTS_FORWARD_ALIAS_REFS to toggle forward alias support",
+          "Interaction between forward alias refs and PREFER_PROJECTION_ALIASES_IN_DOT_PATHS when resolving `src` and dotted paths like `obj.f`",
+          "Exact qualified output strings for each flag combination"
+        ],
+        "specified": false,
+        "reason": "The test patches a dialect attribute, SUPPORTS_FORWARD_ALIAS_REFS, that does not exist in the codebase and that the issue never names. Without it, patch.multiple raises AttributeError, so the test depends on an interface the issue does not give. Beyond the name, the test asserts specific qualified SQL for two flag combinations, which encodes a design choice about how forward alias resolution interacts with PREFER_PROJECTION_ALIASES_IN_DOT_PATHS. The issue only asks that Clickhouse accept forward alias references, so a reasonable fix could resolve these cases differently and fail this test."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "ClickHouse forward reference to a projection alias (e.g. `src` used before `1 AS src` is defined) should be accepted by qualify_columns instead of raising 'Column could not be resolved'.",
+          "Expansion of the forward alias reference should follow the existing alias-expansion rules used for backward references in other dialects.",
+          "The rest of test_qualify_columns (earlier assertions) already passes before the fix; the failure is at the qualify_columns fixture check."
+        ],
+        "behaviors_not_in_issue": [
+          "Forward alias references in dialects other than ClickHouse, which the issue does not ask for.",
+          "Exact parenthesization or formatting of the expanded expression beyond what the existing alias-expansion code produces."
+        ],
+        "specified": true,
+        "reason": "The failure is the ClickHouse forward-alias query from the issue raising \"Column 'src' could not be resolved\", which the issue asks the optimizer to accept. The expected output of that fixture should follow from the existing alias-expansion logic in qualify_columns.py (_expand_alias_refs), once the ClickHouse dialect allows forward references. The earlier assertions in the test already pass before the fix, so they are not requirements. The main residual risk is the exact expanded form in the fixture, which a fix reusing the existing expansion code would reproduce. I could not see the fixture's exact expected text, so confidence is moderate."
+      }
+    ],
+    "needs_review": [
+      "tests/test_lineage.py::TestLineage.test_clickhouse_forward_alias"
+    ],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

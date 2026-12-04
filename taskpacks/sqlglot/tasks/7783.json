@@ -27,8 +27,52 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 26.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:40:14+00:00",
+      "snippets": 3,
+      "scripts": 2,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script",
+        "block3 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:47:22+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_staged_files",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_staged_files"
+        ],
+        "new_strings": [
+          "SELECT $1, $2, metadata$filename FROM @mystage (PATTERN => '.*data-100.*')"
+        ],
+        "behaviors_checked": [
+          "A staged file reference with PATTERN and no FILE_FORMAT must keep the (PATTERN => '...') clause on round-trip, as the issue's example `SELECT * FROM @mystage (PATTERN => '.*data-100.*')` shows.",
+          "The added test case uses the same shape with extra select columns ($1, $2, metadata$filename). The failure before the fix shows only the dropped PATTERN clause, so the columns already round-trip.",
+          "The clause keeps its existing form (`(PATTERN => '...')` with the `=>` arrow and spacing), which the issue's expected output gives exactly."
+        ],
+        "behaviors_not_in_issue": [
+          "The rest of test_staged_files (FILE_FORMAT ordering, parenthesis spacing, the `t (c1)` alias rewrite) was already in the test and passes before the fix. The diff only adds the PATTERN-only case and removes a blank line."
+        ],
+        "specified": true,
+        "reason": "The issue reports that a staged-file `PATTERN => ...` clause is dropped when no `FILE_FORMAT` is given, and gives the exact expected output. The added test checks that same round-trip, with extra select columns. The pre-fix failure differs only in the dropped PATTERN clause, so the column handling already works. A reasonable fix that keeps the PATTERN clause for stage references with no FILE_FORMAT would pass this test."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_staged_files"
+    ],
+    "review": null
+  },
   "env": "e568771c0d4c"
 }

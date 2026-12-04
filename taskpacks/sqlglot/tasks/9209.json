@@ -32,8 +32,76 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 44.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:54+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "exasol"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script",
+        "block3 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:00:26+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_exasol.py::TestExasol.test_create_table_hashtype",
+        "tests": [
+          "tests.dialects.test_exasol.TestExasol::test_create_table_hashtype"
+        ],
+        "new_strings": [
+          "CREATE TABLE t (h1 HASHTYPE, h2 HASHTYPE(16 BYTE), h3 HASHTYPE(128 BIT))"
+        ],
+        "behaviors_checked": [
+          "Parsing HASHTYPE as a column data type in CREATE TABLE in the Exasol dialect",
+          "HASHTYPE with no size, with a BYTE size, and with a BIT size round-trips unchanged in Exasol",
+          "Column definitions with several HASHTYPE columns inside one CREATE TABLE parse together"
+        ],
+        "behaviors_not_in_issue": [
+          "Transpilation of HASHTYPE to other dialects (the test only checks Exasol-to-Exasol identity)",
+          "Any specific new expression class or name for the HASHTYPE type"
+        ],
+        "specified": true,
+        "reason": "The hidden test is an Exasol identity round-trip for CREATE TABLE with HASHTYPE, HASHTYPE(16 BYTE) and HASHTYPE(128 BIT) columns. The issue states the exact syntax HASHTYPE[(n BYTE | m BIT)], says every statement with these forms must round-trip unchanged in the exasol dialect, and gives a CREATE TABLE example with HASHTYPE(32 BYTE). The failure before the fix is the parse error on HASHTYPE inside the schema, which is the bug the issue describes. A reasonable fix that adds the type and keeps its unit when generating would pass. The test does not check cross-dialect output or any new name, so nothing beyond the issue is required."
+      },
+      {
+        "key": "tests/dialects/test_exasol.py::TestExasol.test_hashtype",
+        "tests": [
+          "tests.dialects.test_exasol.TestExasol::test_hashtype"
+        ],
+        "new_strings": [
+          "HASHTYPE(1 BYTE)",
+          "HASHTYPE(1024 BYTE)",
+          "HASHTYPE(8 BIT)",
+          "HASHTYPE(8192 BIT)"
+        ],
+        "behaviors_checked": [
+          "HASHTYPE parses bare and with a size in BYTE or BIT units inside CAST and CREATE TABLE in the exasol dialect",
+          "Round-trip generation keeps HASHTYPE(n BYTE|BIT) unchanged, so the unit is not dropped",
+          "The parsed DataType has the HASHTYPE type, named as the issue's 'new HASHTYPE data type'"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact enum member name exp.DType.HASHTYPE is not given in the issue, but it follows from the issue's 'new HASHTYPE data type' wording, so any reasonable fix would name it that way"
+        ],
+        "specified": true,
+        "reason": "The issue gives the exact syntax HASHTYPE[(n BYTE | n BIT)], asks for every statement to round-trip unchanged in the exasol dialect, and says the unit must be kept for HASHTYPE. The hidden test checks exactly those round-trips for bare, BYTE and BIT sizes, with a range of sizes that the syntax covers. The one name it depends on, exp.DType.HASHTYPE, is implied by the issue's 'new HASHTYPE data type'. The current code has no HASHTYPE DType and the tokenizer maps BYTE to TINYINT, so the fix must handle those, but the issue's requirements cover that work. The failure before the fix is the CAST parse error on HASHTYPE, which the issue describes."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_exasol.py::TestExasol.test_create_table_hashtype",
+      "tests/dialects/test_exasol.py::TestExasol.test_hashtype"
+    ],
+    "review": null
+  },
   "env": "62114677be27"
 }

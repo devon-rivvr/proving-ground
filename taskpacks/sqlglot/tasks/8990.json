@@ -29,8 +29,71 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 46.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:22+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:42:13+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_uncorrelated_in_nulls",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize_uncorrelated_in_nulls"
+        ],
+        "new_strings": [
+          " WHERE FALSE",
+          " WHERE y.b IS NOT NULL",
+          " WHERE y.b IS NULL"
+        ],
+        "behaviors_checked": [
+          "Uncorrelated `x IN (SELECT ...)` must keep its NULL results when the predicate is projected, negated, combined with AND/OR, or used with IS NULL, COALESCE, = FALSE, GROUP BY/HAVING, or ORDER BY.",
+          "The optimized query must return the same rows as the original query when run in DuckDB, across subqueries that are unfiltered, filtered to non-NULL or NULL values, or empty.",
+          "Results are compared as multisets, and in order only when ORDER BY is present."
+        ],
+        "behaviors_not_in_issue": [
+          "The `x = ANY (SELECT ...)` form is tested alongside IN. The issue only names IN, but ANY with `=` is the same predicate, so a fix that preserves IN's NULL semantics should cover it too.",
+          "Contexts such as HAVING, ORDER BY, and `= FALSE` are not named in the issue. They are ordinary ways to observe NULL vs FALSE, and the issue's general requirement (keep IN's NULL results, or skip the unnesting) covers them."
+        ],
+        "reason": "The issue states the requirement: the rewrite must not turn IN's NULL results into FALSE. It also allows either fix, keeping the semantics or skipping the unnesting. The hidden test checks result equality against DuckDB for the original and optimized SQL, which is exactly that requirement. The test does not fix a particular output shape, message, or name, so any semantically correct fix passes it. The only extra surface is the `= ANY` variant, which has the same semantics as IN, and the many projection and predicate contexts, which are simply ways to observe NULL vs FALSE. The failure output (rows like (1, False) where the original gives (1, None)) is the bug the issue describes. So the test is specified.",
+        "specified": true
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "An uncorrelated `x IN (SELECT ...)` in a projection must not be rewritten into a LEFT JOIN plus `NOT _u_0.b IS NULL`, since that turns IN's NULL result into FALSE.",
+          "The same IN rewrite still applies to a top-level WHERE conjunct, e.g. `WHERE x.a IN (SELECT y.a ...)`, which keeps the existing LEFT JOIN output.",
+          "Existing IN-in-ON-clause and NOT IN cases keep their current expected output."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact handling of IN inside OR, HAVING, or other clauses beyond the top-level WHERE conjunct example, if the fixture contains cases for them."
+        ],
+        "specified": true,
+        "reason": "The failing assertion is the projected `x.a IN (SELECT y.b FROM y) AS r`, which the current code unnests and the fixed code must leave alone. The issue describes exactly this bug and explicitly allows skipping the unnesting outside contexts where NULL and FALSE are equivalent. The WHERE-conjunct case and the existing ON-clause and NOT IN fixtures already pass and are consistent with that rule. The fixture file is not shown in full, so unseen cases in other clauses (OR, HAVING) carry some residual risk."
+      }
+    ],
+    "needs_review": [
+      "tests/test_optimizer.py::TestOptimizer.test_optimize_uncorrelated_in_nulls"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

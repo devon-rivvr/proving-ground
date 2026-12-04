@@ -29,8 +29,62 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 32.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:30+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:13:38+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Fixing the unsound CASE simplification so an always-true branch no longer discards earlier, not-yet-false branches (verified in sqlglot/optimizer/simplify.py simplify_conditionals, which returns the true branch immediately).",
+          "The exact expected output in the hidden fixture: CASE WHEN \"x\".\"a\" > 1 THEN \"x\".\"b\" ELSE 2 END, inferred from the failure output (assertEqual(expected, actual) in check_file; actual is the buggy SELECT 2 AS \"result\")."
+        ],
+        "behaviors_not_in_issue": [
+          "Rewriting a trailing always-true WHEN branch into an ELSE clause; the issue only says the simplification must not happen unless earlier branches are proven false.",
+          "The specific output shape after the fix (ELSE form versus keeping WHEN TRUE THEN 2 unchanged); a sound fix could produce a different but equally correct tree."
+        ],
+        "specified": false,
+        "reason": "The issue establishes the soundness bug: simplify_conditionals returns an always-true branch while discarding earlier branches that are not known to be false. The failure shows the test expects a specific post-fix shape, CASE WHEN \"x\".\"a\" > 1 THEN \"x\".\"b\" ELSE 2 END, where the trailing TRUE branch is folded into ELSE. The issue does not say to convert to ELSE. A sound fix could instead leave the CASE with WHEN TRUE THEN 2, or otherwise restructure it, and still fix the reported bug. Since the exact output is one of several reasonable results the issue does not choose between, the test is not specified."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Simplifying a CASE whose earlier WHEN condition is non-constant and whose later WHEN is TRUE must keep the earlier branch (issue's unsoundness bug)",
+          "The expected output for that fixture converts the always-true WHEN into ELSE and drops later branches, which is the standard sound reduction",
+          "Remaining assertions in test_simplify (gen escaping, RawString, Anonymous, CONCAT, etc.) already exist in the repo and are unchanged by the diff"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact output form for the sound fix (WHEN TRUE rewritten as ELSE) is not spelled out in the issue, though it is the natural sound result"
+        ],
+        "specified": true,
+        "reason": "The failure is in check_file, where assertEqual(expected, actual) shows expected 'SELECT CASE WHEN a > 1 THEN b ELSE 2 END AS result FROM comparisons' versus the current buggy actual 'SELECT 2 AS result FROM comparisons'. The buggy code in simplify_conditionals returns case.true as soon as a later condition is always true, discarding earlier non-constant WHEN branches, which is exactly what the issue reports. The expected output is the sound reduction: the earlier branch is kept and the TRUE branch becomes the ELSE. A competent fix that stops dropping earlier branches would naturally produce this form. The rest of test_simplify (escaping, RawString, Anonymous, CONCAT) already exists in the repo and is not new. The only residual risk is that a fix could leave the CASE untouched rather than rewriting WHEN TRUE as ELSE, but the ELSE form is the canonical result."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a657e99b058a"
 }

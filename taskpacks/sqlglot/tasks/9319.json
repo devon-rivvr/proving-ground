@@ -27,8 +27,56 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 38.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:09+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "dialects": [
+        "duckdb",
+        "postgres"
+      ],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    },
+    "issue_repro_review": {
+      "by": "claude",
+      "verdict": "shows_bug",
+      "note": "The issue has no fenced code; its snippet run by hand shows the bug: CAST(0.9 AS DOUBLE loses its closing parenthesis before the fix.",
+      "at": "2026-12-04T22:34:21+00:00"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:15:33+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_duckdb"
+        ],
+        "new_strings": [
+          "WITHIN GROUP (ORDER BY x ASC) FROM t"
+        ],
+        "behaviors_checked": [
+          "DuckDB generation of WITHIN GROUP percentile (QUANTILE_CONT / QUANTILE_DISC) when the fraction is a CAST ending in ')' must keep the CAST's closing parenthesis and append ORDER BY inside the function call.",
+          "Postgres-to-DuckDB read of PERCENTILE_CONT/PERCENTILE_DISC(CAST(0.9 AS FLOAT)) WITHIN GROUP (ORDER BY x ASC) yields QUANTILE_*(x, CAST(0.9 AS DOUBLE) ORDER BY x ASC), with FLOAT mapped to DOUBLE by existing DuckDB type mapping.",
+          "Sibling behavior that already passes: literal fractions such as 0.25 and existing ORDER BY DESC handling are unchanged."
+        ],
+        "behaviors_not_in_issue": [
+          "No behavior beyond the issue's bug. The FLOAT-to-DOUBLE cast mapping is existing DuckDB type-generation behavior, and the issue's own output (CAST(0.9 AS DOUBLE ORDER BY ...)) shows the same type mapping."
+        ],
+        "specified": true,
+        "reason": "The issue describes the exact bug: rstrip(\")\") in DuckDBGenerator.withingroup_sql removes the CAST's closing parenthesis, producing 'CAST(0.9 AS DOUBLE ORDER BY x ASC)'. The hidden test's failure output shows exactly this discrepancy against the expected 'CAST(0.9 AS DOUBLE) ORDER BY x ASC'. The issue's suggested fix (remove exactly one trailing ')') yields the expected output, and the FLOAT->DOUBLE type mapping is existing behavior that the issue's own output already reflects. The PERCENTILE_DISC variant is the same code path. Nothing in the test requires a new name, message or option."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb"
+    ],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

@@ -33,8 +33,102 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 39.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:25+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "postgres"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:24:16+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_single_unit_interval",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_single_unit_interval"
+        ],
+        "new_strings": [
+          "+ 1 day",
+          "- 1 day"
+        ],
+        "behaviors_checked": [
+          "Postgres INTERVAL '@ 1 day' is written as INTERVAL '1' DAY for MySQL",
+          "Postgres INTERVAL '+ 1 day' is written as INTERVAL '1' DAY for MySQL",
+          "Postgres INTERVAL '- 1 day' (sign separated from number by a space) is written as INTERVAL '-1' DAY for MySQL"
+        ],
+        "behaviors_not_in_issue": [
+          "Handling of the '@', '+' and '- ' prefix forms in Postgres interval literals",
+          "Sign-with-space ('- 1 day') being converted to a negative numeric literal",
+          "Exact MySQL output format for these prefixed forms"
+        ],
+        "specified": false,
+        "reason": "The issue is about a trailing 'ago' being dropped from a single-unit interval string (e.g. INTERVAL '1 day ago'), and suggests keeping the text or writing a negative value. The hidden test instead checks three Postgres prefix forms: '@ 1 day', '+ 1 day' and '- 1 day'. The issue never mentions these forms. The failing assertion is the '- 1 day' case, which expects INTERVAL '-1' DAY but gets INTERVAL '1' DAY. The existing INTERVAL_STRING_RE (`\\s*(-?[0-9]+...)\\s*([a-zA-Z]+)\\s*`) does not accept a sign separated from the number by a space, so making the test pass requires new sign-parsing behavior for Postgres prefixes. A reasonable fix to the 'ago' issue, such as a fullmatch guard, would not produce '-1' for '- 1 day'. The issue does not specify this behavior, so the test is not specified."
+      },
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_single_unit_iso_interval",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_single_unit_iso_interval"
+        ],
+        "new_strings": [
+          "SELECT INTERVAL '-0.5 SECOND'",
+          "SELECT INTERVAL '1 SECOND'",
+          "SELECT INTERVAL 'PT-.5S'",
+          "SELECT INTERVAL 'PT1.S'",
+          "SELECT INTERVAL 'PT1.S' DAY TO HOUR"
+        ],
+        "behaviors_checked": [
+          "Postgres INTERVAL string literals in ISO 8601 duration form (P1Y, P1M, P1W, P1D, PT1H, PT1M, PT1S) transpiled to MySQL with the correct unit",
+          "ISO duration fractional and signed forms (PT1.S -> '1 SECOND', PT-.5S -> '-0.5 SECOND')",
+          "ISO duration with a multi-unit DAY TO HOUR qualifier is preserved on identity round-trip"
+        ],
+        "behaviors_not_in_issue": [
+          "Parsing ISO 8601 duration strings such as 'P1M' or 'PT1H' in INTERVAL literals",
+          "Distinguishing P1M (MONTH) from PT1M (MINUTE)",
+          "Normalizing fractional ISO durations like 'PT1.S' to '1 SECOND'",
+          "Normalizing signed fractional ISO durations like 'PT-.5S' to '-0.5 SECOND'"
+        ],
+        "specified": false,
+        "reason": "The issue is only about a single-unit interval string followed by the word \"ago\" losing that word (e.g. INTERVAL '1 day ago' becoming INTERVAL '1' DAY), and proposes a fix to the INTERVAL_STRING_RE canonicalisation for that case. It says nothing about ISO 8601 duration literals (P1Y, P1M, PT1H, ...). The hidden test checks exactly that: ISO duration parsing, including the P1M -> MONTH versus PT1M -> MINUTE distinction, which the failure output shows is currently wrong (it produces MINUTE for P1M). It also checks normalisation of 'PT1.S' and 'PT-.5S'. None of these are described in the issue, and a reasonable fix for the \"ago\" bug would not be expected to touch ISO parsing, so a competent engineer following only the issue would not know to make these outputs match. The test therefore covers behavior outside the issue."
+      },
+      {
+        "key": "tests/test_parser.py::TestParser.test_parse_intervals",
+        "tests": [
+          "tests.test_parser.TestParser::test_parse_intervals"
+        ],
+        "new_strings": [
+          "SELECT INTERVAL '1 day ago' AS delta",
+          "SELECT INTERVAL '1 day ago' delta"
+        ],
+        "behaviors_checked": [
+          "INTERVAL '1 day ago' read as duckdb and postgres keeps the 'ago' text when generated back to SQL",
+          "Output for the duckdb and postgres dialects is 'SELECT INTERVAL '1 day ago' AS delta' with the alias preserved",
+          "Existing behavior that INTERVAL '71 days' still parses to Interval with this '71' and unit DAYS"
+        ],
+        "behaviors_not_in_issue": [
+          "Alias output format 'AS delta' is existing generator behavior, not a new requirement",
+          "The subTest structure itself adds no new behavior"
+        ],
+        "specified": true,
+        "reason": "The issue states that reading INTERVAL '1 day ago' in duckdb or postgres drops 'ago' and yields INTERVAL '1' DAY, and that the expected result is to keep 'ago' so the output matches the original. The added test checks exactly that round trip for both dialects, expecting \"SELECT INTERVAL '1 day ago' AS delta\". The failure before the fix (\"SELECT INTERVAL '1' DAY AS delta\") matches the bug the issue describes. The AS alias formatting is ordinary existing generator output, and nothing else in the added assertions needs a name, message or option the issue does not give. A reasonable fix that keeps the literal when the whole string is a single unit followed by 'ago' would pass."
+      }
+    ],
+    "needs_review": [
+      "tests/test_parser.py::TestParser.test_parse_intervals"
+    ],
+    "review": null
+  },
   "env": "c05cd254768a"
 }

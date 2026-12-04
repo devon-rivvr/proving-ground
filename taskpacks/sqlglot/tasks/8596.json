@@ -28,8 +28,70 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 31.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:36+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "teradata",
+        "snowflake",
+        "duckdb",
+        "postgres"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script",
+        "block2 sql",
+        "block3 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:16:36+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_teradata.py::TestTeradata.test_window_aggregate_default_frame",
+        "tests": [
+          "tests.dialects.test_teradata.TestTeradata::test_window_aggregate_default_frame"
+        ],
+        "new_strings": [
+          "SELECT AVG(x) OVER (ORDER BY d ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) FROM t",
+          "SELECT AVG(x) OVER (ORDER BY d) FROM t",
+          "SELECT COUNT(*) OVER (ORDER BY d NULLS FIRST ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) FROM t",
+          "SELECT COUNT(*) OVER (ORDER BY d) FROM t",
+          "SELECT RANK() OVER (ORDER BY d NULLS FIRST), ROW_NUMBER() OVER (ORDER BY d NULLS FIRST), LAG(x) OVER (ORDER BY d NULLS FIRST), FIRST_VALUE(x) OVER (ORDER BY d NULLS FIRST) FROM t",
+          "SELECT RANK() OVER (ORDER BY d), ROW_NUMBER() OVER (ORDER BY d), LAG(x) OVER (ORDER BY d), FIRST_VALUE(x) OVER (ORDER BY d) FROM t",
+          "SELECT SUM(x) OVER (ORDER BY d ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM t",
+          "SELECT SUM(x) OVER (ORDER BY d ROWS UNBOUNDED PRECEDING) FROM t",
+          "SELECT SUM(x) OVER (PARTITION BY p ORDER BY d NULLS FIRST ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) FROM t",
+          "SELECT SUM(x) OVER (PARTITION BY p ORDER BY d) FROM t",
+          "SELECT SUM(x) OVER (PARTITION BY p) FROM t"
+        ],
+        "behaviors_checked": [
+          "Teradata aggregate window (SUM, COUNT, AVG) with ORDER BY and no frame gets an explicit ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING when written to Snowflake/DuckDB",
+          "Teradata->Teradata round trip of an aggregate window with ORDER BY and no frame stays unchanged",
+          "Aggregate window without ORDER BY (PARTITION BY only) is unchanged in Snowflake output",
+          "Ranking/navigation functions (RANK, ROW_NUMBER, LAG) with ORDER BY get no frame added",
+          "Explicit ROWS UNBOUNDED PRECEDING normalizes to ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW",
+          "Teradata output drops an explicit ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING frame on AVG",
+          "FIRST_VALUE with ORDER BY gets no frame added in Snowflake output"
+        ],
+        "behaviors_not_in_issue": [
+          "FIRST_VALUE with ORDER BY is left without a frame in Snowflake output; the issue says it needs separate handling but does not say what that output should be"
+        ],
+        "specified": true,
+        "reason": "The issue states the core behavior: Teradata aggregate windows with ORDER BY and no frame should cover the whole partition, which requires an explicit UNBOUNDED PRECEDING..UNBOUNDED FOLLOWING frame when written to ANSI engines. It also says ranking/navigation functions and windows without ORDER BY are unaffected, and that Teradata->Teradata round trips should stay unchanged. The test's expectations for those cases follow from the issue. The Teradata generator dropping the default frame is the approach the issue itself proposes. The one loosely specified point is FIRST_VALUE, which the issue says needs separate handling without stating the output. The test expects it left unchanged, which is the natural reading of \"separate handling\" and does not require a particular new behavior, so it does not make the test unspecified."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_teradata.py::TestTeradata.test_window_aggregate_default_frame"
+    ],
+    "review": null
+  },
   "env": "fbb984668e7c"
 }

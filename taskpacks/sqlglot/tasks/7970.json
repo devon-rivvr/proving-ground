@@ -29,8 +29,51 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 35.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:40:23+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "dialects": [],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    },
+    "issue_repro_review": {
+      "by": "claude",
+      "verdict": "shows_bug",
+      "note": "Shows the bug once the snippet's dict keys and string are quoted: pre-fix optimize rewrites the predicate to (a AND b) IS FALSE, post-fix keeps (a AND (b OR NOT a)) IS FALSE.",
+      "at": "2026-12-04T22:34:21+00:00"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:51:47+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Complement laws (x AND NOT x, x OR NOT x, and the absorption/elimination variants) must not fire on nullable operands, since they change UNKNOWN results.",
+          "The hidden test compares simplify output to exact expected strings in tests/fixtures/optimizer/simplify.sql. The failing line is (A AND B) OR (A AND NOT B) versus the old expected 'A AND TRUE'. The issue supports leaving bare nullable columns unsimplified there.",
+          "Existing non-null literal simplifications such as 100 OR NOT 100 and TRUE OR NOT TRUE must keep working.",
+          "Simplifier stress tests and AST-mutation checks in test_simplify are unchanged by the PR and already pass."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact expected output for every changed fixture line. Several cases are not determined by the issue, for example NULL OR NOT NULL, which could fold to NULL or stay unchanged, and how duplicate terms are collapsed in larger OR chains.",
+          "Whether literal NULL complements are folded to NULL, which the issue does not say."
+        ],
+        "specified": false,
+        "reason": "The issue clearly requires that complement-based laws apply only when the operand is proven non-null, which explains the failing line (A AND B) OR (A AND NOT B) and the general direction of the fixture change. But test_simplify compares exact simplifier strings across many fixture cases, and several of those outputs depend on choices the issue leaves open. Examples are how a literal NULL complement is handled and how partially simplified OR and AND chains are shaped. A competent fix that is still correct could produce different strings and fail the test, so the exact expectations are not fully specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "67c2067690e4"
 }

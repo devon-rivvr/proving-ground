@@ -27,8 +27,57 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 27.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:40:18+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "sqlite"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:48:39+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+        ],
+        "new_strings": [
+          "SELECT (NOT 1 IN (0)) IN (0, 1)",
+          "SELECT 1 IN (0) IN (1)",
+          "SELECT 1 LIKE 2 LIKE 3",
+          "SELECT 1 NOT IN (0) IN (0, 1)",
+          "SELECT NOT x IN (1) IS TRUE",
+          "SELECT x NOT IN (1) IS TRUE"
+        ],
+        "behaviors_checked": [
+          "Chained IN after IN parses and round-trips (SELECT 1 IN (0) IN (1))",
+          "Chained LIKE parses and round-trips (SELECT 1 LIKE 2 LIKE 3)",
+          "Leading NOT in a chain is rendered as a parenthesized (NOT 1 IN (0)) IN (0, 1)",
+          "NOT x IN (1) IS TRUE renders as NOT x IN (1) IS TRUE"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact parenthesized output form '(NOT 1 IN (0)) IN (0, 1)' for a NOT-led chain",
+          "The exact output 'NOT x IN (1) IS TRUE' for a NOT IN followed by IS TRUE",
+          "Chained LIKE round-trip behaviour"
+        ],
+        "specified": false,
+        "reason": "The issue reports that `SELECT 1 NOT IN (0) IN (1)` raises a ParseError on the SQLite dialect and should parse as sqlite3 does. The failing assertion in the hidden test is the first one, `SELECT 1 IN (0) IN (1)`, which is a parse-failure case the issue covers. The test also checks exact generated SQL that the issue does not specify. The NOT-led chain must round-trip as \"SELECT (NOT 1 IN (0)) IN (0, 1)\", a parenthesized form the issue never mentions. A reasonable fix could render it as \"NOT 1 IN (0) IN (0, 1)\" or some other equivalent. The \"SELECT 1 LIKE 2 LIKE 3\" identity and the \"x NOT IN (1) IS TRUE\" to \"NOT x IN (1) IS TRUE\" rewrite are also output choices the issue does not determine. A fix that parses chained IN correctly but chooses a different rendering would fail this test, so it is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "e568771c0d4c"
 }

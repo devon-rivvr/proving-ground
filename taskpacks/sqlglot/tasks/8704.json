@@ -40,8 +40,97 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 51.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:45+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:22:45+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse",
+        "tests": [
+          "tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse"
+        ],
+        "new_strings": [
+          "SELECT 1 UNION ALL (SELECT 1 INTERSECT SELECT 1 LIMIT 1) SETTINGS limit = 1",
+          "SELECT 1 UNION ALL (SELECT 2 INTERSECT SELECT 2) FORMAT JSON",
+          "SELECT 1 UNION ALL SELECT 1 INTERSECT SELECT 1 LIMIT 1 SETTINGS limit = 1",
+          "SELECT 1 UNION ALL SELECT 2 INTERSECT SELECT 2 FORMAT JSON"
+        ],
+        "behaviors_checked": [
+          "INTERSECT binds tighter than UNION/EXCEPT in Postgres (issue's stated behavior)",
+          "ClickHouse UNION ALL followed by INTERSECT parses with INTERSECT grouped and is emitted with parentheses (FORMAT JSON case)",
+          "ClickHouse UNION ALL followed by INTERSECT with LIMIT and SETTINGS is grouped and parenthesized"
+        ],
+        "behaviors_not_in_issue": [
+          "Any change in ClickHouse set-operation precedence or parenthesized output",
+          "Whether the precedence fix applies to all dialects rather than only Postgres",
+          "Parenthesization of the right-hand set operation when it is followed by FORMAT or SETTINGS"
+        ],
+        "specified": false,
+        "reason": "The issue reports a Postgres-only precedence bug (INTERSECT should bind tighter than UNION). The hidden test asserts ClickHouse behavior: a UNION ALL followed by INTERSECT with FORMAT JSON or SETTINGS must round-trip with the INTERSECT wrapped in parentheses. ClickHouse is never mentioned in the issue, and a fix scoped to Postgres, as the issue describes, would leave ClickHouse output unchanged and fail the assertion at test_clickhouse.py:73. Whether the fix should be general or dialect-specific is a choice the issue does not make, so the test checks behavior beyond what is specified."
+      },
+      {
+        "key": "tests/dialects/test_dialect.py::TestDialect.test_set_operation_precedence",
+        "tests": [
+          "tests.dialects.test_dialect.TestDialect::test_set_operation_precedence"
+        ],
+        "new_strings": [
+          " UNION SELECT 1 INTERSECT SELECT 1",
+          "((SELECT 1 AS x, 2 AS x UNION SELECT 3, 4)) INTERSECT SELECT 1, 2",
+          "(SELECT 1 UNION SELECT 2) /* keep */ INTERSECT SELECT 3",
+          "(SELECT 1 UNION SELECT 2) INTERSECT SELECT 3",
+          "SELECT (SELECT 1 UNION (SELECT 2 INTERSECT SELECT 3) ORDER BY 1 NULLS LAST)",
+          "SELECT (SELECT 1 UNION (SELECT 2 INTERSECT SELECT 3) ORDER BY 1)",
+          "SELECT (SELECT 1 UNION SELECT 2 INTERSECT SELECT 3 ORDER BY 1)",
+          "SELECT 1 /* keep */ UNION SELECT 2 INTERSECT SELECT 3",
+          "SELECT 1 AS x, 2 AS x UNION SELECT 3, 4 INTERSECT SELECT 1, 2",
+          "SELECT 1 EXCEPT (SELECT 2 INTERSECT SELECT 3 INTERSECT SELECT 4) UNION SELECT 5",
+          "SELECT 1 EXCEPT SELECT 2 INTERSECT SELECT 3 INTERSECT SELECT 4 UNION SELECT 5",
+          "SELECT 1 INTERSECT SELECT 2 INTERSECT SELECT 3 UNION SELECT 4",
+          "SELECT 1 UNION (SELECT 2 INTERSECT SELECT 3)",
+          "SELECT 1 UNION (SELECT 2 INTERSECT SELECT 3) ORDER BY 1 NULLS LAST LIMIT 10 OFFSET 2",
+          "SELECT 1 UNION SELECT * FROM (SELECT 2 INTERSECT SELECT 3)",
+          "SELECT 1 UNION SELECT 2 INTERSECT SELECT 3",
+          "SELECT 1 UNION SELECT 2 INTERSECT SELECT 3 ORDER BY 1 LIMIT 10 OFFSET 2"
+        ],
+        "behaviors_checked": [
+          "Postgres parses INTERSECT with higher precedence than UNION/EXCEPT, so 'SELECT 1 UNION SELECT 2 INTERSECT SELECT 3' groups as UNION (INTERSECT).",
+          "Left-to-right association for UNION/EXCEPT/INTERSECT chains in other dialects (oracle, sqlite, hive, spark), with the expected grouping.",
+          "Generation of the grouped set operation for sqlite as 'SELECT 1 UNION SELECT * FROM (SELECT 2 INTERSECT SELECT 3)', and for a comment placed before INTERSECT.",
+          "Modifiers (ORDER BY ... NULLS LAST, LIMIT, OFFSET) attached to the outermost set operation, including a NULLS LAST default added on output for postgres.",
+          "A 200-deep left-nested UNION/INTERSECT chain rendering in postgres with exact parenthesization.",
+          "Tolerant parsing of 'SELECT 1 UNION' with ErrorLevel.IGNORE rendering as 'SELECT 1 UNION'."
+        ],
+        "behaviors_not_in_issue": [
+          "The issue only describes the postgres parsing bug; it says nothing about spark, oracle, sqlite or hive grouping, which the test asserts as left-to-right.",
+          "The exact SQL the sqlite generator should emit (a SELECT * FROM wrapper around the right-hand group), which the issue never specifies.",
+          "Comment preservation when a set operation is wrapped for sqlite output.",
+          "ORDER BY output gaining an explicit NULLS LAST for postgres, and modifier attachment rules for grouped set operations.",
+          "Deep nesting limits (200 levels) and the exact string form of nested parentheses.",
+          "Error-tolerant rendering of an incomplete UNION, which is unrelated to the precedence bug."
+        ],
+        "specified": false,
+        "reason": "The issue reports one bug: Postgres parses \"query1 UNION query2 INTERSECT query3\" as (query1 UNION query2) INTERSECT query3, when INTERSECT should bind tighter. The hidden test checks that, but it also asserts many things the issue never mentions: left-to-right grouping for oracle, sqlite and hive; spark and sqlite read behavior; the exact sqlite output wrapper \"SELECT * FROM (...)\"; comment placement in sqlite output; NULLS LAST added to ORDER BY on postgres output; a 200-deep nesting case; and the rendering of an incomplete UNION under ErrorLevel.IGNORE. A reasonable fix to the postgres precedence bug could pass the postgres assertions and still fail these, because the output formats and the behavior for other dialects are not stated in the issue. The test is therefore not fully specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "568cffacfe94"
 }

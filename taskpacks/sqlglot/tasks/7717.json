@@ -27,8 +27,52 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 32.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:39:50+00:00",
+      "snippets": 8,
+      "scripts": 5,
+      "dialects": [
+        "clickhouse"
+      ],
+      "jobs": 8,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:44:21+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_table_functions",
+        "tests": [
+          "tests.dialects.test_clickhouse.TestClickhouse::test_table_functions"
+        ],
+        "new_strings": [
+          "SELECT * FROM file('path', Parquet)",
+          "SELECT * FROM file('path', Parquet) WHERE x > 1"
+        ],
+        "behaviors_checked": [
+          "ClickHouse `file(...)` table function in FROM round-trips unchanged: `CREATE VIEW ... AS SELECT c1 FROM file('base/dir/*.parquet', Parquet)` must regenerate identically",
+          "`SELECT * FROM file('path', Parquet) WHERE x > 1` round-trips unchanged",
+          "`SELECT * FROM file('path', Parquet)` round-trips unchanged"
+        ],
+        "behaviors_not_in_issue": [
+          "Any exact output format beyond identity round-trip; the test only checks that the ClickHouse input regenerates as itself"
+        ],
+        "specified": true,
+        "reason": "The issue's title and body state the bug directly: the ClickHouse `file` table function is parsed as a table with a TableAlias, producing `FROM file AS _t0(\"base/dir/*.parquet\", Parquet)` instead of `FROM file('base/dir/*.parquet', Parquet)`, and the reporter says it \"can't round-trip\". The issue also shows the `s3` table function, which already round-trips, as the correct behavior. The hidden test only asserts that the three ClickHouse inputs regenerate identically in ClickHouse, which is exactly the round-trip behavior the issue asks for. The failure before the fix is the mismatch the issue describes. A reasonable fix that treats `file` like `s3` as a function-call table would pass all three assertions, so nothing here depends on an unstated name, message, or option."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_clickhouse.py::TestClickhouse.test_table_functions"
+    ],
+    "review": null
+  },
   "env": "380f287da5c8"
 }

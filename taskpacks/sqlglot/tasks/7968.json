@@ -27,8 +27,50 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 41.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:40:23+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "clickhouse",
+        "postgres"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:50:46+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse",
+        "tests": [
+          "tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse"
+        ],
+        "new_strings": [
+          "ALTER TABLE t ALTER COLUMN c TYPE Nullable(Int64)"
+        ],
+        "behaviors_checked": [
+          "ClickHouse ALTER COLUMN ... type change should not render as ANSI 'SET DATA TYPE' (the core bug in the issue)",
+          "The hidden test expects ClickHouse output 'ALTER TABLE t ALTER COLUMN c TYPE Nullable(Int64)' for both a ClickHouse identity read and a Postgres 'ALTER COLUMN c TYPE BIGINT' read"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact keyword sequence 'ALTER COLUMN c TYPE' in ClickHouse output; the issue says the expected output is 'MODIFY COLUMN'",
+          "Postgres BIGINT being rendered as Nullable(Int64) in the ClickHouse output; the issue's expected output for this case is 'MODIFY COLUMN c Int64' (not Nullable)"
+        ],
+        "specified": false,
+        "reason": "The issue asks that ClickHouse render a column type change as \"ALTER TABLE t MODIFY COLUMN c ...\" and gives the expected output for the Postgres case as \"MODIFY COLUMN c Int64\". The hidden test instead expects \"ALTER TABLE t ALTER COLUMN c TYPE Nullable(Int64)\", and the failure output confirms the mismatch on that exact string. The test's own comment describes this as \"ALTER COLUMN ... TYPE\", a form the issue never mentions. A fix that follows the issue's MODIFY COLUMN guidance would fail this test, so the exact expected output is not specified. The test also expects Nullable(Int64) for the Postgres BIGINT input, where the issue expects Int64."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "67c2067690e4"
 }

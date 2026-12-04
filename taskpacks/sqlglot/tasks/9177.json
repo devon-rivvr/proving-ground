@@ -37,8 +37,94 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 40.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:50+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:58:13+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_snowflake"
+        ],
+        "new_strings": [
+          "SELECT (SELECT LISTAGG(SUBSTRING('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', 1 + CAST(FLOOR(random_value * 62) AS INT), 1), '') FROM (SELECT (ABS(HASH(i + CAST((((CAST(FLOOR(RANDOM() * 4294967296) AS INT128) * 4294967296) + CAST(FLOOR(RANDOM() * 4294967296) AS INT128)) % ((CAST(9223372036854775807 AS INT128) - CAST(-9223372036854775808 AS INT128)) + 1)) + CAST(-9223372036854775808 AS INT128) AS BIGINT))) % 1000) / 1000.0 AS random_value FROM RANGE(10) AS t(i)))",
+          "SELECT CAST((((CAST(FLOOR(RANDOM() * 4294967296) AS INT128) * 4294967296) + CAST(FLOOR(RANDOM() * 4294967296) AS INT128)) % ((CAST(9223372036854775807 AS INT128) - CAST(-9223372036854775808 AS INT128)) + 1)) + CAST(-9223372036854775808 AS INT128) AS BIGINT)"
+        ],
+        "behaviors_checked": [
+          "SQLite RANDOM() should not transpile to a fractional DuckDB RANDOM() call, and should produce an integer-valued result in DuckDB's signed 64-bit range (per the issue).",
+          "Exact DuckDB SQL string generated for SELECT RANDOM() and SELECT RANDOM(123) when writing to duckdb (asserted by the hidden test's validate_all).",
+          "Exact DuckDB SQL string generated for RANDSTR(10, RANDOM()), which embeds the RANDOM() expansion inside a HASH/MOD expression."
+        ],
+        "behaviors_not_in_issue": [
+          "The specific expansion formula the test requires: two FLOOR(RANDOM() * 4294967296) terms combined as high*2^32 + low, reduced modulo (INT64_MAX - INT64_MIN + 1), shifted by INT64_MIN, cast to INT128 and then BIGINT.",
+          "Use of INT128 casts and the literal constants 9223372036854775807 and -9223372036854775808 in the generated DuckDB SQL.",
+          "The exact formatting of the RANDSTR(10, RANDOM()) expansion, which follows from the RANDOM() formula above."
+        ],
+        "specified": false,
+        "reason": "The issue asks that SQLite RANDOM() keep its integer return type and signed 64-bit range in DuckDB, and it says the fix should \"generate an integer-valued DuckDB expression\". It does not say which expression. The hidden test's diff pins one exact string: a two-part 32-bit random combination, a modulo over the full INT64 span, an INT128 cast, and a final BIGINT cast. The same diff also changes the RANDSTR expectation to embed that exact string. Many correct integer-valued translations would produce different SQL and fail this assertion, so the test checks a specific implementation choice the issue does not make."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_random",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_random"
+        ],
+        "new_strings": [
+          "CAST((((CAST(FLOOR(RANDOM() * 4294967296) AS INT128) * 4294967296) + CAST(FLOOR(RANDOM() * 4294967296) AS INT128)) % ((CAST(9223372036854775807 AS INT128) - CAST(-9223372036854775807 AS INT128)) + 1)) + CAST(-9223372036854775807 AS INT128) AS BIGINT)",
+          "SELECT ABS(RANDOM()) % 2 WHERE RANDOM() < 0"
+        ],
+        "behaviors_checked": [
+          "SQLite RANDOM() transpiled to DuckDB should produce an integer-valued expression rather than fractional RANDOM()",
+          "SQLite bounds -9223372036854775807 to 9223372036854775807 should be recorded",
+          "annotate_types on SQLite RANDOM() yields BIGINT with lower/upper args"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact generated DuckDB SQL string, including INT128 casts, the 4294967296 multiplier, the two RANDOM() calls, and the modulo arithmetic",
+          "The NULLIF(2, 0) rewrite of the modulo operator in the second case",
+          "Storing the bounds as 'lower' and 'upper' args on the RANDOM expression and annotating it as BIGINT"
+        ],
+        "specified": false,
+        "reason": "The issue requires an integer-valued DuckDB translation of SQLite RANDOM() and says SQLite's integer bounds should be recorded. It does not specify the exact DuckDB SQL the fix must emit, which the test compares as a full string. Many valid integer-producing expressions exist, so a reasonable fix could fail. The test also depends on a particular annotation interface (BIGINT type with 'lower'/'upper' args), which the issue does not name. The failure before the fix is the exact string mismatch on the generated SQL, so the test is not specified."
+      },
+      {
+        "key": "tests/dialects/test_teradata.py::TestTeradata.test_teradata",
+        "tests": [
+          "tests.dialects.test_teradata.TestTeradata::test_teradata"
+        ],
+        "new_strings": [
+          "CAST((((CAST(FLOOR(RANDOM() * 4294967296) AS INT128) * 4294967296) + CAST(FLOOR(RANDOM() * 4294967296) AS INT128)) % ((CAST(u AS INT128) - CAST(l AS INT128)) + 1)) + CAST(l AS INT128) AS BIGINT)"
+        ],
+        "behaviors_checked": [
+          "SQLite RANDOM() should map to an integer-valued expression in DuckDB rather than a fractional RANDOM()",
+          "Teradata RANDOM(l, u) transpiles to DuckDB as an exact 128-bit modular expression (the behavior the hidden test asserts)"
+        ],
+        "behaviors_not_in_issue": [
+          "Teradata RANDOM(l, u) to DuckDB translation, including the exact CAST/FLOOR/INT128/modulo expression string",
+          "Any Teradata dialect behavior at all; the issue only discusses SQLite and DuckDB"
+        ],
+        "specified": false,
+        "reason": "The hidden test is in the Teradata test file and asserts that Teradata's RANDOM(l, u) generates one exact DuckDB expression, using INT128 casts, a 4294967296 modulus and a FLOOR-based construction. The issue never mentions Teradata. It is only about SQLite's RANDOM() being translated to DuckDB's fractional RANDOM(), and it proposes recording SQLite's integer bounds. Nothing in the issue points to the Teradata RANDOM(l, u) mapping or to this specific expression, and a reasonable fix for the SQLite issue would not produce that string. The failing assertion is exactly this missing Teradata-to-DuckDB output, so the test checks behavior the issue does not ask for."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

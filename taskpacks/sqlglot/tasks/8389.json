@@ -27,8 +27,48 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 30.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:09+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "postgres"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:03:26+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Collapsing a CASE that is an operand of an arithmetic operator must keep the grouping of a binary branch (issue's Mul/Sub/Add examples).",
+          "The failing fixture line, '-(a + b)' expected versus '-a + b' produced, is a CASE collapsed under unary minus, which is an arithmetic operator; the expected parenthesized form is the only correct rendering of that.",
+          "Existing simplify fixture cases (e.g. CASE WHEN ... THEN x ELSE y END simplification) must keep their current outputs."
+        ],
+        "behaviors_not_in_issue": [
+          "Unary negation specifically is not among the issue's examples, but it is an arithmetic operator and the issue's rule covers it; no alternative correct output exists for '-(a + b)'."
+        ],
+        "specified": true,
+        "reason": "The hidden test is the simplify fixture check. The only failure shown is a CASE collapsed under unary minus: the expected output '-(a + b)' is produced by the fix, and the current output '-a + b' is wrong. The issue states the general rule that a CASE collapsed under an arithmetic operator must keep its binary branch grouped, and parentheses are the only correct rendering here. A reasonable fix that wraps binary branches in parentheses when the CASE sits under an arithmetic operator should produce this output. The exact fixture file is not visible to me, so I judged from the single failing line and the issue's stated rule."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "7a050d062eb2"
 }

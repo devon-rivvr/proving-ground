@@ -35,8 +35,68 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 33.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:27+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:11:12+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_canonicalize_internal_names",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_canonicalize_internal_names"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Star expansion (*) column order follows the FROM/JOIN order, as described in the issue",
+          "Canonicalization output (canonicalize rule, internal alias renaming, CTE/UNION BY NAME/UNNEST handling, case-folding in canonical aliases), exercised by the hidden test's check_file fixture and many explicit assertions",
+          "COALESCE/USING column ordering in the canonicalized output, which the failure shows"
+        ],
+        "behaviors_not_in_issue": [
+          "Canonicalization of internal aliases, _tN/_cN naming scheme, and the exact canonical SQL forms expected by the test",
+          "Data-contract semantics: table identity, base column names, and top-level output aliases being preserved while CTE and table aliases are canonicalized",
+          "UNION BY NAME, VALUES-as-set-operand, UNNEST, and Snowflake/Postgres case-folding canonicalization expectations",
+          "The exact expected canonical SQL strings (e.g. 'SELECT \"_t0\".\"a\" AS \"a\" FROM \"cat\".\"mydb\".\"x\" AS \"_t0\"')"
+        ],
+        "specified": false,
+        "reason": "The issue is only about the column order of `*` expansion in qualify_columns (and a related USING/NATURAL output-order concern in Postgres). It never mentions the canonicalize rule, internal alias renaming, the `_tN`/`_cN` naming scheme, or any of the canonical SQL strings. The hidden test `test_canonicalize_internal_names` is almost entirely about canonicalization behavior: alias canonicalization, data-contract preservation, CTE and UNION BY NAME handling, UNNEST, and case-folding. The reported failure is a canonical SQL string mismatch (COALESCE/USING column placement and alias naming), which is about the canonicalize output format rather than star expansion order. A competent engineer who only reads the issue would have no basis to produce these exact canonical forms, so the test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Star expansion (`SELECT *`) in qualify_columns must emit columns in the order of the FROM/JOIN clause, not grouped by source kind (derived tables before UDTFs before tables). This is the failing assertion: the fixture query's expanded columns come out as `y.c` first, but the expected output is `x.a, COALESCE(x.b, y.b), y.c`.",
+          "USING-join coalesced column placement in the star expansion: the expected `COALESCE(x.b, y.b) AS b` sits between x's columns and y's new columns. This follows from the existing USING handling plus the source-order rule, so it is not a new behavior.",
+          "The remaining assertions in test_qualify_columns (recursive CTEs, LATERAL, UNPIVOT, BigQuery cases, etc.) are not in the change diff, which is empty, and they come after the first failing assertion, so they are not what this failure shows."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact placement of COALESCE for USING columns beyond what the existing code already does",
+          "Behavior of the many unrelated assertions in the same test method that the diff does not change"
+        ],
+        "specified": true,
+        "reason": "The failing check is star-expansion column order. The issue says `*` expansion does not follow the FROM clause order and asks for ordering by the join tree, which is exactly what the expected output shows (x's columns, then the USING-coalesced column, then y's columns, and so on). A reasonable fix that walks the join tree in order produces this output. The USING coalesce placement is existing behavior, so it does not add a new requirement. The diff for this test is empty, so the unrelated assertions later in the method are not new requirements of this task."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a657e99b058a"
 }

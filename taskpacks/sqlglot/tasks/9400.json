@@ -29,8 +29,85 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 33.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:22+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "doris",
+        "postgres"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script",
+        "block2 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:23:12+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_dialect.py::TestDialect.test_filter",
+        "tests": [
+          "tests.dialects.test_dialect.TestDialect::test_filter"
+        ],
+        "new_strings": [
+          "SELECT SUM(IF(c = 'US', x, NULL)), COUNT(IF(c > 1, 1, NULL)), COUNT(DISTINCT IF(c > 1, x, NULL)) FROM t"
+        ],
+        "behaviors_checked": [
+          "Doris output for SUM(x) FILTER(WHERE c = 'US') lowered to SUM(IF(c = 'US', x, NULL)), as in the issue's expected SUM(IF(x > 1, x, NULL)) example.",
+          "Doris output for COUNT(*) FILTER(WHERE c > 1) lowered to COUNT(IF(c > 1, 1, NULL)), matching the issue's expected COUNT(IF(x > 1, 1, NULL)) example.",
+          "Doris output for COUNT(DISTINCT x) FILTER(WHERE c > 1) lowered to COUNT(DISTINCT IF(c > 1, x, NULL)). The issue's reference patch covers DISTINCT, and the existing BigQuery and Snowflake outputs already use this same shape.",
+          "The ARRAY_AGG FILTER assertions only cover bigquery and snowflake, which already pass before the fix, so they are not new requirements."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact Doris text for DISTINCT aggregates is not spelled out in the issue, but it follows from the same conditional lowering that the issue describes and that other dialects already use."
+        ],
+        "specified": true,
+        "reason": "The issue asks that PostgreSQL aggregate FILTER on ordinary aggregates be lowered to a conditional argument for Doris, and it gives the exact expected Doris output for COUNT(*) and SUM. The hidden test's added Doris line expects COUNT(IF(c > 1, 1, NULL)) and SUM(IF(c = 'US', x, NULL)), which is the same pattern. The COUNT(DISTINCT ...) case follows the same lowering, and the existing BigQuery and Snowflake outputs already produce that shape, so a reasonable fix would produce it too. The failure before the fix is that Doris keeps FILTER(WHERE ...), which the issue describes directly."
+      },
+      {
+        "key": "tests/dialects/test_doris.py::TestDoris.test_aggregate_filter",
+        "tests": [
+          "tests.dialects.test_doris.TestDoris::test_aggregate_filter"
+        ],
+        "new_strings": [
+          "ARRAY_AGG(x) FILTER (WHERE p)",
+          "COUNT(DISTINCT (x, y)) FILTER (WHERE p)",
+          "COUNT(DISTINCT t.*) FILTER (WHERE p)",
+          "COUNT(DISTINCT x, y) FILTER (WHERE p)",
+          "COUNT(t.*) FILTER (WHERE p)",
+          "SELECT COUNT() FILTER (WHERE p) FROM t",
+          "SELECT COUNT(IF(p, 1, NULL)) FROM t",
+          "SUM(x ORDER BY x) FILTER (WHERE p)",
+          "SUM(x) FILTER (WHERE p) OVER ()"
+        ],
+        "behaviors_checked": [
+          "Lowering FILTER(WHERE p) on COUNT, SUM, AVG, MIN, MAX and ANY_VALUE into IF(p, x, NULL) for Doris output",
+          "Lowering DuckDB COUNT() FILTER (WHERE p) into COUNT(IF(p, 1, NULL))",
+          "Raising an UnsupportedError mentioning FILTER for ARRAY_AGG, qualified-star COUNT(t.*), ordered SUM(x ORDER BY x), and window SUM(...) FILTER OVER ()",
+          "Raising an UnsupportedError for COUNT(DISTINCT (x, y)) FILTER and for Spark COUNT(DISTINCT x, y) FILTER"
+        ],
+        "behaviors_not_in_issue": [
+          "COUNT(DISTINCT (x, y)) FILTER must raise rather than being lowered",
+          "Spark COUNT(DISTINCT x, y) FILTER must raise",
+          "DuckDB COUNT() with no argument FILTER must lower to COUNT(IF(p, 1, NULL))",
+          "The UnsupportedError message must contain the word FILTER"
+        ],
+        "specified": false,
+        "reason": "The issue specifies the core behavior: ordinary aggregates with FILTER should lower to IF(pred, arg, NULL) for Doris, and array, custom, window, ordered and qualified-star aggregates are excluded. The lowering cases for COUNT, SUM, AVG, MIN, MAX and ANY_VALUE, and the COUNT(*) example, are therefore covered. However, the test also requires specific behavior the issue does not give. It requires COUNT(DISTINCT (x, y)) FILTER and Spark COUNT(DISTINCT x, y) FILTER to raise, though the issue never mentions DISTINCT tuples or multi-argument DISTINCT. It requires DuckDB's zero-argument COUNT() FILTER to lower to COUNT(IF(p, 1, NULL)), which the issue does not describe. It also requires the unsupported-level error to match the word \"FILTER\", and the issue does not specify the message. A reasonable fix could reasonably treat the DISTINCT-tuple or multi-argument DISTINCT cases differently, so the test is not fully specified by the issue."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_dialect.py::TestDialect.test_filter"
+    ],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

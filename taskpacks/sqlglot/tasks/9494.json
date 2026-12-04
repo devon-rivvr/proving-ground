@@ -30,8 +30,121 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 42.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:56+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "postgres"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script",
+        "block3 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:33:06+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_duckdb"
+        ],
+        "new_strings": [
+          "SELECT a -> '$.",
+          "SELECT a -> 'it''s' FROM t",
+          "SELECT a ->> '$.",
+          "SELECT a ->> 'it''s' FROM t"
+        ],
+        "behaviors_checked": [
+          "A bare JSON key containing '.' or '[' (e.g. 'a.b', '[0]') must be emitted as a quoted JSONPath key ('$.\"a.b\"', '$.\"[0]\"') so DuckDB reads the same key.",
+          "Plain keys such as 'a' keep the '$.a' form, and keys with spaces such as 'a b' are already quoted as '$.\"a b\"'.",
+          "The changed expectation: a key containing a single quote, 'it''s', round-trips as '$.\"it''s\"' under -> and ->>.",
+          "The failure before the fix: the existing code already emits '$.\"it''s\"', so the only change needed is the expectation in the test."
+        ],
+        "behaviors_not_in_issue": [
+          "Whether the fix should leave a single-quoted key unchanged. The issue allows 'the literal left as written' for a.b, but it gives the quoted rule for 'a b', which is the same class of key."
+        ],
+        "specified": true,
+        "reason": "The issue states the rule: keys that DuckDB would treat as plain keys must not be parsed as JSONPath, and the expected output is the double-quoted JSONPath key form (`'$.\"a.b\"'`). It explicitly cites `'a b'` \u2192 `'$.\"a b\"'` as already correct, so keys that need quoting are wrapped in double quotes. The `it's` case falls in the same class, and the SQL single-quote escaping inside the literal is standard. The pre-fix output already matches the new expectation, so the change is consistent with the issue's rule. The issue's \"or the literal left as written\" option is a minor ambiguity, but the quoted form is the one the issue presents as the expected output and as the existing convention for keys with special characters."
+      },
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_json_path_bare_keys",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_json_path_bare_keys"
+        ],
+        "new_strings": [
+          "', r'$."
+        ],
+        "behaviors_checked": [
+          "A bare DuckDB JSON key containing '.' or '[' (e.g. 'a.b', '[0]', 'a[0]') is quoted as a single key in the JSONPath output ('$.\"a.b\"'), for ->, ->>, json_extract, json_extract_string, json_extract_path and json_extract_path_text.",
+          "Postgres output for the same calls keeps the original key, e.g. JSON_EXTRACT_PATH_TEXT(j, 'a.b').",
+          "Keys with leading '.', a '*', or '[#' inside them are also treated as single keys, following the same rule.",
+          "Path arguments with a '$' or '/' prefix ('$.a.b', '$[0]', '/a.b', '/a/b', '$[#-1]') are left as JSON paths.",
+          "json_keys path argument gets the same single-key treatment."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact escaping of embedded double quotes in a key ('\"a.b\"' -> '$.\"\\\"a.b\\\"\"'). The issue does not show this case, though it follows from the existing JSONPath key quoting.",
+          "An empty path string '' being kept as '$' rather than becoming a quoted empty key. The issue does not mention the empty string."
+        ],
+        "specified": true,
+        "reason": "The issue states the core rule: DuckDB treats a string without a '$' or '/' prefix as a single key, so SQLGlot should not parse '.' or '[' as JSONPath syntax, and expects '$.\"a.b\"' and '$.\"[0]\"'. The hidden test's main assertions follow from that rule across all the listed functions, and the Postgres side is already described. The current code (duckdb.py to_json_path) only special-cases '/' and '[#' and otherwise hands the string to parse_json_path, which is exactly the behavior the issue reports, so the fix is clearly scoped. Two edge expectations are not spelled out: how embedded quotes are escaped and how an empty path is handled. These are minor and follow from existing JSONPath key quoting and existing behavior, so the test is judged specified overall."
+      },
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_json_path_numeric_keys",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_json_path_numeric_keys"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Bare DuckDB JSON keys containing '.' or '[' (e.g. 'a.b', '[0]') must not be parsed as JSONPath and must keep their meaning on round trip",
+          "Plain keys such as 'a' normalize to '$.a' and keys like 'a b' normalize to '$.\"a b\"' (already correct)",
+          "Numeric-looking keys '0', '-1', '01', '+0', ' 0 ' with -> and ->> must round-trip unchanged in DuckDB and Postgres output (the hidden test's expectation)"
+        ],
+        "behaviors_not_in_issue": [
+          "Numeric-looking keys such as '0', '-1', '01', '+0', ' 0 ' must be emitted literally (unchanged) rather than quoted into a JSONPath form",
+          "Whitespace-padded key ' 0 ' must be emitted unchanged"
+        ],
+        "specified": false,
+        "reason": "The issue says keys with '.' or '[' must not be treated as JSONPath, and offers two acceptable outputs for them: a quoted form like '$.\"a.b\"' or the literal left as written. It does not say which one to pick, and it says a plain key 'a' becomes '$.a' and 'a b' becomes '$.\"a b\"'. The failure before the fix is for '+0', which the code currently emits as '$.\"+0\"'. That quoted form follows the issue's own rule, but the test requires the literal '+0' to be left unchanged. The test also requires ' 0 ' to stay unchanged, while the issue's rule would quote it. The issue does not mention numeric-looking keys, and a reasonable fix could quote them consistently with 'a b', so the test's exact expected output is a choice the issue does not make."
+      },
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_json_path_wildcard_version",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_json_path_wildcard_version"
+        ],
+        "new_strings": [
+          "duckdb, version=2.0.0",
+          "duckdb, version=2.0.1"
+        ],
+        "behaviors_checked": [
+          "Bare JSON key containing '.' or '[' read by DuckDB -> and ->> should be quoted as a JSONPath key ('$.\"a.b\"')",
+          "Bare wildcard key '*' read with duckdb version=2.0.0 should produce '$.*' (unquoted)",
+          "Bare wildcard key '*' read with duckdb version=2.0.1 should produce '$.\"*\"' (quoted)",
+          "Version-gated JSON path handling via the dialect's version argument"
+        ],
+        "behaviors_not_in_issue": [
+          "Any DuckDB version-dependent behavior for JSON paths; the issue never mentions versions",
+          "The treatment of the bare '*' wildcard key, which the issue never mentions",
+          "A 2.0.0 vs 2.0.1 boundary for quoting wildcard keys"
+        ],
+        "specified": false,
+        "reason": "The issue covers quoting bare keys containing '.' or '[' (e.g. 'a.b' -> '$.\"a.b\"'), but the hidden test also checks a bare '*' key. Under version=2.0.0 it expects '$.*' (unquoted) and under version=2.0.1 it expects '$.\"*\"' (quoted). The issue says nothing about the '*' wildcard or about a version boundary at 2.0.0/2.0.1. The version argument does exist in the codebase, but nothing in the issue ties the wildcard behavior to it. A reasonable fix that quotes '*' regardless of version, or never quotes it, would fail this test, so the exact wildcard and version-gated expectations are not specified by the issue."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb",
+      "tests/dialects/test_duckdb.py::TestDuckDB.test_json_path_bare_keys"
+    ],
+    "review": null
+  },
   "env": "c05cd254768a"
 }

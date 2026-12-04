@@ -32,8 +32,84 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 31.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:40:52+00:00",
+      "snippets": 3,
+      "scripts": 2,
+      "dialects": [
+        "spark",
+        "hive"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 sql",
+        "block2 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:59:26+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_hive.py::TestHive.test_hive",
+        "tests": [
+          "tests.dialects.test_hive.TestHive::test_hive"
+        ],
+        "new_strings": [
+          "SELECT a, ABS(b) AS b, SUM(c) FROM tabl AS t GROUP BY a, ABS(b) GROUPING SETS ((a, ABS(b)), a)",
+          "SELECT a, SUM(c) FROM t GROUP BY a, DATE_FORMAT(b, 'yyyy') GROUPING SETS ((a, DATE_FORMAT(b, 'yyyy')), a)",
+          "SELECT a, b, SUM(c) FROM tabl AS t GROUP BY a, b GROUPING SETS ((a, b), a)",
+          "SELECT a, b, SUM(c) FROM tabl AS t GROUP BY t.a, b GROUPING SETS ((t.a, b), t.a)"
+        ],
+        "behaviors_checked": [
+          "Hive/Spark GROUP BY with GROUPING SETS and no comma before GROUPING SETS must round-trip without inserting a comma (identity tests for `GROUP BY a, b GROUPING SETS (...)` and `GROUP BY a, DATE_FORMAT(b, 'yyyy') GROUPING SETS (...)`).",
+          "The changed test inputs with qualified columns (`t.a`) and `ABS(b)` in GROUP BY/GROUPING SETS round-trip unchanged, which is existing behavior for these expressions.",
+          "The existing WITH CUBE / WITH ROLLUP identities remain unchanged."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact comma-form expectations were removed from the test, so no test requires the comma form to be kept for hive/spark.",
+          "No new names, messages, or options are required by the test."
+        ],
+        "specified": true,
+        "reason": "The issue explicitly says that for dialect spark/hive, `GROUP BY d, h GROUPING SETS (...)` must keep its form and not become `GROUP BY d, h, GROUPING SETS (...)`. The hidden test's changed expectations are exactly that round-trip: the no-comma Hive-compat input must produce identical output. The failure before the fix is the inserted comma, which the issue describes as the bug. The other changed lines only exercise the same round-trip with qualified columns, function calls, and an alias, which any reasonable fix preserves. No new API, message, or option is needed."
+      },
+      {
+        "key": "tests/dialects/test_spark.py::TestSpark.test_grouping_sets_as_group_by_element",
+        "tests": [
+          "tests.dialects.test_spark.TestSpark::test_grouping_sets_as_group_by_element"
+        ],
+        "new_strings": [
+          "SELECT COUNT(1), d, h FROM t GROUP BY GROUPING SETS ((d, h), (d))",
+          "SELECT COUNT(1), d, h FROM t GROUP BY d, h GROUPING SETS ((d, h), (d))",
+          "SELECT a FROM t GROUP BY a GROUPING SETS ((a)), GROUPING SETS ((a))",
+          "SELECT a FROM t GROUP BY a, GROUPING SETS ((a)), GROUPING SETS ((a))"
+        ],
+        "behaviors_checked": [
+          "Hive/Spark GROUP BY ... GROUPING SETS without a comma must round-trip without inserting a comma (spark and hive)",
+          "Comma-separated GROUPING SETS after GROUP BY columns must keep the comma",
+          "Parsing GROUPING SETS as the only GROUP BY element, and multiple GROUPING SETS elements with commas",
+          "Rejecting a suffix GROUPING SETS followed by a comma-separated second GROUPING SETS with ParseError",
+          "Generating the suffix form for trino emits the comma form, with UnsupportedError under ErrorLevel.RAISE"
+        ],
+        "behaviors_not_in_issue": [
+          "The Group arg name 'grouping_sets_as_group_by_element' and its boolean value, which the test reads directly from the AST",
+          "Parse-time recording of the separator style as a boolean flag on Group",
+          "Trino generation raising UnsupportedError for the suffix form, which requires the generator to report the form as unsupported",
+          "Rejecting the double GROUPING SETS suffix form with ParseError"
+        ],
+        "specified": false,
+        "reason": "The issue clearly describes the round-trip bug: Spark/Hive suffix GROUPING SETS (no comma) should stay without a comma, and the comma form should stay comma-separated. The first part of the failure (validate_identity on the suffix SQL producing an extra comma) is covered by the issue. However, the test asserts a specific AST arg key, \"grouping_sets_as_group_by_element\", with exact boolean values on the Group node. The issue never names this arg or says the AST should store a boolean flag; it only allows \"the AST should distinguish the two forms\" as one of several options. A reasonable fix could record the distinction under a different name or structure, so the test's direct arg check is an interface the issue does not give. The test also requires Trino generation of the suffix form to raise UnsupportedError under ErrorLevel.RAISE and emit the comma form otherwise, plus a ParseError for a double GROUPING SETS suffix. None of these are stated in the issue, so a reasonable fix could differ on them."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_hive.py::TestHive.test_hive"
+    ],
+    "review": null
+  },
   "env": "08f571bc2ca1"
 }

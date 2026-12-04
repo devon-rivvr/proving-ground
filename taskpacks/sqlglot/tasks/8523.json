@@ -30,8 +30,127 @@
     "oracle_regressions": [],
     "suite_seconds": 33.8,
     "failing_at_base": [],
-    "github_merge_commit": "a2b5b1c18caccca8ecd5964d92a429fbe2dbeb2a"
+    "github_merge_commit": "a2b5b1c18caccca8ecd5964d92a429fbe2dbeb2a",
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:23+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "spark",
+        "duckdb"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script",
+        "block2 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:09:04+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_concat_ws",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_concat_ws"
+        ],
+        "new_strings": [
+          "CAST([NULL] AS TEXT[]), TRY_CAST(NULL AS TEXT[]), [CAST(NULL AS TEXT)], [CAST('y' AS TEXT)]), '-'))",
+          "CONCAT_WS('', ARRAY('a', 'b'))",
+          "CONCAT_WS('', ARRAY_TO_STRING(CAST(['a', 'b'] AS TEXT[]), ''))",
+          "CONCAT_WS(',', ARRAY('b', 'c', 'd', 'e'))",
+          "CONCAT_WS(',', ARRAY_TO_STRING(CAST(['b', 'c', 'd', 'e'] AS TEXT[]), ','))",
+          "CONCAT_WS('-', 'x', ARRAY(), ARRAY(NULL), CAST(NULL AS ARRAY<STRING>), NULL, 'y')",
+          "CONCAT_WS('-', 1, NULL, 'a')",
+          "CONCAT_WS('-', ARRAY('a', NULL, '', 'b'))",
+          "CONCAT_WS('-', ARRAY('abc', 'def'), 'ghi')",
+          "CONCAT_WS('-', ARRAY('abc', 'def'), ARRAY('bla', 'bob'))",
+          "CONCAT_WS('-', ARRAY())",
+          "CONCAT_WS('-', ARRAY(1, 2), 'x')",
+          "CONCAT_WS('-', ARRAY(NULL))",
+          "CONCAT_WS('-', ARRAY_TO_STRING(CAST(['a', NULL, '', 'b'] AS TEXT[]), '-'))",
+          "CONCAT_WS('-', ARRAY_TO_STRING(CAST([NULL] AS TEXT[]), '-'))",
+          "CONCAT_WS('-', ARRAY_TO_STRING(CAST([] AS TEXT[]), '-'))",
+          "CONCAT_WS('-', ARRAY_TO_STRING(LIST_CONCAT(CAST(['abc', 'def'] AS TEXT[]), CAST(['bla', 'bob'] AS TEXT[])), '-'))",
+          "CONCAT_WS('-', ARRAY_TO_STRING(LIST_CONCAT(CAST(['abc', 'def'] AS TEXT[]), [CAST('ghi' AS TEXT)]), '-'))",
+          "CONCAT_WS('-', ARRAY_TO_STRING(LIST_CONCAT(CAST([1, 2] AS TEXT[]), [CAST('x' AS TEXT)]), '-'))",
+          "CONCAT_WS('-', ARRAY_TO_STRING(LIST_CONCAT([CAST('x' AS TEXT)], CAST([] AS TEXT[]), ",
+          "CONCAT_WS('-', ARRAY_TO_STRING(TRY_CAST(NULL AS TEXT[]), '-'))",
+          "CONCAT_WS('-', CAST(NULL AS ARRAY<STRING>))",
+          "CONCAT_WS(NULL, ARRAY())",
+          "CONCAT_WS(NULL, ARRAY_TO_STRING(CAST([] AS TEXT[]), NULL))",
+          "CONCAT_WS(NULL, ARRAY_TO_STRING(TRY_CAST(NULL AS TEXT[]), NULL))",
+          "CONCAT_WS(NULL, CAST(NULL AS ARRAY<STRING>))",
+          "SELECT CONCAT_WS('-', 'a', 'b')",
+          "SELECT CONCAT_WS('-', ['a', NULL, 'b'])"
+        ],
+        "behaviors_checked": [
+          "Spark concat_ws over an array argument must be translated to DuckDB so that the array elements are joined with the separator (ARRAY_TO_STRING), which the issue does state.",
+          "Exact DuckDB output shapes in the test: CAST([...] AS TEXT[]) wrapping of array literals, LIST_CONCAT for mixed scalar and array arguments, TRY_CAST(NULL AS TEXT[]) for typed NULL arrays, CAST(NULL AS TEXT) wrapping of scalar elements, and NULL separator handling.",
+          "Pass-through identity cases such as CONCAT_WS('-', 'a', 'b') and CONCAT_WS('-', 1, NULL, 'a') that must stay unchanged."
+        ],
+        "behaviors_not_in_issue": [
+          "Casting array literals to TEXT[] before ARRAY_TO_STRING.",
+          "Using LIST_CONCAT to combine scalar and array arguments into a single list.",
+          "TRY_CAST for typed NULL arrays, and the exact CAST(NULL AS TEXT) wrapping of scalars inside the list.",
+          "Exact choice of NULL-separator and empty-array output forms."
+        ],
+        "specified": false,
+        "reason": "The issue only requires that Spark concat_ws over an array be translated so that the array's elements are joined, and it offers ARRAY_TO_STRING(['b','c','d','e'], ',') as one valid translation. The hidden test, however, pins one exact DuckDB output for each of about a dozen inputs: array literals cast to TEXT[], LIST_CONCAT for mixed scalar and array arguments, TRY_CAST(NULL AS TEXT[]) for typed NULL arrays, and CAST(NULL AS TEXT) for scalar elements inside a list. The failure before the fix confirms the mismatch is in this exact form, not just in the join behavior. A reasonable fix that joins the elements correctly but produces a different valid SQL shape, such as no TEXT[] cast or a different handling of mixed arguments, would fail. The issue does not choose between these forms, so the test checks details it does not specify."
+      },
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_concat_ws_typed",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_concat_ws_typed"
+        ],
+        "new_strings": [
+          ": a_type, ",
+          "CAST(t.b AS TEXT[])), t.sep))",
+          "CONCAT_WS(t.sep, ARRAY_TO_STRING(LIST_CONCAT(CAST(t.a AS TEXT[]), ",
+          "SELECT CONCAT_WS(t.sep, t.a, t.b) FROM t",
+          "[CAST(t.b AS TEXT)]), t.sep))"
+        ],
+        "behaviors_checked": [
+          "Spark concat_ws with an array argument should be translated to DuckDB so that the array elements are joined rather than stringified as bracketed text (the issue's core bug).",
+          "Exact DuckDB output for column-typed inputs: ARRAY_TO_STRING(LIST_CONCAT(CAST(t.a AS TEXT[]), [CAST(t.b AS TEXT)]), t.sep) for ARRAY<STRING>/STRING, LIST_CONCAT of two casted arrays for ARRAY<STRING>/ARRAY<STRING>, and the same shape with an INT array element type.",
+          "Dependence on annotate_types with a schema to determine argument types before generating DuckDB SQL."
+        ],
+        "behaviors_not_in_issue": [
+          "The specific translation shape using LIST_CONCAT to merge scalar and array arguments, with CAST(... AS TEXT) / CAST(... AS TEXT[]) wrapping on each argument.",
+          "Type-driven handling of column arguments (typed via a schema and annotate_types) for ARRAY<STRING>, ARRAY<INT>, and scalar STRING/INT inputs.",
+          "Argument ordering inside LIST_CONCAT and that the separator is reused as the ARRAY_TO_STRING delimiter for the whole argument list."
+        ],
+        "specified": false,
+        "reason": "The issue only describes the bug with literal arrays and says one valid translation is ARRAY_TO_STRING(['b','c','d','e'], ','). It does not say how mixed scalar/array arguments should be combined, nor that column types must be annotated via a schema. The hidden test asserts an exact SQL string that depends on an implementation choice: wrapping scalars in one-element lists, LIST_CONCAT of casted arrays, CAST to TEXT/TEXT[], and reuse of the separator. The issue explicitly leaves the translation open (\"one valid expected translation\"), so a reasonable fix could produce a different but correct output and still fail this test."
+      },
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_concat_ws_unknown_types",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_concat_ws_unknown_types"
+        ],
+        "new_strings": [
+          "SELECT CONCAT_WS('-', ARRAY('a'), t.b) FROM t"
+        ],
+        "behaviors_checked": [
+          "DuckDB generator emits an unsupported log warning when CONCAT_WS has arguments of unknown type (with and without annotate_types)",
+          "The warning text contains 'CONCAT_WS with unknown argument types'",
+          "With unsupported_level=ErrorLevel.RAISE, generation raises UnsupportedError matching 'unknown argument types'"
+        ],
+        "behaviors_not_in_issue": [
+          "Logging an unsupported warning for CONCAT_WS with unknown argument types in the DuckDB generator",
+          "The exact warning and error message text 'CONCAT_WS with unknown argument types'",
+          "Raising UnsupportedError under ErrorLevel.RAISE for unknown-typed CONCAT_WS arguments"
+        ],
+        "specified": false,
+        "reason": "The issue asks that Spark concat_ws over an array be translated so it joins elements (e.g. to ARRAY_TO_STRING), and says that output is only \"one valid\" translation. It says nothing about warnings, logging, or raising errors when argument types are unknown. The hidden test requires the DuckDB generator to log and raise on unknown-typed CONCAT_WS arguments, with the exact text \"CONCAT_WS with unknown argument types\". That message exists only in the Trino generator (sqlglot/generators/trino.py), not in DuckDB, so it is a new behavior and message the issue does not give. A reasonable fix could translate the array case, or warn in a different way, and still fail this test. The test also asserts a warning for an unannotated column argument (t.b), which the issue does not address."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a657e99b058a"
 }

@@ -27,8 +27,60 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 39.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:17+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "oracle",
+        "postgres",
+        "spark2",
+        "redshift"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:39:04+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_regexp_replace_omitted_replacement",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_regexp_replace_omitted_replacement"
+        ],
+        "new_strings": [
+          "REGEXP_REPLACE(subject, pattern)",
+          "REGEXP_REPLACE(subject, pattern, '', 'g')",
+          "REGEXP_REPLACE(subject, pattern, NULL)",
+          "REGEXP_REPLACE(subject, pattern, NULL, 'g')",
+          "REGEXP_REPLACE(subject, pattern, replacement)",
+          "REGEXP_REPLACE(subject, pattern, replacement, 'g')"
+        ],
+        "behaviors_checked": [
+          "Oracle REGEXP_REPLACE with omitted replacement transpiled to Postgres must insert an empty string '' before the 'g' flag, so the result is REGEXP_REPLACE('abcb', 'b', '', 'g').",
+          "Omitted replacement with column arguments (subject, pattern) gets the same '' and 'g' treatment.",
+          "Explicit NULL replacement is left as NULL and 'g' is still appended as the flag, which the issue says already works correctly.",
+          "An explicit non-null replacement argument is passed through unchanged with 'g' appended as the flag."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact placement of the '' literal (as opposed to some other empty-value form) is not stated beyond 'the equivalent is an empty string', but the issue says the equivalent is an empty string, which fixes the expected output."
+        ],
+        "specified": true,
+        "reason": "The issue describes exactly the bug the hidden test checks. Oracle's omitted replacement should become an empty string in Postgres, with 'g' moved into the flags slot. The issue states the Postgres equivalent is REGEXP_REPLACE('abcb', 'b', '', 'g'), which matches the first case in the test. It also says an explicit NULL already works, so the NULL case is unchanged, and the replacement-given case follows from the same flag handling. The failure before the fix (the 'g' sliding into the replacement slot) is the bug the issue reports. A reasonable fix to the Postgres transform produces the expected output, so no unstated name, message or option is needed."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_postgres.py::TestPostgres.test_regexp_replace_omitted_replacement"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

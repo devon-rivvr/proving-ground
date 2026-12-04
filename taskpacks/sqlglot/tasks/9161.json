@@ -28,8 +28,50 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 42.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:46+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "hive",
+        "spark",
+        "tsql",
+        "spark2"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:53:42+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_subday_dateadd",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_subday_dateadd"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Spark (and spark2/hive) DATEADD with MILLISECOND or MICROSECOND should emit TIMESTAMPADD(unit, n, ts) instead of falling back to DATE_ADD, which the issue states explicitly as the expected Spark output.",
+          "Reading Snowflake TIMESTAMPADD(MILLISECOND/MICROSECOND, n, ts) into the canonical DateAdd form, which the failure output shows already works (the failing comparison is on the Spark write).",
+          "Amount variants 500, -500 and 0 use the same code path as the issue's example, so they follow from the same fix."
+        ],
+        "behaviors_not_in_issue": [
+          "The test's Hive/spark2 expectations for MILLISECOND/MICROSECOND are not present in the added diff; only the spark write is added."
+        ],
+        "specified": true,
+        "reason": "The issue states that DATEADD with MILLISECOND or MICROSECOND on Spark should produce TIMESTAMPADD(MILLISECOND, 500, ts) and TIMESTAMPADD(MICROSECOND, 100, ts), and that the fix is to admit these units to the existing sub-day guard. The new hidden-test lines check exactly that Spark output for both units with amounts 500, -500 and 0. The failure before the fix ('SELECT DATE_ADD(ts, 500) FROM t' instead of 'SELECT TIMESTAMPADD(MILLISECOND, 500, ts) FROM t') is the bug the issue describes. The Snowflake read side already parses correctly, since the failure occurs on the write comparison. A reasonable fix that extends the guard tuple produces the expected output, so nothing in the test goes beyond the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

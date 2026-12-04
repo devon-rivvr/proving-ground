@@ -30,8 +30,70 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 37.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:49+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:56:58+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+        ],
+        "new_strings": [
+          "NULLIF(UNICODE(x), -1)"
+        ],
+        "behaviors_checked": [
+          "DuckDB transpilation of SQLite UNICODE(x) must return NULL for an empty string instead of -1, as the issue describes.",
+          "The exact generated DuckDB SQL for UNICODE(x) is 'NULLIF(UNICODE(x), -1)', which the added test line asserts."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact output string 'NULLIF(UNICODE(x), -1)' for the DuckDB dialect. The issue only says the empty-string result should be NULL, not how the SQL is written."
+        ],
+        "specified": false,
+        "reason": "The issue requires that DuckDB's UNICODE on an empty string yield NULL like SQLite, so the translated DuckDB query must not return -1. The hidden test goes further: it fixes the exact generated text as \"NULLIF(UNICODE(x), -1)\". Other correct translations exist, such as CASE WHEN x = '' THEN NULL ELSE UNICODE(x) END or a template with a different shape. The issue does not choose between them, so a correct fix could still fail the exact string comparison. The failure shown is exactly that string mismatch ('UNICODE(x)' != 'NULLIF(UNICODE(x), -1)'), so the test turns on an output form the issue does not give."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_unicode",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_unicode"
+        ],
+        "new_strings": [
+          "\", \"LOWER("
+        ],
+        "behaviors_checked": [
+          "SQLite UNICODE('') must not return -1 when transpiled to DuckDB (the issue's bug)",
+          "SQLite-to-SQLite output for UNICODE is unchanged",
+          "DuckDB output for UNICODE wraps the call as NULLIF(UNICODE(arg), -1) for every argument, including NULL, 'A', '\u03a9', '\ud83d\ude00' and LOWER('')"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact DuckDB form NULLIF(UNICODE(x), -1) is required even for non-empty arguments such as 'A', '\u03a9', '\ud83d\ude00' and NULL",
+          "The exact DuckDB form is required, rather than an equivalent such as CASE WHEN ... THEN NULL ... or a check on LENGTH",
+          "Transpiling non-empty and NULL arguments to DuckDB is expected to change at all; the issue only describes the empty-string case"
+        ],
+        "specified": false,
+        "reason": "The issue establishes that SQLite UNICODE('') gives NULL while the DuckDB translation gives -1, so the fix must make the DuckDB side return NULL for empty strings. The hidden test, however, asserts one exact DuckDB string, NULLIF(UNICODE(arg), -1), and applies it to every argument: NULL, 'A', '\u03a9', '\ud83d\ude00' and LOWER(''). The issue does not say how the translation should be written, nor that non-empty inputs should be wrapped at all. A reasonable fix could guard only the empty-string case, or use a CASE expression or a LENGTH check, and would produce different output that fails this test. The exact expected output is therefore an implementation choice the issue does not make, so the test is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

@@ -31,8 +31,118 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 38.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:53+00:00",
+      "snippets": 4,
+      "scripts": 2,
+      "dialects": [
+        "duckdb",
+        "postgres"
+      ],
+      "jobs": 4,
+      "showing_bug": [
+        "block1 script",
+        "block3 script",
+        "block4 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:31:44+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_array_constructor_with_placeholders",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_array_constructor_with_placeholders"
+        ],
+        "new_strings": [
+          "SELECT * FROM READ_PARQUET(['f.parquet'])",
+          "SELECT * FROM READ_PARQUET([:path])",
+          "SELECT ARRAY[1, :n]",
+          "SELECT ARRAY[:n]",
+          "SELECT [1, :n]",
+          "SELECT [2]",
+          "SELECT [2][:n] FROM t",
+          "SELECT [:n]",
+          "SELECT [:n][:n] FROM t",
+          "SELECT [[1, 2], [2]]",
+          "SELECT [[1, :n], [:n]]",
+          "SELECT [arr[:n], [2]] FROM t",
+          "SELECT [arr[:n], [:n]] FROM t",
+          "SELECT arr[:LENGTH([2])] FROM t",
+          "SELECT arr[:LENGTH([:n])] FROM t"
+        ],
+        "behaviors_checked": [
+          "Slice with omitted start and identifier end (arr[:n]) preserved as slice, not placeholder",
+          "Slice with function call end (arr[:LENGTH([:n])]) parses and round-trips",
+          "Placeholders inside array constructors ([:n], ARRAY[:n], nested) remain placeholders",
+          "READ_PARQUET([:path]) placeholder replacement still works",
+          "Chained bracket [:n][:n] yields array literal then slice"
+        ],
+        "behaviors_not_in_issue": [
+          "Placeholder handling inside array constructors and READ_PARQUET is not discussed in the issue, but it is existing behavior that the fix should not change"
+        ],
+        "specified": true,
+        "reason": "The issue requires that `arr[:n]` (omitted start, identifier end) be preserved as a slice rather than parsed as a DuckDB named placeholder, and that slices with expression ends parse. The failing assertion (`[2][3]` vs `[2][:n]`) is the chained slice case, which the issue covers. The remaining assertions check array-constructor and READ_PARQUET placeholders, which already work before the fix and are not changed by a reasonable fix. Nothing in the test requires an unstated name, message, or interface."
+      },
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_array_slice",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_array_slice"
+        ],
+        "new_strings": [
+          "SELECT LIST_TRANSFORM(arr, LAMBDA v, i : arr[:i]) FROM t",
+          "SELECT arr[$1], arr[:$1] FROM t",
+          "SELECT arr[$n], arr[:$n] FROM t",
+          "SELECT arr[:\"n\"] FROM t",
+          "SELECT arr[:LENGTH(arr) - 1] FROM t",
+          "SELECT arr[:n:2] FROM t",
+          "SELECT arr[:t.n] FROM t",
+          "SELECT arr[?], arr[:?] FROM t"
+        ],
+        "behaviors_checked": [
+          "Bracket slice with omitted start and end beginning with an identifier (`arr[:n]`, `arr[:n - 1]`) must round-trip instead of becoming a placeholder; the same fix covers the lambda case and `arr[:len(arr) - 1]` normalising to `LENGTH`.",
+          "Extra cases in the test: quoted identifier end `arr[:\"n\"]`, qualified column `arr[:t.n]`, step `arr[:n:2]`, and parameter ends `arr[:$n]`, `arr[:$1]`, `arr[:?]`.",
+          "Existing `$n`/`$1`/`?` parameter forms in brackets without a colon."
+        ],
+        "behaviors_not_in_issue": [
+          "Whether `arr[:$n]` and `arr[:?]` (a colon followed by a parameter marker) round-trip, which the issue does not mention.",
+          "Whether the step form `arr[:n:2]` round-trips; the issue only cites the DuckDB docs for the syntax."
+        ],
+        "specified": true,
+        "reason": "The failure shown is the issue's bug: `arr[:n]` becomes `arr[$n]`. The fix is to stop treating `:` followed by an identifier inside a bracket as a named placeholder, and the issue states the slice must be preserved. The parser already has `_parse_slice` with step support (parser.py:8606), so the extra cases (quoted and qualified ends, step, parameter ends) should follow from the same fix without a new interface. The only real uncertainty is the `:$n` and `:?` parameter ends, which the issue does not mention. A reasonable fix that removes the colon placeholder inside brackets would still pass them, so I judge the test specified."
+      },
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_array_slice_with_placeholders",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_array_slice_with_placeholders"
+        ],
+        "new_strings": [
+          "SELECT COALESCE($n, 0), arr[:n] FROM t",
+          "SELECT COALESCE(2, 0), arr[:n] FROM t",
+          "SELECT COALESCE(:n, 0), arr[:n] FROM t"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "`:n` in a general expression (COALESCE(:n, 0)) still becomes the named placeholder `$n` in DuckDB output",
+          "`arr[:n]` (slice with omitted start and an identifier end) must round-trip as `arr[:n]` instead of becoming `arr[$n]`",
+          "After replace_placeholders(n=2), the slice's `n` is not replaced, since it is a column rather than a placeholder, so output stays `arr[:n]`"
+        ],
+        "behaviors_not_in_issue": [],
+        "reason": "The issue explicitly states that `arr[:n]` must be preserved as a slice and that DuckDB has no `:name` parameters, while the issue's note that `SELECT :n` is a parser error suggests `:n` outside brackets is not a DuckDB parameter. The test's first expectation, `COALESCE(:n, 0)` becoming `COALESCE($n, 0)`, is existing behavior that the fix should not change. The second expectation, `arr[:n]` round-tripping, is exactly what the issue asks for. The replace_placeholders check then follows from that: the slice's `n` is a column rather than a placeholder, so it is not replaced. The current parser (`PLACEHOLDER_PARSERS` for COLON in parser.py) turns `:n` inside brackets into a Placeholder, which is the bug the failure shows (`arr[$n]`). A reasonable fix that makes the bracket slice parse before placeholder parsing would produce the expected output without choosing among alternatives the issue leaves open."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_duckdb.py::TestDuckDB.test_array_constructor_with_placeholders",
+      "tests/dialects/test_duckdb.py::TestDuckDB.test_array_slice",
+      "tests/dialects/test_duckdb.py::TestDuckDB.test_array_slice_with_placeholders"
+    ],
+    "review": null
+  },
   "env": "c05cd254768a"
 }

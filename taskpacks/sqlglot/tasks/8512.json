@@ -38,8 +38,112 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 38.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:20+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "clickhouse",
+        "bigquery",
+        "postgres",
+        "drill"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:07:58+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_bigquery.py::TestBigQuery.test_bigquery",
+        "tests": [
+          "tests.dialects.test_bigquery.TestBigQuery::test_bigquery"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "BigQuery FROM_HEX read, ClickHouse write produces UNHEX(...) instead of leaking the preserved name FROM_HEX (the added validate_all line)."
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The diff adds one line: validate_all(\"FROM_HEX('CAFE')\", write={\"clickhouse\": \"UNHEX('CAFE')\"}). The issue states this exact case: `SELECT FROM_HEX(s)` read as bigquery and written as clickhouse currently keeps `FROM_HEX(s)` because of the PRESERVE_ORIGINAL_NAMES leak, and the expected output is `UNHEX(s)`. The reported failure (\"FROM_HEX('CAFE')\" != \"UNHEX('CAFE')\") is exactly that leak. A fix that stops reusing the source name across dialects, as the issue describes, produces UNHEX, which matches the test. The string literal 'CAFE' is an ordinary argument and does not change the expected behavior. Nothing else in the diff adds a new requirement.</reason>\n"
+      },
+      {
+        "key": "tests/dialects/test_bigquery.py::TestBigQuery.test_json_extract",
+        "tests": [
+          "tests.dialects.test_bigquery.TestBigQuery::test_json_extract"
+        ],
+        "new_strings": [
+          "SELECT JSONExtractString(j, 'a')",
+          "SELECT JSON_EXTRACT_SCALAR(j, '$.a')"
+        ],
+        "behaviors_checked": [
+          "ClickHouse JSONExtractString(j, 'a') read and written to BigQuery must produce JSON_EXTRACT_SCALAR(j, '$.a') instead of leaking the source name JSONEXTRACTSTRING, which is the bug the failure shows.",
+          "The issue's table gives this exact case: JSONExtractString(j, 'a') from clickhouse to bigquery should become JSON_EXTRACT_SCALAR(j, '$.a'), and it says _json_extract_sql reads meta['name'] the same way, so the fix must cover it."
+        ],
+        "behaviors_not_in_issue": [
+          "The rest of test_json_extract (JSON_QUERY write cases, JSON_EXTRACT_SCALAR/JSON_VALUE round trips, quote escaping) is unchanged by the PR and already passes before the fix, so it is not a requirement here."
+        ],
+        "specified": true,
+        "reason": "The added assertion reads ClickHouse `JSONExtractString(j, 'a')` and expects BigQuery output `JSON_EXTRACT_SCALAR(j, '$.a')`. The issue states this exact expectation in its table and says the leak comes from `meta[\"name\"]` being reused across dialects. The failure shows the current output `JSONEXTRACTSTRING(j, '$.a')`, which is the leak the issue describes. A reasonable fix that records the reading dialect and only reuses the original name for the same write dialect would produce the expected output, and the `$.a` path formatting is existing BigQuery generator behavior, not a new choice. The test is specified."
+      },
+      {
+        "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse",
+        "tests": [
+          "tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse"
+        ],
+        "new_strings": [
+          "SELECT ISINF(x)",
+          "SELECT IS_INF(x)"
+        ],
+        "behaviors_checked": [
+          "ClickHouse write of isNaN(x) and arrayReverse(a) keeps the original names (round trip within ClickHouse)",
+          "ClickHouse to BigQuery write of isNaN(x) and arrayReverse(a) gives IS_NAN(x) and ARRAY_REVERSE(a)",
+          "ClickHouse isInfinite(x) written to BigQuery gives IS_INF(x)",
+          "ClickHouse isInfinite(x) written to DuckDB gives ISINF(x) (unchanged)"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact formatting or ordering of other dialect outputs beyond the functions the issue names",
+          "Any other clickhouse/bigquery write expectations in the truncated remainder of the test"
+        ],
+        "specified": true,
+        "reason": "The issue states the bug directly: a name stored from ClickHouse is reused when writing BigQuery, which should instead produce the BigQuery-native names. The issue's table gives the expected outputs for isNaN(x) and arrayReverse(a) (IS_NAN(x), ARRAY_REVERSE(a)), and the isInfinite case is the one tracked in #8487 (IS_INF(x) for BigQuery). The test's clickhouse-to-clickhouse round trip keeps the original names, which the issue also describes as the intended behavior of PRESERVE_ORIGINAL_NAMES. The failure before the fix (isNaN(x), arrayReverse(a) preserved for BigQuery) is exactly the leak the issue reports, so a fix that scopes name reuse to the source dialect satisfies every assertion the diff adds."
+      },
+      {
+        "key": "tests/dialects/test_dialect.py::TestDialect.test_preserve_original_names",
+        "tests": [
+          "tests.dialects.test_dialect.TestDialect::test_preserve_original_names"
+        ],
+        "new_strings": [
+          "SELECT ABS(1), ABS(2), abs(3)",
+          "SELECT ABS(1), abs(2), ABS(3)",
+          "SELECT abs(1), ABS(2), ABS(3)"
+        ],
+        "behaviors_checked": [
+          "A name parsed from ClickHouse, BigQuery or Drill is kept as written when the same dialect is the write target (round trip).",
+          "A name parsed from one of these dialects is not reused when writing a different dialect that also sets PRESERVE_ORIGINAL_NAMES; the normal generated name is used instead.",
+          "Writing abs(1) from ClickHouse to ClickHouse keeps lowercase abs, and the other cases produce uppercase ABS."
+        ],
+        "behaviors_not_in_issue": [
+          "No new names, messages, or options are required by the test. Its expected strings follow from the issue's rule that the preserved name is reused only in the dialect that read it."
+        ],
+        "specified": true,
+        "reason": "The issue reports that a name read from ClickHouse, BigQuery or Drill leaks into a different write dialect that also sets PRESERVE_ORIGINAL_NAMES, and the expected output shows the generated name there. It also says the flag is meant for round trips within one dialect, which is the behavior the hidden test checks: clickhouse\u2192clickhouse keeps abs, bigquery\u2192bigquery keeps abs, drill\u2192drill keeps abs, and cross-dialect writes fall back to ABS. The issue's suggested fix (record the reading dialect and reuse the name only when writing that same dialect) produces exactly these expected strings. The current failure, 'SELECT abs(1), abs(2), abs(3)', shows the cross-dialect leak that the issue describes. Nothing in the test needs a name or option the issue does not give."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_bigquery.py::TestBigQuery.test_json_extract",
+      "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse",
+      "tests/dialects/test_dialect.py::TestDialect.test_preserve_original_names"
+    ],
+    "review": null
+  },
   "env": "2fe5c38adeef"
 }

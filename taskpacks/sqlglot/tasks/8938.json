@@ -28,8 +28,58 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 42.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:13+00:00",
+      "snippets": 2,
+      "scripts": 2,
+      "dialects": [
+        "redshift",
+        "duckdb",
+        "snowflake",
+        "postgres"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script",
+        "block2 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:35:58+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_redshift.py::TestRedshift.test_identity",
+        "tests": [
+          "tests.dialects.test_redshift.TestRedshift::test_identity"
+        ],
+        "new_strings": [
+          "CREATE TABLE sales (salesid INT)",
+          "CREATE TABLE sales (salesid INTEGER)",
+          "CREATE TABLE sales (salesid INTEGER) DISTKEY(listid) COMPOUND SORTKEY(listid, sellerid) DISTSTYLE KEY"
+        ],
+        "behaviors_checked": [
+          "Redshift DISTKEY/SORTKEY/DISTSTYLE round-trip in Redshift output (already works)",
+          "Transpiling DISTKEY/DISTSTYLE/SORTKEY to postgres, snowflake, databricks and tsql drops the properties rather than emitting invalid SQL or raising",
+          "Remaining CREATE TABLE output for those dialects (column types, e.g. tsql INTEGER) is existing generator behavior"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact warning text or whether a warning is emitted",
+          "Handling of DISTSTYLE KEY specifically beyond being dropped"
+        ],
+        "specified": true,
+        "reason": "The issue states that these three Redshift-only properties crash or produce invalid SQL when transpiled to dialects other than Redshift/DuckDB, and proposes marking them UNSUPPORTED in the base generator's PROPERTIES_LOCATION (POST_SCHEMA only in the Redshift generator, like InteractiveProperty and PhysicalProperty). The current code has DistKeyProperty, DistStyleProperty and SortKeyProperty at POST_SCHEMA in the base generator (sqlglot/generator.py:750, 751, 816), so the fix is exactly the one the issue describes. Under UNSUPPORTED, the generator drops these properties for other dialects, which is what the hidden test expects (\"CREATE TABLE sales (salesid INT)\"). The tsql \"INTEGER\" output reflects existing type mapping, not new behavior. The Redshift round-trip is unchanged. A competent fix following the issue produces the expected outputs."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_redshift.py::TestRedshift.test_identity"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

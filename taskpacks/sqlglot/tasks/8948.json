@@ -31,8 +31,117 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 39.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:14+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "teradata"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:37:13+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_teradata.py::TestTeradata.test_execute",
+        "tests": [
+          "tests.dialects.test_teradata.TestTeradata::test_execute"
+        ],
+        "new_strings": [
+          "EXEC example_db.example_macro(1)",
+          "EXEC example_db.example_macro(1, arg_b = 'value')",
+          "EXEC example_macro",
+          "EXEC example_macro('a;b'); SELECT 1; EXECUTE example_db.example_macro(2)",
+          "EXEC example_macro()",
+          "EXECUTE \"example db\".\"example macro\"(1)",
+          "EXECUTE example_db.example_macro(1)",
+          "EXECUTE example_macro",
+          "EXECUTE example_macro()",
+          "EXECUTE example_macro(1, 'value')",
+          "EXECUTE example_macro(CAST('2024-01-02' AS DATE), COALESCE(NULL, 3), 'a;b')",
+          "EXECUTE example_macro(DATE '2024-01-02', COALESCE(NULL, 3), 'a;b')",
+          "EXECUTE example_macro(NULL, -2)",
+          "EXECUTE example_macro(arg_a = 1, arg_b = 'value')",
+          "EXECUTE example_macro(arg_a=1, arg_b='value')"
+        ],
+        "behaviors_checked": [
+          "EXEC and EXECUTE macro calls parse to exp.Execute instead of falling back to Command",
+          "EXEC is normalized to EXECUTE on output",
+          "Macro name with db qualifier is accessible (this.db)",
+          "Named arguments (arg=value) are represented as EQ expressions",
+          "Empty parentheses () are dropped in output",
+          "Multi-statement parsing with semicolons",
+          "DATE literal generated as CAST(... AS DATE)",
+          "Quoted identifiers preserved in macro name"
+        ],
+        "behaviors_not_in_issue": [
+          "Empty parentheses '()' are normalized away rather than preserved",
+          "Macro name stored as a node with a .db attribute (Table-like shape) rather than a bare identifier",
+          "Named arguments represented specifically as exp.EQ nodes"
+        ],
+        "specified": false,
+        "reason": "The issue asks for exp.Execute with a macro identifier and argument expressions, EXEC normalized to EXECUTE, and ordinary macro calls parsed. The test additionally requires that EXEC example_macro() and EXECUTE example_macro() both generate \"EXECUTE example_macro\" (dropping empty parentheses), a choice the issue never makes. It also requires a specific tree shape: this.db must exist (a Table-like macro name) and named arguments must be exp.EQ nodes. A reasonable fix could keep the parentheses or use a different node shape and fail these assertions, so the test checks behavior the issue does not determine."
+      },
+      {
+        "key": "tests/dialects/test_teradata.py::TestTeradata.test_execute_command_fallback",
+        "tests": [
+          "tests.dialects.test_teradata.TestTeradata::test_execute_command_fallback"
+        ],
+        "new_strings": [
+          "EXEC example_macro(1,, 3)",
+          "EXECUTE IMMEDIATE 'SELECT 1'",
+          "EXECUTE example_macro(, 2)",
+          "EXECUTE example_macro(,)",
+          "EXECUTE example_macro(1,)",
+          "EXECUTE example_statement USING value_a"
+        ],
+        "behaviors_checked": [
+          "EXECUTE with omitted macro arguments (`(, 2)`, `(1,)`, `(,)`, `(1,, 3)`) must parse to exp.Command and round-trip unchanged, including the EXEC keyword.",
+          "EXECUTE IMMEDIATE and EXECUTE ... USING forms must parse to exp.Command and round-trip unchanged.",
+          "The Command fallback emits a warning (check_command_warning), which the existing Command fallback already does."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact warning text is not checked beyond the existing check_command_warning helper behavior."
+        ],
+        "specified": true,
+        "reason": "The issue asks that omitted arguments and other unsupported execution forms stay as opaque commands, which covers every SQL string in the test. Those forms already fall back to exp.Command for EXECUTE, and Command preserves the original text, so the identity round-trip holds, including for EXEC inputs that are kept as opaque commands. The only detail that could be contested is whether opaque EXEC text is normalized, but the issue scopes normalization to structured parses, and the test expects the raw text preserved. The failure is a parse error on `EXEC example_macro(1,, 3)`, which is the behavior the issue asks to change."
+      },
+      {
+        "key": "tests/dialects/test_teradata.py::TestTeradata.test_execute_parse_errors",
+        "tests": [
+          "tests.dialects.test_teradata.TestTeradata::test_execute_parse_errors"
+        ],
+        "new_strings": [
+          "EXECUTE example_macro(1",
+          "EXECUTE example_macro(arg_a =)"
+        ],
+        "behaviors_checked": [
+          "EXECUTE with no arguments (bare 'EXECUTE') must raise ParseError under error_level=RAISE",
+          "EXECUTE macro call with an unclosed parenthesis must raise ParseError",
+          "EXECUTE macro call with an empty named-argument value ('arg_a =)') must raise ParseError"
+        ],
+        "behaviors_not_in_issue": [
+          "Malformed EXECUTE input must be a hard ParseError rather than falling back to exp.Command",
+          "Distinguishing malformed EXECUTE syntax from other unsupported execution forms"
+        ],
+        "specified": false,
+        "reason": "The hidden test requires that malformed EXECUTE statements (bare \"EXECUTE\", an unclosed argument list, and a named argument with no value) raise ParseError under ErrorLevel.RAISE. The failure before the fix confirms the current code falls back to exp.Command with only a warning for the latter two. The issue, however, explicitly says that omitted arguments and other unsupported execution forms should be preserved as opaque commands. It never says malformed input should raise. A reasonable fix that keeps the Command fallback for these inputs would fail the test, and one that raises would contradict the issue's stated fallback behavior. The issue leaves this choice unspecified, so the test is not specified."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_teradata.py::TestTeradata.test_execute_command_fallback"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

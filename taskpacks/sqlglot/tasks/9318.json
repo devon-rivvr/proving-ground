@@ -27,8 +27,54 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 37.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:09+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "mysql"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:14:48+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+        ],
+        "new_strings": [
+          "SELECT CAST('2024-01-15 23:30:00' AS TIMESTAMP_LTZ) + INTERVAL 1 DAY",
+          "SELECT DATETIME(DATETIME('2024-01-15 23:30:00'), '1 DAY')",
+          "SELECT TIMESTAMP '2024-01-15 23:30:00' + INTERVAL 1 DAY"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "SQLite cast of TIMESTAMPTZ/TIMESTAMPLTZ should be written as DATETIME(x), like plain TIMESTAMP, so the text is kept rather than turned into a number",
+          "MySQL TIMESTAMP literal + INTERVAL 1 DAY reads as TIMESTAMPTZ and writes as DATETIME(DATETIME(...), '1 DAY') in SQLite",
+          "Spark CAST(... AS TIMESTAMP_LTZ) + INTERVAL reads and writes to the same SQLite output"
+        ],
+        "behaviors_not_in_issue": [
+          "The outer DATETIME (rather than DATE) for the interval arithmetic; this follows from existing code, since sqlite.py already picks DATETIME for TEMPORAL_TYPES bases"
+        ],
+        "reason": "The issue states the bug (TIMESTAMPTZ cast writes as a plain CAST and loses text affinity) and the desired fix: TIMESTAMPTZ and TIMESTAMPLTZ casts should be written as DATETIME(x), the same as TIMESTAMP. The current cast_sql in generators/sqlite.py only maps \"datetime\", \"timestamp\", \"timestampntz\" to DATETIME(...), so the failure output (DATE(CAST(... AS TIMESTAMPTZ), '1 DAY')) follows from that gap. Once the cast is handled, the outer function choice is already determined by existing code: date_add sql picks DATETIME for TEMPORAL_TYPES bases, which includes TIMESTAMPTZ. So the expected DATETIME(DATETIME('2024-01-15 23:30:00'), '1 DAY') follows directly from the issue's described fix and existing behavior, with no unstated naming or option choice."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite"
+    ],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

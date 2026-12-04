@@ -28,8 +28,60 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 52.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:39+00:00",
+      "snippets": 4,
+      "scripts": 1,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 4,
+      "showing_bug": [
+        "block1 script",
+        "block4 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:48:39+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_date_interval_timestamp",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_date_interval_timestamp"
+        ],
+        "new_strings": [
+          "DATE '2024-01-01' + INTERVAL '1 hour'",
+          "DATE '2024-01-01' - INTERVAL '1 day'",
+          "INTERVAL '1 hour' + (DATE '2024-01-01' + INTERVAL '1 day')",
+          "SELECT DATE '2024-01-01' + INTERVAL '1 hour' AS value",
+          "SELECT DATE '2024-01-02' - INTERVAL '1 day' AS value",
+          "SELECT INTERVAL '1 hour' + (DATE '2024-01-01' + INTERVAL '1 day') AS value",
+          "SELECT t.i + CAST('2024-01-02' AS TIMESTAMP) FROM t AS t",
+          "SELECT t.i + DATE '2024-01-01' + INTERVAL '1 day' FROM t AS t"
+        ],
+        "behaviors_checked": [
+          "annotate_types gives TIMESTAMP for DATE +/- INTERVAL (both operand orders, nested and hour intervals)",
+          "optimize() on DATE + INTERVAL should preserve timestamp result type rather than yielding a DATE literal",
+          "simplify() output string for timestamp literal casts, including midnight time omission and identifier quoting",
+          "simplify() with a column of INTERVAL type and schema annotation"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact rendering of midnight timestamp literals as CAST('2024-01-02' AS TIMESTAMP) without ' 00:00:00'",
+          "Exact SQL string for hour-interval results like CAST('2024-01-01 01:00:00' AS TIMESTAMP)",
+          "Exact optimized/simplified output strings for nested and column-with-schema cases"
+        ],
+        "specified": false,
+        "reason": "The issue asks for the PostgreSQL timestamp result type of DATE + INTERVAL to be preserved, and the test's annotate_types TIMESTAMP assertion follows from that. However, the test also asserts exact output strings. It expects midnight timestamps rendered as CAST('2024-01-02' AS TIMESTAMP), with the time part dropped. The issue only gives CAST('2024-01-02 00:00:00' AS TIMESTAMP) as an example, so a reasonable fix that keeps the time component would fail. The hour-interval and nested/schema expectations pin further exact strings the issue does not specify. Those are choices a reasonable fix could make differently, so the test is not fully specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

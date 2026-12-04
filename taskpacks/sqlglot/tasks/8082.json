@@ -30,8 +30,54 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 31.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:40:29+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "sqlite"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:54:10+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+        ],
+        "new_strings": [
+          "SELECT JSON_EXTRACT(a, '$.k') FROM t",
+          "SELECT JSON_EXTRACT_PATH_TEXT(a, 'k') FROM t",
+          "SELECT a ->> '$.k' FROM t"
+        ],
+        "behaviors_checked": [
+          "Single-path SQLite json_extract(a, '$.k') must round-trip as JSON_EXTRACT(...) rather than rendering as ->.",
+          "Parsing single-path json_extract builds exp.JSONExtractScalar with a truthy json_subtype arg, which the issue names explicitly.",
+          "The bare ->> form parses to JSONExtractScalar without json_subtype, so the two nodes are unequal.",
+          "A JSON_EXTRACT node nested inside JSON_SET round-trips unchanged.",
+          "Existing -> and ->> spellings round-trip unchanged.",
+          "Cross-dialect output: postgres renders JSON_EXTRACT_PATH_TEXT(a, 'k') and mysql renders a ->> '$.k', both from the existing JSONExtractScalar mappings."
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue spells out the design the test checks. Single-path json_extract should parse to exp.JSONExtractScalar with an optional json_subtype arg, and the sqlite generator should render the marked node as JSON_EXTRACT and the bare node as ->>. The test's arg name, class and round-trip expectations all match that description. The -> and ->> spellings already round-trip, and the postgres and mysql outputs come from existing JSONExtractScalar generator mappings that a reasonable fix would leave in place. The assertNotEqual check follows from the differing json_subtype arg. Nothing in the test needs a message, name or option the issue does not give."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite"
+    ],
+    "review": null
+  },
   "env": "1685844c36b1"
 }

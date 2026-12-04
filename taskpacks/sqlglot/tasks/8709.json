@@ -28,8 +28,62 @@
     "oracle_regressions": [],
     "suite_seconds": 45.4,
     "failing_at_base": [],
-    "github_merge_commit": "9e541886559eaad6b4e0cda383eae2ab510859de"
+    "github_merge_commit": "9e541886559eaad6b4e0cda383eae2ab510859de",
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:45+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "dialects": [
+        "athena",
+        "trino",
+        "hive"
+      ],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    },
+    "issue_repro_review": {
+      "by": "claude",
+      "verdict": "shows_bug",
+      "note": "A performance issue with no output to compare; counting Tokenizer.tokenize calls as the hidden test does, Athena DML is tokenized twice before the fix and once after, as the issue's table says.",
+      "at": "2026-12-04T22:34:21+00:00"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:23:33+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_athena.py::TestAthena.test_tokenize_dml_once",
+        "tests": [
+          "tests.dialects.test_athena.TestAthena::test_tokenize_dml_once"
+        ],
+        "new_strings": [
+          "/* leading comment */ SELECT 1",
+          "DELETE FROM foo WHERE id > 10",
+          "INSERT INTO foo (id) VALUES (1)",
+          "UPDATE foo SET id = 3 WHERE id = 7",
+          "WITH t AS (SELECT 1) SELECT * FROM t"
+        ],
+        "behaviors_checked": [
+          "For SELECT, WITH, INSERT, UPDATE and DELETE statements on Athena, the tokenizer runs exactly once (the issue's 'DML: 2 -> 1' row).",
+          "A leading comment before a DML statement (e.g. '/* leading comment */ SELECT 1') is still DML and should also tokenize once.",
+          "The current code (athena.py Tokenizer.tokenize) runs the combined lexer and then the Trino lexer for every statement, so the test fails with 'Called 2 times', which is the behavior the issue asks to remove."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact tokenize call count for DDL statements is not asserted, so the Hive/Trino DDL routing details are not tested here.",
+          "No specific message, name or interface is asserted; only the number of calls to Tokenizer.tokenize."
+        ],
+        "specified": true,
+        "reason": "The issue states that DML statements (SELECT, INSERT, UPDATE, DELETE, and by extension WITH queries) should be tokenized only once, with the Trino lexer, instead of combined plus Trino. The hidden test asserts exactly that: one call to Tokenizer.tokenize for each listed DML statement. The current code makes two calls, which matches the failure shown. The one slightly beyond-the-text case is a leading comment before SELECT. A comment does not change the statement type, and the issue's rule is about the type of statement, so a competent fix should also tokenize it once. No new names, messages or options are needed."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_athena.py::TestAthena.test_tokenize_dml_once"
+    ],
+    "review": null
+  },
   "env": "cb1f7efa69a7"
 }

@@ -36,8 +36,74 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 36.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:21+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "sqlite",
+        "mysql",
+        "postgres"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:41:16+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_hive.py::TestHive.test_hive",
+        "tests": [
+          "tests.dialects.test_hive.TestHive::test_hive"
+        ],
+        "new_strings": [
+          "SELECT EXISTS(ARRAY(2, 3), x -> x % NULLIF(2, 0) = 0)"
+        ],
+        "behaviors_checked": [
+          "Modulo gets the same NULLIF guard on the divisor that division already gets, when the source dialect is safe-division (parser sets `safe` from `SAFE_DIVISION`, generator wraps when the target dialect is not safe).",
+          "The Hive-to-Databricks expectation `x % 2` -> `x % NULLIF(2, 0)` follows from that mirroring: Hive and Spark have SAFE_DIVISION=True so no guard is emitted, while Databricks has SAFE_DIVISION=False so the guard is emitted.",
+          "Other lines in the test (Spark/Hive outputs, unchanged `x % 2` for spark and spark2) already pass before the fix and stay consistent with mirroring the division behavior."
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The only changed expectation is the Databricks output for a modulo parsed from Hive, which should become `x % NULLIF(2, 0)`. The issue asks for modulo to be guarded the same way division already is (`a % NULLIF(b, 0)`, matching `a / NULLIF(b, 0)`), and identifies the mechanism: the parser sets `safe` from the dialect's SAFE_DIVISION for Div, and the generator's div_sql wraps the divisor when the target is not safe. In this repo Hive has SAFE_DIVISION=True and Databricks has SAFE_DIVISION=False, so extending that same mechanism to Mod produces exactly the expected output, and the unchanged Spark outputs stay consistent. A reasonable fix that mirrors division yields this result, so nothing here requires an unstated name, message, or option."
+      },
+      {
+        "key": "tests/dialects/test_mysql.py::TestMySQL.test_safe_mod",
+        "tests": [
+          "tests.dialects.test_mysql.TestMySQL::test_safe_mod"
+        ],
+        "new_strings": [
+          "MOD(a, NULLIF(b, 0))",
+          "a % nullIf(b, 0)",
+          "a MOD NULLIF(b, 0)"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "Reading sqlite/hive `a % b` and writing it to many dialects: NULLIF(b, 0) wrapping for dialects without SAFE_DIVISION (bigquery, clickhouse, databricks, duckdb, oracle, postgres, snowflake, teradata, trino, tsql) and none for SAFE_DIVISION dialects (hive, spark, mysql, sqlite, starrocks)",
+          "Function form MOD(a, b) read from MySQL: mysql output stays `a % b`, duckdb output gets NULLIF(b, 0)",
+          "Per-dialect rendering of Nullif (clickhouse nullIf via rename_func) and MOD_OPERATOR for teradata (MOD)"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact dialect-by-dialect list of which dialects get the guard"
+        ],
+        "reason": "The issue asks for modulo to be guarded the same way division is (\"Expected: ... matching what division does\"). In this codebase division's guard is driven by the existing SAFE_DIVISION flag: the parser sets `safe` from the source dialect and div_sql wraps the divisor in Nullif when the target dialect has SAFE_DIVISION=False. SAFE_DIVISION is True for hive, mysql (and so starrocks/spark), and sqlite, and False for the base dialect and databricks. Applying the same mechanism to Mod reproduces every expected per-dialect output in the test, including the ClickHouse `nullIf` rename and the Teradata infix `MOD` operator, which already exist. The MOD(a, b) function form is covered by the issue's statement that MOD(a, b) output is currently unguarded. The test follows from the issue's requested behavior plus existing code, so a reasonable fix passes it."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_hive.py::TestHive.test_hive",
+      "tests/dialects/test_mysql.py::TestMySQL.test_safe_mod"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

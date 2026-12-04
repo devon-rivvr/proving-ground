@@ -27,8 +27,49 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 34.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:40:22+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:50:02+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_executor.py::TestExecutor.test_outer_joins_preserve_unmatched_rows",
+        "tests": [
+          "tests.test_executor.TestExecutor::test_outer_joins_preserve_unmatched_rows"
+        ],
+        "new_strings": [
+          "SELECT x.id, y.id FROM x FULL JOIN y ON x.id = y.id",
+          "SELECT x.id, y.id FROM x JOIN y ON x.id < y.id",
+          "SELECT x.id, y.id FROM x LEFT JOIN y ON x.id = y.id AND y.id > 2"
+        ],
+        "behaviors_checked": [
+          "FULL OUTER JOIN with disjoint keys returns null-extended rows for unmatched rows on both sides",
+          "LEFT JOIN whose key match fails a residual ON predicate still returns the null-extended left row",
+          "Non-equi inner join (x.id < y.id) returns matching rows in nested-loop order (existing behavior)"
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue describes the FULL OUTER JOIN disjoint-key case (needs (1,NULL) and (NULL,2)) and the LEFT JOIN residual-ON-predicate case that loses the null-extended left row. The test's first two assertions check exactly these behaviors, and its failure output (missing (1, None) and (None, 3)) is the bug the issue describes. The third assertion, a non-equi inner join, goes through the existing nested-loop-plus-filter path in sqlglot/executor/python.py and already produces the expected order, so it does not require new behavior. A reasonable fix that evaluates complete ON conditions and appends unmatched preserved-side rows would pass all three assertions."
+      }
+    ],
+    "needs_review": [
+      "tests/test_executor.py::TestExecutor.test_outer_joins_preserve_unmatched_rows"
+    ],
+    "review": null
+  },
   "env": "67c2067690e4"
 }

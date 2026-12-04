@@ -32,8 +32,55 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 43.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:06+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:12:44+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_update_or",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_update_or"
+        ],
+        "new_strings": [
+          ": UnsupportedError, ",
+          ": sql, ",
+          "UPDATE OR IGNORE t SET b = 'x'",
+          "UPDATE OR t SET b = 'x'",
+          "update or ignore t set b = 'x'"
+        ],
+        "behaviors_checked": [
+          "UPDATE OR {ABORT, FAIL, IGNORE, REPLACE, ROLLBACK} t SET ... parses and round-trips (issue: parsing fails)",
+          "Parsed Update stores the conflict action under args['alternative'] (not stated in issue; the codebase's Insert uses 'alternative' at parser.py:3785)",
+          "Generating 'UPDATE OR IGNORE' for postgres and teradata raises UnsupportedError (not stated in issue; generator update_sql at generator.py:2874 has no alternative handling and nothing in the issue asks for unsupported errors)",
+          "'UPDATE OR t SET ...' raises ParseError (plausible consequence of parsing, not explicitly stated)"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact arg key 'alternative' on exp.Update",
+          "UnsupportedError raised when generating UPDATE OR for postgres and teradata"
+        ],
+        "specified": false,
+        "reason": "The issue asks only that `UPDATE OR <action>` parse in SQLite (and round-trip). The hidden test also requires (a) the parsed node to store the action under the specific arg name `alternative`, which the issue never names, and (b) that generating the statement for Postgres and Teradata raises UnsupportedError. Neither the arg name nor the unsupported-dialect behavior is mentioned in the issue, and the current generator (update_sql in generator.py) has no alternative handling at all, so a reasonable fix could legitimately choose a different arg name or emit the SQL for other dialects without raising. The parse-and-round-trip portion is specified, but the test as a whole checks behavior the issue does not give."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

@@ -29,8 +29,73 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 36.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:28+00:00",
+      "snippets": 2,
+      "scripts": 2,
+      "dialects": [
+        "duckdb",
+        "postgres"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:45:38+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_distinct_on_predicates",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize_distinct_on_predicates"
+        ],
+        "new_strings": [
+          "(VALUES (1, 1, 0), (2, 1, 1), (3, 2, 0), (4, 2, 3)) AS t(id, k, v) ",
+          "ON x.k = sub.k AND sub.v > 0",
+          "SELECT DISTINCT ON (k) id, k, v FROM ",
+          "WHERE (sub.k = 1 AND sub.v > 0) OR (sub.k = 2 AND sub.v > 1)"
+        ],
+        "behaviors_checked": [
+          "Predicates on non-DISTINCT ON columns must not be pushed into a SELECT DISTINCT ON subquery (outer WHERE, CTE, OR combinations, and INNER/LEFT JOIN ON predicates), for duckdb and postgres dialects.",
+          "Optimized SQL must return the same rows as the original query when executed in DuckDB."
+        ],
+        "behaviors_not_in_issue": [
+          "No exact output SQL string is asserted; the test only compares executed result rows, so any semantically correct fix passes.",
+          "Pushing predicates on DISTINCT ON key columns is not required by the test and is not asserted; any choice there is still semantically correct."
+        ],
+        "specified": true,
+        "reason": "The issue describes the bug exactly: pushdown_predicates pushes outer WHERE and JOIN ON predicates into a SELECT DISTINCT ON subquery even when they reference non-partition columns, which changes results. I confirmed in pushdown_predicates.py that the pushdown condition checks group, window/SRF, limit, offset and qualify but not DISTINCT ON. The hidden test only checks that the optimized query returns the same rows as the original, across the WHERE, CTE, OR, INNER JOIN and LEFT JOIN shapes the issue describes. Any reasonable fix that stops unsafe pushdown into DISTINCT ON produces matching rows, so the test does not depend on unstated names, messages or output formats."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_pushdown_predicates"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Predicates referencing a non-DISTINCT ON column (s.b in the OR example) must not be pushed into a SELECT DISTINCT ON subquery, which is the failing case shown (expected output keeps the outer WHERE and adds no WHERE inside the subquery).",
+          "The fix should be a check in nodes_for_predicate (pushdown_predicates.py) that blocks pushdown into Select nodes with DISTINCT ON, analogous to the existing QUALIFY/LIMIT checks, as the issue's root cause describes.",
+          "Predicates whose columns all map to DISTINCT ON expressions are described as pushable by the issue's safety rule, so a per-column check is the natural reading."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact formatting of the optimizer output beyond what the existing pushdown code already produces.",
+          "Any new function name, option, or message."
+        ],
+        "specified": true,
+        "reason": "The hidden test is a fixture-driven check of pushdown_predicates. The only failing case shown is a DISTINCT ON subquery with an outer OR predicate over s.a (a partition key) and s.b (a non-key column). The expected output leaves the predicate outside the subquery, while the current code pushes it inside. The issue states the bug directly: pushdown into SELECT DISTINCT ON ignores the partition-key restriction, and a predicate is only safe if every column it references is a DISTINCT ON expression. Here s.b is not a partition key, so the expected no-pushdown result follows from the issue. A reasonable fix that adds a DISTINCT ON check to nodes_for_predicate produces this output. The remaining risk is a hidden fixture case where a key-only predicate is expected to push down, but the issue's safety rule points toward allowing that, so a reasonable fix would match it too."
+      }
+    ],
+    "needs_review": [
+      "tests/test_optimizer.py::TestOptimizer.test_optimize_distinct_on_predicates"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

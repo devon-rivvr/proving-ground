@@ -27,8 +27,50 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 32.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:14+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "snowflake"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:04:46+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_timestamps_with_time_zone_precision",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_timestamps_with_time_zone_precision"
+        ],
+        "new_strings": [
+          "SELECT CAST(NULL AS TIMESTAMPTZ)"
+        ],
+        "behaviors_checked": [
+          "Snowflake TIMESTAMP_LTZ with precision (0), (3), (6), (9) transpiles to DuckDB TIMESTAMPTZ with the precision dropped, in CREATE TABLE column definitions.",
+          "The same precision-stripping for TIMESTAMP_LTZ in CAST(NULL AS ...) expressions.",
+          "Unparameterised TIMESTAMP_LTZ and TIMESTAMP_TZ with precision continue to map to TIMESTAMPTZ (already passing behavior, and the TIMESTAMP_TZ cases are unchanged)."
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue states the bug directly: DuckDB's type-parameter-stripping branch covers TIMESTAMPTZ but not TIMESTAMPLTZ, so TIMESTAMP_LTZ(9) yields an invalid TIMESTAMPTZ(9). The expected output is `CREATE TABLE table1 (ts TIMESTAMPTZ)`, and the issue notes that the TIMESTAMP_TZ(9) path already produces this. The failing assertion, `TIMESTAMPTZ(0)` vs `TIMESTAMPTZ`, is the same defect at precision 0. The issue also says every timestamp variant accepts precision 0 to 9, so the test's precision range follows from the issue. Adding TIMESTAMPLTZ to the existing stripping branch in the DuckDB generator makes the LTZ cases match the TZ cases, which is the fix the issue describes. The CAST(NULL AS ...) case goes through the same datatype generation, so a reasonable fix produces the same result there. No new names, messages, or options are needed."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_duckdb.py::TestDuckDB.test_timestamps_with_time_zone_precision"
+    ],
+    "review": null
+  },
   "env": "7a050d062eb2"
 }

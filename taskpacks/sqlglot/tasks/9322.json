@@ -39,8 +39,125 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 48.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:10+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "postgres",
+        "spark",
+        "trino"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:17:51+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_array_remove",
+        "tests": [
+          "tests.dialects.test_clickhouse.TestClickhouse::test_array_remove"
+        ],
+        "new_strings": [
+          "ARRAY_REMOVE([[1], [2]], NULL)",
+          "arrayFilter(_u -> NOT has([NULL], _u), [[1], [2]])"
+        ],
+        "behaviors_checked": [
+          "ClickHouse output of ARRAY_REMOVE(arr, NULL) read from StarRocks, expected as arrayFilter(_u -> NOT has([NULL], _u), ...)"
+        ],
+        "behaviors_not_in_issue": [
+          "StarRocks as a read dialect for ARRAY_REMOVE (the issue names postgres, spark, trino, snowflake)",
+          "The specific ClickHouse rendering NOT has([NULL], _u) for null-safe inequality in the array filter lambda"
+        ],
+        "specified": false,
+        "reason": "The issue asks that ARRAY_REMOVE preserve or drop NULLs correctly, and suggests exp.NullSafeNEQ as the fix. But the hidden test pins one exact ClickHouse output string, arrayFilter(_u -> NOT has([NULL], _u), ...), and reads from starrocks, which the issue never mentions. The generic NullSafeNEQ rendering in generator.py is not ClickHouse-specific, and ClickHouse has no special handling for it. A reasonable fix that uses NullSafeNEQ could render differently, for example as an IS DISTINCT FROM style expression. The exact expected form is therefore an implementation choice the issue does not determine."
+      },
+      {
+        "key": "tests/dialects/test_dialect.py::TestDialect.test_operators",
+        "tests": [
+          "tests.dialects.test_dialect.TestDialect::test_operators"
+        ],
+        "new_strings": [
+          "LIST_FILTER(the_array, LAMBDA _u : _u IS DISTINCT FROM target)",
+          "arrayFilter(_u -> NOT has([target], _u), the_array)"
+        ],
+        "behaviors_checked": [
+          "DuckDB ARRAY_REMOVE output becomes `_u IS DISTINCT FROM target`, which preserves NULL elements and removes NULL targets (the issue's described fix via exp.NullSafeNEQ).",
+          "ClickHouse ARRAY_REMOVE output changes from `_u -> _u <> target` to `_u -> NOT has([target], _u)`, as asserted by the hidden test.",
+          "Checked clickhouse.py and generator.py: no ClickHouse-specific NullSafeNEQ rendering exists (generator's nullsafeneq_sql emits IS DISTINCT FROM), so the `NOT has([target], _u)` form is not something the existing code already produces."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact ClickHouse expression `NOT has([target], _u)` for remove_from_array_using_filter; the issue only says ClickHouse is affected and does not specify the replacement form."
+        ],
+        "specified": false,
+        "reason": "The DuckDB expectation (`_u IS DISTINCT FROM target`) follows from the issue's suggested NullSafeNEQ fix. But the ClickHouse expectation, `arrayFilter(_u -> NOT has([target], _u), the_array)`, is a specific rendering the issue never gives. The failure before the fix is exactly this ClickHouse string mismatch. The repo has no existing ClickHouse NullSafeNEQ override that would produce `NOT has([...])`, so a reasonable fix could emit a different NULL-safe ClickHouse form (for example `_u IS NULL OR _u != target` or a NullSafeNEQ-based output). The test therefore pins an unstated implementation choice."
+      },
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_array_remove",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_array_remove"
+        ],
+        "new_strings": [
+          "ARRAY_REMOVE(ARRAY(1, 2, NULL, 2), 2)",
+          "ARRAY_REMOVE([1, 2, NULL, 2], 2)",
+          "ARRAY_REMOVE([1, 2, NULL, 2], NULL)",
+          "ARRAY_REMOVE(the_array, target)",
+          "CASE WHEN NULL IS NULL THEN NULL ELSE LIST_FILTER([1, 2, NULL, 2], LAMBDA _u : _u IS DISTINCT FROM NULL) END",
+          "CASE WHEN target IS NULL THEN NULL ELSE LIST_FILTER(the_array, LAMBDA _u : _u IS DISTINCT FROM target) END",
+          "LIST_FILTER([1, 2, NULL, 2], LAMBDA _u : _u IS DISTINCT FROM 2)",
+          "LIST_FILTER([1, 2, NULL, 2], LAMBDA _u : _u IS DISTINCT FROM NULL)",
+          "SELECT ARRAY_REMOVE(ARRAY[TRUE, FALSE, NULL], _u OR FALSE) FROM (VALUES (TRUE)) AS t(_u)",
+          "SELECT LIST_FILTER([TRUE, FALSE, NULL], LAMBDA _u_2 : _u_2 IS DISTINCT FROM (_u OR FALSE)) FROM (VALUES (TRUE)) AS t(_u)"
+        ],
+        "behaviors_checked": [
+          "ARRAY_REMOVE to DuckDB should use IS DISTINCT FROM so NULL elements are kept for a non-NULL target (issue's core bug)",
+          "Postgres ARRAY_REMOVE(arr, NULL) should remove NULL elements, producing IS DISTINCT FROM NULL",
+          "Existing NULL-target wrapper CASE WHEN target IS NULL THEN NULL ... is preserved for Snowflake/Spark/Trino/Hive/Presto sources",
+          "New last assertion: Postgres ARRAY_REMOVE with a column reference `_u` in the outer query renames the lambda to `_u_2` and parenthesizes `(_u OR FALSE)`"
+        ],
+        "behaviors_not_in_issue": [
+          "Lambda parameter renaming to `_u_2` to avoid shadowing an outer column named `_u`",
+          "Parenthesization of a compound removal value like `(_u OR FALSE)` inside the lambda comparison"
+        ],
+        "specified": false,
+        "reason": "The issue clearly specifies the core fix: replace the `<>` comparison with a NULL-safe `IS DISTINCT FROM` (NullSafeNEQ), which covers the first four assertions of the hidden test. However, the final assertion expects the lambda parameter to be renamed to `_u_2` when the outer query already has a column `_u`, and expects `(_u OR FALSE)` to be parenthesized. The issue says nothing about name collision or renaming of the lambda parameter, and the current code always uses `_u` (remove_from_array_using_filter at dialect.py:2755 hardcodes `exp.to_identifier(\"_u\")`). A reasonable fix that just swaps NEQ for NullSafeNEQ would produce `LAMBDA _u : _u IS DISTINCT FROM (_u OR FALSE)`, which fails this assertion. So the test checks behavior the issue does not ask for."
+      },
+      {
+        "key": "tests/dialects/test_trino.py::TestTrino.test_array_remove",
+        "tests": [
+          "tests.dialects.test_trino.TestTrino::test_array_remove"
+        ],
+        "new_strings": [
+          "SELECT ARRAY_REMOVE(ARRAY[1, 2, NULL, 2], -target) FROM (VALUES (2), (NULL)) AS t(target)",
+          "arrayFilter(_u -> NOT has([2], _u), [1, 2, NULL, 2])"
+        ],
+        "behaviors_checked": [
+          "ARRAY_REMOVE to DuckDB emits LIST_FILTER with `_u IS DISTINCT FROM target` (NULL-preserving), matching the issue's suggested NullSafeNEQ fix",
+          "Postgres/Spark/Trino ARRAY_REMOVE to DuckDB preserves NULL elements for non-NULL targets and removes NULLs for NULL target",
+          "ClickHouse output for ARRAY_REMOVE expected as `arrayFilter(_u -> NOT has([2], _u), ...)`",
+          "ClickHouse unsupported error for a non-literal target (`-target`) with ErrorLevel.RAISE"
+        ],
+        "behaviors_not_in_issue": [
+          "ClickHouse output must use `NOT has([target], _u)` form instead of `_u <> target`",
+          "Exact formatting of the ClickHouse lambda for ARRAY_REMOVE, including preservation of parenthesized target text like `((2))` and `-(1)`",
+          "ClickHouse raising UnsupportedError for a column-valued target"
+        ],
+        "specified": false,
+        "reason": "The DuckDB part of the test (`_u IS DISTINCT FROM target`) follows from the issue's suggested NullSafeNEQ fix. However, the failure before the fix shows the ClickHouse expectation, `arrayFilter(_u -> NOT has([2], _u), [1, 2, NULL, 2])`, differs from the current output `arrayFilter(_u -> _u <> 2, ...)`. The issue never mentions a `NOT has(...)` form or any change to ClickHouse output. It only says ClickHouse is affected through the shared helper. A reasonable fix that only switches to NullSafeNEQ would produce `_u IS DISTINCT FROM 2` for ClickHouse, not `NOT has`, so the test checks an exact output the issue does not give. The test also requires UnsupportedError for a column-valued target in ClickHouse, which the issue does not describe either."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

@@ -27,8 +27,51 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 37.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:47+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "oracle"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:24:20+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_nonreserved_keywords_as_identifiers",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_nonreserved_keywords_as_identifiers"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "SAMPLE, TABLESAMPLE, MATCH_RECOGNIZE as implicit column alias (SELECT 1 SAMPLE FROM DUAL) - covered by the issue",
+          "SAMPLE/TABLESAMPLE/MATCH_RECOGNIZE as column names in WHERE, GROUP BY, ORDER BY - covered by the issue (used as column names)",
+          "SAMPLE/TABLESAMPLE/MATCH_RECOGNIZE as CTE names (WITH x AS ...) and table names (FROM x) - not mentioned in the issue",
+          "Implicit alias on V$SQLAREA query with SAMPLE - covered by the issue",
+          "FETCH FIRST identity - not in the issue's scope (issue says to leave FETCH out), existing behavior"
+        ],
+        "behaviors_not_in_issue": [
+          "Using SAMPLE, TABLESAMPLE, or MATCH_RECOGNIZE as CTE names in WITH clauses",
+          "Using these keywords as bare table names in FROM clauses",
+          "FETCH FIRST ... ROWS ONLY identity check"
+        ],
+        "specified": false,
+        "reason": "The issue clearly specifies the core behavior: SAMPLE, TABLESAMPLE, QUALIFY and MATCH_RECOGNIZE should work as column names and implicit (no-AS) aliases in Oracle. The test's column/alias checks follow from that. However, the test also requires these keywords to work as CTE names (`WITH SAMPLE AS (...)`) and as bare table names (`FROM SAMPLE`). The issue never mentions CTE or table names. It even suggests leaving TABLE_ALIAS_TOKENS untouched, which is the mechanism that governs table and CTE name parsing, so a reasonable fix following the issue's approach could fail these checks. That makes the test check a scenario the issue does not specify. The FETCH FIRST identity assertion also goes beyond the issue, which explicitly excludes FETCH."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a716a041fef4"
 }

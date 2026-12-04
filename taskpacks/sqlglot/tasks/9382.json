@@ -27,8 +27,56 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 37.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:18+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "clickhouse",
+        "mysql"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:22:23+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_sql_security",
+        "tests": [
+          "tests.dialects.test_clickhouse.TestClickhouse::test_sql_security"
+        ],
+        "new_strings": [
+          "CREATE VIEW v (a Int32) DEFINER=default SQL SECURITY DEFINER AS SELECT 1 AS a",
+          "CREATE VIEW v DEFINER=\"Alice-Smith\" SQL SECURITY DEFINER AS SELECT 1",
+          "CREATE VIEW v DEFINER=alice SQL SECURITY DEFINER AS SELECT 1"
+        ],
+        "behaviors_checked": [
+          "DEFINER = default (keyword user) in CREATE VIEW parses to Create and round-trips",
+          "DEFINER=alice (unquoted user, no host) parses to Create and round-trips",
+          "DEFINER=\"Alice-Smith\" (double-quoted hyphenated user) parses and round-trips with the same quoting",
+          "Existing DEFINER='alice' and DEFINER=CURRENT_USER forms still round-trip",
+          "ALTER TABLE MODIFY SQL SECURITY DEFINER DEFINER=... still parses"
+        ],
+        "behaviors_not_in_issue": [
+          "Preserving double-quote identifier style for a quoted user name such as \"Alice-Smith\" on output (ClickHouse parser's _parse_definer currently only accepts a string literal, and the generator emits the value as a string literal)",
+          "Exact no-space output form DEFINER=alice for unquoted names, which depends on choosing an Identifier/Var representation over a string",
+          "Hyphenated / quoted user names as a scenario at all; the issue only shows bare names like default and alice"
+        ],
+        "specified": false,
+        "reason": "The issue clearly specifies the core bug: DEFINER = default and DEFINER = alice (ClickHouse's bare user form, with no host) must parse into exp.Create with the definer and SQL SECURITY properties instead of raising a TypeError or falling back to Command, and must round-trip. Those parts are covered. However, the hidden test's validate_identity demands an exact round-trip for a double-quoted hyphenated user, DEFINER=\"Alice-Smith\", which keeps its double quotes. The current ClickHouse _parse_definer only accepts a string literal (_parse_string), and the generator would emit it as a single-quoted string. Preserving double-quote identifier style is not described in the issue, and a reasonable fix could emit 'Alice-Smith' instead and be correct. The issue only shows bare names and never mentions quoted or hyphenated user names, so the test checks a behavior the issue does not specify."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

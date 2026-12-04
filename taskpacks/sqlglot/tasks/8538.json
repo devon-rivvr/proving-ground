@@ -28,8 +28,58 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 40.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:28+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "trino",
+        "presto"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:12:21+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_trino.py::TestTrino.test_trino",
+        "tests": [
+          "tests.dialects.test_trino.TestTrino::test_trino"
+        ],
+        "new_strings": [
+          "SELECT CAST('01:02:03.1234' AS TIME(4))",
+          "SELECT CAST('2026-03-01 00:00:00.1234 +02:00' AS TIMESTAMP(4) WITH TIME ZONE)",
+          "SELECT CAST('2026-03-01 00:00:00.1234' AS TIMESTAMP(4))",
+          "SELECT CAST('2026-03-01 00:00:00.123456789' AS TIMESTAMP(9))",
+          "SELECT TIME '01:02:03.1234'",
+          "SELECT TIMESTAMP '2026-03-01 00:00:00.1234 +02:00'",
+          "SELECT TIMESTAMP '2026-03-01 00:00:00.123456789'"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "Trino `TIMESTAMP '<str>'` and `TIME '<str>'` literals must keep their fractional-second precision in the generated CAST (e.g. TIMESTAMP(4), TIMESTAMP(9), TIME(4)) and with WITH TIME ZONE",
+          "Existing literal outputs must be preserved: TIME '01:02:03.456' -> CAST(... AS TIME) and zone-only timestamps without fraction -> no precision",
+          "Cross-dialect outputs for TIME '...' with time zone and FROM_ISO8601_TIMESTAMP_NANOS already present in the test"
+        ],
+        "behaviors_not_in_issue": [
+          "The rule for when a precision is emitted: the test expects TIME '01:02:03.456' (3 fractional digits) to produce no precision, while TIME '01:02:03.1234' (4 digits) produces TIME(4) and 9 digits produces TIMESTAMP(9)",
+          "A literal with no fractional seconds ('2012-10-31 01:00 -2') must produce no precision, which a 'store the literal's digits' fix could get wrong by emitting TIMESTAMP(0)",
+          "The issue does not say that the Trino default of 3 should be omitted from output, nor how digit counts map to precisions"
+        ],
+        "reason": "The issue says literal precision is lost and that Trino defaults to TIMESTAMP(3), so storing the literal's fractional precision and emitting it for Trino is clearly implied, and the 4- and 9-digit cases follow from that. However, the hidden test also pins exact outputs that the issue does not determine. A 3-digit literal (TIME '01:02:03.456') must produce no precision, and a literal with no fractional seconds must produce no precision. A reasonable fix that always stores the fractional digit count would emit TIME(3) or TIMESTAMP(0) and fail these expectations. The issue never says when precision should be omitted or how digit counts map to output, so the test checks behavior the issue leaves open."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a657e99b058a"
 }

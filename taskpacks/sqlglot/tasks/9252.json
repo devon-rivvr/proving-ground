@@ -27,8 +27,55 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 38.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:57+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "postgres",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:04:44+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_root_operator_precedence",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_root_operator_precedence"
+        ],
+        "new_strings": [
+          "SELECT 2 * SQRT(16 + 9) < 11, (SQRT(16)) + 9, SQRT(16) || 'x'",
+          "SELECT 2 * |/ 16 + 9 < 11, (|/ 16) + 9, |/ 16 || 'x'"
+        ],
+        "behaviors_checked": [
+          "Postgres |/ and ||/ operands parse at the 'any other operator' precedence, so |/ 16 + 9 becomes SQRT(16 + 9) and ||/ 27 + 37 becomes CBRT(27 + 37), for both postgres and duckdb output.",
+          "|/ 16 * 4 becomes SQRT(16 * 4), since the prefix operand absorbs * and +.",
+          "A prefix operator inside a larger expression, e.g. 2 * |/ 16 + 9 < 11, becomes 2 * SQRT(16 + 9) < 11, so the operand stops at comparisons.",
+          "Explicit parentheses such as (|/ 16) + 9 are preserved in output as (SQRT(16)) + 9.",
+          "|/ 16 || 'x' becomes SQRT(16) || 'x', consistent with || being an 'any other operator' level that is left-associative with the prefix operator."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact placement of Paren nodes in output (existing generator behavior, not changed by the fix)."
+        ],
+        "specified": true,
+        "reason": "The issue states the core requirement: Postgres prefix operators |/ and ||/ should use the \"any other operator\" precedence, looser than + - * / and tighter than comparisons, and it gives the expected output SQRT(16 + 9) for the first example. The other assertions follow from that precedence: |/ 16 * 4 gives SQRT(16 * 4), the operand stops before a comparison, and || is in the same precedence class as the prefix operator. Parenthesized output is existing generator behavior. A competent fix that follows the stated precedence and the linked Postgres docs yields exactly the expected strings, so no unstated name, message, or choice is needed."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_postgres.py::TestPostgres.test_root_operator_precedence"
+    ],
+    "review": null
+  },
   "env": "62114677be27"
 }

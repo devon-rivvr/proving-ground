@@ -29,8 +29,55 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 36.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:52+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:59:04+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_length_null_terminated_text",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_length_null_terminated_text"
+        ],
+        "new_strings": [
+          "ELSE LENGTH(SPLIT_PART(",
+          "SELECT LENGTH(x)",
+          "WHEN 'BLOB' THEN OCTET_LENGTH("
+        ],
+        "behaviors_checked": [
+          "SQLite LENGTH of text containing a NUL character should stop at the NUL when transpiled to DuckDB (issue's core bug)",
+          "SQLite LENGTH(x) on arbitrary columns should still round-trip as SQLite and transpile to DuckDB with a BLOB/text branch",
+          "DuckDB-to-DuckDB LENGTH stays unchanged"
+        ],
+        "behaviors_not_in_issue": [
+          "Exp.Length gets new AST args named 'null_terminated' and 'binary' set to True on SQLite-parsed LENGTH nodes",
+          "The exact DuckDB output shape: a CASE on TYPEOF/'BLOB' using OCTET_LENGTH and LENGTH(SPLIT_PART(...)) branches",
+          "Specific SPLIT_PART-based implementation for truncating at NUL",
+          "The original expression being left unmodified when generating DuckDB SQL (copy=False semantics for this case)"
+        ],
+        "specified": false,
+        "reason": "The issue specifies the behavior: SQLite LENGTH on text stops at the first NUL, and the DuckDB translation must match, while BLOB length counts all bytes. But the hidden test checks implementation details the issue never gives: it asserts specific AST argument names (`null_terminated`, `binary`) on exp.Length, and expects particular generated DuckDB SQL fragments (\"WHEN 'BLOB' THEN OCTET_LENGTH(\", \"ELSE LENGTH(SPLIT_PART(\") and a specific mutation/copy behavior. A reasonable fix could correctly handle the NUL case with a different internal representation or different DuckDB SQL, and still fail these assertions. The first failure (`null_terminated` being None) is exactly such an unspecified internal name, so the test is not specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

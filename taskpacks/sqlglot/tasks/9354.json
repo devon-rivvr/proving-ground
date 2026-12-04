@@ -30,8 +30,51 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 47.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:13+00:00",
+      "snippets": 2,
+      "scripts": 2,
+      "dialects": [
+        "doris"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script",
+        "block2 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:20:22+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_doris.py::TestDoris.test_array_filter",
+        "tests": [
+          "tests.dialects.test_doris.TestDoris::test_array_filter"
+        ],
+        "new_strings": [
+          "ARRAY_FILTER(arr, mask)",
+          "FILTER(arr, x -> x > 1)"
+        ],
+        "behaviors_checked": [
+          "Spark FILTER(arr, x -> x > 1) read and written to Doris as ARRAY_FILTER(x -> x > 1, arr) (lambda first, as in the issue example)",
+          "Doris multi-array lambda form ARRAY_FILTER((a, b) -> a > b, arr1, arr2) round-trips (named in the issue)",
+          "ARRAY_FILTER(arr, mask) round-trips unchanged (not mentioned in the issue)"
+        ],
+        "behaviors_not_in_issue": [
+          "ARRAY_FILTER(arr, mask) non-lambda form round-tripping unchanged under Doris; the issue only gives the lambda-form examples, and a fix that always moves the lambda first would emit ARRAY_FILTER(mask, arr) instead"
+        ],
+        "specified": false,
+        "reason": "The issue specifies the Doris ARRAY_FILTER output (not FILTER, lambda first) and the multi-array lambda round-trip. However, the hidden test also requires ARRAY_FILTER(arr, mask) to round-trip unchanged. The issue never mentions this non-lambda form. Since Doris's generator inherits FILTER naming from MySQL and ArrayFilter is a plain this/expression pair, supporting both argument orders needs a design choice (distinguishing lambda from array-mask argument order) that the issue does not determine. A reasonable fix could fail this assertion, so the test is not fully specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

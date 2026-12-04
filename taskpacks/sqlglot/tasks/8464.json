@@ -35,8 +35,138 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 26.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:16+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "athena",
+        "trino",
+        "presto"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:06:12+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_athena.py::TestAthena.test_func_builder",
+        "tests": [
+          "tests.dialects.test_athena.TestAthena::test_func_builder"
+        ],
+        "new_strings": [
+          "CAST(x AS VARCHAR)",
+          "CONCAT('-', a, b)"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "Athena generation of exp.func('CONCAT_WS', ...) must emit plain CONCAT_WS('-', a, b) with no NULL-propagating CASE wrapper (the failing assertion)",
+          "Athena CONCAT generation emits CONCAT('-', a, b)",
+          "exp.func('DATE_FORMAT', ...) on athena builds a TimeToStr",
+          "exp.cast(..., 'TEXT') on athena renders as VARCHAR"
+        ],
+        "behaviors_not_in_issue": [
+          "The specific assertions for CONCAT, DATE_FORMAT -> TimeToStr, and TEXT -> VARCHAR cast are not discussed in the issue, but they are existing behavior that a fix to the CONCAT_WS wrapper would not change."
+        ],
+        "reason": "The failing assertion requires Athena's CONCAT_WS to render without the CASE wrapper that the Trino-backed generator adds because the Trino dialect has CONCAT_WS_COALESCE=True. The issue describes exactly this bug: the wrapper changes results on Athena, and the expected behavior is Trino-style CONCAT_WS that skips NULLs, so the plain CONCAT_WS('-', a, b) output follows from the issue. The issue's suggested one-line flag fix would not by itself produce this output, but the test's expectation is still what the issue asks for, and any reasonable fix removing the wrapper gives it. The remaining assertions check existing Athena/Trino behavior that does not depend on the bug, so they are not new requirements."
+      },
+      {
+        "key": "tests/dialects/test_athena.py::TestAthena.test_max_nodes",
+        "tests": [
+          "tests.dialects.test_athena.TestAthena::test_max_nodes"
+        ],
+        "new_strings": [
+          "ALTER TABLE t ADD COLUMNS (a INT, b INT)",
+          "SELECT a + b + c FROM t"
+        ],
+        "behaviors_checked": [
+          "Athena parser accepts a max_nodes keyword argument and raises ParseError when the AST node limit is exceeded (for 'SELECT a + b + c FROM t' and 'ALTER TABLE t ADD COLUMNS (a INT, b INT)')"
+        ],
+        "behaviors_not_in_issue": [
+          "max_nodes limit on parsing",
+          "Athena parser constructor forwarding max_nodes",
+          "ALTER TABLE ADD COLUMNS parsing under a node limit"
+        ],
+        "specified": false,
+        "reason": "The issue is only about Athena CONCAT_WS being wrapped in a NULL-propagating CASE and the fix of setting CONCAT_WS_COALESCE on Athena. The hidden test exercises a different feature: the max_nodes parse option. The base Parser does support max_nodes, but AthenaParser.__init__ in sqlglot/parsers/athena.py has no max_nodes parameter, so the test fails with TypeError. Making it pass requires adding max_nodes plumbing to the Athena parser, which the issue never mentions. A reasonable fix for the CONCAT_WS issue would not touch this, so the test checks behavior the issue does not ask for."
+      },
+      {
+        "key": "tests/dialects/test_athena.py::TestAthena.test_qualify",
+        "tests": [
+          "tests.dialects.test_athena.TestAthena::test_qualify"
+        ],
+        "new_strings": [
+          "SELECT \"MyCol\" FROM \"MyTable\"",
+          "SELECT \"mytable\".\"mycol\" AS \"mycol\" FROM \"mytable\" AS \"mytable\""
+        ],
+        "behaviors_checked": [
+          "Athena qualify normalizes quoted identifiers to lowercase so that SELECT \"MyCol\" FROM \"MyTable\" resolves against schema {\"MyTable\": {\"MyCol\": \"INT\"}}",
+          "Output of qualify for Athena quotes and aliases columns and tables as \"mytable\".\"mycol\" AS \"mycol\"",
+          "Issue's requested behavior: CONCAT_WS on Athena should not be wrapped in a NULL-propagating CASE (CONCAT_WS_COALESCE = True)"
+        ],
+        "behaviors_not_in_issue": [
+          "Identifier case normalization of quoted identifiers in the qualify optimizer for Athena",
+          "Column resolution against a schema in qualify_columns for Athena",
+          "Quoted identifier alias generation in qualify output"
+        ],
+        "specified": false,
+        "reason": "The issue is only about Athena's CONCAT_WS generation being wrapped in a NULL-propagating CASE, and the fix is to set CONCAT_WS_COALESCE on Athena. The hidden test instead exercises the qualify optimizer: it expects Athena to case-normalize quoted identifiers (\"MyCol\" and \"MyTable\" become lowercase) so that they resolve against a schema, and it checks the exact qualified output with aliases. The failure before the fix is an OptimizeError about column 'MyCol' not resolving, which is unrelated to CONCAT_WS. Nothing in the issue mentions qualify, identifier normalization, or quoted-identifier case handling for Athena, so a fix made from the issue would not be expected to produce this behavior. The test is not specified by the issue."
+      },
+      {
+        "key": "tests/test_anonymize.py::TestAnonymize.test_athena_known_function_kept",
+        "tests": [
+          "tests.test_anonymize.TestAnonymize::test_athena_known_function_kept"
+        ],
+        "new_strings": [
+          "SELECT LISTAGG(a, 'b') aaaaac aaaad (ORDER BY a) FROM e",
+          "SELECT LISTAGG(x, ',') WITHIN GROUP (ORDER BY x) FROM t"
+        ],
+        "behaviors_checked": [
+          "anonymize() on Athena SQL keeps the LISTAGG function name (known function not renamed to a placeholder)",
+          "anonymize() output for a LISTAGG ... WITHIN GROUP (ORDER BY ...) query matches the exact anonymized identifiers in the test"
+        ],
+        "behaviors_not_in_issue": [
+          "Anonymization (anonymize / render) of any SQL, including whether known function names are preserved",
+          "LISTAGG parsing or generation for Athena",
+          "WITHIN GROUP handling in anonymize",
+          "Exact placeholder naming scheme (aaaaac, aaaad, etc.) produced by anonymize"
+        ],
+        "specified": false,
+        "reason": "The issue is entirely about Athena's CONCAT_WS being wrapped in a NULL-propagating CASE, and the fix it implies is setting CONCAT_WS_COALESCE on the Athena dialect. The hidden test instead exercises anonymize() on a LISTAGG ... WITHIN GROUP query under the athena dialect and expects LISTAGG to be kept as a known function while identifiers are renamed. Nothing in the issue mentions anonymize, LISTAGG, WITHIN GROUP, or keeping function names. The failure output confirms the mismatch: before the fix, LISTAGG is replaced by a placeholder (aaaaaaa), which the issue does not describe. A competent engineer fixing the CONCAT_WS issue would have no reason to change anonymize's handling of LISTAGG, so this test checks behavior outside the issue's scope."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_annotate_funcs",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_annotate_funcs"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Athena CONCAT_WS being wrapped in a NULL-propagating CASE (issue's described bug)",
+          "CONCAT_WS_COALESCE setting on Athena dialect (issue's proposed fix)",
+          "Hidden test test_annotate_funcs: type annotation of many SQL functions across dialects, driven by optimizer/annotate_functions.sql fixture"
+        ],
+        "behaviors_not_in_issue": [
+          "Return type annotation of functions (e.g. expecting BIGINT where the code yields INTEGER) in annotate_types/annotate_functions",
+          "Per-dialect type inference for the many functions listed in the fixture, including the failing case in the before-fix output ('INTEGER' != 'BIGINT')",
+          "Any annotate_functions behavior at all; the issue only concerns CONCAT_WS SQL generation for Athena"
+        ],
+        "specified": false,
+        "reason": "The issue is about Athena generating CONCAT_WS wrapped in a NULL-propagating CASE, and the fix it proposes is setting CONCAT_WS_COALESCE = True on Athena. The hidden test is test_annotate_funcs, which runs the optimizer's annotate_functions over a large fixture file and checks the inferred result type per dialect. The failure before the fix is a type mismatch ('INTEGER' != 'BIGINT') for some function's return type, which has nothing to do with CONCAT_WS or Athena generation. A competent engineer fixing the issue would have no reason to change type annotation for that function, so the test checks behavior the issue does not describe."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_athena.py::TestAthena.test_func_builder"
+    ],
+    "review": null
+  },
   "env": "4c9ed7a84835"
 }

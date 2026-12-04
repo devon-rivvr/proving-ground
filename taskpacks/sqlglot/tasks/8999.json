@@ -29,8 +29,68 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 40.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:26+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:44:27+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_schema.py::TestSchema.test_cache_does_not_retain_queries",
+        "tests": [
+          "tests.test_schema.TestSchema::test_cache_does_not_retain_queries"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "MappingSchema.find, column_names, get_column_type, has_column and add_table must not keep a caller's attached Table expression (and its parent query tree) alive, with normalize=False and normalize=True.",
+          "The schema must still resolve table columns correctly after those calls (column_names('items') == ['id']).",
+          "Lookup caches keyed by Table expressions are the retention source named in the issue, so fixing them removes the retained marker."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact list of methods covered (get_column_type, has_column, add_table, normalize=True) goes beyond the find/column_names examples, but these are the same cache paths and the issue asks for no retention of caller query trees generally.",
+          "The test's use of query.meta and table.meta markers is only a way to observe lifetime; it does not require any particular API."
+        ],
+        "specified": true,
+        "reason": "The issue states that MappingSchema caches (the find cache keyed by Table expressions and the normalization cache with normalize=False) keep a caller's attached query tree alive, and that the schema should retain only table names and column types. The hidden test checks exactly that property: after calling the schema lookup methods with an attached Table, the marker attached to the query/table must be collectible, and the schema must still return [\"id\"] for \"items\". The extra methods and the normalize=True case are the same cache paths described in the issue, so a reasonable fix that stops caching attached expression objects would satisfy them. The marker mechanism only observes lifetime and does not impose an API. The failure before the fix (marker still alive) matches the described retention bug."
+      },
+      {
+        "key": "tests/test_schema.py::TestSchema.test_cache_ignores_aliases",
+        "tests": [
+          "tests.test_schema.TestSchema::test_cache_ignores_aliases"
+        ],
+        "new_strings": [],
+        "specified": false,
+        "behaviors_checked": [
+          "Schema lookups (column_names and find) return correct results for a Table with an alias",
+          "Repeated lookups of tables that differ only by alias share a single _find_cache entry",
+          "Repeated lookups of tables that differ only by alias share a single _normalized_table_cache entry",
+          "Cache attribute names _find_cache and _normalized_table_cache exist (named in the issue's reproduction script)"
+        ],
+        "behaviors_not_in_issue": [
+          "That table aliases must not create separate cache entries",
+          "Exact cache entry counts after lookups, which depend on the chosen key design",
+          "Use of an alias-insensitive key for the lookup caches"
+        ],
+        "reason": "The issue is about caches retaining caller-attached Table expressions, and it suggests immutable lookup keys as a direction. It never says aliases should be ignored by the cache or that two aliased lookups should produce one cache entry. The test's exact-count assertions (len == 1 in both caches) depend on the specific key design. Current code keys on the Table object (`(table, ensure_data_types)` and `(table, dialect, normalize)`), and the failure is `2 != 1`. A fix that keys on table name parts would pass, but a fix that keys on the full table (alias included) or drops the normalized-table cache would fail, and the issue does not choose between these. The alias-insensitivity and cache-size expectations are therefore not specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

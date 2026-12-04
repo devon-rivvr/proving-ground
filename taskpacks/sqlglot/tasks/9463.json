@@ -27,8 +27,56 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 38.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:48+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "clickhouse"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:29:36+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_date_diff_units",
+        "tests": [
+          "tests.dialects.test_clickhouse.TestClickhouse::test_date_diff_units"
+        ],
+        "new_strings": [
+          "CAST('2024-01-31' AS DATE), CAST('2024-02-29' AS DATE)"
+        ],
+        "behaviors_checked": [
+          "String-literal unit abbreviations in ClickHouse dateDiff/DATE_DIFF map to their units (e.g. 'm'->MONTH, 'n'->MINUTE, 'q'->QUARTER, 'yy'->YEAR, 'wk'->WEEK), which the issue describes",
+          "Full-name and other spellings ('weeks', 'M', 'mm', 'ns', 'u', 'ss', 'hh', 'dd') mapping to units",
+          "Bare unquoted identifier in the unit position: date_diff(m, ...) becomes MONTH",
+          "Bare identifiers 'us' and 'u' used as column references in a FROM subquery are left unchanged",
+          "Quoted identifier \"m\" and qualified t.m are left unchanged",
+          "Non-literal unit expression CONCAT('m','m') is left unchanged",
+          "Function-name variants date_diff, timestampDiff, TIMESTAMP_DIFF all produce DATE_DIFF(MONTH, ...) and DuckDB DATE_DIFF('MONTH', ...)"
+        ],
+        "behaviors_not_in_issue": [
+          "Bare unquoted identifiers in the unit position (e.g. date_diff(m, ...)) being converted to units, while bare 'us'/'u' column references are left alone",
+          "Quoted \"m\" and qualified t.m column references staying as columns",
+          "Non-literal unit expressions such as CONCAT('m','m') being preserved",
+          "Use of timestampDiff and TIMESTAMP_DIFF as aliases for DATE_DIFF in ClickHouse, and the DuckDB output for them"
+        ],
+        "specified": false,
+        "reason": "The issue is about string-literal unit spellings such as 'm', 'q', 'yy' and 'wk'. The hidden test also checks behavior the issue never mentions. Bare unquoted identifiers in the unit slot must become units: date_diff(m, ...) must give MONTH. Bare column references 'us' and 'u' in a FROM subquery must stay unchanged. Quoted \"m\", t.m, and CONCAT('m','m') must stay unchanged. A fix that maps only string literals, which is the natural reading of the issue, would give DATE_DIFF(m, ...) and fail the test. The test also covers timestampDiff and TIMESTAMP_DIFF names, plus DuckDB output, which the issue does not discuss. The issue does not say how bare identifiers should be treated, so a reasonable fix could choose differently."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "c05cd254768a"
 }

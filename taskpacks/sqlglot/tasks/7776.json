@@ -29,8 +29,53 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 29.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:40:08+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "trino",
+        "snowflake"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:46:17+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_presto.py::TestPresto.test_cast",
+        "tests": [
+          "tests.dialects.test_presto.TestPresto::test_cast"
+        ],
+        "new_strings": [
+          "SELECT CAST('2020-05-11T11:15:05' AS TIMESTAMP)",
+          "SELECT CAST('2020-05-11T11:15:05' AS TIMESTAMPTZ)",
+          "SELECT FROM_ISO8601_TIMESTAMP('2020-05-11T11:15:05')"
+        ],
+        "behaviors_checked": [
+          "Trino/Presto FROM_ISO8601_TIMESTAMP to Snowflake output (the first failing assertion, expected CAST(... AS TIMESTAMPTZ))",
+          "Spark, Databricks and BigQuery output of FromISO8601Timestamp expected as CAST(... AS TIMESTAMP)",
+          "Trino output of FROM_ISO8601_TIMESTAMP round-trip"
+        ],
+        "behaviors_not_in_issue": [
+          "Snowflake output as CAST(... AS TIMESTAMPTZ) rather than the TO_TIMESTAMP the issue asks for",
+          "Spark, Databricks and BigQuery CAST(... AS TIMESTAMP) outputs, which the issue never mentions"
+        ],
+        "specified": false,
+        "reason": "The failing assertion is the Snowflake line: the current output is FROM_ISO8601_TIMESTAMP(...) and the test expects CAST('...' AS TIMESTAMPTZ). The issue says the expected Snowflake output is TO_TIMESTAMP, which contradicts the test's CAST form. A reasonable fix following the issue would emit TO_TIMESTAMP and fail this test. The test also pins Spark, Databricks and BigQuery outputs (CAST AS TIMESTAMP) that the issue does not mention, and the repo has no Snowflake-specific handler for this expression to derive them from. The test therefore checks exact outputs the issue does not determine."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "e568771c0d4c"
 }

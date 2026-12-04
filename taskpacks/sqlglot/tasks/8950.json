@@ -28,8 +28,63 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 36.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:15+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "duckdb",
+        "snowflake",
+        "bigquery"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:38:04+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_safe_div",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_safe_div"
+        ],
+        "new_strings": [
+          "SELECT 7 // NULLIF(0, 0)",
+          "SELECT CAST(TRUNC(7 / NULLIF(0, 0)) AS BIGINT)",
+          "SELECT CAST(TRUNC(CAST(a AS INT) / NULLIF(CAST(b AS INT), 0)) AS BIGINT) FROM t",
+          "SELECT CAST(TRUNC(t.a / NULLIF(t.b, 0)) AS BIGINT) FROM t",
+          "SELECT CAST(TRUNC(t.a / NULLIF(t.b, 0)) AS INT64) FROM t",
+          "SELECT CAST(a AS INT) // NULLIF(CAST(b AS INT), 0) FROM t",
+          "SELECT CAST(a AS INTEGER) / CAST(b AS INTEGER) FROM t",
+          "SELECT DIV(7, NULLIF(0, 0))",
+          "SELECT DIV(CAST(a AS INT64), NULLIF(CAST(b AS INT64), 0)) FROM t",
+          "SELECT t.a / t.b FROM t",
+          "}}, dialect="
+        ],
+        "behaviors_checked": [
+          "Typed integer division keeps the NULLIF(divisor, 0) guard when the division is safe, for DuckDB (IntDiv `//`), Snowflake and BigQuery (CAST(TRUNC(...) AS BIGINT)/INT64 and DIV).",
+          "Non-safe-integer-typed path for column operands (CAST(TRUNC(t.a / NULLIF(t.b, 0)) AS BIGINT)) in DuckDB, Snowflake, and BigQuery (AS INT64)."
+        ],
+        "behaviors_not_in_issue": [
+          "The BigQuery rendering of the truncation cast as INT64 is not spelled out in the issue, but it follows from the existing _truncated_div_sql path, which emits BIGINT and BigQuery renders it as INT64."
+        ],
+        "specified": true,
+        "reason": "The issue describes the bug precisely: in Generator.div_sql the typed-integer branch uses the stale local `r` after the safe branch has replaced the divisor with NULLIF, so the guard is dropped. The fix (use expression.right) is stated. The hidden test's expectations all follow from that fix plus existing behavior: the DuckDB `//` IntDiv path for literal operands (7 // NULLIF(0, 0)), the _truncated_div_sql path for column operands and the Snowflake/BigQuery outputs (BIGINT renders as INT64 in BigQuery), and the first unannotated case, which the failure output shows directly. The test does not require a new name, message, or option."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_sqlite.py::TestSQLite.test_safe_div"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

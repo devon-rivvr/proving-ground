@@ -27,8 +27,47 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 45.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:39+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "postgres",
+        "bigquery"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:27:08+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_bigquery.py::TestBigQuery.test_week",
+        "tests": [
+          "tests.dialects.test_bigquery.TestBigQuery::test_week"
+        ],
+        "new_strings": [
+          "SELECT CAST(EXTRACT(days FROM (DATE_TRUNC('WEEK', CAST('2024-01-07' AS TIMESTAMP) + INTERVAL '1 DAY') - DATE_TRUNC('WEEK', CAST('2024-01-06' AS TIMESTAMP) + INTERVAL '1 DAY'))) / 7 AS BIGINT)",
+          "SELECT CAST(EXTRACT(days FROM (DATE_TRUNC('WEEK', CAST('2024-01-15' AS TIMESTAMP) + INTERVAL '2 DAY') - DATE_TRUNC('WEEK', CAST('2022-04-28' AS TIMESTAMP) + INTERVAL '2 DAY'))) / 7 AS BIGINT)",
+          "SELECT CAST(EXTRACT(days FROM (DATE_TRUNC('WEEK', CAST('2024-01-15' AS TIMESTAMP)) - DATE_TRUNC('WEEK', CAST('2024-01-08' AS TIMESTAMP)))) / 7 AS BIGINT)",
+          "SELECT CAST(EXTRACT(days FROM (DATE_TRUNC('WEEK', CAST('2024-06-15' AS TIMESTAMP)) - DATE_TRUNC('WEEK', CAST('2024-01-08' AS TIMESTAMP)))) / 7 AS BIGINT)"
+        ],
+        "behaviors_checked": [],
+        "behaviors_not_in_issue": [],
+        "specified": false,
+        "reason": "placeholder"
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "c05cd254768a"
 }

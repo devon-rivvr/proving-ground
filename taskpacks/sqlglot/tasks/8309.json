@@ -30,8 +30,52 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 27.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:03+00:00",
+      "snippets": 9,
+      "scripts": 5,
+      "dialects": [
+        "postgres",
+        "sqlite",
+        "duckdb",
+        "mysql"
+      ],
+      "jobs": 9,
+      "showing_bug": [
+        "block2 script",
+        "block4 script",
+        "block5 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:01:29+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_jsonpath.py::TestJsonpath.test_cts_file",
+        "tests": [
+          "tests.test_jsonpath.TestJsonpath::test_cts_file"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "JSON path rendered with a single quote inside it must have each `'` doubled when wrapped in the enclosing SQL string literal (e.g. `it's` -> `it''s`), per the issue's expected output and its proposed fix of escaping the rendered path in jsonpath_sql.",
+          "The existing CTS overrides and normal-form rendering of paths without quotes are unchanged, so only the added quote-doubling differs.",
+          "The failing assertion `'$[?@.a=='b']'` vs `'$[?@.a==''b'']'` is the same quote-doubling behavior applied to a filter path containing quotes."
+        ],
+        "behaviors_not_in_issue": [
+          "No new names, messages, or options are required by the test; it only calls the existing parse(...) and path.sql()."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug: a `'` in a JSON path is not escaped for the enclosing SQL string literal, with expected output `'it''s'`, and says escape_str already yields the right result. Its proposed fix is to escape the rendered path for the enclosing literal in jsonpath_sql. The hidden test's change applies exactly that: it doubles every `'` in the rendered path before wrapping it in quotes. The only failure shown is the doubled quotes in a filter path (`''b''`), which follows from applying the same escaping to the whole rendered path, as the issue describes. A competent fix following the issue would produce this output, so the test is specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "db10df923b86"
 }

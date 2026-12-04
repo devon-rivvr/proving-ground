@@ -29,8 +29,70 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 45.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:46+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "bigquery",
+        "postgres",
+        "duckdb",
+        "spark"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:28:03+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Subquery inside UNNEST(...) in a projection gets a scope and its columns are qualified (e.g. SELECT UNNEST((SELECT ARRAY_AGG(b) FROM y WHERE b = a)) AS v FROM x ORDER BY v should become ...ARRAY_AGG(y.b) AS _col_0 FROM y AS y WHERE y.b = x.a...)",
+          "Correlated outer column reference (a -> x.a) inside that subquery is qualified, and the ORDER BY alias v is preserved",
+          "The issue's expected behavior for UNNEST-wrapped subqueries across dialects (postgres, duckdb, spark EXPLODE/UNNEST) being qualified and visible to traverse_scope"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact formatting of the qualified output (aliases like _col_0, quoting) is not new; it follows the existing qualification of subqueries in other positions",
+          "The other qualify_columns fixture cases that already pass before the fix"
+        ],
+        "specified": true,
+        "reason": "The failing assertion comes from a qualify_columns fixture case, SELECT UNNEST((SELECT ARRAY_AGG(b) FROM y WHERE b = a)) AS v FROM x ORDER BY v. Before the fix the subquery under UNNEST is left unqualified; the expected output qualifies it as ARRAY_AGG(y.b) AS _col_0 FROM y AS y WHERE y.b = x.a. The issue explicitly reports this exact situation: a subquery wrapped in UNNEST in a projection (postgres, duckdb) or EXPLODE (spark) leaves its columns unqualified and the subquery missing from traverse_scope. The fix the issue asks for, giving that subquery a scope and qualifying it like any other subquery, produces the expected output, and the output format follows from existing subquery qualification behavior. The test's other assertions for the IN UNNEST bigquery case also match the issue. Nothing in the failure depends on an unstated name, message or option."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_scope",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_scope"
+        ],
+        "new_strings": [
+          "SELECT a FROM x WHERE a IN UNNEST((SELECT ARRAY_AGG(b) FROM y))"
+        ],
+        "behaviors_checked": [
+          "traverse_scope on a bigquery query `SELECT a FROM x WHERE a IN UNNEST((SELECT ARRAY_AGG(b) FROM y))` must yield a scope for the inner subquery under IN UNNEST, reporting its tables as [y] and the outer query as [x], in that order (inner scope first)."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact ordering of the returned scopes (inner before outer) is not spelled out by the issue, but it is the existing traversal order for subqueries used elsewhere in the same test, so a reasonable fix produces it."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug directly: a subquery passed to UNNEST inside `x IN UNNEST((SELECT ...))` gets no scope in traverse_scope, and the expected behavior is that it does get a scope, just like the same subquery in a function-argument position. The hidden test's added assertion checks exactly that case, and the failure before the fix (only the outer scope [['x']] is returned) matches the issue's \"Actual\" output. The expected scope ordering [['y'], ['x']] follows from the existing traversal, which yields subquery scopes before their enclosing query, as the rest of test_scope already relies on. No new names, messages, or options are required."
+      }
+    ],
+    "needs_review": [
+      "tests/test_optimizer.py::TestOptimizer.test_scope"
+    ],
+    "review": null
+  },
   "env": "c05cd254768a"
 }

@@ -27,8 +27,47 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 40.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:42+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:50:22+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_merge_subqueries"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Inlined boolean/comparison projection under an IN predicate must be wrapped in parentheses so precedence is preserved (issue example: `x > 1 IN (FALSE)` must become `(x > 1) IN (FALSE)`).",
+          "Same parenthesization for BETWEEN and other non-Binary predicates such as IS NULL and AND, which the issue explicitly names.",
+          "The failing assertion matches the issue: the output `SELECT x.a = 1 IN (FALSE) AS d` lacks the parentheses that the expected `SELECT (x.a = 1) IN (FALSE) AS d` has."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact formatting of other fixture cases in the data file beyond the parenthesization the issue describes (not inspected directly)."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug precisely: when merge_subqueries inlines a comparison, IS NULL, AND or BETWEEN projection into an outer IN or BETWEEN, the replacement is not wrapped in parentheses, so precedence changes and results invert. The failure shows the same thing: the pre-fix output `x.a = 1 IN (FALSE)` is missing the parentheses that the expected `(x.a = 1) IN (FALSE)` has. Any reasonable fix that wraps the inlined expression in parentheses when the parent is a Predicate such as In or Between produces the expected output. The expected parenthesized form follows directly from the issue's explanation that exp.In and exp.Between are not handled like Binary parents. I did not inspect the fixture file, so I am relying on the failure output and the issue text for the other cases."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

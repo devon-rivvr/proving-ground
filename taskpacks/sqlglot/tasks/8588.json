@@ -32,8 +32,121 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 38.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:33+00:00",
+      "snippets": 3,
+      "scripts": 3,
+      "dialects": [
+        "oracle"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script",
+        "block2 script",
+        "block3 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:15:48+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_flashback",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_flashback"
+        ],
+        "new_strings": [
+          "SELECT * FROM sales AS OF TIMESTAMP '2026-10-10 12:00:00' s",
+          "SELECT * FROM sales AS s",
+          "SELECT * FROM sales AS s FOR SYSTEM_TIME AS OF '2026-10-10 12:00:00'",
+          "SELECT * FROM sales PARTITION(p1) AS OF SCN 123456 s",
+          "SELECT * FROM sales SAMPLE (10) AS OF SCN 123456 s",
+          "SELECT * FROM sales SAMPLE (10) AS OF TIMESTAMP '2026-10-10 12:00:00' s",
+          "SELECT * FROM sales SUBPARTITION(sp1) SAMPLE (10) AS OF TIMESTAMP SYSDATE - 1 s WHERE s.id = 1",
+          "SELECT * FROM sales TIMESTAMP AS OF '2026-10-10 12:00:00' TABLESAMPLE (10 PERCENT) AS s",
+          "SELECT * FROM sales s",
+          "SELECT s.col1 FROM sales AS OF SCN 123456 s JOIN sales AS OF SCN 123457 t ON s.id = t.id",
+          "SYSDATE - 1 / 24",
+          "SYSTIMESTAMP - INTERVAL '1' HOUR",
+          "TO_TIMESTAMP('2026-10-10 12:00:00', 'YYYY-MM-DD HH24:MI:SS')"
+        ],
+        "behaviors_checked": [
+          "Oracle `AS OF SCN` / `AS OF TIMESTAMP` flashback parsing into exp.Version with alias handling, for the SCN and TIMESTAMP value forms listed in the test",
+          "Oracle generation of exp.Version as `AS OF SCN 123456` instead of `FOR SCN AS OF`",
+          "`PARTITION(p1) AS OF SCN ... s` and `SUBPARTITION(sp1)` followed by SAMPLE and AS OF, as used in the test",
+          "SAMPLE (10) placed before AS OF TIMESTAMP with an alias in Oracle output",
+          "Cross-dialect read of Spark `TIMESTAMP AS OF ... TABLESAMPLE (10 PERCENT) AS s` into Oracle",
+          "BigQuery read and write of `FOR SYSTEM_TIME AS OF` alongside Oracle `AS OF TIMESTAMP`"
+        ],
+        "behaviors_not_in_issue": [
+          "Clause ordering when SAMPLE and AS OF both appear in Oracle output, and the Spark-to-Oracle TABLESAMPLE conversion",
+          "Cross-dialect BigQuery `FOR SYSTEM_TIME AS OF` read and write expectations",
+          "SAMPLE combined with flashback and SUBPARTITION in a single statement",
+          "The full set of value expressions (`:scn`, parenthesized arithmetic, TO_TIMESTAMP calls) beyond the simple numeric SCN in the issue"
+        ],
+        "specified": false,
+        "reason": "The issue clearly specifies the core fix: Oracle must parse `AS OF SCN` and `AS OF TIMESTAMP` into exp.Version, handle an alias after it, and generate `AS OF SCN ...` rather than `FOR SCN AS OF ...`. The hidden test's failure before the fix is exactly that parse error, so that part is specified. But the test also checks behavior the issue never mentions: SAMPLE placed before AS OF with an alias, Spark-to-Oracle conversion of TABLESAMPLE, BigQuery `FOR SYSTEM_TIME AS OF` read/write, and SUBPARTITION combined with SAMPLE and flashback. A reasonable fix that handles the issue's described cases could still produce different clause ordering or cross-dialect output for these, so the test checks requirements the issue does not state."
+      },
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_insert_partition",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_insert_partition"
+        ],
+        "new_strings": [
+          "INSERT INTO \"SH\".\"SALES\" SUBPARTITION(\"P1\") s (col1) VALUES (1)",
+          "INSERT INTO sales \"PARTITION\" (col1) VALUES (1)",
+          "INSERT INTO sales PARTITION(p1) (col1) SELECT col1 FROM source",
+          "INSERT INTO sales PARTITION(p1) (col1) VALUES (1)",
+          "INSERT INTO sales s (col1) VALUES (1)"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "Oracle INSERT INTO with PARTITION(...) followed by a table alias and/or column list parses (issue: INSERT with column list or alias after PARTITION fails with ParseError)",
+          "The partition clause is parsed as exp.Partition on the table, not as a table alias (issue: PARTITION (p1) parsed as alias)",
+          "The table alias after the partition clause is kept as table.alias and the column list becomes an exp.Schema on insert.this (issue: alias and column list after PARTITION)",
+          "SUBPARTITION keyword sets the subpartition flag on exp.Partition (issue explicitly mentions SUBPARTITION mapping to the partition token)",
+          "Round-trip output of the partition clause as PARTITION(p1) with no space, which is existing generator behavior (partition_sql in generator.py) and is what the pre-fix failure output shows",
+          "Quoted \"PARTITION\" remains an identifier, and a plain alias 's' with no partition still works"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact output spacing of PARTITION(p1) is existing generator behavior, not a new choice"
+        ],
+        "reason": "The issue explicitly reports that INSERT INTO with PARTITION (...) followed by a column list or alias fails to parse, and that PARTITION(...) is wrongly parsed as a table alias instead of exp.Partition. It also names SUBPARTITION as a keyword that should map to the partition token. The hidden test's checks (exp.Partition on the table, subpartition flag, table alias, exp.Schema column list, round-trip identity) follow from fixing those described parse failures. The no-space output format \"PARTITION(p1)\" comes from the existing generator, which the pre-fix failure output already shows, so any reasonable fix keeps it. Nothing in the test requires an unstated name, message or option."
+      },
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_partition_selection",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_partition_selection"
+        ],
+        "new_strings": [
+          "SELECT * FROM \"SH\".\"SALES\" PARTITION(\"P1\") s",
+          "SELECT s.col1 FROM sales PARTITION(p1) s JOIN sales SUBPARTITION(sp1) t ON s.id = t.id"
+        ],
+        "behaviors_checked": [
+          "Oracle SELECT FROM table PARTITION(name) with and without a following alias parses into exp.Partition on the Table node, not as a table alias",
+          "SUBPARTITION keyword produces Partition with subpartition=True",
+          "Partition expression text is preserved (quoted and unquoted names)",
+          "Round-trip output PARTITION(\"P1\") s from PARTITION (\"P1\") s",
+          "Joins with partition clauses on both tables"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact placement of the partition arg beyond what the existing Table/Partition structure already provides",
+          "Any new generator output format; partition_sql already emits PARTITION(...) with no space"
+        ],
+        "specified": true,
+        "reason": "The issue states the bug directly: Oracle's PARTITION (...) clause is parsed as a table alias instead of exp.Partition, and a real alias after it then fails. It also names SUBPARTITION as part of the same problem. The existing parser (_parse_partition with PARTITION_KEYWORDS) and generator (partition_sql, which emits PARTITION(...) with no space) already produce the structure and text the test expects once Oracle enables partition selection. The test's expected round-trip string follows from existing generator behavior, so a reasonable fix would pass it."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_oracle.py::TestOracle.test_insert_partition",
+      "tests/dialects/test_oracle.py::TestOracle.test_partition_selection"
+    ],
+    "review": null
+  },
   "env": "fbb984668e7c"
 }

@@ -27,8 +27,55 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 35.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:32+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "bigquery",
+        "duckdb"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:25:11+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_current_datetime",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_current_datetime"
+        ],
+        "new_strings": [
+          "FROM (SELECT 'UTC-03:30' AS tz)",
+          "SELECT CURRENT_DATETIME(tz) FROM (SELECT 'UTC-03:30' AS tz)",
+          "SELECT CURRENT_TIMESTAMP AT TIME ZONE 'GMT+05:30'"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "BigQuery CURRENT_DATETIME with no argument and with the bare name maps to CURRENT_TIMESTAMP AT TIME ZONE 'UTC' in DuckDB",
+          "BigQuery CURRENT_DATETIME with a named zone maps to CURRENT_TIMESTAMP AT TIME ZONE '<zone>'",
+          "BigQuery CURRENT_DATETIME with an offset zone ('+05:30', 'UTC+05:30') maps to CURRENT_TIMESTAMP AT TIME ZONE 'GMT+05:30'",
+          "BigQuery CURRENT_DATETIME with a column zone maps to AT TIME ZONE REGEXP_REPLACE(tz, '^(?:UTC)?([+-])', 'GMT\\1')"
+        ],
+        "behaviors_not_in_issue": [
+          "Converting offset-style zones ('+05:30', 'UTC+05:30') to 'GMT+05:30' form for DuckDB",
+          "Rewriting a column zone through REGEXP_REPLACE to a 'GMT' prefix; the issue only proposes passing the column zone straight through as CURRENT_TIMESTAMP AT TIME ZONE tz",
+          "The exact REGEXP_REPLACE pattern and replacement text used in the expected output"
+        ],
+        "reason": "The issue specifies the core mapping: CURRENT_DATETIME with no zone or a named zone becomes CURRENT_TIMESTAMP AT TIME ZONE with 'UTC' or the zone. The hidden test also checks behavior the issue never describes. Offset zones such as '+05:30' and 'UTC+05:30' must become 'GMT+05:30', and a column zone must be wrapped in a specific REGEXP_REPLACE that rewrites the sign prefix to GMT. The issue's suggested fix passes a column zone through unchanged, and it never mentions offset conversion. A reasonable fix that follows the issue would produce CURRENT_TIMESTAMP AT TIME ZONE tz for a column zone and would fail these assertions. The exact GMT-prefix convention is one of several possible outputs, so the test is not specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "c05cd254768a"
 }

@@ -27,8 +27,49 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 43.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:00+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:31:31+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins_casted_key",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_eliminate_joins_casted_key"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A LEFT JOIN whose right-side key is a CAST (and TRY_CAST) of a distinct column must not be eliminated when the cast can collapse distinct values, so the row count matches the original query.",
+          "The same must hold when the right-side key is grouped (GROUP BY events.occurred_at) instead of DISTINCT.",
+          "The same must hold when the join condition is written with the cast on either side of the equality.",
+          "The check is on query results (executed in DuckDB), for both eliminate_joins and the full optimize pipeline, not on exact generated SQL."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact generated SQL text is not asserted; the test compares only executed result rows, so any correct rewrite or no rewrite passes.",
+          "Both condition orderings are not shown in the issue, but they are the same bug (a cast on the join key) and follow from fixing it."
+        ],
+        "specified": true,
+        "reason": "The issue describes the bug precisely: the optimizer removes a LEFT JOIN whose right key is a cast of a distinct column, changing row counts. It states that TRY_CAST and GROUP BY reproduce the same bug, so the test's CAST/TRY_CAST and DISTINCT/GROUP BY variants are covered. The test asserts only that the optimized query returns the same rows as the original, which any correct fix preserves regardless of the exact SQL produced. The additional condition-order variant is the same bug with a reversed equality and follows directly from the fix. The failure before the fix (an extra join-eliminated row count mismatch) is exactly the behavior the issue describes, so no unspecified names, messages, or interfaces are needed."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "e698f154e3d1"
 }

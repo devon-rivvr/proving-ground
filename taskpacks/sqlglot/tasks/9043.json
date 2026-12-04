@@ -31,8 +31,99 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 45.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:32+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:47:35+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A SEMI JOIN alias `s` whose RHS is a table or subquery must resolve `s.k` in the ON clause to the joined source's column, not to a struct field of an outer column named `s`.",
+          "The same must hold for ANTI JOIN, and the WHERE-clause reference `s.k = 20` must also stay on the `s` source.",
+          "The failing assertion is in the qualify_columns fixture check. The buggy output rewrites `s.k` to `t.s.k`, and the fix should leave it as `s.k`, which matches the issue's expected behavior."
+        ],
+        "behaviors_not_in_issue": [
+          "The other assertions in test_qualify_columns (BigQuery USING, lateral joins, recursive CTEs, UNPIVOT, and so on) already pass before the fix and are not part of this change."
+        ],
+        "specified": true,
+        "reason": "The hidden test's only failing check is a qualify_columns fixture where a SEMI/ANTI JOIN alias `s` shares a name with an outer column `s`. Before the fix, `s.k` is rewritten to `t.s.k`, which is the struct-field bug the issue describes. The expected output keeps `s.k` as a reference to the joined source, and the issue states that this rewrite is wrong and should be fixed. A reasonable fix that stops treating SEMI/ANTI RHS sources as struct-access candidates yields that output. The expected SQL form is the ordinary qualified form already used throughout the optimizer, so nothing in it depends on an unstated choice."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_semi_anti_join_alias_shadowing_column",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_semi_anti_join_alias_shadowing_column"
+        ],
+        "new_strings": [
+          "(1, 10, 'a'), (2, 20, 'b'), (3, 30, 'c')",
+          "(SELECT DISTINCT * FROM t2) AS s",
+          "CREATE TABLE t2 (k INT, payload STRUCT(k INT, nested STRUCT(k INT)))",
+          "STRUCT(k INT, nested STRUCT(k INT))",
+          "WITH s AS (SELECT * FROM t2) "
+        ],
+        "behaviors_checked": [
+          "SEMI and ANTI join where the RHS alias shadows an outer column name must not turn `alias.col` into a struct field lookup on the outer column",
+          "Rewritten SQL from qualify and optimize returns the same rows as the original query when executed in DuckDB",
+          "Nested struct access on the joined alias (s.payload.k, s.payload.nested.k) keeps the joined table as the qualifier",
+          "The same behavior holds for a plain table, a subquery, and a CTE as the RHS source"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact qualified SQL text: the test checks only DuckDB execution results, not the generated string"
+        ],
+        "specified": true,
+        "reason": "The issue describes exactly the failing behavior: in a SEMI/ANTI JOIN, `s.k` where `s` is the RHS alias is wrongly rewritten to `t1.s.k` (a struct field of the outer column), producing wrong rows or a binder error. The hidden test checks that the qualified and optimized SQL returns the same rows as the original query in DuckDB, which is the correct semantics the issue implies. The variations (STRUCT vs VARCHAR outer column, table vs subquery vs CTE RHS, nested struct paths on the joined alias) are all the same root bug, and a correct fix that resolves the alias to the joined source handles them. The test checks result rows rather than exact SQL strings, so a reasonable fix is not penalised for different output text."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_semi_anti_join_column_aliases",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_semi_anti_join_column_aliases"
+        ],
+        "new_strings": [
+          "CREATE TABLE t1 (id INT, k INT, s STRUCT(v INT))",
+          "STRUCT(v INT)",
+          "WITH cte AS (SELECT * FROM t2) ",
+          "cte AS s(v)",
+          "t2 AS s(v)"
+        ],
+        "behaviors_checked": [
+          "SEMI and ANTI JOIN whose RHS alias (s) matches an outer struct column (s) must not be rewritten into a struct field lookup on the outer table, so the qualified/optimized SQL returns the same rows as the original query in DuckDB.",
+          "The same correct-results requirement for qualify and optimize on the SEMI/ANTI case, with the RHS as a CTE (the issue's scalar example already shows the subquery being turned into a CTE, so this is the same root cause).",
+          "The test checks only executed row results, not exact SQL text, so any fix that preserves semantics passes.",
+          "Alias column list syntax `t2 AS s(v)` is valid DuckDB SQL whose semantics the fix must preserve; it is not a new behavior the issue leaves open."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact generated SQL text is not asserted; only query results are compared.",
+          "No new function, message, or option name is required by the test."
+        ],
+        "specified": true,
+        "reason": "The issue describes the exact bug the test exercises: for SEMI/ANTI joins, an RHS alias matching an outer column named the same way gets rewritten to a struct field lookup (`t1.s.k`), returning wrong rows or a binder error. The test checks that the transformed SQL, run in DuckDB, returns the same rows as the original query for SEMI and ANTI joins. The CTE variant is the same root cause, since the issue's own scalar example already turns the RHS into a CTE. The `s(v)` column-alias form is valid SQL whose semantics any correct fix preserves. The test compares result rows rather than exact SQL text, so no exact name, message or format is needed. A reasonable fix that makes the rewrite respect SEMI/ANTI RHS sources would pass."
+      }
+    ],
+    "needs_review": [
+      "tests/test_optimizer.py::TestOptimizer.test_qualify_semi_anti_join_alias_shadowing_column",
+      "tests/test_optimizer.py::TestOptimizer.test_qualify_semi_anti_join_column_aliases"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

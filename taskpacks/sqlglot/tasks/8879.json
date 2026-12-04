@@ -33,8 +33,101 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 36.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:05+00:00",
+      "snippets": 2,
+      "scripts": 2,
+      "dialects": [
+        "postgres",
+        "duckdb"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script",
+        "block2 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:33:02+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_duckdb"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Parsing `SELECT arr[1E{MAX_EMAX + 1}]` in duckdb must not raise an unhandled ValueError (issue Test B).",
+          "The parsed SQL round-trips unchanged in the duckdb dialect, so the literal is emitted as written and no index offset is applied to it.",
+          "Type annotation of an out-of-range numeric literal must not raise (issue Test A), which the parse path depends on."
+        ],
+        "behaviors_not_in_issue": [
+          "Any exact new error message or new API for invalid literals.",
+          "A specific classification other than what the issue names (the issue names exp.DType.DOUBLE for annotation, which the identity test does not check)."
+        ],
+        "specified": true,
+        "reason": "The added line is validate_identity(f\"SELECT arr[1E{MAX_EMAX + 1}]\"). Before the fix it fails with ValueError from Literal.to_py() via Expression.is_int during type annotation in apply_index_offset. The issue asks that this parse without an unhandled ValueError and that SQL generation work in duckdb. The identity check then only requires the output to equal the input. Once is_int treats an unparseable numeric literal as not an int (the natural fix), no index offset is applied and the literal is emitted unchanged. Any reasonable fix that stops the exception should therefore produce the same identity output, so the test's expectation follows from the issue's described behavior and does not depend on an unstated name, message, or option."
+      },
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_postgres"
+        ],
+        "new_strings": [],
+        "specified": true,
+        "behaviors_checked": [
+          "Parsing `SELECT arr[1E{MAX_EMAX+1}]` in postgres must not raise ValueError (issue: parse should succeed without unhandled ValueError).",
+          "Round-trip output of the parsed statement in postgres equals the input text, i.e. the huge literal is emitted unchanged and no array index offset is applied to it.",
+          "Type annotation of the huge literal must not raise (issue Test A: classify as DOUBLE, not crash)."
+        ],
+        "behaviors_not_in_issue": [
+          "No new message, option, or interface is required; the only expectation is that the existing literal text round-trips unchanged."
+        ],
+        "reason": "The issue states the bug: `Expression.is_int` calls `to_py()` without handling the ValueError raised for literals whose exponent exceeds decimal.MAX_EMAX, and parsing `arr[...]` in postgres/duckdb crashes. The hidden test's only new check is `validate_identity(f\"SELECT arr[1E{MAX_EMAX + 1}]\")`, which requires that parsing succeeds and the postgres output equals the input. Any reasonable fix that makes `is_int` treat such a literal as non-integer (as the issue's root-cause analysis implies) makes `apply_index_offset` skip the literal, and the generator emits the literal's original text, so the round-trip matches. The expected output is therefore the natural one and follows from fixing the described bug."
+      },
+      {
+        "key": "tests/test_expressions.py::TestExprs.test_is_int",
+        "tests": [
+          "tests.test_expressions.TestExprs::test_is_int"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Expression.is_int returns True for '- -1' (already passes before fix)",
+          "Literal.number('1E{MAX_EMAX+1}').is_int returns False instead of raising ValueError",
+          "Literal.number('0.1.2').is_int returns False instead of raising ValueError"
+        ],
+        "behaviors_not_in_issue": [
+          "No specific exception type or message is asserted by the test",
+          "No new option, name or signature is required"
+        ],
+        "specified": true,
+        "reason": "The issue says `is_int` raises ValueError for numeric literals that `to_py()` cannot convert, and that this should not happen. In `sqlglot/expressions/core.py`, `is_int` is `self.is_number and isinstance(self.to_py(), int)` with no exception handling. `Literal.to_py()` raises ValueError for both '1E1000000000000000000' and '0.1.2', since neither parses as int or Decimal. The only reasonable fix is for `is_int` to return False for such literals, which is what the test asserts. The test does not check a message or exception type, so any reasonable fix passes."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_annotate_types",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_annotate_types"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Annotating a numeric literal whose exponent exceeds decimal.MAX_EMAX must complete without raising an error.",
+          "The annotated type of that literal must be DOUBLE, matching exp.DataType.build(\"DOUBLE\")."
+        ],
+        "behaviors_not_in_issue": [
+          "The test's use of MAX_EMAX from the decimal module is only a way to build the literal, not a new interface."
+        ],
+        "specified": true,
+        "reason": "The issue reports that annotate_types on a literal like 1E{MAX_EMAX+1} raises ValueError via Expression.is_int -> to_py. It states the expected behavior: type annotation should complete and classify the literal as exp.DType.DOUBLE. The added test asserts exactly that: no exception, and the type equals DataType.build(\"DOUBLE\"). The failure before the fix is the ValueError from the same path the issue describes. A reasonable fix (for example, having is_int treat a conversion failure as not an int, so the literal falls through to the float/DOUBLE branch) would pass. No new names, messages, or options are required."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "e698f154e3d1"
 }

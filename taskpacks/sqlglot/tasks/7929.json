@@ -27,8 +27,52 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 39.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:40:21+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "mysql"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:49:24+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_mysql.py::TestMySQL.test_ddl",
+        "tests": [
+          "tests.dialects.test_mysql.TestMySQL::test_ddl"
+        ],
+        "new_strings": [
+          "INSERT INTO `test_table` (`test_col_1`, `test_col_2`) VALUES (123, '456')",
+          "INSERT INTO t (a, b) VALUES (DEFAULT, 2) AS new ON DUPLICATE KEY UPDATE a = new.a + 1",
+          "INSERT INTO t SET a = DEFAULT, b = 2 AS new ON DUPLICATE KEY UPDATE a = new.a + 1"
+        ],
+        "behaviors_checked": [
+          "MySQL `INSERT INTO tbl SET col = val, ...` parses (the bug in the issue) and round-trips to the column-list/VALUES form `INSERT INTO t (cols) VALUES (vals)`.",
+          "`INSERT INTO t SET a = DEFAULT, b = 2 AS new ON DUPLICATE KEY UPDATE ...` parses and emits `INSERT INTO t (a, b) VALUES (DEFAULT, 2) AS new ON DUPLICATE KEY UPDATE ...`, combining the SET form with the row alias and ON DUPLICATE KEY clause from the issue's grammar."
+        ],
+        "behaviors_not_in_issue": [
+          "Choosing the column-list/VALUES output as the canonical rendering of SET assignments. The issue gives no output format, but the existing Insert AST (Schema `this` plus Values `expression`, with the MySQL generator already emitting that form) makes this the natural result of a fix."
+        ],
+        "specified": true,
+        "reason": "The issue asks that MySQL's INSERT ... SET form parse, per the documented grammar (SET assignment_list, optional AS row_alias, ON DUPLICATE KEY UPDATE). The hidden test's only new assertions are the two added by the PR. Both check that the SET form is accepted and rendered as the standard column-list/VALUES INSERT. The parser's existing Insert representation (a Schema of columns plus a Values expression) and the MySQL generator's existing output already produce that form, so a fix that maps SET assignments onto that representation yields exactly the expected strings. The row-alias and ON DUPLICATE KEY UPDATE parts are already supported by the existing grammar, as other assertions in the same test show. The main residual ambiguity is the choice of output form, but the codebase's canonical INSERT representation settles it, so I judge the test specified."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_mysql.py::TestMySQL.test_ddl"
+    ],
+    "review": null
+  },
   "env": "98455d8f0cfe"
 }

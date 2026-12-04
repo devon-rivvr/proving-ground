@@ -31,8 +31,70 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 34.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:09+00:00",
+      "snippets": 5,
+      "scripts": 2,
+      "dialects": [
+        "spark",
+        "databricks",
+        "bigquery",
+        "tsql"
+      ],
+      "jobs": 5,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:34:03+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_spark.py::TestSpark.test_create_table_options",
+        "tests": [
+          "tests.dialects.test_spark.TestSpark::test_create_table_options"
+        ],
+        "new_strings": [
+          "), value=exp.Literal.string(",
+          "CREATE TABLE t (a INT) USING CSV ",
+          "CREATE TABLE t (a INT) USING PARQUET OPTIONS ('path'='s3://b/t')",
+          "CREATE TABLE t (a INT) USING PARQUET TBLPROPERTIES ('options'='v')",
+          "CREATE TABLE t (a INT) USING PARQUET TBLPROPERTIES (options='v')",
+          "CREATE TABLE t USING PARQUET ",
+          "OPTIONS ('header' TRUE, maxColumns 10, 'sep' '|') ",
+          "OPTIONS ('header'=TRUE, 'maxColumns'=10, 'sep'='|') ",
+          "OPTIONS ('parquet.bloom.filter.enabled'='true') AS SELECT 1 AS a",
+          "OPTIONS (header = TRUE, maxColumns = 10, sep = '|') ",
+          "TBLPROPERTIES ('options'='v')",
+          "TBLPROPERTIES ('purpose' = 'test')",
+          "TBLPROPERTIES ('purpose'='test')",
+          "TBLPROPERTIES (options='v')"
+        ],
+        "behaviors_checked": [
+          "Spark/Databricks parsing of CREATE TABLE ... OPTIONS (...) into an expression instead of Command",
+          "Round-trip generation of OPTIONS (keeping the OPTIONS keyword)",
+          "Access to parsed options via exp.OptionsProperty with exp.Property children",
+          "Write to hive raises UnsupportedError",
+          "Key quoting normalization in OPTIONS and TBLPROPERTIES"
+        ],
+        "behaviors_not_in_issue": [
+          "A dedicated exp.OptionsProperty expression class (the issue does not name it; it does not exist in the repo)",
+          "Keeping the OPTIONS keyword on output rather than normalizing to TBLPROPERTIES (the issue leaves this as an open question)",
+          "Hive raising UnsupportedError for OPTIONS",
+          "Exact generated string formatting such as 'header'=TRUE and the CREATE TABLE ... AS SELECT form with OPTIONS"
+        ],
+        "specified": false,
+        "reason": "The issue only asks for OPTIONS to parse into exp.Create with exp.Property nodes, and it leaves open whether the output keeps OPTIONS or normalizes to TBLPROPERTIES. The hidden test requires a new named class exp.OptionsProperty (absent from the repo, and never named in the issue), and it requires OPTIONS to round-trip with its keyword preserved, which needs a new flag or generator support the issue calls a bigger change needing a decision. It also checks exact rendering details and a hive UnsupportedError that the issue does not specify. A reasonable fix following the issue's proposed TBLPROPERTIES normalization would fail these assertions, so the test is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

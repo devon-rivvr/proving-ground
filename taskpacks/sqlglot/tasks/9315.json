@@ -27,8 +27,57 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 43.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:07+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "tsql",
+        "teradata",
+        "redshift",
+        "snowflake"
+      ],
+      "jobs": 1,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    },
+    "issue_repro_review": {
+      "by": "claude",
+      "verdict": "shows_bug",
+      "note": "Shows the bug in the issue's second example: pre-fix SELECT top, x FROM t silently drops projections in tsql, teradata and redshift; post-fix it raises a ParseError. The first example, SELECT top FROM t, raises on both trees and stopped the probe's loop.",
+      "at": "2026-12-04T22:34:21+00:00"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:13:41+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_parser.py::TestParser.test_top_with_comma",
+        "tests": [
+          "tests.test_parser.TestParser::test_top_with_comma"
+        ],
+        "new_strings": [
+          "SELECT TOP 1, x FROM t"
+        ],
+        "behaviors_checked": [
+          "SELECT top, x FROM t on tsql/teradata/redshift should parse (issue's expected behavior) - the hidden test expects a ParseError instead",
+          "SELECT TOP 1, x FROM t should raise ParseError - not mentioned in the issue; the issue only notes it as a known loss of projection",
+          "Failure before fix: 'ParseError not raised' matches current code parsing top, x into TOP (x) without error"
+        ],
+        "behaviors_not_in_issue": [
+          "Raising ParseError for TOP followed by a comma (TOP 1, x) on tsql/teradata/redshift",
+          "Raising ParseError for bare top used as identifier followed by a comma"
+        ],
+        "specified": false,
+        "reason": "The test requires ParseError for `SELECT top, x FROM t` on redshift, teradata and tsql. The issue asks that this statement parse successfully with `top` treated as an identifier and the projection kept, and a reasonable fix following the issue's suggested retreat would make it parse, failing the test. The test also requires ParseError for `SELECT TOP 1, x FROM t`, which the issue never specifies. The failure before the fix (\"ParseError not raised\") is consistent with the current code accepting these inputs, so the test checks an error behavior the issue does not ask for and contradicts the issue's expected behavior."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

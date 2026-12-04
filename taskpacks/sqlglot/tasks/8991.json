@@ -32,8 +32,94 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 41.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:24+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:43:30+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_array_all",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_array_all"
+        ],
+        "new_strings": [
+          "CAST(NULL AS INT[])",
+          "[0, NULL]"
+        ],
+        "behaviors_checked": [
+          "DuckDB generation of the base-dialect ARRAY_ALL(arr, x -> x > 0) must produce no ARRAY_ALL call and must run in DuckDB",
+          "Parsing ARRAY_ALL from the base dialect already works (the failure output shows it parsed to ArrayAll and was regenerated as ARRAY_ALL)",
+          "The rewritten output must match the exact string LIST_REDUCE(LIST_TRANSFORM(arr, LAMBDA x : x > 0), LAMBDA _a, _b : _a AND _b, TRUE) for arrays [], [1, 2], [1, NULL], [0, NULL], [NULL], and CAST(NULL AS INT[])"
+        ],
+        "behaviors_not_in_issue": [
+          "The specific DuckDB expansion of ARRAY_ALL into LIST_REDUCE over LIST_TRANSFORM with an AND fold seeded by TRUE",
+          "The exact lambda parameter names (_a, _b) and the exact spacing and ordering of the emitted SQL",
+          "The NULL-element semantics for [1, NULL] and [0, NULL] and the NULL-array case, which the test pins through the exact rewrite"
+        ],
+        "specified": false,
+        "reason": "The issue asks for DuckDB output that runs and keeps the empty-set semantics of `> ALL`, or for no unnesting. It does not say how ARRAY_ALL should be rendered in DuckDB. The failure shows the current output is `SELECT ARRAY_ALL([], LAMBDA x : x > 0)`, and the test requires one exact alternative: `LIST_REDUCE(LIST_TRANSFORM(...), LAMBDA _a, _b : _a AND _b, TRUE)`. Other valid DuckDB renderings exist, such as `LIST_BOOL_AND(LIST_TRANSFORM(...))` or a CASE-based form, and a reasonable fix could choose any of them. The test also pins the NULL-element behaviour of `[1, NULL]`, `[0, NULL]`, and `[NULL]` through that particular rewrite, and the issue does not specify it. The exact string is therefore an implementation choice the issue does not make, so the test is not specified."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_correlated_all",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize_correlated_all"
+        ],
+        "new_strings": [
+          "(1, 5), (NULL, 5), (7, 6), (NULL, 6)",
+          "(5, 5), (6, 6), (NULL, 7), (8, NULL)",
+          "CREATE TABLE x (a INT, b INT)",
+          "CREATE TABLE y (b INT, c INT)",
+          "INSERT INTO x VALUES (1, 1), (2, 2), (3, 3), (NULL, 4), ",
+          "INSERT INTO y VALUES (1, 1), (NULL, 2), (0, 4), "
+        ],
+        "behaviors_checked": [
+          "Optimized DuckDB SQL for correlated `ALL` subqueries must execute (no ARRAY_ALL).",
+          "Results of the optimized query must match the original for all rows, including empty-set and NULL cases, across =, <>, >, >=, <, <= and several WHERE/SELECT/NOT placements.",
+          "The optimized SQL must contain no exp.All node (the ALL quantifier must be eliminated from the output)."
+        ],
+        "behaviors_not_in_issue": [
+          "That the optimizer must eliminate every ALL quantifier from the output. The issue allows either a correct rewrite or no unnesting for ALL, and a no-unnest fix would leave exp.All in place and fail the test's assertIsNone check.",
+          "The specific rewrite strategy (e.g. turning `x op ALL (...)` into `NOT (x inverse-op ANY (...))`) needed to satisfy that check. The issue does not choose one."
+        ],
+        "specified": false,
+        "reason": "The issue asks for DuckDB output that runs and keeps the empty-set semantics, or else for no unnesting of ALL. The hidden test's first check, `assertIsNone(optimized.find(exp.All))`, rules out the second option: a fix that declines to unnest ALL leaves an exp.All node and fails. The test therefore requires a specific rewrite that removes ALL entirely, which the issue does not specify. The result comparison across all operators, NULL patterns and placements is a correctness requirement the issue does support. The exp.All constraint is the part a reasonable fix could get wrong."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Correlated > ALL no longer produces DuckDB-incompatible ARRAY_ALL output (issue bug)",
+          "Empty-set case for > ALL (no correlated match) must keep the row, as the issue's expected behavior requires",
+          "Exact generic output for the fixture x.a > ALL (SELECT y.c ... WHERE y.a = x.a): expected WHERE (_u_0.c IS NULL OR ARRAY_ALL(_u_0.c, _x -> x.a > _x))"
+        ],
+        "behaviors_not_in_issue": [
+          "The specific form of the empty-set guard, namely 'IS NULL OR' on the aggregated array, and keeping ARRAY_ALL in the generic (default dialect) output"
+        ],
+        "specified": false,
+        "reason": "The hidden test pins the exact optimized output for the correlated > ALL fixture. The only change from the current output is the new empty-set guard: the expected WHERE clause is (_u_0.c IS NULL OR ARRAY_ALL(...)) where the current output is ARRAY_ALL(...). The issue says the fix may either keep the empty-set case in runnable SQL or stop unnesting ALL where it can't be expressed. Those are different outputs, so a reasonable fix that skips unnesting for ALL would fail this fixture. The issue does not pick the IS NULL OR form or require the generic ARRAY_ALL output to stay, so the test checks a choice the issue leaves open."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

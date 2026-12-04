@@ -27,8 +27,57 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 55.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:44:01+00:00",
+      "snippets": 3,
+      "scripts": 2,
+      "dialects": [
+        "oracle",
+        "postgres",
+        "snowflake",
+        "duckdb"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:33:58+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_lineage.py::TestLineage.test_parenthesized_query",
+        "tests": [
+          "tests.test_lineage.TestLineage::test_parenthesized_query"
+        ],
+        "new_strings": [
+          "((SELECT a FROM t)) ORDER BY (SELECT MAX(b) FROM u)",
+          "CREATE VIEW v AS ((SELECT a FROM t) UNION ALL (SELECT b FROM u))"
+        ],
+        "behaviors_checked": [
+          "Parenthesized root query (SELECT a FROM t) resolves column a to the table t, not a Placeholder",
+          "CREATE VIEW v AS (WITH c ... SELECT a FROM c) goes through the CTE c to the table t",
+          "Double parentheses with ORDER BY: the lineage of a is still t.a",
+          "UNION ALL inside parentheses returns one Table leaf per branch (t.a and u.b)",
+          "All leaves are exp.Table instances"
+        ],
+        "behaviors_not_in_issue": [
+          "A scalar subquery in ORDER BY (SELECT MAX(b) FROM u) does not add leaves to lineage of a. The issue does not name this case, but it follows from the issue's stated expectation that the parenthesized form gives the same lineage as the unparenthesized one, and the unparenthesized form already returns only t.a."
+        ],
+        "specified": true,
+        "reason": "The hidden test checks the same behavior the issue describes: a parenthesized root query should give the same lineage as its unparenthesized form, with the leaves being the source tables (t.a, and u.b for the UNION branch). The failure, a Placeholder leaf where a Table is expected, is the bug the issue reports. The one case not named in the issue is the scalar subquery in ORDER BY. Its expected result (only t.a) is still fixed by the issue's \"same lineage as unparenthesized\" requirement, since the unparenthesized query already yields only t.a. The issue also says the ORDER BY form was checked with the patch. The test's per-leaf Table assertion is consistent with the issue's expectation that the leaf is the table t."
+      }
+    ],
+    "needs_review": [
+      "tests/test_lineage.py::TestLineage.test_parenthesized_query"
+    ],
+    "review": null
+  },
   "env": "c05cd254768a"
 }

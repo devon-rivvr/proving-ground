@@ -32,8 +32,57 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 26.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:40:37+00:00",
+      "snippets": 6,
+      "scripts": 2,
+      "dialects": [
+        "postgres",
+        "duckdb"
+      ],
+      "jobs": 6,
+      "showing_bug": [
+        "block1 script",
+        "block2 sql",
+        "block4 script",
+        "block5 sql",
+        "block6 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:55:29+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_postgres"
+        ],
+        "new_strings": [
+          "JSONB_CONTAINS(x, y)"
+        ],
+        "behaviors_checked": [
+          "Parsing JSONB_CONTAINS(x, y) yields exp.JSONBContains",
+          "`?` operator parses to exp.JSONBContainsTopKey",
+          "`a @> b` parses to exp.ArrayContainsAll",
+          "generic output of `x ? y` is `x ? y`"
+        ],
+        "behaviors_not_in_issue": [
+          "exp.JSONBContainsTopKey class name",
+          "default-dialect output change for `?`",
+          "AST class assertions that conflict with the issue's suggested direction"
+        ],
+        "specified": false,
+        "reason": "The test pins an AST class name (exp.JSONBContainsTopKey) that the issue never gives and that does not exist in the repo. It also requires JSONB_CONTAINS(x, y) to keep parsing to exp.JSONBContains, which conflicts with the issue's suggestion to build the same node as `@>`, and it changes the default-dialect output of `x ? y`. A reasonable fix could choose differently, so the test is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "0b8e22913a4b"
 }

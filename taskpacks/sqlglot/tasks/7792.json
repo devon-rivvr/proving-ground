@@ -32,8 +32,73 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 22.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:40:16+00:00",
+      "snippets": 2,
+      "scripts": 2,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:48:07+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_ddl",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_ddl"
+        ],
+        "new_strings": [
+          "CREATE FUNCTION add(integer, integer) RETURNS INT LANGUAGE SQL IMMUTABLE CALLED ON NULL INPUT AS 'select $1 + $2;'"
+        ],
+        "behaviors_checked": [
+          "CREATE FUNCTION ... CALLED ON NULL INPUT (Postgres dialect) must parse to exp.Create instead of falling back to exp.Command",
+          "The clause is captured as a property and round-trips to 'CALLED ON NULL INPUT' placed after IMMUTABLE and before AS, matching the expected string",
+          "Other normalization in the expected string (integer -> INT, RETURNS INT, LANGUAGE before AS) is existing generator behavior, not new"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact position of the clause in the regenerated output is only implied by analogy to existing properties such as STRICT"
+        ],
+        "specified": true,
+        "reason": "The issue asks that CALLED ON NULL INPUT in CREATE FUNCTION/PROCEDURE parse into a Create expression with the clause captured as a property, not a Command. The hidden test's diff changes exactly that: the Postgres CALLED ON NULL INPUT case should now assert exp.Create. The repo already handles the sibling clauses STRICT (a StrictProperty, round-tripping as 'IMMUTABLE STRICT AS') and RETURNS NULL ON NULL INPUT, so a reasonable fix adding CALLED ON NULL INPUT as a property in the same way yields the expected ordering. The remaining normalizations in the expected string (integer to INT, the RETURNS/LANGUAGE/AS ordering) are existing behavior. The issue is Snowflake-focused, but the same generic CREATE FUNCTION parser path is what the Postgres test exercises, so the requirement is the same."
+      },
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_user_defined_functions",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_user_defined_functions"
+        ],
+        "new_strings": [
+          "CREATE FUNCTION a(x DOUBLE) RETURNS DOUBLE LANGUAGE SQL CALLED ON NULL INPUT AS ' x * 2 '"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "Snowflake CREATE FUNCTION with 'CALLED ON NULL INPUT' parses to exp.Create instead of falling back to Command (the issue's core complaint, and the failure before the fix).",
+          "The clause is captured as a property of the Create expression (issue's expected behavior).",
+          "Round-trip identity: the statement regenerates as the same SQL string, with CALLED ON NULL INPUT kept after LANGUAGE SQL and before AS.",
+          "Existing tests in test_user_defined_functions (JavaScript, TABLE, IMMUTABLE, PYTHON HANDLER cases) are unchanged and not part of the new requirement."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact class name of the new property node is not checked by the test; only exp.Create and the round-trip string are.",
+          "Output placement of the clause is not fixed by the issue beyond keeping it where it appears in the input; a fix that keeps it in the same slot as LANGUAGE satisfies the round-trip."
+        ],
+        "reason": "The issue names the exact clause text (\"CALLED ON NULL INPUT\"), says it must parse to a Create with the clause captured as a property, and the failure shown is just the Command fallback. The test's added round-trip check requires the generator to reproduce the same string, which a reasonable property-based fix does by keeping the clause in the position it already occupies among the function properties (the same way LANGUAGE is handled). The parser currently has no entry for CALLED in the property table (STRICT, IMMUTABLE and LANGUAGE are there), so the fix is to add one, and the round-trip output follows from the existing property-generation machinery. Nothing else is asserted, so the test is specified by the issue."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_postgres.py::TestPostgres.test_ddl",
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_user_defined_functions"
+    ],
+    "review": null
+  },
   "env": "e568771c0d4c"
 }

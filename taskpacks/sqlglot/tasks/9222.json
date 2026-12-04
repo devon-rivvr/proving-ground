@@ -30,8 +30,107 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 48.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:55+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:01:46+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_now",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_now"
+        ],
+        "new_strings": [
+          "SELECT CAST(CURRENT_TIMESTAMP AT TIME ZONE 'UTC' AS DATE), ",
+          "SELECT CURRENT_TIMESTAMP AT TIME ZONE 'UTC'",
+          "SELECT DATE('nOw'), STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW')",
+          "SELECT DATE('now'), STRFTIME('%Y-%m-%d %H:%M:%f', 'now')",
+          "SELECT DATE(now), STRFTIME('%f', now) FROM t",
+          "SELECT STRFTIME('%Y-%m-%d %H:%M:%f', 'now')",
+          "STRFTIME(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', '%Y-%m-%d %H:%M:%S.%g')"
+        ],
+        "behaviors_checked": [
+          "SQLite 'now' literal in date()/strftime() is no longer emitted as a plain string cast to DATE/TIMESTAMP when transpiling to DuckDB",
+          "Expected DuckDB output for the 'now' literal: CAST(CURRENT_TIMESTAMP AT TIME ZONE 'UTC' AS DATE) for date('now') and STRFTIME(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', ...) for strftime(..., 'now')",
+          "Reverse direction: DuckDB CURRENT_TIMESTAMP AT TIME ZONE 'UTC' read as SQLite STRFTIME(..., 'now')",
+          "SQLite identity round trip for DATE(now) and STRFTIME('%f', now) where now is a column, not a literal",
+          "Case-insensitive matching of 'nOw' and 'NOW' and output normalized to lowercase 'now' in SQLite"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact DuckDB expansion of 'now' as CAST(CURRENT_TIMESTAMP AT TIME ZONE 'UTC' AS DATE) rather than CURRENT_DATE as the issue suggests",
+          "The 'UTC' time-zone qualifier on CURRENT_TIMESTAMP in the DuckDB output",
+          "Normalizing the 'now' literal to lowercase on SQLite output, including from mixed-case 'nOw' and 'NOW' inputs",
+          "The reverse read path from DuckDB CURRENT_TIMESTAMP AT TIME ZONE 'UTC' into SQLite strftime 'now'",
+          "The DuckDB strftime format rewrite of %H:%M:%f to %H:%M:%S.%g in this specific test"
+        ],
+        "specified": false,
+        "reason": "The issue says only that the 'now' literal should map to something like CURRENT_DATE / CURRENT_TIMESTAMP, and it explicitly leaves the time-zone question open (SQLite 'now' is UTC, CURRENT_DATE follows session time zone). The hidden test requires one exact DuckDB form, CAST(CURRENT_TIMESTAMP AT TIME ZONE 'UTC' AS DATE) and STRFTIME(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', '%Y-%m-%d %H:%M:%S.%g'). A reasonable fix could produce CURRENT_DATE or CURRENT_TIMESTAMP without the UTC qualifier, and the issue does not choose between them. The test also requires case-normalizing 'nOw' and 'NOW' to lowercase 'now' on SQLite output, which the issue never mentions, and a reverse-direction DuckDB-to-SQLite mapping that is a separate scenario. These exact expectations are not determined by the issue."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_strftime",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_strftime"
+        ],
+        "new_strings": [
+          "SELECT STRFTIME('%s', 'now')"
+        ],
+        "behaviors_checked": [
+          "Transpiling SQLite date('now') / strftime with 'now' literal to other dialects yields CURRENT_DATE / CURRENT_TIMESTAMP (issue's main request)",
+          "Round-trip of STRFTIME('%Y-%m-%d', '2016-10-16', 'start of month') in sqlite (unchanged)",
+          "One-argument STRFTIME('%s') in sqlite now generates the literal 'now' instead of CURRENT_TIMESTAMP (the failing assertion)",
+          "Removed identity assertion for STRFTIME('%Y/%m/%d', 'now') (no longer preserved as-is)"
+        ],
+        "behaviors_not_in_issue": [
+          "The sqlite output for the one-argument STRFTIME('%s') form must be the 'now' literal rather than CURRENT_TIMESTAMP",
+          "Sqlite-target generation of an explicit 'now' argument being rewritten to CURRENT_TIMESTAMP (implied by the removed identity, but the issue never states the sqlite-side output)"
+        ],
+        "reason": "The issue asks that the 'now' string literal in SQLite date functions be mapped to the current-time expression when transpiling to other dialects (e.g. CURRENT_DATE / CURRENT_TIMESTAMP). It explicitly says the one-argument strftime(fmt) path already fills in CURRENT_TIMESTAMP and that this is the consistent behavior to match. The hidden test's failing assertion, however, requires that the one-argument form round-trip in SQLite as STRFTIME('%s', 'now') rather than STRFTIME('%s', CURRENT_TIMESTAMP). That reverses the existing one-argument behavior the issue treats as correct, and the issue never mentions a change to the SQLite-side output. A reasonable fix that keeps CURRENT_TIMESTAMP for the one-argument form (as the issue implies) would fail this assertion. The test's expectations for the exact SQLite output of 'now' are therefore an implementation choice the issue does not determine, so the test is not specified.",
+        "specified": false
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_strftime_fractional_seconds",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_strftime_fractional_seconds"
+        ],
+        "new_strings": [
+          "SELECT STRFTIME('%f')",
+          "SELECT STRFTIME('%f', 'now')",
+          "SELECT STRFTIME('%f', CURRENT_TIMESTAMP)",
+          "SELECT STRFTIME(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', '%S.%g')"
+        ],
+        "behaviors_checked": [
+          "Mapping the SQLite 'now' literal to the current date/time when transpiling to other dialects (issue's core bug)",
+          "Default one-argument STRFTIME('%f') output when written back to SQLite, which the test expects as STRFTIME('%f', 'now') instead of CURRENT_TIMESTAMP (the failing assertion)",
+          "DuckDB output for the one-argument STRFTIME, which the test expects as CURRENT_TIMESTAMP AT TIME ZONE 'UTC'"
+        ],
+        "behaviors_not_in_issue": [
+          "The SQLite writer emitting the literal 'now' for CURRENT_TIMESTAMP inside STRFTIME; the issue only asks that 'now' be mapped to a current-time expression, and says the one-argument strftime already fills in CURRENT_TIMESTAMP",
+          "The exact DuckDB form CURRENT_TIMESTAMP AT TIME ZONE 'UTC'; the issue suggests CURRENT_TIMESTAMP and only notes the UTC/session time zone caveat without choosing a form",
+          "Exact expected output strings for STRFTIME(CURRENT_TIMESTAMP ...) in SQLite round-trip"
+        ],
+        "specified": false,
+        "reason": "The hidden test's failing assertion is that SQLite output for the one-argument STRFTIME('%f') must be STRFTIME('%f', 'now') rather than STRFTIME('%f', CURRENT_TIMESTAMP). The issue never asks for the SQLite writer to change how CURRENT_TIMESTAMP is emitted; it only says the 'now' literal should be mapped to the current date/time when read. A reasonable fix could keep CURRENT_TIMESTAMP on the SQLite side, which would fail this test. The test also pins the DuckDB output to CURRENT_TIMESTAMP AT TIME ZONE 'UTC', a specific form the issue does not choose (it only suggests CURRENT_TIMESTAMP and notes a time zone caveat). These exact output choices are not determined by the issue, so the test is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

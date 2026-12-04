@@ -29,8 +29,66 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 43.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:30+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:46:41+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "POSITIONAL JOIN must not get an ON TRUE clause added by optimize_joins normalize()",
+          "POSITIONAL JOIN should not be reordered by reorder_joins (_is_reorderable)",
+          "Pretty-printed output format of the fixture (existing behavior that already passes)"
+        ],
+        "behaviors_not_in_issue": [
+          "Any new API, message, or option name",
+          "Other join kinds beyond POSITIONAL JOIN"
+        ],
+        "specified": true,
+        "reason": "The hidden test is a fixture comparison via check_file, which uses assertEqual(expected, actual). The failure shows the fixture expects `POSITIONAL JOIN \"y\" AS \"y\"` with no ON clause, while the current code appends `ON TRUE`. The issue explicitly says normalize() wrongly adds ON TRUE to POSITIONAL JOIN, and that POSITIONAL JOIN takes no ON clause, so removing that behavior is what the issue asks for. The issue also states that POSITIONAL JOIN should not be reordered, which a fix to _is_reorderable would address. The rest of the output format already passes before the fix. A competent fix following the issue yields the expected output, so the test is specified."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_positional_joins",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize_positional_joins"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "optimize_joins must not add ON TRUE to POSITIONAL JOIN (issue bug 1)",
+          "reorder_joins must not reorder POSITIONAL JOIN ahead of other joins (issue bug 2)",
+          "PASTE (clickhouse) joins already handled and unchanged, as the issue notes"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact output format beyond the input being returned unchanged",
+          "Behavior for dialects other than duckdb POSITIONAL and clickhouse PASTE"
+        ],
+        "specified": true,
+        "reason": "The hidden test asserts that both optimize_joins and reorder_joins return a POSITIONAL JOIN query (duckdb) and a PASTE JOIN query (clickhouse) unchanged. The issue explicitly identifies both failures: normalize() wrongly attaches ON TRUE to POSITIONAL joins, and _is_reorderable() wrongly allows POSITIONAL joins to be reordered. The failing assertion (an extra on=Boolean(True) on the POSITIONAL join) is the first described bug. The PASTE cases mirror existing handling the issue cites as the model to follow, so they already pass. The expected result, returning the input unchanged, is the only natural correct behavior and follows from the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

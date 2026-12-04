@@ -28,8 +28,79 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 49.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:01+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "duckdb",
+        "snowflake"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:06:48+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_datediff",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_datediff"
+        ],
+        "new_strings": [
+          "CAST((JULIANDAY(a, 'start of day') - JULIANDAY(b, 'start of day')) AS INTEGER)",
+          "DATEDIFF(DAY, b, a)",
+          "DATEDIFF(a, b)"
+        ],
+        "behaviors_checked": [
+          "DATE_DIFF('day') from DuckDB, DATEDIFF(DAY) from Snowflake and DATEDIFF from MySQL should produce day-boundary counts in SQLite",
+          "Plain DATEDIFF(a, b, 'day') keeps the output CAST((JULIANDAY(a) - JULIANDAY(b)) AS INTEGER)",
+          "HOUR, YEAR and NANOSECOND outputs stay unchanged",
+          "Snowflake and TSQL NANOSECOND reads map to the existing nanosecond form"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact SQLite expression for the day boundary: the test expects JULIANDAY(a, 'start of day'), while the issue suggests JULIANDAY(DATE(a)) and explicitly says a different form may be preferred",
+          "Keeping plain DATEDIFF(a, b, 'day') output unchanged while the DuckDB, MySQL and Snowflake reads produce the 'start of day' form. The issue asks for the DAY fix to apply uniformly and does not describe this split between the write path and the read path"
+        ],
+        "specified": false,
+        "reason": "The failure is the expected SQLite output for the DuckDB read: the test expects CAST((JULIANDAY(a, 'start of day') - JULIANDAY(b, 'start of day')) AS INTEGER), but the current code emits CAST((JULIANDAY(a) - JULIANDAY(b)) AS INTEGER). The issue proposes CAST(JULIANDAY(DATE(a)) - JULIANDAY(DATE(b)) AS INTEGER) and explicitly leaves the form open. A reasonable fix could legitimately produce DATE(a), a 'start of day' modifier, or something else, so the test's exact string is not determined. The test also keeps the plain DATEDIFF(a, b, 'day') write output unchanged, while the issue asks for the DAY fix to change that same unit. The only way to satisfy both is a split between the read-path and write-path output that the issue never describes. The failing assertion therefore depends on an unspecified output form and an unspecified distinction, so the test is not specified."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_datediff_day_boundary",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_datediff_day_boundary"
+        ],
+        "new_strings": [
+          "FROM (SELECT TIMESTAMP '2024-03-01 23:59:59' AS a, ",
+          "SELECT DATE_DIFF('day', a, b), DATE_DIFF('day', b, a) ",
+          "TIMESTAMP '2024-03-02 00:00:00' AS b) AS t"
+        ],
+        "behaviors_checked": [
+          "DATE_DIFF with unit 'day' between two TIMESTAMP values, transpiled from DuckDB to SQLite, must return the number of calendar-day boundaries crossed (1 for a later than b by one boundary, -1 for the reverse), matching DuckDB.",
+          "The failure before the fix, (0, 0) instead of (1, -1), is the truncation of elapsed time the issue describes, with the same 23:59:59 / 00:00:00 example in the issue's table.",
+          "The test executes the generated SQLite SQL and checks only the returned values, not the exact SQL text, so any form that yields DuckDB's day-boundary semantics passes; the issue's suggested CAST(JULIANDAY(DATE(a)) - JULIANDAY(DATE(b)) AS INTEGER) gives (1, -1)."
+        ],
+        "behaviors_not_in_issue": [
+          "The test's exact SQLite SQL string is not asserted, so the choice of expression form is not pinned down by the test.",
+          "The test uses a subquery with TIMESTAMP literals and two DATE_DIFF calls in one SELECT; these follow from the issue's DuckDB-to-SQLite DAY example and do not add a new requirement."
+        ],
+        "specified": true,
+        "reason": "The issue states the required behavior for DAY differences on timestamps: DuckDB counts calendar-day boundaries, while SQLite currently truncates elapsed time to 0 for the 23:59:59 to 00:00:00 case. It gives a table of expected results, including the case where a is 2024-03-01 23:59:59 and b is 2024-03-02 00:00:00, which should yield -1 when computed as DATE_DIFF('day', b, a). The hidden test checks that the SQLite query, run in sqlite3, returns (1, -1) for DATE_DIFF('day', a, b) and DATE_DIFF('day', b, a) with those timestamps. This matches the issue's expected DuckDB results, and the failure before the fix, (0, 0), is the truncation the issue reports. The test does not check exact SQL text, so any correct day-boundary implementation passes."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_sqlite.py::TestSQLite.test_datediff_day_boundary"
+    ],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

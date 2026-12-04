@@ -27,8 +27,55 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 28.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:40:05+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [],
+      "jobs": 3,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    },
+    "issue_repro_review": {
+      "by": "claude",
+      "verdict": "shows_bug",
+      "note": "Shows the bug with pretty=True: pre-fix output keeps both comments on one line, post-fix puts each on its own line. The issue asked for an option, and the default .sql() is unchanged.",
+      "at": "2026-12-04T22:34:21+00:00"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:45:44+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_transpile.py::TestTranspile.test_comments",
+        "tests": [
+          "tests.test_transpile.TestTranspile::test_comments"
+        ],
+        "new_strings": [
+          "SELECT a /* foo */ /* bar */ FROM tbl",
+          "SELECT x FROM t WHERE x = 1 /* a */ /* b */ /* c */"
+        ],
+        "behaviors_checked": [
+          "Pretty-printed output places leading comments (each -- or /* */ before a statement, CTE, or subquery) on separate lines",
+          "Non-pretty output keeps comments space-joined on one line (unchanged assertions in test_comments)",
+          "Trailing multiple comments on the same expression stay on one line in pretty mode",
+          "Comments around LEFT OUTER JOIN and inside subqueries get their own lines in pretty mode"
+        ],
+        "behaviors_not_in_issue": [
+          "Which output mode (pretty only vs. all output) should change; the issue's example is non-pretty while the test keeps non-pretty unchanged",
+          "Whether the change is an opt-in parameter or default behavior",
+          "Exact line-break placement for trailing comments, join comments, and subquery comments in pretty mode"
+        ],
+        "specified": false,
+        "reason": "The issue asks that line breaks between comments be preserved, but it does not say which output mode should change. Its example is non-pretty `.sql()` output, yet the hidden test keeps non-pretty output space-joined and only changes pretty=True cases. The test also pins line-break placement for trailing comments, join comments and subquery comments, which the issue does not describe. A reasonable fix could pick a different mode or placement and fail the test."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "1c9a9c6ef007"
 }

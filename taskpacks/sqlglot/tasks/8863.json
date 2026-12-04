@@ -28,8 +28,49 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 41.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:03+00:00",
+      "snippets": 4,
+      "scripts": 1,
+      "dialects": [
+        "bigquery",
+        "clickhouse"
+      ],
+      "jobs": 4,
+      "showing_bug": [
+        "block1 script",
+        "block3 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:32:14+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_bigquery.py::TestBigQuery.test_bigquery",
+        "tests": [
+          "tests.dialects.test_bigquery.TestBigQuery::test_bigquery"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "BigQuery tokenizer accepts a backslash-escaped backtick inside a quoted identifier: `SELECT `a\\`b`` parses as one identifier.",
+          "BigQuery generator round-trips the identifier `a\\`b` unchanged.",
+          "BigQuery tokenizer reads `a\\\\b` as the name a\\b (one backslash), and the generator writes it back as `a\\\\b`."
+        ],
+        "behaviors_not_in_issue": [
+          "The rest of test_bigquery (the truncated remainder and the earlier assertions) is outside this diff; only the two added identity checks are judged."
+        ],
+        "specified": true,
+        "reason": "The diff adds two round-trip identity checks: `SELECT `a\\`b`` and `SELECT `a\\\\b``. The issue states the expected results directly: the first must parse as one identifier named a`b and render as `a\\`b`, and the second must read as the name a\\b and render as `a\\\\b`. A fix that adds backslash to BigQuery's IDENTIFIER_ESCAPES and escapes the identifier end with the escape character, as the issue suggests, produces exactly these outputs. The failure before the fix is a TokenError on the first line, which the issue's \"Error tokenizing\" reproduction also shows. No new names, messages, or options are needed, so nothing here depends on an unstated choice."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "e698f154e3d1"
 }

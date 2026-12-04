@@ -31,8 +31,80 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 44.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:05+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "snowflake",
+        "tsql",
+        "oracle",
+        "teradata"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:11:53+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_oracle",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_oracle"
+        ],
+        "new_strings": [
+          "SELECT TOP(5), x FROM t"
+        ],
+        "behaviors_checked": [
+          "SELECT top, x FROM t round-trips unchanged in oracle (the failing first assertion), which the issue specifies for Snowflake and the other TOP dialects.",
+          "SELECT TOP(5), x FROM t must round-trip unchanged in oracle, which the issue does not specify.",
+          "Current Parser._parse_limit(top=True) consumes TOP(5) as a LIMIT, and the Oracle generator emits no TOP, so the second assertion needs TOP(...) to be a function call in Oracle."
+        ],
+        "behaviors_not_in_issue": [
+          "Oracle-specific handling of TOP(expr) as a function call, so that TOP(5) round-trips as a function rather than a LIMIT.",
+          "Preserving the TOP(5) spelling in oracle output."
+        ],
+        "specified": false,
+        "reason": "The first new assertion, SELECT top, x FROM t, is covered by the issue: a bare top used as an identifier should round-trip. The second assertion, SELECT TOP(5), x FROM t with identity output in oracle, is not. In the current code, _parse_limit(top=True) consumes TOP(5) as a LIMIT, and the Oracle generator never emits TOP, so this assertion needs TOP(expr) to parse as a function call in Oracle. The issue explicitly says that shape is not covered by its fix, that TOP(expr) is valid T-SQL, and that covering it needs a dialect split it does not decide. A reasonable fix following the issue (retreat only when no count follows TOP) would still turn TOP(5) into a LIMIT, so the test's expected output is one the issue does not determine."
+      },
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_top_identifier",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_top_identifier"
+        ],
+        "new_strings": [
+          "SELECT GET_PATH(top, 'field') FROM t",
+          "SELECT TOP(5), x FROM t",
+          "SELECT TOP(x) FROM t",
+          "SELECT top.x FROM t AS top",
+          "SELECT top:field FROM t"
+        ],
+        "behaviors_checked": [
+          "SELECT top FROM t round-trips in Snowflake (covered by issue)",
+          "top.x and table alias top (covered by the identifier-use expectation in the issue)",
+          "SELECT top, x FROM t round-trips (covered by issue)",
+          "SELECT TOP(x) FROM t round-trips unchanged in Snowflake (not specified: issue leaves top(x) open and says it needs a dialect split)",
+          "SELECT TOP(5), x FROM t round-trips unchanged in Snowflake (not specified: issue's patch would turn this into a LIMIT)",
+          "SELECT top:field FROM t -> GET_PATH(top, 'field') (not mentioned in issue)"
+        ],
+        "behaviors_not_in_issue": [
+          "Snowflake output for TOP(x) and TOP(5), x as function calls rather than TOP limits",
+          "Colon-path access on an identifier named top rewritten to GET_PATH"
+        ],
+        "specified": false,
+        "reason": "The issue covers the basic `top` identifier cases (SELECT top FROM t, top.x, SELECT top, x FROM t). The test also requires that `SELECT TOP(x) FROM t` and `SELECT TOP(5), x FROM t` round-trip unchanged in Snowflake, and that `top:field` becomes GET_PATH. The issue explicitly says `top(x)` is an unresolved case that would need a dialect split and does not choose an output for it, and the issue's own fix would turn `TOP(5), x` into a LIMIT. A reasonable fix could get these wrong, so the test checks behavior the issue does not specify."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

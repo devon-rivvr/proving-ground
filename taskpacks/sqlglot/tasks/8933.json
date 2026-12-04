@@ -27,8 +27,55 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 35.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:11+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "bigquery",
+        "postgres",
+        "duckdb",
+        "spark"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:35:02+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_star_except",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_star_except"
+        ],
+        "new_strings": [
+          "PostgreSQL does not support EXCEPT"
+        ],
+        "behaviors_checked": [
+          "Postgres generator output for BigQuery SELECT * EXCEPT(a) is expected to stay 'SELECT * EXCEPT (a) FROM t'",
+          "A WARNING log is emitted on the sqlglot generator logger for postgres with an exact message containing 'PostgreSQL does not support EXCEPT'",
+          "unsupported_level=RAISE and IMMEDIATE raise UnsupportedError for postgres output",
+          "DuckDB and Snowflake still emit EXCLUDE (already works)"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact warning text 'PostgreSQL does not support EXCEPT' is never given in the issue",
+          "The test requires the postgres output to still be the set-op-looking 'SELECT * EXCEPT (a) FROM t', while the issue says 'Do not emit set-op EXCEPT' and offers expanding columns via qualify as an alternative",
+          "The test requires a warning (logged), not just the unsupported() call's behavior at default level; the issue only says to call self.unsupported so RAISE fails closed"
+        ],
+        "specified": false,
+        "reason": "The issue asks for postgres not to emit set-op EXCEPT, either by expanding columns or by calling self.unsupported(...) so that unsupported_level=RAISE fails. The hidden test goes further. It requires the exact warning substring \"PostgreSQL does not support EXCEPT\" on the generator logger, which the issue never gives. It also requires the output to remain \"SELECT * EXCEPT (a) FROM t\", which conflicts with the issue's \"do not emit set-op EXCEPT\" wording and would reject a reasonable fix that drops or otherwise handles the star differently. The failure before the fix (no WARNING logged) is consistent with this, but the specific message and the exact pass-through output are choices the issue does not make. The RAISE/IMMEDIATE part and the duckdb/snowflake EXCLUDE behavior are specified, but the warning text and exact output are not."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

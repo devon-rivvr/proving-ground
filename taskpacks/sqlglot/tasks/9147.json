@@ -27,8 +27,58 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 47.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:45+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "postgres",
+        "duckdb",
+        "mysql"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:52:37+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_group_concat_distinct_separator",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_group_concat_distinct_separator"
+        ],
+        "new_strings": [
+          " WHERE FALSE",
+          " WHERE x IS NULL",
+          "CREATE TABLE t(x TEXT); INSERT INTO t VALUES ('a'), ('a'), ('b'), (NULL);",
+          "SELECT GROUP_CONCAT(DISTINCT x ORDER BY x NULLS LAST) FROM t",
+          "SELECT GROUP_CONCAT(DISTINCT x SEPARATOR ',') FROM t",
+          "SELECT GROUP_CONCAT(DISTINCT x) FROM t",
+          "SELECT STRING_AGG(DISTINCT x, ',' ORDER BY x) FROM t"
+        ],
+        "behaviors_checked": [
+          "SQLite generator drops a redundant literal ',' separator for DISTINCT GROUP_CONCAT (from PostgreSQL STRING_AGG, DuckDB STRING_AGG, MySQL SEPARATOR ',')",
+          "Same correction applies when the aggregate has an argument ORDER BY, with existing NULLS LAST normalization retained",
+          "Executed SQLite results for DISTINCT string aggregation over plain, NULL-only and empty input match GROUP_CONCAT(DISTINCT x)"
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue states the core behavior: for a DISTINCT aggregate, omit the redundant literal comma separator so SQLite emits GROUP_CONCAT(DISTINCT x). It names the PostgreSQL, DuckDB and MySQL inputs, requires the same correction with argument ORDER BY, and lists duplicate, NULL-only and empty-input regression coverage. The current SQLite groupconcat_sql already drops the separator when none is given but keeps an explicit ',' from the source dialect, which is the failure shown. The NULLS LAST in the ORDER BY expectation comes from existing null-ordering normalization, and the execution checks compare against SQLite's own GROUP_CONCAT(DISTINCT x) output. A competent fix passes this test."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_sqlite.py::TestSQLite.test_group_concat_distinct_separator"
+    ],
+    "review": null
+  },
   "env": "62114677be27"
 }

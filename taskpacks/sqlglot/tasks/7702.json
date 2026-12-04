@@ -32,8 +32,83 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 31.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:39:40+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "dialects": [
+        "spark"
+      ],
+      "jobs": 1,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    },
+    "stale_issue": {
+      "by": "claude",
+      "note": "Checked by hand: at the pre-fix code, exp.and_() builds binary trees, so neither the issue's SQL (read as spark, optimized or normalized) nor its described route (predicates built with exp.and_ / exp.or_) crashes. Only a connector with an extra argument, such as Snowflake's BOOLXOR, still reaches the ValueError, and the issue never mentions it.",
+      "at": "2026-12-04T22:34:21+00:00"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:44:16+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse",
+        "tests": [
+          "tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse"
+        ],
+        "new_strings": [
+          "SELECT (1 XOR 0) XOR 1",
+          "SELECT 0 XOR 1 XOR (1 XOR 0 XOR 0)",
+          "SELECT xor((xor(1, 0)), 1)",
+          "SELECT xor(0, 1, 1, 0)",
+          "SELECT xor(xor(0, 1), (xor(xor(1, 0), 0)))",
+          "SELECT xor(xor(xor(0, 1), 1), 0)"
+        ],
+        "behaviors_checked": [
+          "normalize optimizer handling of n-ary AND/OR nodes in _predicate_lengths (the issue's bug)",
+          "ClickHouse xor(...) rendering with three or more arguments (the hidden test's changed expectations)",
+          "MySQL XOR rendering of nested multi-argument xor (the hidden test's changed expectations)"
+        ],
+        "behaviors_not_in_issue": [
+          "How multi-argument xor() is nested into binary xor calls in ClickHouse output",
+          "Parenthesization of nested xor in ClickHouse and MySQL output",
+          "xor(0, 1, 1, 0) being re-parsed as left-nested xor(xor(xor(0, 1), 1), 0)"
+        ],
+        "specified": false,
+        "reason": "The issue reports a ValueError in the normalize optimizer's _predicate_lengths() when it meets n-ary AND/OR nodes. The hidden test instead checks how ClickHouse and MySQL render xor(...) calls with three or more arguments. The issue says nothing about xor, ClickHouse, or MySQL output. The exact expected strings (nested xor(...) shapes and parenthesization) are a specific design choice that a reasonable fix to the crash would not necessarily reproduce. So the test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_normalize",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_normalize"
+        ],
+        "new_strings": [
+          "((BOOLXOR(x, y)) OR a) AND ((BOOLXOR(x, y)) OR b)",
+          "(a AND b) OR BOOLXOR(x, y)"
+        ],
+        "behaviors_checked": [
+          "normalize() with dnf=True on 'x AND (y OR z)' gives '(x AND y) OR (x AND z)' (existing behavior)",
+          "normalize() default on 'x AND (y OR z)' is unchanged (existing behavior)",
+          "normalize() on a Snowflake '(a AND b) OR BOOLXOR(x, y)' must not crash and must produce the distributed form '((BOOLXOR(x, y)) OR a) AND ((BOOLXOR(x, y)) OR b)'",
+          "_predicate_lengths unpacks expression.args.values(), which fails when a connector node carries a third arg (Xor's round_input)"
+        ],
+        "behaviors_not_in_issue": [
+          "The Snowflake BOOLXOR-specific input is not named in the issue, but it is an instance of the issue's stated trigger: connector nodes with 3+ args (the issue says the function must handle n-ary nodes)",
+          "The exact output string is not given, but it is what the existing distribution algorithm and generator produce once the crash is removed; no new name, message or option is needed"
+        ],
+        "specified": true,
+        "reason": "The hidden test's new assertion checks that normalize() no longer crashes on a connector node with an extra argument. The code confirms the cause: _predicate_lengths does `left, right = expression.args.values()`, and Snowflake's Xor (sqlglot/expressions/core.py) has a `round_input` arg, so `args.values()` yields three values. The issue describes exactly this: connector nodes carrying 3+ args make the unpacking fail, and the fix must handle n-ary nodes. The expected output follows from the existing DNF/CNF distribution logic and the existing generator, not from any new interface. A reasonable fix (reading `this`/`expression` explicitly) yields the expected string. The issue's Spark reproduction is not the test's scenario, but the test is still the same failure mode the issue describes, so the test is specified."
+      }
+    ],
+    "needs_review": [
+      "tests/test_optimizer.py::TestOptimizer.test_normalize"
+    ],
+    "review": null
+  },
   "env": "380f287da5c8"
 }

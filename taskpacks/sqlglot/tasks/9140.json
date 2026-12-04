@@ -28,8 +28,58 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 42.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:44+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "trino",
+        "postgres",
+        "snowflake"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:51:34+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_hive.py::TestHive.test_hive",
+        "tests": [
+          "tests.dialects.test_hive.TestHive::test_hive"
+        ],
+        "new_strings": [
+          "SELECT (ARRAY_LENGTH(ARRAY(SELECT x FROM UNNEST(arr) AS _t0(x) WHERE x > 2), 1) <> 0)",
+          "SELECT (ARRAY_LENGTH(ARRAY(SELECT x FROM UNNEST(arr) AS x WHERE x > 2)) <> 0)",
+          "SELECT (ARRAY_LENGTH(LIST_FILTER(arr, LAMBDA x : x > 2)) <> 0)",
+          "SELECT ANY_MATCH(arr, x -> x > 2)"
+        ],
+        "behaviors_checked": [
+          "Hive/Spark EXISTS(arr, x -> ...) round-trips as EXISTS with lambda in hive and spark outputs",
+          "EXISTS lambda predicate translated to duckdb, postgres, bigquery, presto/trino (ANY_MATCH), with exact SQL strings",
+          "snowflake and mysql raise UnsupportedError for the lambda EXISTS form"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact DuckDB output '(ARRAY_LENGTH(LIST_FILTER(arr, LAMBDA x : x > 2)) <> 0)'",
+          "Exact Postgres output using ARRAY(SELECT ... FROM UNNEST(arr) AS _t0(x) ...) with ARRAY_LENGTH",
+          "Exact BigQuery output using ARRAY(SELECT x FROM UNNEST(arr) AS x ...)",
+          "Choice of which dialects raise UnsupportedError versus translate"
+        ],
+        "specified": false,
+        "reason": "The issue requires that the lambda predicate not be silently dropped, and it names several acceptable fixes: translate to the target's array-any equivalent (ANY_MATCH, LIST_BOOL_OR), or flag with self.unsupported. The hidden test pins exact strings for duckdb, postgres and bigquery (ARRAY_LENGTH(LIST_FILTER(...)) <> 0 and the ARRAY(SELECT ... UNNEST ... AS _t0(x)) forms). None of these forms exist in the repository before the fix, and the issue does not choose between them. The test also requires UnsupportedError for snowflake and mysql, which the issue does not fix per dialect. A reasonable fix could legitimately produce different SQL for those dialects, so the test is not fully specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

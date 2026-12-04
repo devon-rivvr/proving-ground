@@ -27,8 +27,66 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 43.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:50+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "mysql",
+        "spark",
+        "snowflake"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:30:43+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify_date_interval_without_types",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify_date_interval_without_types"
+        ],
+        "new_strings": [
+          "(TIMESTAMP '2024-01-31 18:00:00')) AS t(ts) ",
+          "CAST('2024-01-30 23:59:59' AS DATETIME)",
+          "CAST('2024-01-30' AS TIMESTAMP)",
+          "CAST('2024-01-31 00:01:00' AS TIMESTAMP)",
+          "CAST('2024-01-31 12:00:00' AS TIMESTAMPNTZ)",
+          "DATE '2024-01-31' - INTERVAL 24 HOUR",
+          "DATE_ADD(CAST('2024-01-31' AS DATE), INTERVAL '1' MICROSECOND)",
+          "DATE_ADD(DATE '2024-01-31', INTERVAL 1 MICROSECOND)",
+          "DATE_SUB(DATE '2024-01-31', INTERVAL 1 SECOND)",
+          "INTERVAL 1 MINUTE + DATE '2024-01-31'",
+          "SELECT ts FROM (VALUES (TIMESTAMP '2024-01-31 06:00:00'), "
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "DuckDB DATE + 12 HOUR folds to CAST(... AS TIMESTAMP)",
+          "DuckDB INTERVAL + DATE and DATE - 24 HOUR fold to TIMESTAMP",
+          "MySQL DATE_SUB with SECOND folds to CAST(... AS DATETIME)",
+          "MySQL DATE_ADD with MICROSECOND is left unfolded",
+          "Snowflake DATEADD(HOUR, ...) folds to CAST(... AS TIMESTAMPNTZ)",
+          "End-to-end optimize() WHERE filter returns same rows as the unoptimized query in DuckDB"
+        ],
+        "behaviors_not_in_issue": [
+          "Snowflake output type must be TIMESTAMPNTZ specifically",
+          "MICROSECOND interval is left unfolded in MySQL DATE_ADD"
+        ],
+        "reason": "The issue specifies the core bug and the fix direction (a datetime folded from a DATE with a time-part interval should not get a DATE cast; it should fall back to DATETIME, which is TIMESTAMP in DuckDB and DATETIME in MySQL). The DuckDB and MySQL expectations and the end-to-end DuckDB row-match check follow from that. However, the Snowflake expectation `CAST('2024-01-31 12:00:00' AS TIMESTAMPNTZ)` is not determined by the issue. The issue's fallback is DATETIME, but the Snowflake generator has no DATETIME mapping, so DATETIME would render differently from TIMESTAMPNTZ there. Getting TIMESTAMPNTZ requires a particular choice of target type (e.g. TIMESTAMP mapped through Snowflake's default), which the issue does not state. A reasonable fix could produce CAST(... AS DATETIME) or another spelling for Snowflake, so this assertion is not pinned down by the issue. The MySQL MICROSECOND case that must stay unfolded is also an unstated detail, though it reflects existing behavior.\"]"
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "c05cd254768a"
 }

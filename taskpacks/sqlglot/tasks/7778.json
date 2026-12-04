@@ -29,8 +29,50 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 25.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:40:12+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "trino",
+        "snowflake",
+        "duckdb",
+        "spark"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T20:46:53+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_presto.py::TestPresto.test_cast",
+        "tests": [
+          "tests.dialects.test_presto.TestPresto::test_cast"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Presto/Trino FROM_ISO8601_DATE is parsed as a dedicated expression and transpiles to CAST(... AS DATE) for duckdb, snowflake, spark, databricks and bigquery",
+          "FROM_ISO8601_DATE is preserved as FROM_ISO8601_DATE when generating Presto and Trino SQL",
+          "The fix mirrors the existing FROM_ISO8601_TIMESTAMP handling (expression class, generic cast, Presto rename_func)"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact generated SQL beyond what the issue shows is not in question; the issue's CAST(... AS DATE) form matches the test's expected output for the listed dialects"
+        ],
+        "specified": true,
+        "reason": "The issue states that FROM_ISO8601_DATE should become CAST(... AS DATE) in snowflake, duckdb, spark and bigquery, and notes the function only exists in Presto/Trino, which implies it stays unchanged there. The test's expectations for those dialects (plus databricks, which behaves like spark) follow directly from that. The repo's existing FROM_ISO8601_TIMESTAMP implementation provides the pattern a reasonable fix would follow, so the expected outputs are determined by the issue and the codebase."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "e568771c0d4c"
 }

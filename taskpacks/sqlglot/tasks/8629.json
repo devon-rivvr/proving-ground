@@ -27,8 +27,49 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 58.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:41+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "athena",
+        "trino",
+        "hive"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:19:35+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_athena.py::TestAthena.test_athena",
+        "tests": [
+          "tests.dialects.test_athena.TestAthena::test_athena"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Athena tokenizes `SELECT '\\'` (a string literal whose value is a single backslash) without a TokenError, so it round-trips unchanged.",
+          "Athena tokenizes `LIKE 'a\\_%' ESCAPE '\\'` without error and round-trips unchanged. The issue's `LIKE 'QA3\\_%' ESCAPE '\\'` example is the same case with a different prefix.",
+          "The existing `SELECT '\\d+'` identity case shows backslashes are emitted unescaped, so the expected output for the new cases is the input itself."
+        ],
+        "behaviors_not_in_issue": [
+          "Any new Athena-specific output format, message, or option. The new assertions only require identity round-tripping."
+        ],
+        "specified": true,
+        "reason": "The issue names the failing inputs `SELECT '\\'` and `LIKE 'QA3\\_%' ESCAPE '\\'`, and says Athena should accept them as Trino does. The hidden test checks only that these parse and regenerate unchanged under Athena. The `'a\\_%'` variant differs from the issue's example only in prefix text and follows the same rule. The pre-fix failure is the TokenError from the combined Hive/Trino tokenization step, which the issue describes. Any reasonable fix that makes the tokenizer accept these strings with the Trino-style backslash handling would also emit them unchanged, as the existing passing `SELECT '\\d+'` assertion already shows. Nothing beyond the issue is needed."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "fbb984668e7c"
 }

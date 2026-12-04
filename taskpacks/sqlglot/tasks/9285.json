@@ -27,8 +27,51 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 51.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:42:59+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "duckdb"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:05:42+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_parenthesized_set_operands",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_parenthesized_set_operands"
+        ],
+        "new_strings": [
+          "SELECT 0 UNION ALL (SELECT a FROM t ORDER BY a DESC LIMIT 1)",
+          "SELECT 0 UNION ALL SELECT * FROM (SELECT a FROM t ORDER BY a DESC LIMIT 1)"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "Parenthesized SELECT operand of EXCEPT (DuckDB -> SQLite) is rewritten as SELECT * FROM (...) (issue's example and expected output)",
+          "Parenthesized SELECT with ORDER BY/LIMIT as a UNION ALL operand is rewritten as SELECT * FROM (...) on SQLite",
+          "Generator.setop_sql currently only wraps exp.SetOperation operands when SET_OP_PARENTHESIZED_OPERANDS is off (confirmed at generator.py:2073-2078)"
+        ],
+        "behaviors_not_in_issue": [],
+        "reason": "The issue's title and body describe the bug as parenthesized SELECT operands of EXCEPT/UNION/INTERSECT producing invalid SQLite. The expected output for the main case is given verbatim. The second assertion (a parenthesized SELECT with ORDER BY and LIMIT as a UNION ALL operand) is the same bug shape: a parenthesized query operand. The issue's suggested fix widens the check to exp.Query and says ORDER BY/LIMIT operands were checked. The wrapper form `SELECT * FROM (...)` is the existing convention the issue points to. A reasonable fix that wraps any parenthesized query operand produces this exact output, so the test is specified."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_sqlite.py::TestSQLite.test_parenthesized_set_operands"
+    ],
+    "review": null
+  },
   "env": "62114677be27"
 }

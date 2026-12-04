@@ -32,8 +32,98 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 64.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:41:19+00:00",
+      "snippets": 4,
+      "scripts": 2,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 4,
+      "showing_bug": [
+        "block1 script",
+        "block2 sql",
+        "block3 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T21:07:04+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_list_stage",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_list_stage"
+        ],
+        "new_strings": [
+          "/my path'"
+        ],
+        "behaviors_checked": [
+          "LIST with table-stage references (@%table1, @schema1.%table1, @db1.schema1.%table1) should parse without ParseError and round-trip.",
+          "LIST with named stages (@named_stage and qualified variants) should parse as a stage command, not an Alias, and round-trip.",
+          "LIST with user stage @~, paths, quoted identifiers, and quoted stage string should round-trip.",
+          "The parsed node is exp.ListStage whose `this` is exp.var(location) containing the full location text."
+        ],
+        "behaviors_not_in_issue": [
+          "The expression class must be named exp.ListStage; no such class exists in the repo (only exp.Command in sqlglot/expressions/ddl.py), and the issue does not name one.",
+          "The stage location must be stored as a single Var holding the whole location string as the `this` argument; the issue does not specify the AST shape.",
+          "The issue explicitly offers exp.Command as an acceptable outcome, but the test's assert_is(exp.ListStage) rejects exp.Command, so a reasonable fix following the issue could fail the test."
+        ],
+        "specified": false,
+        "reason": "The issue asks that LIST stage commands parse correctly and round-trip, and it allows either structured support or exp.Command. The hidden test, however, requires a specific new class name, exp.ListStage, which does not exist in the repo and is not named in the issue. It also requires `this` to be exp.var of the whole location string. A fix that follows the issue's exp.Command fallback would fail the assert_is check, and a different structured design would fail the class and `this` checks. The required interface is therefore not given by the issue."
+      },
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_list_stage_alias",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_list_stage_alias"
+        ],
+        "new_strings": [
+          "LIST @~",
+          "ls @named_stage"
+        ],
+        "behaviors_checked": [
+          "Snowflake `LIST @~` / `LS @~` round-trip generating `LIST @~`",
+          "Snowflake `ls @named_stage` parses and generates `LIST @named_stage`",
+          "Parsed node is an instance of `exp.ListStage`"
+        ],
+        "behaviors_not_in_issue": [
+          "The `LS` abbreviation for LIST is never mentioned in the issue",
+          "The expression class name `exp.ListStage` is not given anywhere in the issue",
+          "Requiring a dedicated structured expression rather than the Command fallback the issue allows"
+        ],
+        "specified": false,
+        "reason": "The issue asks that LIST stage statements parse as Snowflake stage commands without errors or alias misinterpretation, and it explicitly allows parsing them as exp.Command with arguments preserved. The hidden test goes further: it requires the `LS` abbreviation to be accepted as LIST, and it asserts the parsed node is `exp.ListStage`. Neither `ListStage` nor an `LS` keyword exists in the repository (grep finds no such class or token). The issue gives neither the class name nor the abbreviation. A reasonable fix that uses exp.Command, as the issue permits, would fail the `assert_is(exp.ListStage)` check, so the test checks an unspecified interface."
+      },
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_list_stage_pattern",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_list_stage_pattern"
+        ],
+        "new_strings": [
+          "/my path'"
+        ],
+        "behaviors_checked": [
+          "Snowflake LIST statement parses without ParseError for table stage (@%table1) and named stage forms",
+          "Parsed LIST expression is an exp.ListStage with `this` holding the location as a Var",
+          "Optional pattern='...' is parsed into a 'pattern' string literal arg and regenerated as PATTERN = '...'",
+          "Round-trip identity generation of LIST ... PATTERN = '...'"
+        ],
+        "behaviors_not_in_issue": [
+          "A specific expression class named exp.ListStage with a 'pattern' arg",
+          "Storing the location as exp.var of the raw text (including '@' and quotes)",
+          "Normalizing the pattern keyword to uppercase PATTERN = in generated SQL"
+        ],
+        "specified": false,
+        "reason": "The issue only asks that LIST stage commands parse without error and keep their meaning, offering exp.Command as an acceptable fallback. The hidden test instead requires a structured expression class `exp.ListStage` (which does not exist in the repo), with `this` set to exp.var of the raw location text and a `pattern` arg holding a string literal, plus a specific regenerated form `LIST <loc> PATTERN = '<pat>'`. None of these names or structure are given in the issue, and a reasonable fix using exp.Command would fail the test's assertions. The test is therefore not specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "e02977e5d877"
 }

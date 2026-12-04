@@ -33,8 +33,84 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 47.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T20:43:03+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-04T22:10:41+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_ddl_on_conflict_unsupported",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_ddl_on_conflict_unsupported"
+        ],
+        "new_strings": [
+          "INSERT INTO t VALUES (1) ON CONFLICT DO NOTHING",
+          "ON CONFLICT on table or column",
+          "x INT NOT NULL",
+          "x INT NULL",
+          "x INT PRIMARY KEY",
+          "x INT UNIQUE",
+          "x INT, y INT, UNIQUE (x, y)"
+        ],
+        "behaviors_checked": [
+          "Parsing SQLite column constraints PRIMARY KEY / NOT NULL / UNIQUE with ON CONFLICT (stated in the issue)",
+          "Generating DuckDB output for CREATE TABLE with ON CONFLICT on table/column, raising UnsupportedError and dropping the clause under ErrorLevel.IGNORE (not in the issue)",
+          "Exact error message 'ON CONFLICT on table or column' (not in the issue; grep finds no such string in the codebase)",
+          "Existing INSERT ... ON CONFLICT DO NOTHING passthrough in DuckDB (existing behavior)"
+        ],
+        "behaviors_not_in_issue": [
+          "DuckDB generator must raise UnsupportedError for ON CONFLICT in table/column constraints",
+          "The exact unsupported-error message wording 'ON CONFLICT on table or column'",
+          "DuckDB output under ErrorLevel.IGNORE must drop the ON CONFLICT clause and produce exactly 'CREATE TABLE t (...)'"
+        ],
+        "specified": false,
+        "reason": "The issue is only about the SQLite parser rejecting ON CONFLICT on column constraints (PRIMARY KEY, NOT NULL, UNIQUE). The hidden test also checks DuckDB generation: it requires UnsupportedError with the exact message \"ON CONFLICT on table or column\" when unsupported_level=RAISE, and the clause to be silently dropped with ErrorLevel.IGNORE. The issue says nothing about DuckDB, unsupported-level handling, or that message, and the codebase has no such string, so a reasonable fix could produce a different error or pass the clause through. The parse part of the test is covered by the issue, but the DuckDB unsupported-behavior assertions are not."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_ddl",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_ddl"
+        ],
+        "new_strings": [
+          "CONSTRAINT pk PRIMARY KEY ASC ON CONFLICT REPLACE AUTOINCREMENT",
+          "CREATE TABLE a (x INTEGER NULL)",
+          "NOT NULL ON CONFLICT ABORT UNIQUE ON CONFLICT ROLLBACK",
+          "x INTEGER NULL",
+          "x INTEGER, UNIQUE (x)"
+        ],
+        "behaviors_checked": [
+          "PRIMARY KEY column constraint accepts ON CONFLICT clause (issue example)",
+          "NOT NULL column constraint accepts ON CONFLICT clause (issue example)",
+          "UNIQUE column constraint accepts ON CONFLICT clause (issue example)",
+          "NULL column constraint accepts ON CONFLICT clause (test only, not in issue)",
+          "Combined constraints such as CONSTRAINT pk PRIMARY KEY ASC ON CONFLICT REPLACE AUTOINCREMENT and NOT NULL ON CONFLICT ABORT UNIQUE ON CONFLICT ROLLBACK round-trip",
+          "Invalid ON CONFLICT DO NOTHING after column constraints raises ParseError"
+        ],
+        "behaviors_not_in_issue": [
+          "ON CONFLICT on the NULL column constraint (`NULL ON CONFLICT IGNORE`, and the `x INTEGER NULL` round-trip) is not mentioned by the issue, which names only PRIMARY KEY, NOT NULL and UNIQUE; the SQLite column-constraint doc it cites does not list a bare NULL constraint."
+        ],
+        "specified": false,
+        "reason": "The issue clearly specifies that PRIMARY KEY, NOT NULL and UNIQUE column constraints should accept an ON CONFLICT clause, and a fix for those would make most of the test pass. But the hidden test also requires `NULL ON CONFLICT IGNORE` to round-trip. The issue never mentions the bare NULL column constraint, and the SQLite column-constraint grammar it links doesn't list it, so a reasonable fix limited to the three named constraints would fail this subtest. That is a behavior the issue does not state, so the test is not fully specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

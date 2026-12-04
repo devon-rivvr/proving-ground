@@ -7,7 +7,7 @@ New entries are added as they happen, and nothing important is kept only outside
 ## Running now
 
 - **e003-three-models** ([pre-registration](../experiments/e003-three-models/preregistration.md)), started 2026-12-04: Haiku, Sonnet and Opus 5.5 at medium effort, 3 trials each on the 36 headline tasks of the black-at-merge pack, 324 trials.
-- **sqlglot pack**: building the seeded sample of 120 candidates ([candidates](../taskpacks/sqlglot/candidates.json)); restarted 2026-12-04 after the harness fixes below, with 30 valid tasks kept and 90 candidates to build or rebuild.
+- **sqlglot pack**: 116 of the 120 sampled candidates are valid tasks (built 2026-12-04); now running the issue repro probe and the `spec-v4` task statement judge on all 116, before a blind review of the labels.
 
 ## Decisions
 

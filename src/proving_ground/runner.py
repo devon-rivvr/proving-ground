@@ -9,6 +9,7 @@ every other test that passes on main still passes.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import time
@@ -115,6 +116,22 @@ def summarize_stream(stdout: str) -> dict[str, Any]:
     }
 
 
+DIFF_FILE = re.compile(r"^diff --git a/(\S+) b/(\S+)$", re.M)
+
+
+def diff_files(diff: str) -> list[str]:
+    """Every path a diff touches, old and new names both."""
+    return sorted({p for pair in DIFF_FILE.findall(diff) for p in pair})
+
+
+def workspace_diff(workspace: Path) -> tuple[str, list[str]]:
+    """The agent's whole change, new files included, as a diff that `git apply` can replay."""
+    sh("git", "add", "--all", "--intent-to-add", cwd=workspace)
+    diff = sh("git", "diff", "--binary", cwd=workspace).stdout
+    stat = sh("git", "diff", "--stat", cwd=workspace).stdout.strip().splitlines()
+    return diff, stat
+
+
 def reset_tests(clone: Path, head: str, tests_prefix: str, tree: Path) -> None:
     """Replace tree/<tests_prefix> with that directory as it is at head in clone.
 
@@ -194,8 +211,10 @@ def run_trial(
         "agent": {"exit_code": proc.returncode, "wall_seconds": round(time.monotonic() - start, 1)}
         | summarize_stream(proc.stdout),
     }
-    (run_dir / "agent.diff").write_text(sh("git", "diff", cwd=workspace).stdout)
-    record["agent_diff_stat"] = sh("git", "diff", "--stat", cwd=workspace).stdout.strip().splitlines()
+    diff, stat = workspace_diff(workspace)
+    (run_dir / "agent.diff").write_text(diff)
+    record["agent_diff_stat"] = stat
+    record["agent_files"] = diff_files(diff)
     record["network_flags"] = network_flags(bash_commands(proc.stdout))
     record["grade"] = grade(target, task, baseline, workspace, run_dir) if record["agent"]["result_subtype"] else None
     record["outcome"], record["outcome_reason"] = classify(record["agent"], record["grade"])

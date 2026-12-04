@@ -11,7 +11,7 @@ import statistics
 from collections import Counter
 from typing import Any
 
-from proving_ground.arena import stats, units
+from proving_ground.arena import regrade, stats, units
 from proving_ground.arena.experiment import Experiment, final_rows, load_trials
 
 
@@ -21,6 +21,24 @@ def pct(x: float) -> str:
 
 def signed_pts(x: float) -> str:
     return "n/a" if x != x else f"{x * 100:+.0f} pts"  # noqa: PLR0124
+
+
+def grading_line(experiment: Experiment, settled: list[dict[str, Any]]) -> str:
+    scored = [r for r in settled if r["outcome"] in ("resolved", "agent_failure")]
+    old = [r for r in scored if r.get("tests_reset") != "all"]
+    if not old:
+        return "- Grading reset the whole tests folder for every trial, so no edit to a test can count."
+    head = f"- {len(old)} of {len(scored)} trials were graded with only the pull request's test files restored."
+    checked = regrade.load_regrade(experiment)
+    if checked is None:
+        return head + " They have not yet been checked for edits to other tests (`arena-regrade`)."
+    flips = regrade.changed(checked)
+    return (
+        head + f" {len(checked)} of them edited another test and were graded again with the whole folder reset"
+        f" (`regrade.jsonl`): {len(flips)} would change outcome"
+        + (": " + ", ".join(f"#{r['task']} {r['arm']} t{r['trial']}" for r in flips) if flips else "")
+        + "."
+    )
 
 
 def verdict(diff: float, ci: tuple[float, float], planned_mde: float, base: str, other: str) -> str:
@@ -104,6 +122,7 @@ def render(experiment: Experiment) -> str:
         + (" (only the model API is reachable)." if experiment.network == "api_only" else " (open internet).")
         + f" Trials with a network command flagged for review: {len(flagged)}.",
         f"- Trials that broke tests outside the task: {len(p2p)}.",
+        grading_line(experiment, settled),
         f"- API key source across attempts: {dict(keys)} (must be only `none`: the subscription, never an API key).",
         "",
         "## Secondary metrics, per arm",

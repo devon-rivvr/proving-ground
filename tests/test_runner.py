@@ -1,7 +1,7 @@
 import subprocess
 from pathlib import Path
 
-from proving_ground.runner import reset_tests
+from proving_ground.runner import reset_tests, workspace_diff
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -36,3 +36,24 @@ def test_reset_tests_discards_every_agent_change_under_tests(tmp_path: Path) -> 
     assert (tree / "tests" / "test_pr.py").read_text() == "pr test\n"
     assert (tree / "tests" / "data" / "case.txt").read_text() == "case\n"
     assert not (tree / "tests" / "test_agent.py").exists()
+
+
+def test_workspace_diff_includes_new_files_and_replays(tmp_path: Path) -> None:
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "lib.py").write_text("a = 1\n")
+    git(work, "init", "-q")
+    git(work, "add", ".")
+    git(work, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "base")
+    (work / "lib.py").write_text("a = 2\n")
+    (work / "new_module.py").write_text("b = 1\n")
+
+    diff, stat = workspace_diff(work)
+
+    assert "b/new_module.py" in diff
+    assert any("new_module.py" in line for line in stat)
+    replay = tmp_path / "replay"
+    git(tmp_path, "clone", "-q", str(work), str(replay))
+    subprocess.run(["git", "apply", "-"], cwd=replay, input=diff, text=True, check=True)
+    assert (replay / "lib.py").read_text() == "a = 2\n"
+    assert (replay / "new_module.py").read_text() == "b = 1\n"

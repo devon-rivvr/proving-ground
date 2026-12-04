@@ -48,6 +48,8 @@ def trial_row(experiment: Experiment, cell: tuple[int, str, int], attempt: int, 
         "pass_to_pass_failed": len(grade.get("pass_to_pass_failed") or []),
         "fail_to_pass_failed": grade.get("fail_to_pass_failed"),
         "network_flags": record["network_flags"],
+        "agent_files": record.get("agent_files"),
+        "tests_reset": grade.get("tests_reset"),  # "all" since the whole tests folder is reset
         "turns": agent.get("num_turns"),
         "api_seconds": round((agent.get("duration_api_ms") or 0) / 1000, 1),
         "wall_seconds": agent.get("wall_seconds"),

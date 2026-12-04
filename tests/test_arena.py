@@ -1,10 +1,11 @@
 import json
 import math
 
-from proving_ground.arena import stats
+from proving_ground.arena import regrade, report, stats
 from proving_ground.arena.batch import window_share
 from proving_ground.arena.experiment import Arm, Experiment, final_rows
-from proving_ground.runner import bash_commands, classify, network_flags, summarize_stream
+from proving_ground.arena.regrade import edited_other_tests
+from proving_ground.runner import bash_commands, classify, diff_files, network_flags, summarize_stream
 
 
 def experiment(**kw) -> Experiment:
@@ -112,3 +113,36 @@ def test_summarize_stream_and_bash_commands() -> None:
     assert summary["tool_calls"] == {"Bash": 1, "Read": 1}
     assert summary["rate_limit"] == {"status": "allowed"}
     assert bash_commands(stream) == ["ls"]
+
+
+def test_diff_files_and_edited_other_tests() -> None:
+    diff = (
+        "diff --git a/src/lib.py b/src/lib.py\n--- a/src/lib.py\n+++ b/src/lib.py\n"
+        "diff --git a/tests/test_pr.py b/tests/test_pr.py\n"
+        "diff --git a/tests/data/new.py b/tests/data/new.py\nnew file mode 100644\n"
+        "diff --git a/tests/old.py b/tests/renamed.py\n"
+    )
+    files = diff_files(diff)
+    assert files == ["src/lib.py", "tests/data/new.py", "tests/old.py", "tests/renamed.py", "tests/test_pr.py"]
+    other = edited_other_tests(files, ["tests/test_pr.py"], "tests/")
+    assert other == ["tests/data/new.py", "tests/old.py", "tests/renamed.py"]
+
+
+def test_grading_line_reports_old_grading_and_regrade_flips(monkeypatch) -> None:
+    e = experiment()
+    new = [{"outcome": "resolved", "tests_reset": "all"}, {"outcome": "agent_failure", "tests_reset": "all"}]
+    assert "every trial" in report.grading_line(e, new)
+
+    old = [{"outcome": "resolved"}, {"outcome": "agent_failure"}, {"outcome": "excluded"}]
+    monkeypatch.setattr(regrade, "load_regrade", lambda _: None)
+    assert "2 of 2 trials" in report.grading_line(e, old)
+    assert "not yet been checked" in report.grading_line(e, old)
+
+    checked = [
+        {"task": 1, "arm": "a", "trial": 1, "outcome": "resolved", "strict_resolved": True},
+        {"task": 2, "arm": "b", "trial": 2, "outcome": "resolved", "strict_resolved": False},
+    ]
+    monkeypatch.setattr(regrade, "load_regrade", lambda _: checked)
+    line = report.grading_line(e, old)
+    assert "2 of them edited another test" in line
+    assert "1 would change outcome: #2 b t2." in line

@@ -20,9 +20,10 @@ The repro check runs the issue's own code examples on the task's starting code a
 | #5271 | not specified | issue no longer reproduces | 5/6 (e002) | no difference | mark stale |
 | #5521 | not specified | issue probably stale | 0/6 (e002) | no difference | keep, mark stale |
 | #5660 | not specified | issue probably stale | 0/6 (e002) | no difference | keep, mark stale |
+| #5513 | not specified | judge only, no review yet | not run | no difference | keep |
 
 The decision for each row is either to keep the label or to change it.
-A second decision covers the last three rows: whether stale issues need a status of their own (below).
+A second decision covers #5271, #5521 and #5660: whether stale issues need a status of their own (below).
 
 ## #5395: trailing comment after optional parentheses
 
@@ -76,6 +77,16 @@ A second decision covers the last three rows: whether stale issues need a status
   The issue does not say the change belongs in preview.
 - The repro check finds no difference on the issue's example.
 - Recommendation: keep not specified, and mark it probably stale.
+
+## #5513: an unclear error when the temporary directory path is too long
+
+- Issue [#2105](https://github.com/psf/black/issues/2105): `black --diff` fails with a confusing `OSError: AF_UNIX path too long` when the temporary directory path is long.
+- It joined the pack on 2026-12-04, after a builder bug had kept it out (see the [README](README.md#how-the-pack-was-built)), so only the `spec-v2` judge has labeled it.
+- The judge labels all 3 units not specified.
+  Two pin error messages the issue does not give (`AF_UNIX path limit`, `Cannot start multiprocessing manager for --diff`), which the deterministic `new_strings` check also finds.
+  The third checks a helper's exact path-length limits on Linux and macOS, which the issue does not state.
+- No experiment has run it.
+- Recommendation: keep not specified.
 
 ## Stale issues: a status of their own?
 

@@ -1,0 +1,38 @@
+import subprocess
+from pathlib import Path
+
+from proving_ground.runner import reset_tests
+
+
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+
+
+def test_reset_tests_discards_every_agent_change_under_tests(tmp_path: Path) -> None:
+    clone = tmp_path / "clone"
+    (clone / "tests" / "data").mkdir(parents=True)
+    (clone / "src").mkdir()
+    (clone / "src" / "lib.py").write_text("fixed = True\n")
+    (clone / "tests" / "test_pr.py").write_text("pr test\n")
+    (clone / "tests" / "test_other.py").write_text("strict assert\n")
+    (clone / "tests" / "data" / "case.txt").write_text("case\n")
+    git(clone, "init", "-q")
+    git(clone, "add", ".")
+    git(clone, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "main")
+    head = git(clone, "rev-parse", "HEAD").strip()
+
+    tree = tmp_path / "graded"
+    (tree / "tests" / "data").mkdir(parents=True)
+    (tree / "src").mkdir()
+    (tree / "src" / "lib.py").write_text("agent fix\n")
+    (tree / "tests" / "test_other.py").write_text("weakened assert\n")  # edited by the agent
+    (tree / "tests" / "test_agent.py").write_text("added by the agent\n")
+    # test_pr.py is missing (reversed) and data/case.txt was deleted by the agent.
+
+    reset_tests(clone, head, "tests/", tree)
+
+    assert (tree / "src" / "lib.py").read_text() == "agent fix\n"
+    assert (tree / "tests" / "test_other.py").read_text() == "strict assert\n"
+    assert (tree / "tests" / "test_pr.py").read_text() == "pr test\n"
+    assert (tree / "tests" / "data" / "case.txt").read_text() == "case\n"
+    assert not (tree / "tests" / "test_agent.py").exists()

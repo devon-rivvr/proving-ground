@@ -1,8 +1,9 @@
 """One agent trial on one task, then grading.
 
-Grading follows SWE-bench: the pull request's test files are restored from main over the
-agent's result, then the whole suite runs. The task is resolved when every FAIL_TO_PASS
-test passes and every other test that passes on main still passes.
+Grading follows SWE-bench: the whole test directory is reset to main over the agent's
+result, so neither the pull request's tests nor any other test can be changed by the agent,
+then the whole suite runs. The task is resolved when every FAIL_TO_PASS test passes and
+every other test that passes on main still passes.
 """
 
 from __future__ import annotations
@@ -114,16 +115,22 @@ def summarize_stream(stdout: str) -> dict[str, Any]:
     }
 
 
+def reset_tests(clone: Path, head: str, tests_prefix: str, tree: Path) -> None:
+    """Replace tree/<tests_prefix> with that directory as it is at head in clone.
+
+    Files the agent added or changed under the prefix are discarded, and files it deleted
+    come back, so an agent cannot pass by editing a test.
+    """
+    folder = tests_prefix.rstrip("/")
+    shutil.rmtree(tree / folder, ignore_errors=True)
+    archive = subprocess.run(["git", "archive", head, folder], cwd=clone, capture_output=True, check=True)
+    subprocess.run(["tar", "-x", "-C", str(tree)], input=archive.stdout, check=True)
+
+
 def grade(target: Target, task: Task, baseline: Baseline, workspace: Path, run_dir: Path) -> dict[str, Any]:
     graded = run_dir / "graded"
     shutil.copytree(workspace, graded, ignore=shutil.ignore_patterns(".git"))
-    for path in task.test_files:
-        blob = subprocess.run(
-            ["git", "show", f"{baseline.head}:{path}"], cwd=target.clone, capture_output=True, check=False
-        )
-        if blob.returncode == 0:
-            (graded / path).parent.mkdir(parents=True, exist_ok=True)
-            (graded / path).write_bytes(blob.stdout)
+    reset_tests(target.clone, baseline.head, target.tests_prefix, graded)
     result = run_suite(target, graded, run_dir / "grade")
     f2p_failed = [t for t in task.fail_to_pass if result.outcomes.get(t) != "pass"]
     p2p = set(baseline.passing) - set(task.fail_to_pass)
@@ -136,6 +143,7 @@ def grade(target: Target, task: Task, baseline: Baseline, workspace: Path, run_d
         "fail_to_pass_failed": f2p_failed,
         "pass_to_pass_failed": p2p_failed[:50],
         "resolved": result.ran and not f2p_failed and not p2p_failed,
+        "tests_reset": "all",
     }
 
 

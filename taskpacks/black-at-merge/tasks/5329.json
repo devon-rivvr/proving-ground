@@ -28,8 +28,50 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 9.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:23:32+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [
+        "--unstable"
+      ],
+      "jobs": 8,
+      "showing_bug": [
+        "block1 --unstable",
+        "block1 --unstable --fast",
+        "block1 --unstable --preview",
+        "block1 --unstable --preview --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:12:15+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_comments7.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_comments7]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Formatting the dict example with a long parenthesized string followed by `# type: ignore` no longer crashes under --unstable (the type: ignore comment must not be dropped).",
+          "The expected output keeps `)  # type: ignore` after the closing parenthesis of the string value.",
+          "The long string is split into two implicitly concatenated string parts, with the first part filled up to the line length limit and the rest on the next line, as shown in the issue's expected output."
+        ],
+        "behaviors_not_in_issue": [
+          "Other cases in the preview_comments7 data file (for example the `result = (...)  # aaa` hoisting, the `call(...)` type-ignore handling, and the parametrize wrapping in parentheses) are pre-existing behavior and were not changed by the diff."
+        ],
+        "specified": true,
+        "reason": "The diff adds only the my_dict regression case (input and expected output). The issue states the crash is caused by the type: ignore comment disappearing, and gives the expected formatted output, which matches the hidden test's expected output exactly: the string is split after \"very very very\" with \" very long string literal\" on the next line, and `)  # type: ignore` stays after the closing parenthesis. The split point follows from the existing line-length string-splitting behavior at 88 columns, so a reasonable fix that preserves the comment and uses the existing splitter would produce this output. The issue's \"something like\" wording is a minor hedge, but the concrete expected output is given and the test checks nothing beyond it."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a13f07278f89"
 }

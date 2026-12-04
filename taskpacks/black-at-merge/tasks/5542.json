@@ -33,8 +33,57 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:26:47+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:17:52+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_black.py::TestCaching.test_interrupted_run_is_not_reported_as_success",
+        "tests": [
+          "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[check-process-pool]",
+          "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[check-thread-pool]",
+          "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[diff-process-pool]",
+          "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[diff-thread-pool]",
+          "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[format-process-pool]",
+          "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[format-thread-pool]"
+        ],
+        "new_strings": [
+          "Aborting...",
+          "Signal handlers aren't supported on Windows",
+          "executor, workers"
+        ],
+        "behaviors_checked": [
+          "An interrupted multi-file run (SIGINT during scheduling) must not print 'All done!' in stderr",
+          "An interrupted multi-file run exits with code 1, matching the single-file interrupt behavior the issue cites",
+          "'Aborted!' is printed on interrupt, as the issue reports today",
+          "Files that were never processed are not written back and are not recorded as cached, while the file that finished is cached",
+          "Behavior is the same for format, --check and --diff modes and for both process and thread pool executors"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact 'Aborting...' message on stderr is not named in the issue, though it is existing output that the issue's single-file case already shows as a normal interrupt path",
+          "The test's mocked executor that interrupts after the first submit is test scaffolding, not a behavior requirement"
+        ],
+        "specified": true,
+        "reason": "The issue clearly states the expected behavior: an interrupted run must not look like success, must not print 'All done', and must exit non-zero like the single-file interrupt case, which the issue says exits 1. The test's exit code 1 is therefore grounded in the issue's reference point. 'Aborted!' is already printed per the issue. The cache assertions follow from existing caching semantics: only files that finished are cached, and the unprocessed file is not. The 'Aborting...' string is existing interrupt output and the mock executor is test scaffolding. A reasonable fix that raises after cleanup on interrupt would satisfy all of these checks, so the test is specified."
+      }
+    ],
+    "needs_review": [
+      "tests/test_black.py::TestCaching.test_interrupted_run_is_not_reported_as_success"
+    ],
+    "review": null
+  },
   "env": "082ebabbe3c9"
 }

@@ -32,8 +32,69 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 9.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:26:25+00:00",
+      "snippets": 3,
+      "scripts": 0,
+      "flags": [
+        "--line-length",
+        "79"
+      ],
+      "jobs": 18,
+      "showing_bug": [
+        "block2 --line-length 79 --preview",
+        "block2 --line-length 79 --preview --fast",
+        "block2 --line-length 79 --unstable",
+        "block2 --line-length 79 --unstable --fast",
+        "block3 --line-length 79 --preview",
+        "block3 --line-length 79 --preview --fast",
+        "block3 --line-length 79 --unstable",
+        "block3 --line-length 79 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:16:59+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_method_chain_comment.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_method_chain_comment]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Comment between chained method calls (`# comment` before `.g()`) does not force the fluent chain to be reformatted and is kept between the calls, as in the issue's example",
+          "Comment before the first chained call and comment after the dot in a chain, with exact expected layouts",
+          "Comment inside a call's arguments, which leads to exploded arguments with a trailing comma",
+          "Comment before the whole chain expression without triggering chain splitting",
+          "Test runs under a --preview flag, so the behavior is gated behind a preview feature"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact output for many chain-comment variants (comment before first call, comment after a trailing dot, consecutive comments, comment between attribute and call), which the issue does not describe",
+          "Comment inside a call's argument list causing the call to explode one-argument-per-line with a trailing comma",
+          "Preview-only gating: the issue does not mention a preview flag or that the new behavior is opt-in",
+          "The specific layout for the comment placed after a trailing dot (`.` moved onto its own line before the comment)"
+        ],
+        "specified": false,
+        "reason": "The issue only asks that a comment placed between chained calls not change the formatting of the fluent expression, using one example. The hidden test is a preview-mode case file that checks many more behaviors: comments before the first call, consecutive comments, comments between attribute and call, comments after a dot, and comments inside call arguments that explode the call with a trailing comma. Their exact expected layouts are not determined by the issue, and a reasonable fix could produce different outputs for them. The `--preview` gating is also not mentioned in the issue. So the test goes beyond what the issue specifies."
+      }
+    ],
+    "needs_review": [],
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_method_chain_comment.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:21:29+00:00"
+        }
+      }
+    }
+  },
   "env": "723db0d85829"
 }

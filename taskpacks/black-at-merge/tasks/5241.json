@@ -28,8 +28,53 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 6.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:22:48+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "flags": [],
+      "jobs": 7,
+      "showing_bug": [
+        "block1 script",
+        "block2",
+        "block2 --fast",
+        "block2 --preview",
+        "block2 --preview --fast",
+        "block2 --unstable",
+        "block2 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:11:22+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/unstable_comment_on_optional_parens.py",
+        "tests": [
+          "tests.test_format::test_simple_format[unstable_comment_on_optional_parens]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Formatting of `assert some_long_name, (  # comment` with a long string operand: the expected output keeps the comment after the opening parenthesis and wraps the string and `% str(variable)` onto an indented line",
+          "Formatting of `takeoff_effective_friction_coefficient = (  # comment` inside an `if` block (referenced as issue 4384): the expected output keeps the comment after the opening parenthesis and joins `friction_coefficient + 0.72 * (CD_zero_lift / CL_max)` onto one indented line",
+          "Idempotency: the expected output of the data file is stable when formatted a second time"
+        ],
+        "behaviors_not_in_issue": [
+          "The second case (assignment RHS with a comment after an opening parenthesis, linked to issue 4384) is a separate scenario the issue never mentions",
+          "The exact stable output for the first case is not chosen by the issue; it only says the comment must not move between passes, so other stable placements (e.g., comment moved to the end of the statement) would be reasonable and fail the test",
+          "The expected output for the second case depends on specific joining and wrapping choices (e.g., collapsing the multi-line parenthesized expression into one line) that the issue does not describe"
+        ],
+        "specified": false,
+        "reason": "The issue describes only the first case: an inline comment on an optional-parenthesis `assert` that migrates to a lower line across passes. The hidden test data file also contains a second, separate case from a different issue (4384), an assignment RHS with a comment after `(` inside an `if` block, whose expected output (comment kept after `(`, body joined onto one line) is not described anywhere in the issue. For the first case, the issue does not specify which stable output is correct; the test requires the comment to stay after `(` with the string wrapped in parentheses, but a reasonable fix could stabilize by placing the comment differently. Because the test checks behaviors the issue does not state and that a reasonable fix could get wrong, it is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "81d6cf8bd55c"
 }

@@ -31,8 +31,55 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 8.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:28:25+00:00",
+      "snippets": 4,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 24,
+      "showing_bug": [
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast",
+        "block4 --preview",
+        "block4 --preview --fast",
+        "block4 --unstable",
+        "block4 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:20:48+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/standalone_boolean_expressions.py",
+        "tests": [
+          "tests.test_format::test_simple_format[standalone_boolean_expressions]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A standalone long expression joined by `and` is wrapped in parentheses and split one operand per line with the operator leading each line, as the issue's desired output shows.",
+          "A standalone long expression joined by `or` gets the same parenthesized, one-operand-per-line split.",
+          "A short standalone `a and b` that fits within the line length stays on one line unchanged.",
+          "A mixed and/or standalone expression splits at every boolean delimiter at the same level, keeping `and not b` as one operand, which is the existing delimiter-splitting behavior applied to these operators.",
+          "The same wrapping applies to a standalone boolean expression inside a function body, with indentation adjusted.",
+          "The --preview and --line-length 40 flags in the test header only select the mode and width used to exercise the behavior; the issue's rule applies at any width."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact handling of the mixed `and not`/`or` case in a standalone expression is not spelled out in the issue, though it follows from the same delimiter-splitting rule the issue asks for."
+        ],
+        "specified": true,
+        "reason": "The issue asks that standalone boolean expressions be treated like other operators: when too long, wrap them in parentheses and split at the boolean operators with one operand per line, leaving short ones unchanged. The hidden test checks exactly that for `and` and `or` chains, a short expression, and a function body. The mixed and/or case follows from splitting at all boolean delimiters at the same level, which is how Black already handles these operators in other contexts. The --preview flag and line length 40 only select the mode and width; a reasonable fix produces the same output at any width."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "b70f878d63bd"
 }

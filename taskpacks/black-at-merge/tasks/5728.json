@@ -30,8 +30,86 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 8.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:28:13+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "flags": [
+        "--target-version",
+        "py314"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:20:40+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_in_fstring.py",
+        "tests": [
+          "tests.test_format::test_simple_format[fmtskip_in_fstring]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Newline after `# fmt: skip` inside f-string replacement fields is preserved, so the following token is not joined onto the comment line",
+          "Valid, idempotent output for multiline f-string replacement fields containing `# fmt: skip` (closing brace, continuation expression, blank lines, comments, `=}` debug fields, `!r`/`:spec` boundaries, nested dynamic format specs, containers, triple-quoted and nested f-strings, `# fmt: off` regions, function bodies)",
+          "Standalone `# fmt: skip` lines inside `{...}` keep the newline before them, preserving debug-field source text",
+          "Trailing `# fmt: skip` on the closing `}\"` line of an f-string"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact expected output for many edge-case layouts in the data file, e.g. whether blank lines inside braces are kept, whether lines are re-indented or re-joined, and how the outer statement is laid out around the fmt:skip line",
+          "Handling of `#fmt:skip` without a space and of a standalone `# fmt: skip` line applying to the following expression",
+          "The `--minimum-version=3.12` flag and f-string tokenization on 3.12+ specifically"
+        ],
+        "specified": false,
+        "reason": "The issue clearly specifies the core bug: the newline after `# fmt: skip` inside f-string/t-string replacement fields must be preserved, and output must be valid and idempotent. However, the hidden test is an exact-output data file covering about 30 edge-case layouts (blank lines inside braces, comments after the skip line, `=}` debug fields, `!r`/`:spec` boundaries, nested dynamic format specs, `#fmt:skip` without a space, trailing `# fmt: skip` on the closing line, standalone `# fmt: skip` before an expression, `# fmt: off` regions). The issue does not determine the exact expected output for many of these, and a reasonable fix could legitimately format some of them differently. So the test checks details beyond what the issue states."
+      },
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_in_tstring.py",
+        "tests": [
+          "tests.test_format::test_simple_format[fmtskip_in_tstring]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Newline after `# fmt: skip` inside t-string replacement fields is preserved (multiline and single-line cases)",
+          "Standalone `# fmt: skip` lines inside `{...}` keep their surrounding newlines, including the `=` debug-field form",
+          "Skipped expressions with blank lines, container items, `!r`/`:spec` boundaries, nested dynamic format specs, nested f-strings, and trailing `# fmt: skip` on the closing line are left unchanged",
+          "Triple-quoted multi-field t-strings with `# fmt: skip` in each field stay valid and unchanged",
+          "Output for the t-string file under --minimum-version=3.14 is identical to the input (idempotent, valid code)"
+        ],
+        "behaviors_not_in_issue": [
+          "Reformatting of the t-string content other than preserving newlines around fmt: skip",
+          "A specific new message, option, or API"
+        ],
+        "specified": true,
+        "reason": "The hidden test is a data-file case whose expected output equals its input (no output section), so it asserts that Black leaves every listed t-string example unchanged. The issue explicitly covers each category: newlines around `# fmt: skip` inside t-string (and f-string) replacement fields must be preserved, the skipped expression and following tokens must stay intact, blank lines, `=}` debug fields, `!r`/`:spec` boundaries, dynamic format specs, container items, trailing comments, and py314 t-strings are all named in the issue. A reasonable fix that preserves those newlines yields exactly the unchanged output the test expects, so no unstated behavior is required."
+      }
+    ],
+    "needs_review": [],
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_in_fstring.py": {
+          "specified": true,
+          "by": "claude",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:21:30+00:00"
+        },
+        "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_in_tstring.py": {
+          "specified": true,
+          "by": "claude",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:21:30+00:00"
+        }
+      }
+    }
+  },
   "env": "b70f878d63bd"
 }

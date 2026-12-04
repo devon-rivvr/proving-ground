@@ -39,8 +39,136 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 5.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:22:40+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:11:09+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_for_handled_unexpected_eof_error",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_for_handled_unexpected_eof_error"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "The parse error message from black.lib2to3_parse for an unexpected EOF starts with lowercase 'cannot parse:' followed by line:column, the offending source line with a caret, and the TokenError text.",
+          "The error report reads 'error: cannot parse: <file>:<line>:<column>: <source line>', so the 'cannot parse' wording is lowercase as the issue's example shows."
+        ],
+        "behaviors_not_in_issue": [
+          "The exception message from lib2to3_parse being checked directly, without a filename, rather than only the CLI output."
+        ],
+        "specified": true,
+        "reason": "The issue gives the desired output explicitly, with lowercase \"cannot parse:\" followed by file:line:column and the source line. The hidden test only changes \"Cannot parse\" to \"cannot parse\" in the expected message, and the line:column format \"1:6\" with the caret and TokenError text already exists. A fix that follows the issue's example would produce this exact lowercase prefix. The only mild ambiguity is that the test checks the exception text without a filename, but the issue's wording is clear enough that a reasonable fix would match it."
+      },
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_format_file_contents",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_format_file_contents"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "format_file_contents raises black.InvalidInput whose message begins with lowercase 'cannot parse: 1:7' followed by the source line, caret line, and 'ParseError: bad input'",
+          "The lowercase 'cannot parse' wording matches the issue's requested output 'error: cannot parse: foo/bar.py:1187:8: ...'",
+          "Empty, newline-only, CRLF, and whitespace-only inputs keep their existing NothingChanged or normalized-output behavior (unchanged from before the fix)"
+        ],
+        "behaviors_not_in_issue": [
+          "Capitalization change of the exception text is not explicitly called out as a requirement in prose, but the issue's example output uses lowercase 'cannot parse'",
+          "The 'file:line:column' prefix is not part of format_file_contents' message in this test, so the test does not check the path or column prefix"
+        ],
+        "specified": true,
+        "reason": "The only change the pull request made to this test is 'Cannot parse' becoming 'cannot parse' in the expected InvalidInput message. The issue's requested output is 'error: cannot parse: foo/bar.py:1187:8: ...', which uses the same lowercase wording, so a competent fix that adopts the issue's example text would produce it. The rest of the assertion (the '1:7' location, the source line, the caret, and 'ParseError: bad input') is existing behavior that the issue does not change. The remaining assertions in the test are unchanged from before the fix and already pass, so they do not add unspecified requirements."
+      },
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_lib2to3_parse",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_lib2to3_parse"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "lib2to3_parse raises black.InvalidInput for invalid source (already existing behavior)",
+          "InvalidInput exposes lineno and column attributes on the exception",
+          "For input 'invalid syntax', lineno is 1 and column is 8",
+          "InvalidInput survives pickle.dumps/pickle.loads round trip with the same str and lineno/column",
+          "lib2to3_parse accepts py2-only/py3-only/straddling code with target versions (existing behavior)"
+        ],
+        "behaviors_not_in_issue": [
+          "Exception attributes named lineno and column",
+          "Column numbering convention (value 8 for 'invalid syntax', i.e. 0-based offset of the error token)",
+          "Exception objects being picklable and restoring their attributes",
+          "Exact str() equality between original and unpickled exception"
+        ],
+        "specified": false,
+        "reason": "The issue only asks for the printed error message to change to file:line:column. The hidden test requires a structured InvalidInput exception carrying lineno and column attributes with specific values, and it requires the exception to be picklable with those attributes preserved. None of these interface details (attribute names, column numbering convention, pickling support) are mentioned in the issue, and a reasonable fix could expose the location differently or not be picklable, so the test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_black.py::test_invalid_input_error_includes_path_location",
+        "tests": [
+          "tests.test_black::test_invalid_input_error_includes_path_location"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Parse error message begins with 'error: cannot parse: <path>:<line>:<column>' for a single invalid file",
+          "Column number for 'return if you can' is 7 and for 'print(' is 6",
+          "Exit code 123 on parse failure",
+          "Multi-line error output: source line, caret line, and 'ParseError: bad input' line",
+          "Multiple invalid files each get their own located error line"
+        ],
+        "behaviors_not_in_issue": [
+          "The error body is a newline-separated block showing the source line indented, followed by a caret under the error column and a 'ParseError: bad input' line; the issue shows the source text on the same line as the location, with no caret or separate ParseError line",
+          "The exact column numbers (1:7 and 1:6) produced for these specific snippets depend on the parser's error position convention, which the issue does not specify",
+          "The literal 'ParseError: bad input' text is not mentioned in the issue"
+        ],
+        "specified": false,
+        "reason": "The issue asks only that the error prefix change to `error: cannot parse: file:line:column:` followed by the source snippet on the same line. The hidden test instead expects a multi-line layout: the location line, then the indented source line, a caret line pointing at the error column, and a 'ParseError: bad input' line. The caret rendering and the separate ParseError line are not described in the issue, and a reasonable fix following the issue's example would not produce them. The exact column values (1:7 and 1:6) also depend on parser position conventions the issue does not address. So the test checks output details the issue does not specify."
+      },
+      {
+        "key": "tests/test_blackd.py::BlackDTestCase.test_blackd_request_syntax_error",
+        "tests": [
+          "tests.test_blackd.BlackDTestCase::test_blackd_request_syntax_error"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "The blackd syntax-error response body starts with lowercase \"cannot parse\" (the test's only assertion, changed from \"Cannot parse\").",
+          "The issue's desired message format \"error: cannot parse: foo/bar.py:1187:8: ...\" uses lowercase \"cannot parse\", so the parse error text that blackd returns should match it."
+        ],
+        "behaviors_not_in_issue": [
+          "That blackd's HTTP 400 body must lack an \"error:\" prefix, or any other specific blackd-only wording.",
+          "Any change to blackd's response format beyond the parse-error message text."
+        ],
+        "specified": true,
+        "reason": "The hidden test only checks that the blackd 400 response body starts with \"cannot parse\" in lowercase. The issue explicitly asks for the parse error to read \"cannot parse: ...\" (lowercase c), with the file:line:column location. A reasonable fix that changes the shared parse-error message from \"Cannot parse\" to \"cannot parse\" will make blackd's response (which reuses that message) start with the required text. The one mild ambiguity is whether blackd's response should carry the same message as the CLI, but since blackd reports the same exception text, a competent engineer would reasonably produce this output."
+      },
+      {
+        "key": "tests/test_format.py::test_patma_invalid",
+        "tests": [
+          "tests.test_format::test_patma_invalid"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "The parse error raised for target-version failures begins with lowercase 'cannot parse for target version Python 3.10: 10:11', followed by the source line, caret marker, and 'ParseError: bad input'.",
+          "The CLI error output uses the form 'error: cannot parse: <file>:<line>:<column>: <source line>', which shows the message prefix in lowercase 'cannot parse'."
+        ],
+        "behaviors_not_in_issue": [
+          "The test does not check the file:line:column location in the exception text itself, only the existing 'line:column' form of the parse error."
+        ],
+        "specified": true,
+        "reason": "The issue's requested output shows the error prefix as lowercase \"cannot parse\" (\"error: cannot parse: foo/bar.py:1187:8: ...\"). The hidden test only changes that capitalization in the parse-error text; the rest of the message (line:column, source line, caret, ParseError text) already exists and is unchanged. A competent fix that adopts the issue's lowercase wording would pass. The residual risk is that a fix might keep the exception text unchanged and only alter the CLI prefix, but the issue's example makes the lowercase wording the stated target."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "24a51af10e75"
 }

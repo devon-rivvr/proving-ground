@@ -28,8 +28,47 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 9.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:27:22+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 6,
+      "showing_bug": [
+        "block1",
+        "block1 --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:18:58+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/overlong_commented_rhs.py",
+        "tests": [
+          "tests.test_format::test_simple_format[overlong_commented_rhs]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Black must not reformat an already-clean, parenthesized assignment with comments into a line longer than the default 88-character limit (the issue's reported bug).",
+          "Black should keep the input as-is or propose an output that stays within the default line length (the issue's stated expected behavior).",
+          "The exact output layout in the hidden test: the RHS stays inside the outer parentheses, the `|` operands stay on separate lines, and the `- (...)` subexpression is split as `abcdefghijk` then `- (abcdefghijklmnopqrstuvwxyzabcd | abcdefghijklmnopqrstuvwxyza)` on one line, with comments kept in place."
+        ],
+        "behaviors_not_in_issue": [
+          "The test pins one exact formatted output. The issue only requires that the output not exceed the line length, or that the input be kept as-is. It does not choose between the several valid layouts, such as keeping the input unchanged, or splitting the inner binary expression differently.",
+          "The test expects a particular split of the `-` operator onto its own line with the parenthesized right operand collapsed onto one line. The issue does not specify this exact split behavior."
+        ],
+        "specified": false,
+        "reason": "The issue requires only that Black not produce lines beyond the default length for this input, or that it keep the code as-is. The hidden test is an exact-output formatter case. It requires one specific layout: the RHS stays in the outer parentheses, the `-` subexpression is split as `abcdefghijk` followed by `- (... | ...)` on one line, and the comments are kept in place. Several other outputs would also satisfy the issue, including leaving the input unchanged. The issue does not choose among them, so a reasonable fix could produce a different valid layout and fail this test."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "f6d94dfe5529"
 }

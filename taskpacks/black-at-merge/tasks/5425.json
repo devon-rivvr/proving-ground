@@ -34,8 +34,47 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 6.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:23:53+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [
+        "--target-version",
+        "py314"
+      ],
+      "jobs": 6,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:13:16+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/tstring_prefix_preview.py",
+        "tests": [
+          "tests.test_format::test_simple_format[tstring_prefix_preview]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Lowercasing a standalone uppercase T prefix (T\"...\" -> t\"...\")",
+          "Lowercasing T in RT/rT prefixes while keeping R uppercase (RT -> Rt, rT -> rt)",
+          "Prefix normalisation for TR, tR and Tr orderings (expected Rt, Rt, rt)",
+          "Lowercase t-string prefixes are left unchanged"
+        ],
+        "behaviors_not_in_issue": [
+          "Reordering prefix characters so R comes first when T comes after R (TR -> Rt, tR -> Rt, Tr -> rt). The issue only describes a single .replace(\"T\", \"t\") step, which would turn TR into tR, not Rt. It gives no example of this ordering."
+        ],
+        "specified": false,
+        "reason": "The issue specifies the T->t lowercasing and gives examples for T, RT and rT, which the test covers. However, the test also expects TR\"...\" -> Rt\"...\", tR\"...\" -> Rt\"...\" and Tr\"...\" -> rt\"...\". Those outputs require reordering the prefix characters so that R comes first, which the issue never mentions. A single .replace(\"T\",\"t\") would leave TR as tR, so the test checks behavior a reasonable fix could get wrong."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a13f07278f89"
 }

@@ -28,8 +28,63 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 6.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:23:44+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 12,
+      "showing_bug": [
+        "block1",
+        "block1 --fast",
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:12:34+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/trailing_comment_after_optional_parens.py",
+        "tests": [
+          "tests.test_format::test_simple_format[trailing_comment_after_optional_parens]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A same-block trailing comment after the closing parenthesis of an optional-parentheses expression (del/assignment/return/assert/for) stays after the closing paren when the parentheses contain own-line comments, instead of moving inside the brackets",
+          "Own-line comments inside the parentheses and same-line comments after inner expressions are preserved in place",
+          "Trailing comments after the closing paren of a parenthesized expression with own-line comments stay attached to the closing paren (value assignment, return, assert, for-loop headers)",
+          "Optional parentheses with no own-line comments are removed (del (x)  # trailing becomes del x  # trailing), with the trailing comment moving along",
+          "Redundant parentheses around an assert message are removed (assert ..., (message) becomes ..., message)"
+        ],
+        "behaviors_not_in_issue": [
+          "Removal of redundant parentheses around del operands when there are no own-line comments (del (x) -> del x)",
+          "Removal of redundant parentheses around an assert message (, (message) -> , message)",
+          "The exact output of the other constructs in the file (return, for-loop, assert with a call, value assignment) beyond the issue's del example; these are existing black behaviors that a fix preserving current formatting would keep"
+        ],
+        "specified": true,
+        "reason": "The issue's core behavior is that a same-block trailing comment after the closing paren of a parenthesized expression with own-line comments must stay after the closing paren. The hidden data file tests that behavior in several constructs, and it also checks existing formatting: removing redundant optional parentheses when there are no own-line comments (del (x) -> del x) and removing parentheses around an assert message. These are current black behaviors that a reasonable fix to the comment-placement issue would preserve, so a competent engineer would not get them wrong. The extra cases follow from the same comment-handling area rather than being a separate unmentioned feature, so the test is specified."
+      }
+    ],
+    "needs_review": [],
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/trailing_comment_after_optional_parens.py": {
+          "specified": false,
+          "by": "devon",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Label check 2026-12-04: the test also requires removing redundant parentheses around an assert message, which the issue does not ask for.",
+          "at": "2026-12-04T14:21:29+00:00"
+        }
+      }
+    }
+  },
   "env": "a13f07278f89"
 }

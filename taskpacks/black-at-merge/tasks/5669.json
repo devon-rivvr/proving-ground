@@ -31,8 +31,64 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 8.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:27:49+00:00",
+      "snippets": 3,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 18,
+      "showing_bug": [
+        "block2 --preview",
+        "block2 --preview --fast",
+        "block2 --unstable",
+        "block2 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:19:28+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_keep_long_single_imports.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_keep_long_single_imports]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A single import that is too long is left unwrapped (joined onto one line), as the issue requests.",
+          "A multi-symbol import that is too long is still wrapped with one name per line, as the issue requires.",
+          "A single aliased import written in parentheses (`(register as register_handler)`) is unwrapped when it fits.",
+          "A single import written as `(register,)` with a trailing comma stays wrapped because of the magic trailing comma.",
+          "An import with a comment inside the parentheses keeps the parentheses and the comment inside them.",
+          "A too-long single import with a trailing `# noqa: F401` comment is wrapped with the comment moved after the closing parenthesis.",
+          "The behavior is gated behind --preview (the test runs with --preview)."
+        ],
+        "behaviors_not_in_issue": [
+          "Keeping a comment inside the parentheses of a single import rather than unwrapping it or moving the comment.",
+          "Preserving the magic-trailing-comma wrapping of a single-name import `(register,)`.",
+          "The exact handling of a trailing `# noqa` comment on a too-long single import, including where the comment is placed after wrapping.",
+          "Whether the new behavior is gated behind a preview flag; the issue does not mention preview."
+        ],
+        "specified": false,
+        "reason": "The issue clearly asks that a single too-long import not be wrapped, and that multi-symbol imports keep wrapping; those parts of the test follow from the issue. However, the test also pins down behaviors the issue never mentions: how a comment inside the parentheses is handled (the expected output keeps the parentheses and the comment inside them), how a `# noqa: F401` trailing comment is positioned after wrapping, that a magic trailing comma on `(register,)` still forces wrapping, and that the change sits behind a --preview flag. A reasonable fix could legitimately differ on any of these, so the test is not fully specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_keep_long_single_imports.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:21:30+00:00"
+        }
+      }
+    }
+  },
   "env": "723db0d85829"
 }

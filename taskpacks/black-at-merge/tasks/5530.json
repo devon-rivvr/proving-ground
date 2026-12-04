@@ -28,8 +28,43 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 8.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:26:31+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:17:28+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_force_excluded_stdin_is_echoed_unchanged",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_force_excluded_stdin_is_echoed_unchanged"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Force-excluded stdin input is echoed back byte for byte (LF, CRLF, and latin-1 content with a coding declaration), with no decoding or newline translation.",
+          "With --check, --diff, or both, a force-excluded stdin file prints nothing to stdout and exits 0, the same as an unchanged file.",
+          "The test invokes black.main with --config, --force-exclude, --stdin-filename, and '-' using BytesIO input, which are existing options and behaviors described in the issue."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact exit code 0 for the excluded case is implied by the existing force-exclude behavior, not a new requirement."
+        ],
+        "specified": true,
+        "reason": "The issue states the expected behavior directly: force-excluded stdin output must be exactly the input bytes, with no CRLF translation and no UnicodeDecodeError for non-UTF-8 content, and with --check or --diff nothing should be printed, as for an unchanged file. The hidden test checks exactly these three things (LF, CRLF, latin-1 byte-exact echo; empty stdout under --check/--diff/both). The exit code 0 expectation matches existing force-exclude behavior. No separate scenario, message, or interface is required beyond what the issue describes."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "082ebabbe3c9"
 }

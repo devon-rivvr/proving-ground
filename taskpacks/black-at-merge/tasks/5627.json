@@ -33,8 +33,68 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 10.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:27:12+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 12,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:18:39+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_dict_values.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_long_dict_values]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Removing the parenthesized wrapping of long string values in dict literals (e.g. the 'xx_xxxxx...' key with a long string value is now left on one line)",
+          "Not wrapping dict comprehension values in parentheses (key_name: xx_... in a comprehension)",
+          "Keeping parentheses only for some value shapes: wrapping of a long ternary/arithmetic value, wrapping of Timestamp(...) + Nano(5) values, and wrapping of implicit-concatenated f-string and plain-string 'url' values in dict literals",
+          "Unchanged handling of delimiter-containing values such as 'datetime(...) + timedelta(...)' and '(123 + 456)' in dict values",
+          "Formatting of a new nested Foo/test_apply_nanoseconds case with dict keys that are Timestamp arithmetic expressions",
+          "Formatting of a triple-quoted string value in a dict ({\"a\":\"\"\"...\"\"\"})"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact rule for when long dict values should be wrapped in parentheses versus left alone (the test requires a specific, mixed set of decisions per value type)",
+          "Removal of wrapping for long plain string values in dict literals, which the issue only questions rather than specifies",
+          "Behavior for dict comprehension values, which the issue never mentions",
+          "Behavior for implicit string concatenation and f-string values in dict literals",
+          "Behavior for Timestamp/Nano arithmetic values and their wrapping choices",
+          "Behavior for triple-quoted string values in dicts"
+        ],
+        "specified": false,
+        "reason": "The issue is an open discussion questioning whether `wrap_long_dict_values_in_parens` is desirable. It does not state a concrete required change. The hidden test encodes a specific, mixed set of decisions: long plain string values are no longer wrapped, comprehension values are not wrapped, some values (ternaries, arithmetic, Timestamp-plus-Nano expressions, implicit-concatenated f-strings) are still wrapped, and a new nested case is formatted in a particular way. A reasonable fix that keeps or removes the feature differently would fail. The issue does not choose among these outputs, so the test is not specified by it."
+      },
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_long_strings]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Long dict value string that still exceeds the line length even when wrapped in parentheses is left unwrapped (no parens added), as shown by the test's expected output for the 'xx_xxxxx_xxxxxxxxxx...' dict entry.",
+          "Other dict values that fit once wrapped in parentheses continue to be wrapped in parentheses (preview wrap_long_dict_values_in_parens behavior retained)."
+        ],
+        "behaviors_not_in_issue": [
+          "The specific rule that parentheses are only added when the wrapped value fits within the line length, which the issue never states.",
+          "Whether wrap_long_dict_values_in_parens is removed entirely versus kept with a conditional, which the issue leaves open as a discussion question."
+        ],
+        "specified": false,
+        "reason": "The hidden test changes the expected output so that a long dict value which still overflows the line limit even when wrapped in parentheses is no longer wrapped. The issue only voices a feeling that wrapping long string values \"doesn't feel super helpful\" when the overflow is small, and explicitly asks for opinions rather than specifying a behavior. It does not say whether the feature should be removed, kept unconditionally, or kept only when wrapping makes the value fit. A reasonable fix could pick any of these, and only the \"wrap only when it fits\" choice passes this test, so the expected output depends on a choice the issue does not make."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "d5dc246a4129"
 }

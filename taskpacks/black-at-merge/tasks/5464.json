@@ -28,8 +28,52 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 5.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:25:07+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 12,
+      "showing_bug": [
+        "block1",
+        "block1 --fast",
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:15:23+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_conditional_in_brackets.py",
+        "tests": [
+          "tests.test_format::test_simple_format[fmtskip_conditional_in_brackets]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A `# fmt: skip` comment after a ternary element inside a tuple, dict value, or generator inside brackets leaves the skipped line unchanged and the enclosing tuple/dict/generator structure intact, with no INTERNAL ERROR.",
+          "Ternaries whose first branch is a binary op (`a + b if c else d`) or attribute access (`a.b if c else d`) keep their form when fmt: skip is applied.",
+          "The non-skipped sibling elements (e.g. `(e),` and `(\"OFFSET %d\" % offset) if offset else None`) are left as-is, which is the stable output for existing black behavior of keeping parentheses in these positions.",
+          "Skipped lines with irregular internal spacing (`a  +  b`) are preserved verbatim.",
+          "Inside `return \" \".join(...)` with a generator expression, the fmt: skip element is preserved and the code is equivalent."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact output for the non-skipped sibling lines such as keeping redundant parentheses around `(e)` and the generator-branch parentheses are not explicitly described in the issue, though they follow from the expected output being the unchanged input and black's existing behavior."
+        ],
+        "specified": true,
+        "reason": "The issue clearly describes the bug: a `# fmt: skip` on a bracketed ternary element causes the tuple/dict/call structure to be corrupted (INTERNAL ERROR or a tuple turned into a call). The expected behavior is that the skipped line stays as is and the tuple stays a tuple. The hidden test's data file expects the input to be emitted unchanged across tuple, dict-value, attribute-ternary, and generator-in-return cases, which are all variants the issue lists (dict values, `a.b if c else d`, `return (...)`, next element not wrapped in parens). Keeping the non-skipped lines unchanged is standard black stable behavior and would be produced by any reasonable fix, so nothing in the test goes beyond the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "71d8badfdf31"
 }

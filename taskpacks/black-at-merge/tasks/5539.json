@@ -32,8 +32,53 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 8.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:26:47+00:00",
+      "snippets": 3,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 18,
+      "showing_bug": [
+        "block1 --preview",
+        "block1 --preview --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:17:46+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_comparison_parentheses.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_redundant_comparison_parentheses]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Issue repro: a multiline call on the left of == with a redundant-parenthesized right operand should not be split as a whole-assert parenthesized block",
+          "Hidden test expects redundant parentheses around many kinds of comparison operands (literals, names, calls, subscripts, containers, unary, nested, chained comparisons, if-conditions) to be removed under --preview",
+          "Hidden test expects parentheses around tuples, generators, binary operators, lower-precedence expressions, and comments to be preserved or handled in specific ways",
+          "Hidden test expects the power operator to hug (a >> b) == (c**d) and redundant parentheses like ((a + b)) == (c) to be reduced to (a + b) == c",
+          "Hidden test expects a specific expected output for the whole file, including the exact multi-line split of the issue repro"
+        ],
+        "behaviors_not_in_issue": [
+          "Removing redundant parentheses around literals, identifiers, calls, subscripts, containers, unary operands in comparisons",
+          "Behavior gated behind a --preview flag and the preview feature name",
+          "Removing nested redundant parentheses such as ((a)) == ((b)) and (((x))) == (((y)))",
+          "Parentheses handling in chained comparisons and in if-statement conditions",
+          "Preserving parentheses for tuples, generators, and multiline comment-containing operands while removing others",
+          "Power operator hugging and binary-operator parenthesis normalization in comparisons"
+        ],
+        "specified": false,
+        "reason": "The issue only describes one case: a redundant pair of parentheses around the right-hand operand of == after a multiline call on the left should not cause the assert to be wrapped as a whole, and the expected output is not really spelled out beyond that the formatting should not change. The hidden test, however, is a broad preview-mode case file that checks many separate behaviors the issue never mentions: removing redundant parentheses around literals, names, calls, subscripts, containers, unary operands, nested parentheses, chained comparisons and if-conditions; preserving parentheses around tuples, generators, and comment-containing operands; and reducing ((a + b)) == (c) to (a + b) == c. It also depends on a --preview flag and exact output for the whole file, including the specific split of the issue repro line. A reasonable fix that only addresses the issue's example could easily differ on these other cases, so the test is not fully specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "082ebabbe3c9"
 }

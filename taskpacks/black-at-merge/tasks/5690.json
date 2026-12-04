@@ -57,8 +57,473 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 8.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:28:04+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:20:25+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_blackd_format.py::test_build_headers",
+        "tests": [
+          "tests.test_blackd_format::test_build_headers"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A module named blackd_format exposes parse_args(argv) accepting CLI flags -l, -t, -S, -C, --skip-source-first-line, --preview, --unstable, --enable-unstable-feature, --fast and a positional file path",
+          "build_headers(args) returns an exact dict of blackd X-* headers (X-Protocol-Version, X-Line-Length, X-Python-Variant with comma-joined targets, X-Skip-Source-First-Line, X-Skip-String-Normalization, X-Skip-Magic-Trailing-Comma, X-Preview, X-Unstable, X-Enable-Unstable-Feature, X-Fast-Or-Safe)"
+        ],
+        "behaviors_not_in_issue": [
+          "A Python module or script named blackd_format with parse_args and build_headers functions",
+          "Specific CLI flag names and short options (-l, -t, -S, -C, --fast, etc.) for the client",
+          "Exact header dictionary mapping and value formats (e.g. 'yes', comma-joined python variants, X-Fast-Or-Safe value 'fast')",
+          "Test file location tests/test_blackd_format.py"
+        ],
+        "specified": false,
+        "reason": "The issue only proposes a simple standard-library CLI client for blackd and says it would be prudent to support the rest of blackd's options. It names no module, functions, CLI flags, or header mapping. The hidden test requires a `blackd_format` module exposing `parse_args` and `build_headers`, specific flag spellings, and an exact dict of X-* header names and values (e.g. \"yes\" for booleans, comma-joined targets, \"fast\" for X-Fast-Or-Safe). A reasonable implementation could easily differ on any of these interface details, so the test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_blackd_format.py::test_build_headers_defaults",
+        "tests": [
+          "tests.test_blackd_format::test_build_headers_defaults"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A module named blackd_format exposes parse_args(argv) that accepts a list containing a single file path.",
+          "A module-level build_headers(args) function returns a dict of HTTP headers.",
+          "With default arguments, build_headers returns exactly {\"X-Protocol-Version\": \"1\"}."
+        ],
+        "behaviors_not_in_issue": [
+          "The module name blackd_format and its location under tests/ or a script path.",
+          "The function names parse_args and build_headers and their signatures.",
+          "The argument parsing interface, including accepting a list of file paths as argv.",
+          "The X-Protocol-Version header name and its default value \"1\"; the issue never mentions any HTTP headers or blackd protocol versioning.",
+          "Returning a dict with exactly that single key and no other default headers."
+        ],
+        "specified": false,
+        "reason": "The issue only asks for a simple standard-library CLI client for blackd, with optional future support for more blackd options. It names no module, no functions (parse_args, build_headers), no argument interface, and no HTTP headers. The hidden test requires a specific module API and a specific default header, X-Protocol-Version: \"1\", none of which the issue states. A reasonable fix could implement the CLI with different names or headers and fail this test, so the test is not specified by the issue."
+      },
+      {
+        "key": "tests/test_blackd_format.py::test_build_headers_pyi",
+        "tests": [
+          "tests.test_blackd_format::test_build_headers_pyi"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A module named blackd_format exposing parse_args(argv) that accepts a --pyi flag and a file path",
+          "build_headers(args) returns a dict of HTTP headers",
+          "The --pyi flag causes the X-Python-Variant header to be set to 'pyi'"
+        ],
+        "behaviors_not_in_issue": [
+          "The existence of a blackd_format module or a parse_args function",
+          "A --pyi command-line flag for the client",
+          "A build_headers function that returns request headers as a dict",
+          "The X-Python-Variant HTTP header name and its 'pyi' value mapping"
+        ],
+        "specified": false,
+        "reason": "The issue only asks, in general terms, for a simple standard-library CLI client for blackd that could eventually support more blackd options. It names no module, no parse_args or build_headers functions, no --pyi flag, and no X-Python-Variant header. The hidden test depends entirely on these specific interfaces and the header name, none of which the issue gives, so a reasonable fix could easily fail it."
+      },
+      {
+        "key": "tests/test_blackd_format.py::test_check",
+        "tests": [
+          "tests.test_blackd_format::test_check"
+        ],
+        "new_strings": [
+          "1 file would be reformatted."
+        ],
+        "behaviors_checked": [
+          "A module named blackd_format exposing main(argv) that accepts --url and a file path",
+          "--check flag: returns exit code 1 when a file would be reformatted and leaves the file unchanged",
+          "stdout is empty in check mode; stderr contains 'would reformat <path>' and '1 file would be reformatted.'"
+        ],
+        "behaviors_not_in_issue": [
+          "The module name and location (tests/test_blackd_format.py imports blackd_format) are not given by the issue",
+          "The main(argv) entry-point signature and its return-value-as-exit-code convention are not specified",
+          "The --url and --check option names are not mentioned in the issue",
+          "The exact diagnostic messages 'would reformat {path}' and '1 file would be reformatted.' and their stream (stderr) are not specified",
+          "Exit code 1 for check mode with changes is not specified"
+        ],
+        "specified": false,
+        "reason": "The issue only asks, in general terms, for a simple standard-library CLI client for blackd, and leaves the implementation open. The hidden test pins down many details the issue never states: a module named blackd_format exposing main(argv) that returns an exit code, the --url and --check flag names, the --check exit code of 1, and the exact stderr messages \"would reformat {path}\" and \"1 file would be reformatted.\" with output going to stderr rather than stdout. A reasonable fix could easily differ on any of these, so the test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_blackd_format.py::test_check_unchanged",
+        "tests": [
+          "tests.test_blackd_format::test_check_unchanged"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Importing a module named blackd_format from tests and calling its main() with a list of arguments",
+          "Passing a --url=<blackd url> option to select the server",
+          "Passing a --check flag so that an already-formatted file yields exit code 0",
+          "Reading a file path given as a positional argument and sending it to blackd"
+        ],
+        "behaviors_not_in_issue": [
+          "A module or file named blackd_format (the test imports it as blackd_format)",
+          "A main(argv) entry point that accepts a list of arguments and returns an integer exit code",
+          "A --url option with the --url=VALUE syntax",
+          "A --check option that returns 0 when the file is already formatted",
+          "The blackd_url pytest fixture and the pytest 'blackd' marker used by the test"
+        ],
+        "specified": false,
+        "reason": "The issue only asks, in general terms, for a simple standard-library CLI client for blackd that could support more blackd options. It names no module, file layout, entry point, or flags. The hidden test depends on a specific interface: a blackd_format module with main(argv) returning an exit code, a --url option, and a --check flag that returns 0 for already-formatted input. None of these are stated in the issue, and a reasonable fix could easily choose different names or a different exit-code convention, so the test would fail for reasons the issue does not determine."
+      },
+      {
+        "key": "tests/test_blackd_format.py::test_diff",
+        "tests": [
+          "tests.test_blackd_format::test_diff"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A module named blackd_format exposing main(argv) that returns an exit code",
+          "A --url option pointing at a running blackd server",
+          "A --diff option that prints a unified diff instead of writing the file",
+          "Unified diff headers of the form '--- <path>\\t' and '+++ <path>\\t'",
+          "The file is left unchanged when --diff is used",
+          "The hidden test's blackd_url fixture and the blackd pytest marker"
+        ],
+        "behaviors_not_in_issue": [
+          "The module name blackd_format and its main() entry point signature",
+          "The --url and --diff command-line option names",
+          "The exact unified-diff output format, including the tab after the file paths in the headers",
+          "Return code 0 on success",
+          "Test fixtures and markers (blackd_url, pytest.mark.blackd) for the test harness"
+        ],
+        "specified": false,
+        "reason": "The issue only asks, in general terms, for a simple standard-library CLI client for blackd and offers to add support for blackd's options. It names no module, no main() function, no --url or --diff flags, and no output format. The test depends on all of these: it imports blackd_format, calls main() with --url=... and --diff, expects exit code 0, and checks an exact unified-diff header layout with a tab after each path and a specific hunk line. A reasonable implementation could pick different names, flags, or diff output and still satisfy the issue, so this test checks interface and format details the issue does not give."
+      },
+      {
+        "key": "tests/test_blackd_format.py::test_diff_matches_black",
+        "tests": [
+          "tests.test_blackd_format::test_diff_matches_black[-x = 1\\n]",
+          "tests.test_blackd_format::test_diff_matches_black[\\x0cx=1\\n\\x0cy=2\\n-\\x0cx = 1\\n\\x0cy = 2\\n]",
+          "tests.test_blackd_format::test_diff_matches_black[a=1\\r\\nb=2\\r\\n-a = 1\\r\\nb = 2\\r\\n]",
+          "tests.test_blackd_format::test_diff_matches_black[print('hello')\\n-print(\"hello\")\\n]",
+          "tests.test_blackd_format::test_diff_matches_black[x=1-x = 1\\n]"
+        ],
+        "new_strings": [
+          ") == diff(a, b, ",
+          ", 'print("
+        ],
+        "behaviors_checked": [
+          "A `diff(a, b, 'In', 'Out')` function exists in the blackd_format module",
+          "Its output exactly equals black.output.diff for inputs including trailing-newline-less text, form feeds, CRLF line endings, and empty input"
+        ],
+        "behaviors_not_in_issue": [
+          "A diff helper in blackd_format that mirrors black.output.diff",
+          "Byte-for-byte parity with black's unified diff output, including CRLF and form-feed handling",
+          "The existence of a blackd_format module or its test file"
+        ],
+        "specified": false,
+        "reason": "The issue only asks for a simple standard-library CLI client that talks to blackd, with a note that more blackd options could be supported. It says nothing about a diff function, a module name, or matching black's diff output. The hidden test requires a `blackd_format.diff` that equals `black.output.diff` on edge cases (missing trailing newline, form feeds, CRLF, empty input). A reasonable CLI implementation would not necessarily reproduce black's exact diff formatting, so this test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_blackd_format.py::test_directory_is_rejected",
+        "tests": [
+          "tests.test_blackd_format::test_directory_is_rejected"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A CLI entry point `blackd_format.main` accepts an argv list and a `--url` option.",
+          "Passing a directory path to the client makes it exit with status code 123.",
+          "The client prints an error containing 'is a directory' to stderr when given a directory."
+        ],
+        "behaviors_not_in_issue": [
+          "The module name `blackd_format` and its location under tests/ or the package.",
+          "A `main(argv)` function signature that returns an exit code instead of calling sys.exit.",
+          "The `--url=` option syntax for specifying the blackd server URL.",
+          "The specific exit code 123 for the directory-rejection case.",
+          "The exact stderr wording 'is a directory'."
+        ],
+        "specified": false,
+        "reason": "The issue only suggests a simple standard-library CLI client for blackd, with no mention of the module name, a callable main() taking argv, a --url option, exit code 123, or the 'is a directory' error message. The test checks all of these exact interface details and a specific directory-rejection behavior that the issue never describes, so a reasonable fix could easily differ on each of them."
+      },
+      {
+        "key": "tests/test_blackd_format.py::test_formats_files_in_place",
+        "tests": [
+          "tests.test_blackd_format::test_formats_files_in_place"
+        ],
+        "new_strings": [
+          "1 file reformatted, 1 file left unchanged."
+        ],
+        "behaviors_checked": [
+          "A module `blackd_format` exposing `main(argv)` is available to tests under tests/ (the test imports it by that name)",
+          "Passing `--url=<blackd_url>` and file paths to main formats the files in place by sending them to a running blackd server",
+          "main returns exit code 0 on success",
+          "Already-formatted files are left unchanged on disk",
+          "Stderr reports `reformatted <path>` for each changed file",
+          "Stderr summary line reads exactly `1 file reformatted, 1 file left unchanged.`"
+        ],
+        "behaviors_not_in_issue": [
+          "The repository should contain a new blackd client CLI script named `blackd_format` with a `main(argv)` entry point",
+          "The `--url` command-line option name",
+          "The exact stderr wording `reformatted <path>` and the pluralized summary line `N file(s) reformatted, N file(s) left unchanged.`",
+          "Reporting progress on stderr rather than stdout",
+          "The `blackd` pytest marker and `blackd_url` fixture used to run a live server in tests"
+        ],
+        "specified": false,
+        "reason": "The issue is only a request-style discussion of a third-party gist CLI client for blackd. It does not ask for any client to be added to the black repository, and it names no module, entry point, `--url` option, output wording, or exit-code behavior. The hidden test depends on all of these: it imports `blackd_format` and calls `main([...])` with `--url=`, expects the exact stderr strings \"reformatted {path}\" and \"1 file reformatted, 1 file left unchanged.\", and expects return code 0. A reasonable fix that writes a different CLI or different messages would fail, so the test checks interface and output details the issue does not specify."
+      },
+      {
+        "key": "tests/test_blackd_format.py::test_imports_only_stdlib",
+        "tests": [
+          "tests.test_blackd_format::test_imports_only_stdlib"
+        ],
+        "new_strings": [
+          " if m in sys.modules))",
+          "print(sorted(m for m in ('black', 'blackd', 'aiohttp', 'click')"
+        ],
+        "behaviors_checked": [
+          "Importing a module named `blackd_format` from the project's `src` directory must work via PYTHONPATH",
+          "Importing that module must not load black, blackd, aiohttp, or click into sys.modules",
+          "The client should use only the standard library (from the issue's 'no dependencies outside the standard library')"
+        ],
+        "behaviors_not_in_issue": [
+          "The module must be named `blackd_format` and live under `src/` so it can be imported as `blackd_format`",
+          "The test file is named tests/test_blackd_format.py and expects that specific module name",
+          "The check is that black, blackd, aiohttp, and click are not loaded at import time, which goes beyond the issue's general stdlib-only statement"
+        ],
+        "specified": false,
+        "reason": "The issue asks for a simple stdlib-only CLI client for blackd, which supports the general idea that the client should not depend on third-party packages. However, the test requires a specific module name (`blackd_format`) importable from `src/`, and the issue names neither the module nor its location. A reasonable fix could put the client in a differently named file or location, and the test would then fail on the import. The test also checks that black and blackd are not loaded in sys.modules at import time, which the issue does not spell out. Because the required module name and location are not given, the test is not specified."
+      },
+      {
+        "key": "tests/test_blackd_format.py::test_incomplete_response",
+        "tests": [
+          "tests.test_blackd_format::test_incomplete_response"
+        ],
+        "new_strings": [
+          "2 files failed to reformat."
+        ],
+        "behaviors_checked": [
+          "A module named blackd_format exposing main(argv) that takes a --url option and file paths",
+          "When urlopen raises http.client.IncompleteRead, the file is reported as failing with the message 'error: cannot format <path>: error talking to blackd' on stderr",
+          "Exit code 123 when files fail to reformat",
+          "Summary line '2 files failed to reformat.' on stderr"
+        ],
+        "behaviors_not_in_issue": [
+          "Existence and name of a blackd_format module under tests/ or the repo, and its main() entry point signature",
+          "The --url command-line option name",
+          "Exit code 123 for failed reformatting",
+          "The exact stderr error message wording, including 'error talking to blackd'",
+          "The pluralized summary line '2 files failed to reformat.'",
+          "Handling of http.client.IncompleteRead specifically (the test patches urllib.request.urlopen to raise it)",
+          "Use of urllib.request as the HTTP mechanism"
+        ],
+        "specified": false,
+        "reason": "The issue only says a simple standalone CLI client for blackd would be welcome and that it should use only the standard library. The hidden test depends on many details the issue never gives: a specific module name (blackd_format) with a main(argv) entry point, a --url option, a particular exit code (123), exact stderr message wording (\"error: cannot format ...: error talking to blackd\"), a summary line (\"N files failed to reformat.\"), and specific handling of http.client.IncompleteRead raised from urllib.request.urlopen. A reasonable fix could easily differ on any of these, so the test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_blackd_format.py::test_invalid_arguments",
+        "tests": [
+          "tests.test_blackd_format::test_invalid_arguments[argv0]",
+          "tests.test_blackd_format::test_invalid_arguments[argv1]",
+          "tests.test_blackd_format::test_invalid_arguments[argv2]",
+          "tests.test_blackd_format::test_invalid_arguments[argv3]",
+          "tests.test_blackd_format::test_invalid_arguments[argv4]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A module named blackd_format exposing parse_args(argv) in the tests' expected location",
+          "parse_args rejects --pyi combined with -t py312 with SystemExit code 2",
+          "parse_args rejects --fast together with --safe with SystemExit code 2",
+          "parse_args rejects -t 3.12 (a non-target-version value) with SystemExit code 2",
+          "parse_args rejects --workers 0 with SystemExit code 2",
+          "parse_args rejects a input of '-' '-' (both stdin/stdout dash args) with SystemExit code 2"
+        ],
+        "behaviors_not_in_issue": [
+          "The module name blackd_format and the parse_args function name/signature",
+          "Validation rules for combining --pyi with -t, and --fast with --safe",
+          "Rejection of -t values that are not valid target versions such as 3.12 (dotted form)",
+          "Rejection of --workers 0 as an invalid value",
+          "Rejection of '-' appearing twice as input/output",
+          "Exit code 2 as the error convention for argument validation"
+        ],
+        "specified": false,
+        "reason": "The issue only asks, vaguely, for a simple standard-library CLI client for blackd that might later support more of blackd's options. It names no module, no parse_args function, and no argument grammar. The hidden test requires a specific module and function and specific validation rules: rejecting --pyi with -t py312, --fast with --safe, the dotted version \"3.12\", --workers 0, and a double \"-\" input, all with exit code 2. None of these rules are stated or implied by the issue, and a reasonable implementation could accept or reject them differently. The test therefore checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_blackd_format.py::test_keeps_source_encoding",
+        "tests": [
+          "tests.test_blackd_format::test_keeps_source_encoding"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A command-line client exists that sends files to blackd for formatting (the general feature the issue asks for)",
+          "The client is importable as a module named blackd_format with a main() entry point that takes an argument list and returns an exit code of 0 on success",
+          "The client accepts a --url option pointing at the blackd server and a -q quiet flag",
+          "The client formats the given file in place",
+          "The client preserves the source file's declared encoding (latin-1 here) when writing back the formatted output",
+          "The formatted output uses double quotes for the string literal, as black would produce"
+        ],
+        "behaviors_not_in_issue": [
+          "The module name blackd_format and its location under tests/ or the repository",
+          "The main(argv) function signature and its return-code contract",
+          "The exact --url and -q option names and the in-place write behavior",
+          "Encoding detection and preservation of a non-UTF-8 coding declaration when writing the file back",
+          "The test fixture blackd_url that starts a server"
+        ],
+        "specified": false,
+        "reason": "The issue only says someone wrote a simple standard-library CLI client for blackd (a gist) and offers to add support for more blackd options. It does not ask for a client to be added to the repository, and it gives no module name, entry point, argument names (--url, -q), or return-code contract. The hidden test depends on all of these. It also checks that a latin-1 encoded source file is rewritten with its encoding preserved, which the issue never mentions. A competent fix could reasonably pick a different module name, interface, or encoding handling and fail this test, so the test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_blackd_format.py::test_many_files",
+        "tests": [
+          "tests.test_blackd_format::test_many_files"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A module named blackd_format is importable from tests and exposes main(argv) returning an exit code",
+          "main accepts --url=<blackd url>, -q, and -W <workers> options and positional file paths",
+          "main formats each listed file in place via blackd and returns 0 on success",
+          "a file containing x = {  'a':1  } is rewritten to x = {\"a\": 1}\\n"
+        ],
+        "behaviors_not_in_issue": [
+          "The module name blackd_format and its location in the repository",
+          "The main(argv) function signature and its return-code contract",
+          "The command-line flags --url, -q and -W (worker count) and their semantics",
+          "Concurrent formatting of many files, which the test checks via 25 files",
+          "In-place rewriting of multiple file arguments and the exact output bytes"
+        ],
+        "specified": false,
+        "reason": "The issue only asks, loosely, for a simple standard-library CLI client for blackd, pointing to a gist. It names no module, no main() entry point, no command-line flags (--url, -q, -W), no positional file handling, and no worker/concurrency option. The hidden test depends on all of these interface details, so a reasonable fix could easily differ in any of them and still fail the test."
+      },
+      {
+        "key": "tests/test_blackd_format.py::test_options_reach_blackd",
+        "tests": [
+          "tests.test_blackd_format::test_options_reach_blackd"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A module named blackd_format exposing main(argv) that is imported by the test",
+          "CLI accepts --url pointing at a blackd server",
+          "CLI forwards -l/--line-length to blackd so lines are wrapped at 10 characters",
+          "CLI forwards -S/--skip-string-normalization so quotes are left unchanged",
+          "CLI formats multiple file paths in place and returns exit code 0",
+          "Test marker and blackd_url fixture usage"
+        ],
+        "behaviors_not_in_issue": [
+          "The existence of a module named blackd_format or a main(argv) entry point with this name",
+          "Command-line flags --url, -l, -S being accepted by the client",
+          "Formatting files in place (writing output back to the same paths) rather than printing to stdout",
+          "Returning exit code 0 from main on success",
+          "Forwarding line-length and skip-string-normalization options to blackd as request headers",
+          "Accepting multiple file arguments in a single invocation"
+        ],
+        "specified": false,
+        "reason": "The issue only says a simple standard-library CLI client for blackd would be welcome, linking a gist, and that supporting more blackd options could be added. It does not name a module (blackd_format), a main(argv) entry point, the --url/-l/-S flags, in-place file rewriting, multi-file arguments, or exit-code semantics. The hidden test depends on all of these interface details plus the specific behavior that -S keeps single quotes while -l 10 wraps the list, none of which the issue states. A reasonable fix could pick a different module name, interface, or output behavior and fail this test."
+      },
+      {
+        "key": "tests/test_blackd_format.py::test_skip_source_first_line_reads_encoding_after_it",
+        "tests": [
+          "tests.test_blackd_format::test_skip_source_first_line_reads_encoding_after_it"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "blackd_format.main accepts --url, -q and --skip-source-first-line arguments and returns exit code 0",
+          "--skip-source-first-line leaves the first line of the file unformatted",
+          "the file's declared encoding (latin-1 via '# coding:' comment after the skipped line) is honored when reading and writing the file",
+          "single-quoted string is rewritten to double quotes through the blackd server",
+          "the file is rewritten in place and bytes are preserved"
+        ],
+        "behaviors_not_in_issue": [
+          "A CLI module named blackd_format with a main(argv) entry point",
+          "The --skip-source-first-line option and its semantics",
+          "The -q (quiet) flag and the --url option spelling",
+          "Encoding detection from a '# coding:' declaration on the line after a skipped header",
+          "In-place file rewriting and the exit code contract (0 on success)"
+        ],
+        "specified": false,
+        "reason": "The issue only asks, in general terms, for a simple standard-library CLI client for blackd that could later support more blackd options. It names no module, entry point, flags, or behavior. The hidden test depends on a specific `blackd_format.main` interface with `--url`, `-q`, and `--skip-source-first-line` options, plus in-place rewriting and latin-1 encoding handling after a skipped first line. None of these are stated or implied by the issue, and a reasonable implementation could easily differ on the option names, the skip semantics, or encoding handling. The test is therefore not specified by the issue."
+      },
+      {
+        "key": "tests/test_blackd_format.py::test_stdin",
+        "tests": [
+          "tests.test_blackd_format::test_stdin"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A module named blackd_format exposing main(argv) that returns an exit code",
+          "A --url option pointing the client at a running blackd server",
+          "A -q quiet flag that suppresses extra output",
+          "A '-' positional argument meaning read source from stdin",
+          "Writing the formatted result as bytes to stdout and returning 0 on success"
+        ],
+        "behaviors_not_in_issue": [
+          "The module name blackd_format and its location in the repo",
+          "The main(argv) entry-point signature and its return-code contract",
+          "The --url option name and format",
+          "The -q quiet flag",
+          "The '-' stdin convention",
+          "Writing bytes to stdout via the binary buffer"
+        ],
+        "specified": false,
+        "reason": "The issue only asks, in general terms, for a simple standard-library CLI client for blackd, and it explicitly leaves the feature set open (\"if there's any interest... I'd be more than happy to update it\"). It names no module, no main() entry point, no --url option, no -q flag, no '-' stdin convention, and no output or exit-code contract. The hidden test depends on all of these interface details, and a reasonable fix could easily choose different names or behaviors and fail it. So the test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_blackd_format.py::test_syntax_error_does_not_stop_other_files",
+        "tests": [
+          "tests.test_blackd_format::test_syntax_error_does_not_stop_other_files"
+        ],
+        "new_strings": [
+          "1 file reformatted, 1 file failed to reformat."
+        ],
+        "behaviors_checked": [
+          "A CLI client for blackd accepts a --url option and file paths and formats them via blackd",
+          "A syntax error in one file does not stop other files from being formatted",
+          "The client exits with code 123 when a file fails to format",
+          "The error message text 'error: cannot format <path>: cannot parse: 1:6' is printed to stderr",
+          "The summary line '1 file reformatted, 1 file failed to reformat.' is printed to stderr",
+          "The client is importable as tests.blackd_format-style module with a main(argv) function"
+        ],
+        "behaviors_not_in_issue": [
+          "Exit code 123 on failure",
+          "Exact stderr error message format including 'cannot parse: 1:6' location",
+          "Exact summary line wording 'file reformatted, file failed to reformat.'",
+          "Module name blackd_format and its main(argv) entry point signature",
+          "Command-line option spelling --url=... as the way to pass the server URL",
+          "Use of the blackd_url fixture and the pytest 'blackd' marker"
+        ],
+        "specified": false,
+        "reason": "The issue only asks for a simple standard-library CLI client for blackd, with no specification of its module name, entry point, argument spelling, exit codes, or output messages. The hidden test pins several details the issue never mentions: the blackd_format.main(argv) interface, the --url=... option, exit code 123 for failures, the exact stderr wording \"error: cannot format ...: cannot parse: 1:6\", and the summary line \"1 file reformatted, 1 file failed to reformat.\" A reasonable implementation could easily differ on any of these, so the test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_blackd_format.py::test_unreachable_server",
+        "tests": [
+          "tests.test_blackd_format::test_unreachable_server"
+        ],
+        "new_strings": [
+          "cannot reach blackd"
+        ],
+        "behaviors_checked": [
+          "A module named blackd_format exposing main(argv) that takes a --url option and a file path",
+          "When the blackd server is unreachable, main returns exit code 123",
+          "The error message printed to stderr contains the text 'cannot reach blackd'",
+          "The source file is left unchanged when the server cannot be reached"
+        ],
+        "behaviors_not_in_issue": [
+          "The module name blackd_format and its location under tests/ or the package",
+          "The main(argv) entry-point signature",
+          "The --url command-line option name and its format",
+          "The specific exit code 123 for an unreachable server",
+          "The exact stderr wording 'cannot reach blackd'"
+        ],
+        "specified": false,
+        "reason": "The issue only asks, in general terms, for a simple standard-library CLI client for blackd. It names no module, function, option, exit code, or error message. The hidden test requires a specific module name (blackd_format), a main(argv) entry point, a --url option, exit code 123 on connection failure, and the exact stderr text \"cannot reach blackd\". A reasonable implementation could easily choose different values for each of these, so the test checks interface and message details the issue does not give."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "b70f878d63bd"
 }

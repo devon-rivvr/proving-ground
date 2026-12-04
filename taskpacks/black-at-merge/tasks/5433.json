@@ -63,8 +63,499 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 6.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:23:53+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:14:13+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_multi_file_force_py36",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_multi_file_force_py36"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Multi-file formatting with --target-version py36 produces the expected output for both files",
+          "Black.Cache.read accepts a cache directory as a second positional argument and reads the per-mode cache from that directory",
+          "Cache written with the py36 target-version mode is separate from the default-mode cache"
+        ],
+        "behaviors_not_in_issue": [
+          "Black.Cache.read takes a cache directory as its second positional parameter (a Python API signature the issue never mentions)",
+          "The test calls black.Cache.read(mode, workspace) directly, so the cache location must be selectable through that function, which the issue does not specify"
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option to set the cache directory, which the test does not exercise directly. The test instead calls the internal Python API black.Cache.read(mode, workspace), passing the cache directory as a second positional argument. The issue names no such function signature, parameter order, or internal interface. A reasonable fix could expose the directory via a CLI flag while keeping Cache.read's signature unchanged, or use a keyword argument or different name, and would then fail this test. The behavior of the multi-file py36 formatting itself is unchanged from before, so the only new requirement is this unspecified interface."
+      },
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_multi_file_force_pyi",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_multi_file_force_pyi"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Cache.read accepts a second positional argument giving the cache directory (workspace), so the pyi and normal caches are read from that directory",
+          "Running black with --pyi on multiple files writes the cache to the workspace, with separate caches for pyi and normal modes"
+        ],
+        "behaviors_not_in_issue": [
+          "The signature of the internal black.Cache.read method, specifically that it takes the cache directory as a second positional parameter",
+          "The test relies on the cache directory being passed explicitly to Cache.read rather than through another mechanism such as a global or environment setting"
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option (and precedence over BLACK_CACHE_DIR) to set the cache directory. It says nothing about the internal Python API. The hidden test calls black.Cache.read(mode, workspace), which requires Cache.read to accept an explicit cache directory as a second positional argument. A reasonable fix could expose the cache dir through the CLI or a global setting and leave Cache.read(mode) unchanged, which would fail this test with a TypeError. The interface the test depends on is not determined by the issue, so the test is not specified."
+      },
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_single_file_force_py36",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_single_file_force_py36"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Black's cache can be stored in a user-chosen directory (the feature the issue asks for)",
+          "Black.Cache.read accepts a cache directory argument as its second positional parameter, so the test can read the cache from the workspace directory",
+          "Separate cache files are kept for different target-version modes (py36 vs. default) in the same directory",
+          "The cache written by a CLI run with --target-version py36 is the one that Cache.read(py36_mode, workspace) sees as unchanged"
+        ],
+        "behaviors_not_in_issue": [
+          "The Python API signature of black.Cache.read: that it takes the cache directory as a second positional argument",
+          "The internal Cache class interface, which the issue never mentions"
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option to choose the cache directory, with precedence over BLACK_CACHE_DIR. The hidden test does not exercise a new CLI flag. Its only change is that it calls black.Cache.read(mode, workspace), which passes the cache directory as a second positional argument to an internal Python API. The issue never mentions the Cache class or any such signature. A reasonable fix could expose the directory under a different parameter name, make it keyword-only, or pass it some other way, and the test would then fail. The test therefore depends on an interface the issue does not specify."
+      },
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_single_file_force_pyi",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_single_file_force_pyi"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Black's cache is separated by mode (--pyi vs default) after formatting a file.",
+          "The test calls black.Cache.read(mode, workspace), passing the cache directory as a second positional argument to the internal Cache.read API.",
+          "The test uses the workspace directory as the cache location when formatting via invokeBlack with the file in that workspace."
+        ],
+        "behaviors_not_in_issue": [
+          "The internal Python signature of black.Cache.read accepting a cache_dir positional argument.",
+          "Cache.is_changed and the cache file location being derived from the passed directory rather than the default user cache dir."
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option to set the cache directory (taking precedence over BLACK_CACHE_DIR). The hidden test instead depends on an internal API change: black.Cache.read now takes a second positional cache-directory argument. The issue never mentions the Cache class or its read signature, and a reasonable fix that adds the CLI option without changing Cache.read's signature would fail this test. The per-mode cache separation behavior itself already exists, so the only new requirement is this unspecified internal interface."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_cache_broken_file",
+        "tests": [
+          "tests.test_black.TestCaching::test_cache_broken_file"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Cache.read(mode, cache_dir) accepts an explicit cache directory argument and returns an empty cache when the cache file is not a valid pickle",
+          "get_cache_file(mode, cache_dir) resolves the cache file inside the given directory",
+          "Running black on a file with the explicit cache directory writes a cache that Cache.read with that directory recognizes as unchanged"
+        ],
+        "behaviors_not_in_issue": [
+          "Public Python signature of black.Cache.read taking a cache directory as a second positional argument",
+          "Signature of the test helper get_cache_file(mode, cache_dir) and the cache file naming inside the given directory",
+          "Programmatic (non-CLI) API for passing the cache directory into the cache module"
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option to set the cache directory, with precedence over the BLACK_CACHE_DIR environment variable. The hidden test does not exercise the CLI option. It directly calls black.Cache.read(mode, workspace) and get_cache_file(mode, workspace), which requires the internal Cache API to take an explicit cache directory as a second positional parameter. The issue does not name or specify that internal interface, and a reasonable fix (for example, one that adds a keyword-only parameter, a different name, or a different way of passing the directory) would fail this test. The test's expectations about the cache file location and the invalid-pickle recovery are therefore not fully determined by the issue."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_cache_dir_creation_error_disables_cache",
+        "tests": [
+          "tests.test_black.TestCaching::test_cache_dir_creation_error_disables_cache"
+        ],
+        "new_strings": [
+          "Disabling the cache",
+          "Unable to use cache directory",
+          "not a directory"
+        ],
+        "behaviors_checked": [
+          "A --cache-dir command-line option sets the cache directory (from the issue).",
+          "When the cache directory cannot be created, the run exits 0 instead of failing (not in the issue).",
+          "A specific warning text, 'Unable to use cache directory' and 'Disabling the cache', is printed to stderr (not in the issue).",
+          "Cache.read is not called and pygram.initialize is not called when the cache is disabled (not in the issue)."
+        ],
+        "behaviors_not_in_issue": [
+          "Graceful fallback when the cache directory cannot be created: the issue never mentions an unusable or uncreatable cache directory, nor that black should continue without caching.",
+          "Exact warning wording 'Unable to use cache directory' and 'Disabling the cache' on stderr, which the issue does not specify.",
+          "Skipping grammar initialization (pygram.initialize) when the cache is disabled; this is an internal ordering detail the issue does not describe.",
+          "Verbose-mode output behavior when the cache directory fails."
+        ],
+        "specified": false,
+        "reason": "The issue asks only for a command-line option to set the cache directory, with precedence over BLACK_CACHE_DIR and possibly an empty path to disable caching. The hidden test additionally requires that an uncreatable cache directory produces a warning with specific text (\"Unable to use cache directory\", \"Disabling the cache\"), exits with code 0, and skips both cache reads and grammar initialization. None of this fallback behavior, its wording, or its ordering is described in the issue, and a reasonable fix could fail on the exact stderr text or on the initialize/read mock assertions."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_cache_dir_option",
+        "tests": [
+          "tests.test_black.TestCaching::test_cache_dir_option[False]",
+          "tests.test_black.TestCaching::test_cache_dir_option[True]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A command-line option sets the cache directory for a run",
+          "The CLI option takes precedence over the BLACK_CACHE_DIR environment variable",
+          "Cache files (including Grammar*.pickle and PatternGrammar*.pickle) are written under the directory given on the command line",
+          "With multiple files in a directory, the cache is written to the CLI directory and not the env directory"
+        ],
+        "behaviors_not_in_issue": [
+          "The option is named exactly `--cache-dir`; the issue only says 'a command-line argument' and never gives a flag name",
+          "The helper signature `get_cache_dir(path)` accepting an explicit directory argument, and `get_cache_file(mode, cache_dir)`, are interfaces the issue does not describe",
+          "The test relies on a specific cache-file layout and pickle grammar file names, which the issue does not mention"
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option that sets the cache directory and says it should take precedence over BLACK_CACHE_DIR, which the test's precedence check covers. But the issue never names the flag, and the test invokes `--cache-dir` exactly. It also calls `get_cache_dir(path)` with an explicit argument, an internal interface the issue does not describe. A reasonable fix could name the option differently (e.g. `--cache-location`) or give the helper a different signature, and fail this test. The exact option name and helper interface are therefore not specified by the issue."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_cache_dir_option_does_not_write_grammar_cache_to_env",
+        "tests": [
+          "tests.test_black.TestCaching::test_cache_dir_option_does_not_write_grammar_cache_to_env"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Black accepts a command-line option to set its cache directory (the test uses --cache-dir, which follows the existing --no-cache-dir naming)",
+          "The CLI cache dir value is used for the cache directory, and the version-specific subdirectory from get_cache_dir is used under it",
+          "When the CLI option is given, the BLACK_CACHE_DIR environment variable is not used for the cache, including the grammar pickles (the issue says the CLI option should take precedence over the env var)",
+          "Grammar pickle files (Grammar*.pickle, PatternGrammar*.pickle) are written under the chosen cache directory"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact option spelling --cache-dir is not stated verbatim in the issue, though it is the natural counterpart to --no-cache-dir and BLACK_CACHE_DIR"
+        ],
+        "specified": true,
+        "reason": "The issue asks for a command-line argument giving the cache directory that takes precedence over BLACK_CACHE_DIR, which is the behavior the test checks. The option name --cache-dir is the obvious choice given the existing --no-cache-dir and BLACK_CACHE_DIR, so a reasonable fix would match it. The test also checks that grammar pickles go to the CLI cache directory rather than the env one. That follows from the issue's request that Black use the given path as its cache directory, since the grammar cache lives under that same directory. The remaining risk is that a fix could leave grammar caching on the env path, but the issue's wording points to the whole cache directory being redirected, so the test is specified."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_cache_dir_option_with_no_cache_does_not_create_directory",
+        "tests": [
+          "tests.test_black.TestCaching::test_cache_dir_option_with_no_cache_does_not_create_directory"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Black accepts a --cache-dir command-line option taking a path (stated in the issue).",
+          "Passing --cache-dir together with a no-cache flag does not create the cache directory at that path."
+        ],
+        "behaviors_not_in_issue": [
+          "The test invokes a flag named --no-cache. The issue only refers to the existing --no-cache-dir option and does not name --no-cache, so the required flag interface is not given.",
+          "The expected semantics of combining --cache-dir with that unnamed no-cache flag (that no directory is created) are not described by the issue, beyond the suggestion that an empty path could disable caching."
+        ],
+        "specified": false,
+        "reason": "The issue asks for a --cache-dir CLI option that takes precedence over BLACK_CACHE_DIR, and suggests an empty path could disable caching, possibly making --no-cache-dir redundant. The hidden test, however, uses a flag named --no-cache, which the issue never mentions. A reasonable fix that keeps the existing --no-cache-dir and adds --cache-dir would reject --no-cache as an unknown option. The test's exact interface therefore depends on a name the issue does not give, so it is not specified."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_cache_empty_file",
+        "tests": [
+          "tests.test_black.TestCaching::test_cache_empty_file"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Cache.read on an empty cache file yields an empty file_data dict",
+          "get_cache_file and Cache.read accept a workspace/cache directory argument as their second positional parameter",
+          "cache_dir() test helper yields a workspace path"
+        ],
+        "behaviors_not_in_issue": [
+          "The internal signature of black.Cache.read(mode, workspace) taking the cache directory as a second positional argument",
+          "The internal signature of get_cache_file(mode, workspace) used by the test helper",
+          "The test helper cache_dir() yielding the workspace path as a context manager value"
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option to set the cache directory, which is a user-facing behavior. The hidden test, however, exercises internal APIs: it calls black.Cache.read(mode, workspace) and get_cache_file(mode, workspace), passing the cache directory as a positional second argument, and expects cache_dir() to yield that path. The issue specifies none of these internal signatures or names. A reasonable fix could add the directory as a keyword argument, use a different parameter name or order, or keep Cache.read(mode) and handle the directory elsewhere, and would then fail this test. The core behavior the test checks (an empty cache file reads back as an empty dict) is existing behavior, but the required interface change is not determined by the issue."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_cache_file_length",
+        "tests": [
+          "tests.test_black.TestCaching::test_cache_file_length"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "get_cache_file accepts a second positional argument for the cache directory (Path()), changed from one argument",
+          "The cache file name produced for several Mode configurations (default, all target versions, all preview features, 500 python cell magics, and all combined) is at most 96 characters long"
+        ],
+        "behaviors_not_in_issue": [
+          "The internal signature of get_cache_file: that it takes the cache directory as a second parameter",
+          "The internal helper name get_cache_file itself, which the issue never mentions"
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option to set the cache directory, with precedence over BLACK_CACHE_DIR and possibly an empty path to disable caching. It does not mention the internal helper get_cache_file or its parameters. The hidden test calls get_cache_file(case, Path()), so it depends on a specific internal signature where the cache directory is passed into the helper as a second argument. A reasonable fix could thread the directory through a different internal interface, such as a keyword argument, a different name, or a wrapper, and would then fail this test. The 96-character filename-length check is existing behavior and is not itself the problem. The unspecified interface makes the test not specified."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_cache_file_path_ignores_python_cell_magic_separators",
+        "tests": [
+          "tests.test_black.TestCaching::test_cache_file_path_ignores_python_cell_magic_separators"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "get_cache_file accepts a second argument giving the cache directory and returns a file whose parent is that directory",
+          "cache file name contains no path separators or '..' even when python_cell_magics contains traversal-like strings",
+          "mode.get_cache_key() does not include the raw traversal string"
+        ],
+        "behaviors_not_in_issue": [
+          "The internal signature of get_cache_file(mode, cache_dir) in black's caching module",
+          "Sanitizing python_cell_magics values in cache keys/file names against path traversal",
+          "Cache file naming scheme and cache key format"
+        ],
+        "specified": false,
+        "reason": "The issue asks only for a command-line option to set the cache directory (taking precedence over BLACK_CACHE_DIR, with an empty value disabling the cache). The hidden test instead calls the internal helper get_cache_file with a new second positional argument, and asserts that the returned path's parent equals that argument. The issue never mentions this helper or its signature, so a reasonable fix that keeps get_cache_file(mode) would fail with a TypeError. The test also checks cell-magic path-traversal sanitization in cache file names and keys, which the issue does not describe. Those are behaviors and interfaces the issue does not specify."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_cache_multiple_files",
+        "tests": [
+          "tests.test_black.TestCaching::test_cache_multiple_files"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Cache.read accepts a second positional argument giving the cache directory, which the test passes as the workspace path",
+          "Running black on a directory with a pre-populated cache entry skips the already-cached file and formats the other file",
+          "Cache entries written with Cache.read(mode, workspace) are then honored by a subsequent black run on that directory"
+        ],
+        "behaviors_not_in_issue": [
+          "The internal Python API signature of black.Cache.read, specifically that it takes the cache directory as a second positional parameter",
+          "That the cache directory passed to Cache.read is the directory where the cache file is stored, rather than a project root used to locate the cache",
+          "The internal coupling between Cache.read's directory argument and the cache location used by the CLI run"
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option to set the cache directory (taking precedence over BLACK_CACHE_DIR, with an empty path disabling caching). The hidden test does not exercise the CLI option; it calls the internal API black.Cache.read(mode, workspace) with a second positional argument. The issue never mentions Cache.read or its signature, so a reasonable fix (e.g., a --cache-dir flag with a different internal function signature or parameter order) would fail this test. The exact internal interface the test depends on is not specified by the issue."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_cache_single_file_already_cached",
+        "tests": [
+          "tests.test_black.TestCaching::test_cache_single_file_already_cached"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Cache.read accepts a second positional argument giving the cache directory (the signature the test calls)",
+          "A file already recorded in the cache is left unchanged when black is invoked on it"
+        ],
+        "behaviors_not_in_issue": [
+          "Cache.read(mode, cache_dir) signature: the test passes the cache directory as a second positional argument to the internal Python API, which the issue never mentions",
+          "The cache directory being the workspace the test creates, which relies on the internal API rather than a user-facing option"
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option to set the cache directory, which takes precedence over BLACK_CACHE_DIR. The hidden test does not exercise a CLI flag. It calls the internal API black.Cache.read with a second positional argument for the directory. The issue does not name or describe that Python-level signature. A reasonable fix that adds a CLI option while keeping Cache.read(mode) unchanged would fail this test with a TypeError. The behavior of skipping already-cached files is pre-existing and the issue does not require the interface change, so the test is not specified by the issue."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_failed_formatting_does_not_get_cached",
+        "tests": [
+          "tests.test_black.TestCaching::test_failed_formatting_does_not_get_cached"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Black caches formatting results so unchanged files are skipped on later runs (Cache.is_changed).",
+          "Failed formatting of a file is not recorded in the cache, while a clean file is.",
+          "Cache.read accepts a second argument giving the cache directory (the diff changes the call from Cache.read(mode) to Cache.read(mode, workspace))."
+        ],
+        "behaviors_not_in_issue": [
+          "The Python-level signature of black.Cache.read, specifically that it takes a cache directory as a second positional argument.",
+          "Which directory the test's workspace is used as the cache location for when black is invoked, which depends on an internal cache-dir API the issue does not name."
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option to set the cache directory, with precedence over BLACK_CACHE_DIR. The hidden test does not exercise that option. It calls the internal API black.Cache.read(mode, workspace), which the diff changes to take a cache directory argument. The issue does not name or describe this internal function signature. A reasonable fix that adds a CLI option but keeps Cache.read(mode) would fail this test with a TypeError. The test therefore depends on an unspecified interface, so it is not specified by the issue."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_get_cache_dir",
+        "tests": [
+          "tests.test_black.TestCaching::test_get_cache_dir"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Without BLACK_CACHE_DIR set, get_cache_dir() uses the user cache directory (existing behavior).",
+          "With BLACK_CACHE_DIR set, get_cache_dir() uses the directory from the environment variable (existing behavior).",
+          "get_cache_dir(path) called with an explicit directory returns a cache directory under that path, taking precedence over BLACK_CACHE_DIR."
+        ],
+        "behaviors_not_in_issue": [
+          "The internal function get_cache_dir accepts an optional positional directory argument; the issue never names this function or its signature.",
+          "Returned cache path has its parent equal to the explicit directory passed in; the issue does not specify the internal layout of the cache path."
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option to set the cache directory, with precedence over BLACK_CACHE_DIR. The hidden test's new assertion, however, calls an internal helper `get_cache_dir(workspace3)` directly with a positional directory argument and checks its return value's parent. The issue names neither this function nor a parameter for it, so a reasonable fix (e.g., a CLI option that resolves the path in another way) could fail this test. The precedence behavior is reasonable to infer from the issue, but the function interface the test depends on is not specified."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_no_cache_flag_prevents_writes",
+        "tests": [
+          "tests.test_black.TestCaching::test_no_cache_flag_prevents_writes"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Running black with a `--no-cache` flag must not read or write the cache (Cache.read and Cache.write are never called).",
+          "The test calls `black.Cache.read(mode, workspace)` with a second positional argument giving the cache directory.",
+          "The test pre-populates the cache via `cache.write([src])` and then expects no cache access during the invocation."
+        ],
+        "behaviors_not_in_issue": [
+          "A `--no-cache` command-line flag. The issue refers to the existing `--no-cache-dir` option and never names `--no-cache`.",
+          "The `black.Cache.read` signature changing to accept a cache directory argument. The issue asks for a CLI option for the cache directory and does not specify any internal Python API change.",
+          "Whether the cache directory is passed to `Cache.read` as a positional parameter, which the test depends on."
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option to set the cache directory, with an empty path disabling the cache, and mentions the existing `--no-cache-dir` option. The hidden test instead invokes `--no-cache`, a flag name the issue never mentions. It also calls `black.Cache.read(mode, workspace)` with a new second parameter, an internal API signature the issue does not define. A reasonable fix that adds a `--cache-dir` option and keeps `Cache.read(mode)` would fail this test, so the test checks interfaces the issue does not give."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_no_cache_when_stdin",
+        "tests": [
+          "tests.test_black.TestCaching::test_no_cache_when_stdin"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Running black on stdin ('-') exits with code 0",
+          "Running black on stdin does not write a cache file for the input in the configured cache directory"
+        ],
+        "behaviors_not_in_issue": [
+          "The test's helper change (get_cache_file taking a workspace argument) is test plumbing, not a behavior the issue describes; it is not a requirement a fix must match."
+        ],
+        "specified": true,
+        "reason": "The only behavior the test asserts is that stdin input ('-') produces no cache file and exits cleanly. That is existing black behavior that a reasonable fix to the cache-dir feature would preserve, and the issue's new option does not ask for stdin caching to change. The diff only threads a workspace path through the test helper, which is test plumbing. The assertion is a negative check (file must not exist), so a fix that keeps stdin uncached passes regardless of how the cache directory is configured. Nothing in the test depends on an option name, message, or interface the issue leaves unspecified."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_no_cache_when_writeback_diff",
+        "tests": [
+          "tests.test_black.TestCaching::test_no_cache_when_writeback_diff[no-color]",
+          "tests.test_black.TestCaching::test_no_cache_when_writeback_diff[with-color]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Running black with --diff (optionally --color) on a single file reads the cache once via Cache.read",
+          "Running black with --diff does not write the cache (Cache.write not called, no cache file created)",
+          "The test helper get_cache_file now takes a workspace argument, which only changes how the test locates the cache file"
+        ],
+        "behaviors_not_in_issue": [
+          "The test never passes a --cache-dir option; it only exercises existing --diff caching behavior",
+          "The get_cache_file signature change is a test-helper detail, not a product behavior the issue asks for"
+        ],
+        "specified": true,
+        "reason": "The diff only changes the test's helper call to pass the workspace directory into get_cache_file. The hidden test itself invokes black with --diff (and optionally --color) without any new cache-dir option, and asserts existing behavior: the cache is read once and not written, and no cache file is created. That behavior already exists in the codebase and is preserved by any reasonable fix for the issue. The helper's signature lives in the test file, which the hidden tests replace, so it does not impose an interface the issue must specify. The issue's core request (a command-line cache dir option) is not directly exercised by this test, so nothing here requires an unstated option name or message."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_no_cache_with_multiple_files",
+        "tests": [
+          "tests.test_black.TestCaching::test_no_cache_with_multiple_files"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Formatting multiple files with --no-cache does not call Cache.read or Cache.write",
+          "Files are still formatted normally when --no-cache is passed",
+          "Cache.read accepts a second positional argument giving the workspace/cache directory"
+        ],
+        "behaviors_not_in_issue": [
+          "The Cache.read(mode, cache_dir) signature: the test calls black.Cache.read with a second positional argument (the workspace path), which the issue never mentions. A reasonable fix that adds a CLI option for the cache directory need not change Cache.read's signature, so the test would fail with a TypeError on a correct fix."
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option to set the cache directory, and the test's --no-cache behavior (no cache read/write, files formatted normally) is existing behavior. However, the diff changes the test to call black.Cache.read(mode, workspace), which depends on an internal function signature with a new cache-directory parameter. The issue does not specify this internal interface, and a reasonable fix could keep Cache.read(mode) unchanged, causing the test to fail. So the test checks an interface the issue does not give."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_read_cache_line_lengths",
+        "tests": [
+          "tests.test_black.TestCaching::test_read_cache_line_lengths"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Black's cache can be read from a specified directory via Cache.read(mode, cache_dir), and a file written to the cache under that directory is reported unchanged when read back with the same mode.",
+          "Changing the line_length mode makes the same file report as changed in the cache read from that directory."
+        ],
+        "behaviors_not_in_issue": [
+          "The Python API signature of Cache.read: that it takes the cache directory as a second positional argument.",
+          "That the cache directory is passed into Cache.read as a parameter rather than through a CLI option, env var, or other mechanism."
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option to set the cache directory, with precedence over BLACK_CACHE_DIR. It does not name or describe any internal Python API. The hidden test calls black.Cache.read(mode, workspace) with the directory as a second positional argument. The cache-hit and line-length-invalidation behavior is existing behavior and is reasonably implied. But the expected function signature is an interface the issue does not give. A reasonable fix could add the directory under a different parameter name or keyword-only, or thread it through a different path, and then fail this test. So the test is not fully specified by the issue."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_read_cache_no_cachefile",
+        "tests": [
+          "tests.test_black.TestCaching::test_read_cache_no_cachefile"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Cache.read(mode, workspace) accepts an explicit cache directory argument as its second parameter",
+          "Cache.read returns a Cache whose file_data is empty when no cache file exists in that directory"
+        ],
+        "behaviors_not_in_issue": [
+          "The internal signature of Cache.read: the test passes the cache directory as a positional second argument, which the issue never mentions",
+          "Cache.read reading from an explicitly passed directory rather than the default cache location"
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option (and precedence over BLACK_CACHE_DIR) to set the cache directory. It does not mention any change to the internal Python API. The hidden test calls black.Cache.read(mode, workspace), passing the cache directory as a new positional argument. A reasonable fix that adds a CLI option but keeps Cache.read(mode) unchanged would fail this test with a TypeError. The issue does not specify this internal interface, so the test checks something a reasonable fix could get wrong."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_relative_cache_dir_from_config_is_relative_to_config",
+        "tests": [
+          "tests.test_black.TestCaching::test_relative_cache_dir_from_config_is_relative_to_config"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A cache-dir setting in the project's pyproject.toml ([tool.black] cache-dir) is honored when black runs.",
+          "A relative cache-dir value from the config file is resolved relative to the directory containing the config file, not the current working directory.",
+          "With a custom cache dir, black writes its cache file under that directory (get_cache_file(DEFAULT_MODE, cache_dir) exists).",
+          "No cache directory is created at the current working directory when the config sets a relative cache-dir."
+        ],
+        "behaviors_not_in_issue": [
+          "Reading cache-dir from pyproject.toml / config files at all; the issue only asks for a command-line argument.",
+          "Resolving a relative cache-dir relative to the config file's location rather than the CWD; the issue says nothing about relative paths or their base directory.",
+          "The exact name of the option in config (cache-dir) and its interaction with the environment variable and CLI precedence beyond what the issue states."
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line argument to set the cache directory (taking precedence over BLACK_CACHE_DIR, possibly with an empty path disabling the cache). The hidden test instead checks that a cache-dir set in pyproject.toml is honored and that a relative path is resolved relative to the config file's directory, not the working directory. Neither config-file support nor the relative-path base directory is mentioned in the issue, and a reasonable fix that only adds the CLI option (resolving relative to CWD) would fail this test. So the test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_write_cache_creates_directory_if_needed",
+        "tests": [
+          "tests.test_black.TestCaching::test_write_cache_creates_directory_if_needed"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Cache.read accepts a second argument giving the cache directory (workspace path)",
+          "Cache.write creates the cache directory when it does not exist"
+        ],
+        "behaviors_not_in_issue": [
+          "The internal signature of black.Cache.read, specifically that it takes the cache directory as a second positional argument"
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option to set the cache directory, with precedence over BLACK_CACHE_DIR. It does not name or describe the internal Python API. The hidden test changes the call to black.Cache.read(mode) into black.Cache.read(mode, workspace), so it depends on a specific function signature that the issue never mentions. A reasonable fix could thread the directory through a different internal mechanism (a global, a context, or a keyword argument with another name), and would fail this test. The directory-creation behavior is a plausible consequence of the feature, but the required interface is not stated, so the test is not specified."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_write_cache_read_cache",
+        "tests": [
+          "tests.test_black.TestCaching::test_write_cache_read_cache"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Cache.read accepts a cache directory as a second positional argument and the cache written there is read back by a second Cache.read call with the same directory",
+          "A written cache entry for an unchanged file is reported as not changed on re-read"
+        ],
+        "behaviors_not_in_issue": [
+          "The internal signature of black.Cache.read, specifically that the cache directory is a required second positional parameter",
+          "Name and position of the internal cache-directory parameter passed to Cache.read"
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option to set the cache directory, which implies the cache location must be passable into the cache code. But the hidden test depends on a specific internal API: Cache.read(mode, workspace), with the directory as a required second positional argument. The issue names no function, signature, or parameter position. A reasonable fix could add a CLI option while keeping Cache.read(mode) with an optional keyword, or use a different name or order, and would then fail this test. The core behavior (write then read back cache, file reported unchanged) is ordinary existing behavior, but the interface the test calls is not stated in the issue."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_write_cache_write_fail",
+        "tests": [
+          "tests.test_black.TestCaching::test_write_cache_write_fail"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Cache.read accepts a cache directory argument as its second positional parameter, and write fails gracefully (OSError from Path.open is swallowed) when the cache is read from that directory."
+        ],
+        "behaviors_not_in_issue": [
+          "The internal signature of black.Cache.read, specifically that it takes the cache directory as a second positional argument.",
+          "That the cache directory is passed into Cache.read as a parameter rather than resolved another way (e.g., from a global or environment setting)."
+        ],
+        "specified": false,
+        "reason": "The issue asks for a command-line option to set the cache directory, with precedence over BLACK_CACHE_DIR and possibly an empty value disabling the cache. It does not mention Cache.read or any internal API. The hidden test changes the call to black.Cache.read(mode, workspace), which depends on a specific internal signature (the cache directory as a second positional parameter). A reasonable fix could thread the directory through differently, such as a keyword argument, a different parameter order, or a module-level setting, and would then fail this test. The write-failure behavior itself already exists, so the only new requirement is the unspecified interface."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a5c4b77b8d74"
 }

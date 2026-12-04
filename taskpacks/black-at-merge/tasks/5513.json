@@ -31,8 +31,110 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:25:55+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 6,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:16:31+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_concurrency_manager_shutdown.py::test_is_tempdir_too_long_for_unix_sockets",
+        "tests": [
+          "tests.test_concurrency_manager_shutdown::test_is_tempdir_too_long_for_unix_sockets"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A private helper `concurrency._is_tempdir_too_long_for_unix_sockets()` returns False on win32 regardless of temp dir length.",
+          "On darwin, returns False for short temp dir '/tmp' and True for a long '/var/folders/' + 80 chars path.",
+          "On linux, returns False for '/tmp' and True for '/tmp/' + 80 chars path."
+        ],
+        "behaviors_not_in_issue": [
+          "The helper's name `_is_tempdir_too_long_for_unix_sockets` and its location in the concurrency module are not given by the issue.",
+          "The exact length threshold above which the temp dir is considered too long, and whether it differs per platform (darwin vs linux), are not specified.",
+          "That the check is performed by a function the test can call directly, with platform read from sys.platform and the temp dir from tempfile.gettempdir()."
+        ],
+        "specified": false,
+        "reason": "The issue describes a confusing AF_UNIX \"path too long\" OSError when the temp directory is long, and asks for either a working diff or a clear error. It does not name any helper function, module location, or threshold. The hidden test directly calls the private `concurrency._is_tempdir_too_long_for_unix_sockets()` and depends on its exact name, its platform-specific behavior (win32 never too long, darwin and linux with different limits), and specific length cutoffs that the test implicitly requires (an 85-character path on linux must be flagged, and a 93-character path on darwin must be flagged). A reasonable fix that surfaces a clear error or falls back differently could still fail this test because of naming or threshold choices the issue never determines."
+      },
+      {
+        "key": "tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_long_tempdir_error",
+        "tests": [
+          "tests.test_concurrency_manager_shutdown::test_schedule_formatting_long_tempdir_error"
+        ],
+        "new_strings": [
+          "AF_UNIX path limit"
+        ],
+        "behaviors_checked": [
+          "When the temp directory is very long, scheduling formatting with --diff should produce a clear error instead of an unhelpful OSError",
+          "The error is reported through concurrency.err and the process exits with code 1",
+          "The error message must contain the substring 'AF_UNIX path limit'"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact error message text, specifically the required substring 'AF_UNIX path limit'",
+          "The exit code 1 when the error is raised",
+          "Checking for the long-path condition only when sys.platform is 'darwin' (the test monkeypatches the platform)",
+          "Using concurrency.err as the reporting function for the error"
+        ],
+        "specified": false,
+        "reason": "The issue asks only for either the diff to work or 'a clear error'. The test requires one specific wording, the substring 'AF_UNIX path limit', in a message sent through a specific function (concurrency.err), plus exit code 1. None of these are given by the issue, and a reasonable clear error could word it differently. The test also forces the platform to darwin, which is an implementation choice the issue does not describe. A competent fix producing a clear, sensible error would still fail this test, so it is not specified."
+      },
+      {
+        "key": "tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_manager_failure_error",
+        "tests": [
+          "tests.test_concurrency_manager_shutdown::test_schedule_formatting_manager_failure_error[eoferror]",
+          "tests.test_concurrency_manager_shutdown::test_schedule_formatting_manager_failure_error[oserror]"
+        ],
+        "new_strings": [
+          "Cannot start multiprocessing manager for --diff"
+        ],
+        "behaviors_checked": [
+          "When multiprocessing Manager() raises OSError (AF_UNIX path too long) or EOFError during --diff scheduling, formatting does not crash with a traceback and instead reports a clear error.",
+          "The process exits with status code 1 after the manager failure.",
+          "The error message is emitted through the err() helper and contains the exact text 'Cannot start multiprocessing manager for --diff'."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact wording of the error message 'Cannot start multiprocessing manager for --diff' is not specified anywhere in the issue; the issue only asks for 'a clear error'.",
+          "The choice to handle EOFError in addition to OSError is not mentioned in the issue.",
+          "Use of the internal names concurrency.Manager and concurrency.err as the hook points is an implementation detail the issue does not give."
+        ],
+        "specified": false,
+        "reason": "The issue asks that, if the diff cannot be produced, the user sees a clear error rather than a confusing traceback. The test does match that general behavior: a failing Manager() should lead to an error exit with code 1. However, the test also requires an exact substring, \"Cannot start multiprocessing manager for --diff\", in the error message. The issue does not give that wording, and a reasonable fix could phrase the message differently and fail. The test also requires handling EOFError, which the issue never mentions. Because the test checks an exact message and an unmentioned exception case, it is not fully specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": {
+      "overrides": {
+        "tests/test_concurrency_manager_shutdown.py::test_is_tempdir_too_long_for_unix_sockets": {
+          "specified": false,
+          "by": "devon",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Label check 2026-12-04: confirmed not specified.",
+          "at": "2026-12-04T14:21:29+00:00"
+        },
+        "tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_long_tempdir_error": {
+          "specified": false,
+          "by": "devon",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Label check 2026-12-04: confirmed not specified.",
+          "at": "2026-12-04T14:21:29+00:00"
+        },
+        "tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_manager_failure_error": {
+          "specified": false,
+          "by": "devon",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Label check 2026-12-04: confirmed not specified.",
+          "at": "2026-12-04T14:21:29+00:00"
+        }
+      }
+    }
+  },
   "env": "082ebabbe3c9"
 }

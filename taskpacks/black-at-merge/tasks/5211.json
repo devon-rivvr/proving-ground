@@ -28,8 +28,45 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:22:40+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 12,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:10:55+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_invalid_black_num_workers",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_invalid_black_num_workers"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Invalid BLACK_NUM_WORKERS values ('abc', '0', '-1') must not produce a raw traceback.",
+          "The error must name the BLACK_NUM_WORKERS environment variable in stderr.",
+          "The failure should be a user-facing parameter/usage error, which the test checks as exit code 2 (Click's convention for BadParameter/UsageError).",
+          "Invocation goes through black.main with a directory of files, so the error must occur on the path that reads the env var."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact exit code 2 is not stated explicitly, though 'user-facing configuration/parameter error' in Click terms maps to exit 2 and a Click-style error is requested.",
+          "The exact wording of the message beyond naming BLACK_NUM_WORKERS is not checked by the test."
+        ],
+        "specified": true,
+        "reason": "The issue asks that invalid BLACK_NUM_WORKERS values be reported as a user-facing parameter error naming the variable instead of a ValueError traceback, and explicitly lists 'abc', '0', and '-1' as regression cases. The test checks only that the error names the variable, that there is no traceback, and that the exit code is 2. Exit 2 is the standard result of a Click BadParameter/UsageError, which the issue's \"Click-style error\" wording points to. The test does not depend on a particular message wording, so a reasonable fix would pass it."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "9d0b5adcca21"
 }

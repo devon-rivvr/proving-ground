@@ -35,8 +35,114 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:26:08+00:00",
+      "snippets": 3,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 18,
+      "showing_bug": [
+        "block1 --unstable",
+        "block1 --unstable --fast",
+        "block2 --unstable",
+        "block2 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:16:44+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__regression.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_long_strings__regression]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Merging adjacent short raw strings (lowercase r prefix) inside parentheses into a single string, as in the issue example",
+          "Not merging multi-line triple-quoted strings",
+          "Merging implicit concatenation of uppercase-prefix raw strings (R\"hello,\" R\" world!\") and rewriting the result with a lowercase r prefix, per the diff's changed expected output"
+        ],
+        "behaviors_not_in_issue": [
+          "Merging uppercase R-prefixed raw strings and emitting the merged string with a lowercase r prefix. The issue only uses lowercase r, and Black's existing prefix normalization does not lowercase R, so a reasonable fix could output R\"hello, world!\" instead."
+        ],
+        "specified": false,
+        "reason": "The issue covers merging lowercase raw strings in parentheses. The diff changes the expected output for an uppercase-prefix case, `R\"hello,\" R\" world!\"`, to `r\"hello, world!\"`. The issue never mentions uppercase prefixes or prefix normalization. A reasonable fix that keeps the existing prefix handling could produce `R\"hello, world!\"`, so the lowercase-r expectation is not determined by the issue."
+      },
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_raw_string_boundary.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_raw_string_boundary]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Adjacent short raw string literals (r\"...\" r\"...\") on one logical line are merged into a single raw string when the merged result fits within the line length.",
+          "When the merged raw string would exceed the line length (measured with display width, where CJK characters count as 2 columns), the strings are not merged and are instead split one per line inside parentheses.",
+          "A merged raw string that lands exactly at the line-length limit (46 columns) is still merged into one string.",
+          "Preview/unstable string-merging behavior is enabled under --unstable."
+        ],
+        "behaviors_not_in_issue": [
+          "Using display width (East Asian wide characters counting as 2 columns) rather than plain character count when deciding whether the merged string fits. The issue does not mention this, though black's existing line-length measurement already uses display width, so a fix following codebase conventions would match it.",
+          "The exact parenthesized split layout for the non-merged case. This is existing black formatting behavior for over-long string concatenations, not something the issue changes."
+        ],
+        "specified": true,
+        "reason": "The issue asks that adjacent short raw strings be merged into one string, as in the example, which implies merging only when the result is short enough to fit. The hidden test checks that behavior at the line-length boundary: an exact-fit merge and an over-long case that is not merged and is split as existing black does. The width-counting detail for CJK characters is not stated in the issue, but it follows the codebase's existing line-length measurement, so a competent fix following conventions would produce the expected output. The rest of the output format is pre-existing behavior, so the test is specified."
+      },
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_raw_string_merge.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_raw_string_merge]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Merging two adjacent short raw strings with the same prefix (r\"first \" r\"second\") into one raw string inside parentheses",
+          "Merging raw strings whose contents contain backslashes, escaped quotes, or embedded newlines (e.g. r\"a\\\"b\" r\"c\" -> r\"a\\\"bc\", r\"a\\\\\" r\"b\" -> r\"a\\\\b\", r\"a\\\nb\" r\"c\")",
+          "Merging raw bytes strings (rb\"first\\n\" rb\"second\" -> rb\"first\\nsecond\")",
+          "Not merging raw strings when the quote characters differ, so that no escape is introduced (r'contains \"double\"' r\"contains 'single'\" left unchanged)",
+          "Not merging a raw string with a non-raw string (r\"first\\n\" \"second\" left unchanged)",
+          "Not merging raw f-strings (rf\"{value}\" rf\"second\" left unchanged)",
+          "Merging of non-ASCII raw string contents (unicode_value)",
+          "Behavior gated behind the preview/unstable feature (the test is run with --unstable and is named preview_raw_string_merge)"
+        ],
+        "behaviors_not_in_issue": [
+          "Escaped quotes inside raw strings being preserved when merging",
+          "Trailing backslash/newline content inside raw strings during merge",
+          "Exact handling of rb (bytes) raw prefixes",
+          "Refusing to merge mixed-quote raw strings to avoid introducing escapes",
+          "Refusing to merge raw strings with non-raw strings and raw f-strings",
+          "Gating the fix behind a preview/unstable feature flag"
+        ],
+        "specified": false,
+        "reason": "The issue only describes the basic case of merging two short raw strings with the same prefix. The hidden test additionally pins down many behaviors the issue never mentions: merging raw strings containing escaped quotes, backslashes, and embedded newlines; merging rb bytes prefixes; refusing to merge mixed-quote raw strings, mixed raw/non-raw prefixes, and raw f-strings; and the test runs under --unstable, implying a preview-feature gate the issue does not ask for. A reasonable fix could legitimately differ on these edge cases (e.g. whether to merge when quotes differ, whether rb is included, whether the fix is preview-only), so the test checks behavior beyond what the issue states."
+      },
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_raw_string_width.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_raw_string_width]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Merging adjacent raw string literals onto one line inside parentheses when the result fits within the line length (the issue's example: r\"first \" r\"second\" becomes r\"first second\").",
+          "Line-length decision for merged raw strings where the merged line would exceed the limit, so the strings are kept split across lines inside parentheses.",
+          "Width calculation for merged raw strings containing wide East Asian characters (CJK), where each character counts as two display columns rather than one, so 'wide' splits while 'exact' merges.",
+          "Use of the --unstable flag and a preview-feature gating for this behavior."
+        ],
+        "behaviors_not_in_issue": [
+          "Counting East Asian wide characters as two display columns when measuring line width for merged raw strings.",
+          "The 'wide' case: two CJK raw strings are expected to split onto separate lines, which only occurs if width is measured by display columns, not code points.",
+          "Gating the fix behind a preview feature / --unstable flag."
+        ],
+        "specified": false,
+        "reason": "The issue only describes merging adjacent multi-line raw strings into one line (r\"first \" r\"second\" -> r\"first second\"). The hidden test additionally requires that line-length decisions for merged raw strings count East Asian wide characters as two display columns. With plain code-point counting, the CJK 'wide' example (about 68 characters once merged) would fit and be merged, contradicting the expected split output. Nothing in the issue mentions display width, wide characters, or a preview/--unstable gate, so a reasonable fix based on len() would fail this test."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "082ebabbe3c9"
 }

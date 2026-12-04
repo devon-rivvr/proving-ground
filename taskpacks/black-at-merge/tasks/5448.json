@@ -31,8 +31,63 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 6.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:24:42+00:00",
+      "snippets": 5,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 30,
+      "showing_bug": [
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast",
+        "block2 --preview",
+        "block2 --preview --fast",
+        "block2 --unstable",
+        "block2 --unstable --fast",
+        "block3 --preview",
+        "block3 --preview --fast",
+        "block3 --unstable",
+        "block3 --unstable --fast",
+        "block4 --preview",
+        "block4 --preview --fast",
+        "block4 --unstable",
+        "block4 --unstable --fast",
+        "block5 --preview",
+        "block5 --preview --fast",
+        "block5 --unstable",
+        "block5 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:15:01+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_magic_trailing_comma_trailer_split.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_magic_trailing_comma_trailer_split]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A magic trailing comma inside a list subscript-trailer (`[1,][2]()`) splits the bracket that contains the comma, not the later subscript.",
+          "The same rule when a subscript follows a list (`[1,][2](3)`), and when the trailing comma is in a call followed by a subscript (`foo(1,)[2](3)`) or subscripts (`foo(1,)[2][3]`).",
+          "A nested magic trailing comma (`foo(1, [2,])(3)`) explodes both the inner list and the enclosing call, with the trailing `(3)` kept on the closing line.",
+          "The test runs under --preview, which is an existing flag in the repo."
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue states the core bug: a magic trailing comma inside a bracket causes Black to split the wrong bracket (the subscript `[2]` instead of the bracket containing the comma), and gives the expected output for `a = [1,][2]()` and `b = [1,][2](3)`. The other cases in the hidden test (`foo(1,)[2](3)`, `foo(1,)[2][3]`, and the nested `foo(1, [2,])(3)`) are the same principle applied to other trailers: the bracket holding the magic trailing comma is exploded and the rest of the trailer chain stays on the closing line. A reasonable fix to this rule should produce them. The only residual risk is the exact handling of the nested case, which follows from ordinary right-hand-split behavior rather than a new choice. The --preview flag is an existing option and does not add an unstated requirement."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "71d8badfdf31"
 }

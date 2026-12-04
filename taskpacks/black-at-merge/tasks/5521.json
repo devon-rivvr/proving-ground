@@ -28,8 +28,63 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 9.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:26:31+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [
+        "--preview",
+        "--line-length",
+        "8"
+      ],
+      "jobs": 8,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    },
+    "stale_issue": {
+      "by": "claude",
+      "note": "the issue's example formats the same before and after the fix even at the merge commit; extends Devon's stale decision for this pull request in the black pack (2026-12-04)",
+      "at": "2026-12-04T14:28:52+00:00"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:17:07+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__small_line_length.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_long_strings__small_line_length]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "With --line-length=8, a list, tuple, or set of strings that ends in a trailing comma stays exploded one element per line.",
+          "Comments after string elements in a magic-trailing-comma collection are kept in place.",
+          "Formatting the file is stable: the output equals the input, so the second pass produces no change.",
+          "Long string elements that cannot fit within the line length are left unchanged and not split or joined."
+        ],
+        "behaviors_not_in_issue": [
+          "Explicit handling of trailing-comma collections, which the issue does not mention.",
+          "Specific comment placement rules for collection elements."
+        ],
+        "specified": true,
+        "reason": "The issue is about the formatter producing unstable output (different on second pass) at line length 8 with strings in a call. The hidden test checks that a small-line-length file with string collections containing trailing commas is formatted to itself. This is existing black behavior (magic trailing comma, comments kept, no splitting of unbreakable strings) that any reasonable fix preserving stability would keep. The expected output is simply the stable form of the input, so a competent fix that resolves the instability at line length 8 should pass it."
+      }
+    ],
+    "needs_review": [],
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__small_line_length.py": {
+          "specified": false,
+          "by": "devon",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Label check 2026-12-04: confirmed not specified.",
+          "at": "2026-12-04T14:21:29+00:00"
+        }
+      }
+    }
+  },
   "env": "082ebabbe3c9"
 }

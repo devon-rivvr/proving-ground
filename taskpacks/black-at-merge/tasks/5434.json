@@ -29,8 +29,54 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:23:58+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [
+        "--preview",
+        "--line-length",
+        "1"
+      ],
+      "jobs": 8,
+      "showing_bug": [
+        "block1 --preview --line-length 1 --unstable",
+        "block1 --preview --line-length 1 --unstable --fast",
+        "block2 --preview --line-length 1 --unstable",
+        "block2 --preview --line-length 1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:14:19+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__regression.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_long_strings__regression]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Crash (Cannot parse error) when re-flowing implicitly concatenated r-strings under --preview, e.g. dict(a=r' ' r'')",
+          "Preview-mode formatting of implicitly concatenated raw strings in keyword arguments, lambda bodies, and conditional expressions, requiring the whole concatenation to be wrapped in parentheses",
+          "Choice between wrapping the concatenation in parens versus splitting at the concatenation without parens when the first string already fits"
+        ],
+        "behaviors_not_in_issue": [
+          "The added test cases (issue 3855 regression) expect a specific output: the whole implicit concatenation of r-strings wrapped in parentheses, including inside keyword arguments, lambda bodies, and conditional expression branches.",
+          "The added test expects a specific split choice when the first r-string already fits on the line (split at the concatenation with no added parens, and keep the first line as-is).",
+          "The issue only reports a crash on re-flowing r-string concatenations; it does not describe any expected output layout for long implicit concatenations of raw strings."
+        ],
+        "specified": false,
+        "reason": "The issue only reports that formatting implicitly concatenated r-strings under --preview crashes with \"Cannot parse\", so the minimal requirement is that it must not crash. The hidden test, however, adds a new block of cases (from issue 3855, which the issue does not mention) whose expected output requires specific layout decisions: wrapping the entire implicit concatenation in parentheses in keyword arguments, lambda bodies, and conditional expression branches, and choosing to split without parens when the first string already fits. The issue does not state any of these layout rules, and a reasonable fix that only resolves the crash would plausibly produce different line breaks, so the test checks behavior the issue does not specify."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "71d8badfdf31"
 }

@@ -28,8 +28,47 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:25:22+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [
+        "--line-length",
+        "100000"
+      ],
+      "jobs": 12,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:15:43+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_black.py::TestDeFactoAPI.test_subscript_chain_long_line_performance",
+        "tests": [
+          "tests.test_black.TestDeFactoAPI::test_subscript_chain_long_line_performance"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Formatting a long consecutive subscript chain (`a[0][1]...[99]`) completes in roughly linear time instead of quadratic time.",
+          "The number of calls to `black.linegen.right_hand_split` during formatting of that chain is below 2*n for n=100 (i.e. fewer than 200 calls)."
+        ],
+        "behaviors_not_in_issue": [
+          "A specific numeric bound of fewer than 2n calls to `right_hand_split` (the issue only says 'roughly linear').",
+          "The test's implied approach of pruning unreachable omits / prefix pruning in the RHS search, which the issue does not prescribe; the issue explicitly leaves open whether to fix `rhs` or add subscript delimiter priority.",
+          "The exact internal call count of `right_hand_split` as the performance metric, rather than wall-clock time."
+        ],
+        "specified": false,
+        "reason": "The issue clearly requires that formatting be roughly linear for consecutive subscript chains, and that is the behavior the test is meant to guard. However, the test asserts a specific internal metric: fewer than 2n calls to `black.linegen.right_hand_split` for n=100. The issue only asks for \"roughly linear\" behavior and explicitly leaves the fix direction open (changing rhs to avoid rebuilding lines, or adding delimiter priority for subscripts). Different reasonable fixes could produce somewhat more than 2n RHS calls while still being linear, and would fail this threshold. The exact constant 2n is not derivable from the issue, so a competent engineer could reasonably fail the test despite fixing the performance problem."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "4a72da5c64d7"
 }

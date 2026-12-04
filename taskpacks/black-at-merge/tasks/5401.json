@@ -28,8 +28,47 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 6.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:23:45+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "flags": [],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:12:42+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_paired_header.py",
+        "tests": [
+          "tests.test_format::test_simple_format[fmtskip_paired_header]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Paired `# fmt: skip` on the opening line of a parenthesized `if` header and on the closing `):` line must format without raising InvalidInput and keep the source unchanged (the issue's exact example).",
+          "Trailing `# fmt: skip` on the `)` line of a nested tuple inside a parenthesized `if` header, with `# fmt: skip` also on the opening line of that tuple, must be preserved unchanged.",
+          "Directive spelling variants (`#  fmt:skip` with extra space, and `# foobar # fmt:skip` with a preceding comment) must be recognized as skip directives and left unchanged.",
+          "Non-skipped lines around the skipped ones (the `if` header, `pass` bodies, blank lines between blocks) are formatted as already canonical, so the output equals the input."
+        ],
+        "behaviors_not_in_issue": [
+          "Nested tuple case `a in (...)` inside the if header with skip on both the inner opening and inner closing lines.",
+          "Exact handling of `#  fmt:skip` (double space) and `# foobar # fmt:skip` comment spellings."
+        ],
+        "specified": true,
+        "reason": "The issue is about paired fmt: skip directives on a parenthesized if header causing an InvalidInput failure, and the expected behavior is that the skipped header formats successfully while staying valid. The hidden test's extra cases (nested tuple with skips on the inner open and close lines, and spelling variants like `#  fmt:skip` and `# foobar # fmt:skip`) are all variations of the same paired-skip mechanism. Their expected output is simply the input unchanged, which is what a fix that correctly honors fmt: skip directives on these lines would produce. Nothing in the test requires a specific message, option, or an output choice the issue leaves open. Some residual risk remains for the nested and spelling-variant cases, but they follow directly from the described behavior."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a13f07278f89"
 }

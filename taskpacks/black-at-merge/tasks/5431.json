@@ -32,8 +32,52 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:23:53+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:13:32+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_list_parentheses.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_redundant_list_parentheses]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Redundant parentheses around a list literal are removed, e.g. `([])` -> `[]` and `([1, 2])` -> `[1, 2]`",
+          "Redundant parentheses around a list are removed in nested form, e.g. `(([]))` -> `[]`",
+          "Parentheses around a list are removed in call arguments, keyword arguments, assignments, operators, subscripts/attribute access, statements (if/while/for/with), return, yield, lambda, and containers",
+          "Parentheses around a list comprehension are removed",
+          "Parentheses around a starred list in a call (`foo(*([1, 2]))`) are removed",
+          "Parentheses are preserved for single-element tuples containing a list, e.g. `([1, 2],)`",
+          "Comments and multiline lists are preserved when parentheses are removed",
+          "The behavior is gated behind a `--preview` flag"
+        ],
+        "behaviors_not_in_issue": [
+          "The feature is gated behind a `--preview` option; the issue never mentions a preview flag or any opt-in interface",
+          "Removal of parentheses in many contexts beyond the issue's examples: with-statements, lambda bodies, yield, return, `in` operator, subscript/attribute access, starred call arguments, keyword arguments, dict/list containers, and comments",
+          "Preservation of parentheses for tuples containing lists (`([1, 2],)`), which the issue does not address",
+          "Behavior for multiline lists inside redundant parentheses",
+          "Handling of nested redundant parentheses like `((([1, 2])))`"
+        ],
+        "specified": false,
+        "reason": "The issue only asks that redundant parentheses around lists (e.g. `([])` -> `[]`) and around call expressions (`(list())` -> `list()`) be removed, consistent with how Black already handles other redundant parentheses. The hidden test, however, is a large preview-mode data file that checks many specific contexts the issue never mentions: with-statements, lambda bodies, yield/return, `in` operators, starred call arguments, keyword arguments, subscripts, containers, comment handling, multiline lists, and preservation of single-element tuples containing lists. It also requires the behavior to live under a `--preview` flag, an interface the issue does not give. A reasonable fix could correctly remove parentheses for list literals yet differ on any of these exact expected outputs, so the test is not fully determined by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "fb57d1c990d3"
 }

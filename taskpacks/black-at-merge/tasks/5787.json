@@ -28,8 +28,57 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:28:37+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 12,
+      "showing_bug": [
+        "block1 --unstable",
+        "block1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:21:12+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__comparison_operand.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_long_strings__comparison_operand]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Multi-line parenthesized implicit string concatenation as the left operand of `in` inside an assert keeps its parentheses and layout (issue example).",
+          "Same layout preserved for the `not in` operator with a multi-line parenthesized implicit concatenation operand.",
+          "Short parenthesized implicit concatenation `(\"not \" \"found\") in message` is collapsed to `\"not found\" in message` with the parentheses removed."
+        ],
+        "behaviors_not_in_issue": [
+          "The `not in` operator variant (check_nonmember) is not mentioned in the issue.",
+          "Collapsing a short implicit string concatenation into a single string and removing its redundant parentheses (check_short) is not mentioned in the issue.",
+          "The test runs under the --unstable/preview flag, which the issue does not mention."
+        ],
+        "specified": false,
+        "reason": "The issue describes only the first case: a multi-line parenthesized implicit concatenation before `in` should not be reformatted so that the operand is pushed into the body of the parentheses. The hidden test also checks a `not in` variant and a short case where `(\"not \" \"found\") in message` must become `\"not found\" in message` with the parentheses dropped. The issue never mentions joining implicit concatenations or removing redundant parentheses for short operands, so a reasonable fix that only addresses the reported layout could fail that expectation. Those extra behaviors make the test not fully specified."
+      }
+    ],
+    "needs_review": [],
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__comparison_operand.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:21:31+00:00"
+        }
+      }
+    }
+  },
   "env": "b70f878d63bd"
 }

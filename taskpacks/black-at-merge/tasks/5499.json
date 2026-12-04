@@ -33,8 +33,71 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:25:53+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:16:25+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_black.py::TestCaching.test_cache_used_when_writeback_diff_already_cached",
+        "tests": [
+          "tests.test_black.TestCaching::test_cache_used_when_writeback_diff_already_cached[no-color]",
+          "tests.test_black.TestCaching::test_cache_used_when_writeback_diff_already_cached[with-color]"
+        ],
+        "new_strings": [
+          ", [False, True], ids=[",
+          "1 file would be left unchanged"
+        ],
+        "behaviors_checked": [
+          "With --diff, a file already recorded in the cache is not reformatted or diffed, so no diff hunks ('@@') are printed.",
+          "With --diff, the cached unchanged file is reported as '1 file would be left unchanged' and the exit code is 0.",
+          "The same behavior holds when --color is also passed (colored output mode)."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact cache file location or the Cache.read/write API signature beyond what already exists in the repo.",
+          "Any new CLI option or changed output wording; the 'would be left unchanged' message is existing report text used for --diff."
+        ],
+        "specified": true,
+        "reason": "The issue asks for the cache to be used when --diff is given, since the cache already records files that need no formatting and so need no diff. The hidden test checks exactly that: a file already in the cache, run with --diff (with and without --color), produces no diff output, reports it as unchanged, and exits 0. The \"would be left unchanged\" text is existing report wording for check/diff mode, not a new interface. A reasonable fix that consults the cache in diff mode would pass this test."
+      },
+      {
+        "key": "tests/test_black.py::TestCaching.test_cache_written_when_writeback_diff_and_unmodified",
+        "tests": [
+          "tests.test_black.TestCaching::test_cache_written_when_writeback_diff_and_unmodified[no-color]",
+          "tests.test_black.TestCaching::test_cache_written_when_writeback_diff_and_unmodified[with-color]"
+        ],
+        "new_strings": [
+          ", [False, True], ids=["
+        ],
+        "behaviors_checked": [
+          "With --diff, black uses the cache (the feature the issue asks for).",
+          "After running --diff on a file that needs no formatting, the cache records that file as unchanged (is_changed returns False), so it is not reformatted or diffed on later runs.",
+          "The same behavior holds when --color is added to the --diff run; color only affects output styling, not caching."
+        ],
+        "behaviors_not_in_issue": [
+          "Cache behavior with --color specifically is not mentioned in the issue, but color only changes output formatting and a reasonable fix would not treat it differently."
+        ],
+        "specified": true,
+        "reason": "The issue asks to enable the cache when --diff is used, because --diff currently disables it. The hidden test runs black with --diff on an already-formatted file and checks that the cache then reports the file as unchanged. That is the direct consequence of letting --diff read and write the cache for files that need no changes. The --color variant only adds styling to the same run and does not change caching, so any reasonable fix that enables the cache for --diff would pass both parametrizations."
+      }
+    ],
+    "needs_review": [
+      "tests/test_black.py::TestCaching.test_cache_used_when_writeback_diff_already_cached",
+      "tests/test_black.py::TestCaching.test_cache_written_when_writeback_diff_and_unmodified"
+    ],
+    "review": null
+  },
   "env": "fb57d1c990d3"
 }

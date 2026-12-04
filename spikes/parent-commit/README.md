@@ -53,8 +53,8 @@ The suite takes a few seconds at every merge commit, with 464 to 731 passing tes
 - Each task gets its own baseline (the merge commit's passing tests) and its own base commit.
   Today the runner and the grading use one baseline for the whole target, so they need to read the task's own.
 - The test image needs a pytest that fits the commit's date, as above.
-- An issue is current at its pull request's merge commit, so most stale issues go away.
-  #5271, #5521 and #5660 are stale on today's main (see `taskpacks/black/label-check.md`).
+- An issue is as current at its pull request's merge commit as it can be, so later changes cannot make it stale.
+  Built that way, #5271, #5521 and #5660 still do not reproduce: their examples already formatted the same before the fix merged (checked after the pack was built), so they stay flagged stale.
 - All 75 tasks would need the task statement check: the judge, then a person's review of what it flags.
 
 ## Recommendation (Devon decides)
@@ -63,4 +63,4 @@ Build a second black pack with every candidate at its own merge commit, and keep
 The second pack has nearly three times as many tasks.
 With the same assumed standard deviation (0.4), the planned MDE of a paired comparison falls from 21 points with 28 tasks to 13 points with 75.
 Fewer tasks will be fully specified, so the headline set grows less than that.
-It also removes the stale-issue problem instead of labeling around it.
+It also keeps later changes from making issues stale, though issues that were already stale when the fix merged stay flagged.

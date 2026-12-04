@@ -31,8 +31,52 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:25:53+00:00",
+      "snippets": 3,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 18,
+      "showing_bug": [
+        "block2 --preview",
+        "block2 --preview --fast",
+        "block2 --unstable",
+        "block2 --unstable --fast",
+        "block3 --preview",
+        "block3 --preview --fast",
+        "block3 --unstable",
+        "block3 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:16:19+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_keep_trailers_on_bracket_comment_overflow.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_keep_trailers_on_bracket_comment_overflow]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A `# type: ignore` trailing comment on a call line whose trailing `[0]` subscript sits after a multi-line argument should not force the subscript onto its own split lines (first case in the data file, matching the issue's example).",
+          "A second case in the data file: a single-line `_zzzzzzz_zzzz_zzzz_zzzz(...)` call with the `# type: ignore` comment placed mid-expression and the argument continued on the next line, which must be reformatted to the exact expected multi-line output with the trailer kept intact."
+        ],
+        "behaviors_not_in_issue": [
+          "The second `def four()` / `def five()` / `def six()` case, whose input joins the call onto one line with the `# type: ignore` comment mid-expression and expects a specific split layout that the issue does not describe.",
+          "The exact expected output for that second case, which depends on how Black chooses to split an unbroken call with an inline comment in the middle of the expression, a choice the issue does not specify."
+        ],
+        "specified": false,
+        "reason": "The issue describes one scenario: with a `# type: ignore` comment on a line, Black splits the trailing `[0]` subscript onto separate lines when it should keep it intact. The first case in the hidden test's data file matches this. The data file also contains a second, different input (a call joined onto one line with the comment placed mid-expression and the argument on the following line). The issue never mentions this shape, and its exact expected output depends on splitting choices the issue does not determine. A reasonable fix could produce a different layout for that case, so the test checks behavior beyond what the issue specifies."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "fb57d1c990d3"
 }

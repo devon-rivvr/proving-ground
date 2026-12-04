@@ -28,8 +28,57 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 5.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:22:04+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [
+        "--target-version",
+        "py310",
+        "--target-version",
+        "py311",
+        "--target-version",
+        "py312",
+        "--target-version",
+        "py313",
+        "--target-version",
+        "py314",
+        "--target-version",
+        "py315"
+      ],
+      "jobs": 6,
+      "showing_bug": [
+        "block1 --target-version py310 --target-version py311 --target-version py312 --target-version py313 --target-version py314 --target-version py315",
+        "block1 --target-version py310 --target-version py311 --target-version py312 --target-version py313 --target-version py314 --target-version py315 --preview",
+        "block1 --target-version py310 --target-version py311 --target-version py312 --target-version py313 --target-version py314 --target-version py315 --unstable"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:10:27+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_black.py::TestASTSafety.test_mixed_target_versions_with_runtime_no_warning",
+        "tests": [
+          "tests.test_black.TestASTSafety::test_mixed_target_versions_with_runtime_no_warning"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "When multiple target versions are given and one of them is the running Python version, Black should not print the 'cannot parse code formatted for Python X' safety warning.",
+          "The test invokes Black with --target-version runtime and --target-version runtime+1 on simple code and asserts no 'Warning:' appears in stderr."
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue reports a spurious safety-check warning when the target list includes the running interpreter's version (3.14) alongside higher targets (3.15), and asks why it appears. The expected behavior follows directly: no such warning when the runtime version is among the targets. The hidden test checks exactly that scenario (runtime version plus runtime+1) and only asserts the absence of any \"Warning:\" in stderr, which a reasonable fix that stops the spurious warning would satisfy. It does not depend on an unstated message, option, or interface."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "663c634383f0"
 }

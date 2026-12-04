@@ -29,8 +29,56 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 6.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:23:53+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:13:23+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_return_annotation_brackets_string.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_return_annotation_brackets_string]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Long string return annotation on a function with no parameters is wrapped in parentheses (already covered by the issue's reference case)",
+          "Long string return annotation on a function with parameters is wrapped in parentheses, matching the no-parameter output",
+          "Return annotation string followed by a '# type: ignore' pragma is left unsplit, and the function header is not reformatted",
+          "Return annotation string followed by a '# fmt: skip' pragma is left unsplit",
+          "Return annotation string with no spaces is not split, but the parameter list is exploded onto separate lines"
+        ],
+        "behaviors_not_in_issue": [
+          "Pragma handling: '# type: ignore' and '# fmt: skip' suppress splitting of the return annotation string",
+          "Unsplittable no-space string in a return annotation with parameters: the expected output explodes the parameter list ('a,' on its own line) while leaving the string intact",
+          "Exact expected layout of the pragma and unsplittable cases, which the issue does not describe"
+        ],
+        "specified": false,
+        "reason": "The issue asks only that a long string return annotation on a function with parameters be split the same way as the no-parameter case. The hidden test's data file also pins down behaviors the issue never mentions: functions followed by '# type: ignore' and '# fmt: skip' pragmas must stay unsplit, and an unsplittable no-space string with a parameter must produce an exploded parameter list with the string left alone. A reasonable fix could legitimately produce different output for these extra cases, since the issue does not choose between those outcomes, so the exact expected output is not fully determined by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_return_annotation_brackets_string.py": {
+          "specified": false,
+          "by": "devon",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Label check 2026-12-04: confirmed not specified.",
+          "at": "2026-12-04T14:21:29+00:00"
+        }
+      }
+    }
+  },
   "env": "a13f07278f89"
 }

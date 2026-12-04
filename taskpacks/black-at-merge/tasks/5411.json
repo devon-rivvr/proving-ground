@@ -31,8 +31,95 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 6.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:23:51+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 6,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:13:05+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_format_file_in_place_diff_without_stdout_buffer",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_format_file_in_place_diff_without_stdout_buffer"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "format_file_in_place with WriteBack.DIFF must not crash when sys.stdout lacks a .buffer attribute (the issue's core bug)",
+          "the diff output contains the expected removed and added lines for a source file",
+          "diff output preserves CRLF line endings when the source file uses \\r\\n",
+          "diff output contains no \\r\\n when the source file uses \\n",
+          "sys.stdout is not closed after writing the diff",
+          "the source file on disk is left unchanged in DIFF mode"
+        ],
+        "behaviors_not_in_issue": [
+          "Diff output must preserve the source file's CRLF/LF line endings byte-for-byte when written to a text stream",
+          "sys.stdout must remain open (not closed) after diff output is written",
+          "The file is left untouched in DIFF mode (the issue does not discuss file writes)"
+        ],
+        "specified": false,
+        "reason": "The issue only requires that formatting not crash when sys.stdout is a stream without a .buffer attribute (e.g. Jupyter's OutStream). The hidden test additionally asserts line-ending fidelity: for a CRLF source the diff lines must end in \"\\r\\n\", and for an LF source the output must contain no \"\\r\\n\". It also asserts sys.stdout is not closed. None of this is mentioned in the issue. A reasonable fix that decodes the file with universal newlines and writes the diff as text would produce \"\\n\" endings and fail the CRLF assertion, so the test checks a detail the issue does not determine."
+      },
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_format_stdin_to_stdout_without_buffer",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_format_stdin_to_stdout_without_buffer"
+        ],
+        "new_strings": [
+          "print ( 'hello' )",
+          "t required to expose `.buffer` (e.g. ipykernel"
+        ],
+        "behaviors_checked": [
+          "format_stdin_to_stdout must not require sys.stdout to have a .buffer attribute (Jupyter OutStream case), so reformat_code/format_stdin_to_stdout works there",
+          "With WriteBack.YES, the formatted source is written as text to stdout",
+          "With WriteBack.CHECK and WriteBack.NO, nothing is written to stdout",
+          "The function returns True when the content changed",
+          "With WriteBack.DIFF and COLOR_DIFF, a diff of the original and formatted code is written to stdout",
+          "The stdout stream is not closed after the call"
+        ],
+        "behaviors_not_in_issue": [
+          "Checking the exact formatted output for the sample 'print ( 'hello' )' beyond what standard black formatting produces",
+          "Exact diff header format beyond substring checks for the changed lines"
+        ],
+        "specified": true,
+        "reason": "The issue is that black's stdin-to-stdout path fails when sys.stdout lacks a .buffer attribute (as in Jupyter's OutStream). The hidden test exercises exactly that case with a StringIO stdout and checks that formatting still works. The expected behaviors follow from the existing write-back modes: YES writes formatted text, CHECK and NO write nothing, DIFF and COLOR_DIFF write a diff, the return value reflects whether content changed, and the stream stays open. A reasonable fix that falls back to writing text when no buffer exists would satisfy these. The diff checks use substring assertions, so no exact format is pinned beyond what black already does."
+      },
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_reformat_code_without_stdout_buffer",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_reformat_code_without_stdout_buffer"
+        ],
+        "new_strings": [
+          "x = ( 1 )"
+        ],
+        "behaviors_checked": [
+          "reformat_code with WriteBack.YES and fast=True must not fail when sys.stdout has no 'buffer' attribute (the reported OutStream error)",
+          "the reformatted code is written to sys.stdout (text), giving 'x = 1\\n' for input 'x = ( 1 )'",
+          "the report does not record a failure (report.failed not called) when formatting succeeds"
+        ],
+        "behaviors_not_in_issue": [
+          "No specific output encoding, newline handling, or helper name is required beyond what reformat_code already writes to stdout",
+          "Exact exception types or messages are not asserted"
+        ],
+        "specified": true,
+        "reason": "The issue states that reformat_code fails with \"'OutStream' object has no attribute 'buffer'\" when stdout lacks a buffer, and that it should produce reformatted code. The hidden test replaces sys.stdout with a StringIO (which also lacks 'buffer') and checks that formatting the string \"x = ( 1 )\" with write_back YES writes \"x = 1\\n\" to stdout and does not report a failure. Any reasonable fix that falls back to writing text to sys.stdout when there is no buffer would satisfy this. The expected output follows from existing black formatting behavior, and the no-failure check follows directly from fixing the reported error."
+      }
+    ],
+    "needs_review": [
+      "tests/test_black.py::BlackTestCase.test_format_stdin_to_stdout_without_buffer",
+      "tests/test_black.py::BlackTestCase.test_reformat_code_without_stdout_buffer"
+    ],
+    "review": null
+  },
   "env": "d31bff5abab5"
 }

@@ -30,8 +30,54 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:21:50+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 6,
+      "showing_bug": [
+        "block1 --preview --fast",
+        "block1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:10:14+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_wrap_comprehension_in.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_wrap_comprehension_in]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Removing redundant parentheses around a comprehension's `in` iterable when the issue's example `(traits_instructions or [])` is unwrapped, and keeping them when the expression contains delimiters.",
+          "Keeping a parenthesized `in` iterable that would still be too long after splitting, and wrapping it in parens when splitting (e.g. `for y in (xxx...)`).",
+          "Keeping parentheses around lambdas and ternaries in the `in` iterable, and collapsing redundant nested parentheses to a single pair.",
+          "Handling of `yield` expressions in the iterable: `[a for a in (yield b)]` and `[a for a in (((yield b)))]` both normalized to `(yield b)`.",
+          "Distinguishing 'short' `in` expressions with delimiters (retain up to one level of parens) from those without delimiters or with only dots (remove parens).",
+          "Dictionary and set comprehension splitting with parenthesized iterables, and nested list comprehension reformatting.",
+          "Multiple-comprehension handling where only the second `in` is split."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact rule for what counts as a 'short' `in` versus a long one, and when delimiters (such as `or`, operators) cause parens to be retained.",
+          "The rule that a single pair of parens is kept around a `yield` iterable and nested redundant parens are collapsed to one pair.",
+          "Keeping parens around lambda and ternary iterables while removing parens around other simple iterables.",
+          "Whether `(traits.instructions)` (dotted name) has its parens removed while `(traits_instructions)` also has them removed, and the distinction between dots and other delimiters.",
+          "Formatting of nested list comprehensions and dict comprehensions with parenthesized iterables after splitting."
+        ],
+        "specified": false,
+        "reason": "The issue only gives one example where redundant parentheses around `(traits_instructions or [])` make code harder to read, plus a vague mention of `await` cases. The hidden test checks many detailed rules the issue never states: which iterables keep one level of parens (those with delimiters like `or`), which lose them (plain names and dotted names), how nested redundant parens collapse to one pair, how `yield` and lambda/ternary iterables are handled, and how long iterables are wrapped in parens when split. A reasonable fix could make different choices on these cases, so the test checks behavior the issue does not determine."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "0a5095fad2e9"
 }

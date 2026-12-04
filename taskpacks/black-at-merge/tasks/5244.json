@@ -28,8 +28,67 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 6.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:22:58+00:00",
+      "snippets": 3,
+      "scripts": 0,
+      "flags": [
+        "--target-version",
+        "py312"
+      ],
+      "jobs": 18,
+      "showing_bug": [
+        "block1 --target-version py312",
+        "block1 --target-version py312 --fast",
+        "block1 --target-version py312 --preview",
+        "block1 --target-version py312 --preview --fast",
+        "block1 --target-version py312 --unstable",
+        "block1 --target-version py312 --unstable --fast",
+        "block2 --target-version py312",
+        "block2 --target-version py312 --fast",
+        "block2 --target-version py312 --preview",
+        "block2 --target-version py312 --preview --fast",
+        "block2 --target-version py312 --unstable",
+        "block2 --target-version py312 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:11:27+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/type_params.py",
+        "tests": [
+          "tests.test_format::test_simple_format[type_params]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A magic trailing comma in a type-parameter list containing *TypeVarTuple and **ParamSpec forces one-per-line explosion for def, async def, class, and type alias statements",
+          "Plain type-var magic trailing comma explosion (existing behavior, used as the reference output)",
+          "Non-magic type-param lists with starred params still collapse onto one line (e.g. all_in[T: int, U: (bytes, str), *Ts, **P]())",
+          "Existing wrapping of long type-param lists (really_long, even_longer, it_gets_worse, name_3) is unchanged"
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue states the core behavior: a magic trailing comma must force the type-parameter list to explode one-per-line when it contains *TypeVarTuple or **ParamSpec, identical to the plain-type-var case. The issue explicitly covers def/async def and type aliases, and its example is a class, so all statement kinds in the added test are covered. The expected output (each param on its own line, trailing comma kept, closing bracket on its own line) follows directly from the existing plain-type-var explosion behavior that the issue cites as the correct reference. The other expectations in the test (non-magic starred lists collapsing, long-line wrapping) are pre-existing behavior the fix does not change, so a reasonable fix passes them."
+      }
+    ],
+    "needs_review": [],
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/type_params.py": {
+          "specified": true,
+          "by": "claude",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:21:28+00:00"
+        }
+      }
+    }
+  },
   "env": "81d6cf8bd55c"
 }

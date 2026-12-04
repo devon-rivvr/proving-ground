@@ -31,8 +31,61 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 5.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:23:05+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:11:47+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/type_ignore_attribute_chain.py",
+        "tests": [
+          "tests.test_format::test_simple_format[type_ignore_attribute_chain]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Black must not move inline '# type: ignore' comments in a multi-line attribute chain to the end of the collapsed line (the INTERNAL ERROR in the issue).",
+          "The hidden test's exact expected output: 'app  # type: ignore[no-any-return]' followed by '.builder.highlighter  # type: ignore[attr-defined]' and '.formatter_args[\"style\"]' on separate lines inside the parentheses.",
+          "Input containing the attribute-chain comments with the stray indentation of '.builder' and '.highlighter' is reformatted to the expected layout."
+        ],
+        "behaviors_not_in_issue": [
+          "The precise line-break layout of the reformatted attribute chain, specifically that '.builder' and '.highlighter' are joined onto one line ('.builder.highlighter  # type: ignore[attr-defined]') while '.formatter_args' goes on its own line.",
+          "That the comment after '.highlighter' stays attached to '.highlighter' rather than some other reasonable placement."
+        ],
+        "specified": false,
+        "reason": "The issue only requires that Black stop breaking equivalence and preserve the inline type-ignore comments between attribute accesses. The hidden test, however, asserts one exact output layout: '.builder.highlighter' joined on one line with the second comment trailing it, and '.formatter_args[\"style\"]' on its own line. The issue does not choose between this and other equally valid layouts (for example, keeping '.builder' and '.highlighter' on separate lines, or a different split of the comment). A reasonable fix that preserves comments and equivalence could produce a different but valid layout and fail the exact-output comparison, so the test checks behavior the issue does not determine."
+      },
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/type_ignore_attribute_chain_unstable.py",
+        "tests": [
+          "tests.test_format::test_simple_format[type_ignore_attribute_chain_unstable]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Inline type comments inside a multi-line attribute access chain must be preserved and not moved to the end of a collapsed line (the INTERNAL ERROR case)",
+          "Exact expected layout of the reformatted output: a '# type: ignore' after 'app' kept on its own line, '.builder.highlighter' joined on one line with its type comment, and '.formatter_args[\"style\"]' on a separate line"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact line-splitting layout of the output, including that '.builder' and '.highlighter' are joined onto one line with the trailing type comment after 'highlighter'",
+          "That the test runs with --unstable, and the specific input where the type comment sits after '.highlighter' rather than as in the issue"
+        ],
+        "specified": false,
+        "reason": "The issue states the requirement that inline type comments be preserved and the output must stay equivalent (no INTERNAL ERROR). However, the test checks one exact reformatted layout: '.builder.highlighter' is joined on one line with its type comment, while '.formatter_args[\"style\"]' is on its own line. The issue does not choose between this and other equivalent layouts (e.g. one attribute per line, or different placement of the comments). A reasonable fix that preserves comments and equivalence could produce a different but valid layout and fail the exact-output comparison. The test's input also differs from the issue's example (the comment placement changed), and it is run with the --unstable flag, which the issue does not mention."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a13f07278f89"
 }

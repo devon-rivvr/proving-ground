@@ -36,8 +36,115 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 6.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:24:13+00:00",
+      "snippets": 5,
+      "scripts": 0,
+      "flags": [
+        "--line-ranges",
+        "2-3"
+      ],
+      "jobs": 30,
+      "showing_bug": [
+        "block3 --line-ranges 2-3",
+        "block3 --line-ranges 2-3 --fast",
+        "block3 --line-ranges 2-3 --preview",
+        "block3 --line-ranges 2-3 --preview --fast",
+        "block3 --line-ranges 2-3 --unstable",
+        "block3 --line-ranges 2-3 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:14:30+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_disjoint_line_ranges_leave_repeated_middle_line_unchanged",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_disjoint_line_ranges_leave_repeated_middle_line_unchanged"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "With --line-ranges, lines outside the requested ranges must not be reformatted, even when they have the same content as a requested line (issue's repeated 'format me' example).",
+          "Formatting with disjoint line ranges [(1,1),(3,3)] on three identical unformatted print lines formats lines 1 and 3 and leaves line 2 unchanged.",
+          "The formatted output for the requested lines matches the normal Black formatting of that line (print(\"format me\")).",
+          "format_str accepts a lines= keyword taking a list of (start, end) tuples, which the issue's --line-ranges handling already relies on."
+        ],
+        "behaviors_not_in_issue": [
+          "A specific public API signature change or new function name for adjusted_lines; the test only uses existing black.format_str and FileMode."
+        ],
+        "specified": true,
+        "reason": "The issue explicitly describes this failure mode: with repeated identical unformatted lines, the line-range diff in adjusted_lines matches the wrong lines, so extra lines get formatted (the issue's example formats line 2-3 and then wrongly reformats the middle line). The hidden test checks the corrected behavior for the simplest such case: three identical lines, formatting lines 1 and 3 only, leaving line 2 untouched. A reasonable fix to the diff-based line mapping must produce this result, and the expected output follows directly from the described behavior of --line-ranges and standard formatting of the print call. No new interface or message is required."
+      },
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_line_ranges_do_not_format_later_identical_lines",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_line_ranges_do_not_format_later_identical_lines"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "With --line-ranges=2-3 on five identical unformatted `print ( \"format me\" )` lines, only lines 2 and 3 are reformatted and lines 1, 4, and 5 stay unchanged (single format_str call with lines=[(2, 3)]).",
+          "Identical-content lines outside the requested range are not formatted, which is the failure mode the issue describes (extra lines formatted when lines have the same content)."
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue gives this exact example: five identical `print ( \"format me\" )` lines with --line-ranges=2-3. It states the problem is that extra lines get formatted when content is identical. The test's expected output (line 1 unchanged, lines 2-3 formatted, lines 4-5 unchanged) is the only outcome consistent with restricting formatting to the requested range, so a competent fix that makes the range handling correct would produce it. The test uses the public format_str API with lines=[(2, 3)], which the issue's scenario already describes, and it adds no extra interface or message requirements."
+      },
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/line_ranges_diff_edge_case.py",
+        "tests": [
+          "tests.test_format::test_simple_format[line_ranges_diff_edge_case]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "With --line-ranges=10-11, only the two selected lines (the 2nd and 3rd identical `print ( \"format me\" )` statements) are reformatted, and the identical unselected lines (1st, 4th, 5th) remain unchanged.",
+          "Repeated identical unformatted lines outside the requested range are not reformatted, which is the regression described in the issue (extra lines formatted when unformatted lines have exactly the same content).",
+          "The expected output is deterministic from the issue: format exactly the requested lines and leave the rest untouched."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact comment wording in the data file, which does not affect behavior.",
+          "Stability check or second-pass behavior beyond what the issue describes."
+        ],
+        "specified": true,
+        "reason": "The issue describes the exact scenario: repeated identical unformatted lines with --line-ranges cause Black to format lines outside the requested range. The hidden test is a direct instance of this: with --line-ranges=10-11 over five identical print statements, only the two selected lines should be reformatted. Any reasonable fix that makes adjusted_lines map the ranges correctly produces this single deterministic output, so the expected output follows from the issue. The rest of the diff only changes comments."
+      },
+      {
+        "key": "tests/test_ranges.py::test_repeated_lines_between_disjoint_ranges_stay_unselected",
+        "tests": [
+          "tests.test_ranges::test_repeated_lines_between_disjoint_ranges_stay_unselected"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "adjusted_lines maps selected line ranges (1-1 and 3-3) from the original code to the formatted code when the original has repeated identical unformatted lines, returning [(1,1),(3,3)] so the unselected middle line is not included.",
+          "The function signature adjusted_lines(line_ranges, original, modified) returning a list of (start, end) tuples, already existing in the repository."
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue explicitly asks to improve adjusted_lines's diff so that repeated identical lines do not cause wrong ranges, which is the exact failure mode in the test (lines with identical content causing extra lines to be selected). The test's input is an instance of that described edge case, and the only sensible correct output is that the selected lines 1 and 3 map to lines 1 and 3 of the modified code, with the unselected line 2 excluded. The return format is the existing function's format, so no new interface is required."
+      },
+      {
+        "key": "tests/test_ranges.py::test_repeated_lines_map_to_their_original_positions",
+        "tests": [
+          "tests.test_ranges::test_repeated_lines_map_to_their_original_positions[1-2]",
+          "tests.test_ranges::test_repeated_lines_map_to_their_original_positions[2-3]",
+          "tests.test_ranges::test_repeated_lines_map_to_their_original_positions[3-4]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "For a file of five identical unformatted lines where a middle range (1-2, 2-3, 3-4, or 4-5) is reformatted, adjusted_lines maps the requested range back to the same original line range rather than a shifted or extra range."
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue gives this exact scenario: with --line-ranges=2-3 on five identical `print ( \"format me\" )` lines, adjusted_lines wrongly returns 5-5 instead of the range the user requested. The fix is to map the formatted range back to its true original positions. The hidden test checks that the requested range maps to itself for the four positions. Since the modified lines in the range are the ones that changed and their original positions are the same, any correct fix returns (start, end). No extra interface, message, or ambiguous output is required."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "4a72da5c64d7"
 }

@@ -32,8 +32,56 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 8.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:25:42+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 12,
+      "showing_bug": [
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:16:12+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_subscript_parentheses.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_redundant_subscript_parentheses]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Removing redundant parentheses around a single expression in a subscript (a[(1)] -> a[1])",
+          "Removing parentheses around an unparenthesized-tuple subscript (a[(1, 2)] -> a[1, 2]; a[(1,)] -> a[1,])",
+          "Leaving parentheses alone for empty tuple, generator expression, starred tuple, walrus tuple, and tuples nested in multidimensional subscripts",
+          "Removing parentheses around a binary expression inside a subscript (a[((1, 2) + (3, 4))])",
+          "Splitting a long or magic-trailing-comma subscript tuple one element per line (a[(1..16)], d[(1, 2,)])",
+          "Preserving comments inside, before, and after the parenthesized subscript tuple, including relocating a trailing comment to after the subscript"
+        ],
+        "behaviors_not_in_issue": [
+          "Handling of comments inside and around the parentheses (comment before/inside/after paren, comment after 2 moved to end of line)",
+          "Exploding a subscript tuple one-element-per-line when it is too long or has a magic trailing comma, and the resulting trailing-comma layout",
+          "Keeping parentheses on generator expressions, starred tuples, walrus tuples and the empty tuple inside subscripts",
+          "Removing parentheses around a parenthesized binary expression (a[((1, 2) + (3, 4))] -> a[(1, 2) + (3, 4)])",
+          "Behavior for parenthesized tuples inside a multi-element subscript such as a[(1, 2), :] and a[(1, 2), (3, 4)]",
+          "The test is gated behind a preview flag (--preview) and a feature named redundant_subscript_parentheses, which the issue does not name"
+        ],
+        "specified": false,
+        "reason": "The issue gives only five simple examples (single-element parens, 1-tuples, a two-element tuple with and without a trailing comma). The hidden test checks many additional behaviors the issue never mentions: comment preservation and relocation (e.g., `a[(1, 2  # comment after 2\\n)]` becoming `a[1, 2]  # comment after 2`), exploding long or magic-trailing-comma subscript tuples one element per line, leaving generator expressions, starred and walrus tuples, and the empty tuple untouched, and removing parens around a binary expression like `((1, 2) + (3, 4))`. A reasonable fix could easily differ on comment placement, the exact split layout, or which constructs are considered redundant, so the test is not fully determined by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "082ebabbe3c9"
 }

@@ -29,8 +29,64 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 8.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:27:34+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 12,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    },
+    "stale_issue": {
+      "by": "claude",
+      "note": "the issue's example formats the same before and after the fix even at the merge commit; extends Devon's stale decision for this pull request in the black pack (2026-12-04)",
+      "at": "2026-12-04T14:28:52+00:00"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:19:12+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_keep_commented_expressions_together.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_keep_commented_expressions_together]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A standalone comment before a comparison inside parentheses should not split the comparison (issue example: `(\\n # comment\\n 1 == 2\\n)`).",
+          "Comments placed before or after an expression in brackets, parens, or if-conditions, and the resulting line splitting of comparisons, binary operators, comprehensions, and ternaries.",
+          "Splitting of a long `pathlib.Path(...) / \"bar\" / \"baz\"` expression inside a list after a comment.",
+          "Exploding a collection `[# comment\\n 1, 2, 3]` one element per line with a trailing comma.",
+          "Comment placed between operands of `1 ==\\n# comment\\n2` and a trailing comment after a long comparison inside parens.",
+          "Whether a comparison that is too long is split before the `==` operator with the RHS on its own line."
+        ],
+        "behaviors_not_in_issue": [
+          "Multi-element list with a leading comment being exploded one-per-line with a magic trailing comma (multi_split case).",
+          "Splitting of long attribute/call chain with division operators (long_expr case) and its exact output layout.",
+          "Exact output for comments after the expression inside parens and if-conditions (trailing_comment, if-statement, long_trailing_comment cases), which the issue does not describe.",
+          "Exact layout for a comment between operands of a comparison (comment_between_operands), which the issue does not address.",
+          "Expected output for a long comparison with trailing comment where the split must place `== \"bar\"` on its own line."
+        ],
+        "specified": false,
+        "reason": "The issue only reports one case: a comment before `1 == 2` inside parentheses should not be split into `1` and `== 2`. The hidden test's data file goes much further. It also checks comments after expressions, comments inside if-conditions, a comment between comparison operands, a long comparison with a trailing comment, exploding a list of three elements with a leading comment into one-per-line with a trailing comma, and a specific split layout for a long `pathlib.Path(...) / ... / ...` expression. The issue does not specify these outputs, and a reasonable fix could produce different valid layouts for them, so the test checks behavior beyond what the issue asks for."
+      }
+    ],
+    "needs_review": [],
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_keep_commented_expressions_together.py": {
+          "specified": false,
+          "by": "devon",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Label check 2026-12-04: confirmed not specified.",
+          "at": "2026-12-04T14:21:30+00:00"
+        }
+      }
+    }
+  },
   "env": "723db0d85829"
 }

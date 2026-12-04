@@ -32,8 +32,62 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 6.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:25:17+00:00",
+      "snippets": 3,
+      "scripts": 0,
+      "flags": [
+        "--preview",
+        "--line-length",
+        "88"
+      ],
+      "jobs": 12,
+      "showing_bug": [
+        "block1 --preview --line-length 88",
+        "block1 --preview --line-length 88 --fast",
+        "block1 --preview --line-length 88 --unstable",
+        "block1 --preview --line-length 88 --unstable --fast",
+        "block2 --preview --line-length 88",
+        "block2 --preview --line-length 88 --fast",
+        "block2 --preview --line-length 88 --unstable",
+        "block2 --preview --line-length 88 --unstable --fast",
+        "block3 --preview --line-length 88",
+        "block3 --preview --line-length 88 --fast",
+        "block3 --preview --line-length 88 --unstable",
+        "block3 --preview --line-length 88 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:15:37+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_avoid_parens_for_unbreakable_rhs_in_assignments.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_avoid_parens_for_unbreakable_rhs_in_assignments]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Annotated assignment whose RHS is an unbreakable string that still exceeds the line limit is not wrapped in invisible/explicit parens (attr1, attr3), matching the unannotated behavior in the issue",
+          "Unannotated assignments and subscript LHS (attr2, a[0]) keep their existing unwrapped output, as the issue's expected output shows",
+          "Annotated assignment with an unbreakable long identifier RHS is not wrapped in parens (attr4)",
+          "Annotated assignment whose string fits once indented is still wrapped in parens (attr5)",
+          "Annotated assignment with a splittable RHS expression keeps the parenthesized, one-operand-per-line split (attr6)",
+          "Redundant parentheses around an unbreakable string on an annotated assignment are stripped when the result still does not fit (attr7)",
+          "The --preview flag is used for the test"
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue asks that annotated assignments (e.g. `attr1: str = '...'`) not wrap an unbreakable RHS string in parens when the wrapped form still cannot fit, matching the unannotated behavior shown in the expected output. The hidden test's cases are consistent with that: attr1/attr3 (annotated, unbreakable string not wrapped), attr2/a[0] (unannotated and subscript, unchanged), attr4 (annotated unbreakable identifier not wrapped), and attr5/attr6 (cases where wrapping is still appropriate, which is existing behavior for unannotated assignments). attr7 (stripping redundant parens around an unbreakable string on an annotated assignment) follows from making annotated assignments behave like unannotated ones, which is how Black already treats unannotated RHS parens. A reasonable fix that makes annotated assignments mirror unannotated ones should produce this output. The main residual risk is that the exact split for attr6 depends on existing behavior that the fix must not disturb, but the issue says nothing about changing it, so a reasonable fix would not."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a5c4b77b8d74"
 }

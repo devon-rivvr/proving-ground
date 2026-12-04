@@ -29,8 +29,55 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 13.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:27:28+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 12,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:19:05+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_yield_parentheses.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_redundant_yield_parentheses]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Parenthesized statement-level yield `(yield a, b)` is rewritten to `yield a, b` (removing redundant parentheses)",
+          "Double-parenthesized `((yield a, b))` is reduced to `yield a, b`",
+          "Trailing comma in `(yield a, b,)` yields `yield (a, b,)` split with one element per line",
+          "Starred element `(yield a, *b)` is unwrapped to `yield a, *b`",
+          "Assignment RHS `x = (yield a, b)` and chained `x = y = (yield a, b)` lose the parentheses",
+          "Augmented assignment `x += (yield a, b)` loses the parentheses",
+          "Too-long unwrapped yield is split as `yield (...)` with elements on separate lines, including tuple-unpacking assignment `first, second = yield ..., ...` splitting on the call's parentheses",
+          "Already-formatted `yield (...)` with trailing comma is left unchanged",
+          "Parentheses are kept for a yield inside a comment-bearing parenthesized statement, in `print((yield a, b))`, `x = (yield a, b), c`, annotated assignment `x: int = (yield a, b)`, `return (yield a, b)`, and `await (yield a, b)`",
+          "Trailing comment on `(yield a, b)  # comment` is preserved on the unwrapped line"
+        ],
+        "behaviors_not_in_issue": [
+          "Removal of redundant parentheses around yield in assignment, augmented assignment, and annotated-assignment right-hand sides",
+          "Removal of double redundant parentheses `((yield ...))`",
+          "Handling of starred and trailing-comma yield tuples",
+          "Exact split layout for the tuple-unpacking assignment case",
+          "Preservation of parentheses in return, await, call-argument, and tuple-element yield contexts",
+          "Preservation of parentheses when a comment sits inside the yield parentheses"
+        ],
+        "specified": false,
+        "reason": "The issue only describes one case: a long parenthesized statement-level `(yield a, b)` that is split so the parentheses become misleading, with the desired output `yield (\\n a,\\n b,\\n)`. The hidden test covers much more: removing redundant parentheses from short yields in many contexts (bare statements, double parentheses, trailing comma, starred elements, plain and augmented assignment, chained assignment), and a set of \"kept\" cases (print arguments, return, await, annotated assignment, tuple elements, comment-bearing parentheses) where parentheses must be preserved. The issue says nothing about short-line behavior or these contexts, and a reasonable fix could choose differently on them, such as keeping the parentheses in assignments or unwrapping only when the whole yield is a bare statement. The tuple-unpacking split layout is also not determined by the issue. Those behaviors are therefore not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "94fa44ba61c7"
 }

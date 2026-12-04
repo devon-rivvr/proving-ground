@@ -29,8 +29,53 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 6.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:22:35+00:00",
+      "snippets": 3,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 18,
+      "showing_bug": [
+        "block1",
+        "block1 --fast",
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:10:48+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/fmtonoff_comment_only_with.py",
+        "tests": [
+          "tests.test_format::test_simple_format[fmtonoff_comment_only_with]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Black should not crash with INTERNAL ERROR on the reproducer input (fmt: off/on comment-only regions between with statements, followed by a def with a match statement)",
+          "The reformatted output is valid Python and the def after the with statement is separated by two blank lines",
+          "Exact blank-line placement in the output: a blank line is inserted between the '# fmt: on' comment and the following '# xxx' comment, and no blank line is inserted between '# fmt: on' and the following 'with' statement",
+          "The output keeps the fmt:off/fmt:on comment lines verbatim"
+        ],
+        "behaviors_not_in_issue": [
+          "The specific blank-line insertion before '# xxx' after a fmt:on comment-only region",
+          "The specific absence of a blank line between '# fmt: on' and the following 'with' statement",
+          "The --minimum-version=3.10 flag handling for this case"
+        ],
+        "specified": false,
+        "reason": "The issue only says Black should not crash with an INTERNAL ERROR on the reproducer, and that the output should be valid code. The hidden test, however, asserts an exact formatted output. The most important choice it encodes is blank-line placement around the comment-only fmt:off/fmt:on region: a blank line is inserted before '# xxx' but not before the following 'with' statement. The issue does not say how blank lines should be handled around these comment-only regions, and a reasonable fix could produce a different but valid layout (for example, no blank line before '# xxx', or a different spacing around the with statement). So the exact expected output is not determined by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "396a650518ad"
 }

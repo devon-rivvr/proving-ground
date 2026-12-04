@@ -28,8 +28,44 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 5.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:25:10+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 6,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:15:28+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_black.py::TestFileCollection.test_get_sources_force_exclude_with_parent_dir_path",
+        "tests": [
+          "tests.test_black.TestFileCollection::test_get_sources_force_exclude_with_parent_dir_path"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "--force-exclude regex is applied to the collapsed path when the passed file path contains '..' (relative, e.g. ../generated/gen.py run from src/)",
+          "Same exclusion for a path built with '..' in an absolute path (root/src/../generated/gen.py)",
+          "Same exclusion for stdin via --stdin-filename containing '..'",
+          "A non-excluded file reached via '..' (../other/ok.py) is still collected and reported with its relative path"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact output format of collected sources beyond what the issue's examples imply (the returned relative path strings for the non-excluded file)"
+        ],
+        "specified": true,
+        "reason": "The issue describes exactly this bug: force-exclude fails to match when the passed path contains '..' (relative path run from a subdirectory), the expected behavior is that it is skipped as it would be without '..', and it explicitly includes the stdin case with --stdin-filename. The absolute-with-'..' case is the same root cause the issue identifies (path.absolute() keeping '..'). The negative control (a non-excluded '..' path is still formatted) follows directly from correctly matching the regex and not over-excluding. The output format for collected sources is existing behavior, which the fix does not change."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "71d8badfdf31"
 }

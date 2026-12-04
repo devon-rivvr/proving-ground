@@ -32,8 +32,88 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:27:06+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [
+        "--target-version",
+        "py315"
+      ],
+      "jobs": 6,
+      "showing_bug": [
+        "block1 --target-version py315",
+        "block1 --target-version py315 --fast",
+        "block1 --target-version py315 --preview",
+        "block1 --target-version py315 --preview --fast",
+        "block1 --target-version py315 --unstable",
+        "block1 --target-version py315 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:18:23+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_python315",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_python315"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "`sum(*x for x in y)` parses (no ParseError) under the default and py315 target versions",
+          "The call form is left unchanged by formatting (expected output equals input)",
+          "Formatting output is stable on a second pass (assert_stable)",
+          "Target version inference detects UNPACKING_IN_COMPREHENSIONS for the call form, so `--target-version py315` is accepted by the invokeBlack run",
+          "`sum(**x for x in y)` is still rejected, as the issue says CPython still rejects it"
+        ],
+        "behaviors_not_in_issue": [
+          "Contents of the cases/python315 data file beyond the call-argument form are not visible; I could not confirm it contains nothing else new"
+        ],
+        "specified": true,
+        "reason": "The issue states the required behavior directly: `sum(*x for x in y)` must parse and be left unchanged, and it must count as a Python 3.15 feature (UNPACKING_IN_COMPREHENSIONS) for target version inference, like the parenthesized generator form already does. The hidden test_python315 checks exactly these things: formatting the case file equals the expected output, a stable second pass, and a `--target-version py315` run that would fail if detection were missing. The issue also says the dict form is still rejected, which is consistent with the test. The one uncertainty is that the data file itself is not visible, so I cannot rule out extra py315 cases; the issue does not mention any, so I judge the test specified."
+      },
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_python315_version_detection",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_python315_version_detection"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "`f(*x for x in y)` parses (a starred unpacking generator as the only call argument) instead of raising a parse error",
+          "The parsed `f(*x for x in y)` input is detected as using the UNPACKING_IN_COMPREHENSIONS feature, as the issue says it should for target version inference",
+          "Existing LAZY_IMPORTS detection on the python315 data file and the absence of LAZY_IMPORTS for `lazy = 1` remain unchanged"
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The added assertion checks that `f(*x for x in y)` yields the UNPACKING_IN_COMPREHENSIONS feature. The issue states this directly: the call form should parse and \"counts as a Python 3.15 feature for target version inference, like `(*x for x in y)` does\", and it names the `is_unpacking_comprehension` detection gap. A reasonable fix that extends the grammar and feature detection to the call form would pass. The other assertions in the test predate the change and are not new requirements."
+      },
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/python315.py",
+        "tests": [
+          "tests.test_format::test_simple_format[python315]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "`total = sum(*item for item in items)` parses without error (starred unpacking in a generator that is the only call argument)",
+          "The statement is left unchanged in the formatted output",
+          "The rest of the python315.py case (lazy imports, `[*x for x in y]`, `(*x for x in y)`, `{*x for x in y}`, `{**d for d in ds}`, async comprehension) already passed before the fix and is not changed by the diff"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact output formatting beyond leaving the line unchanged",
+          "Any new option, message, or interface"
+        ],
+        "specified": true,
+        "reason": "The issue states directly that `sum(*x for x in y)` must parse and be left unchanged, matching the added test line `total = sum(*item for item in items)` whose expected output is identical to its input. The issue also says the form should count as a Python 3.15 feature for target version inference, which is consistent with the test's `--fast` run. The added test checks nothing beyond the issue's described behavior, and the other content in the file already passed before the fix."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "082ebabbe3c9"
 }

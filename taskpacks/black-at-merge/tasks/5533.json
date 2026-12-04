@@ -32,8 +32,73 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 10.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:26:37+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 12,
+      "showing_bug": [
+        "block1",
+        "block1 --fast",
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:17:39+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/comments_in_lambda_default.py",
+        "tests": [
+          "tests.test_format::test_simple_format[comments_in_lambda_default]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A lambda whose default has a standalone comment, inside parentheses with a comment after the opening paren, must not get a trailing comma added after its body (the `handler = (...)` case, which must stay a function).",
+          "The same no-comma behavior when the lambda is followed by `.__name__` (attribute access on the parenthesized expression).",
+          "The same no-comma behavior inside a function's return parentheses.",
+          "The same no-comma behavior for a lambda passed as a call argument (`help(lambda x=(...): False)`), where the trailing comma after `False` is removed.",
+          "The standalone comment inside the lambda default keeps the existing indentation (comment at the lambda's indentation level, as in the pre-existing expected output for the help case).",
+          "Lambdas with no comment-related splitting (`result = (lambda x=(...): x)`) keep their existing single-line-body output with no added trailing comma."
+        ],
+        "behaviors_not_in_issue": [
+          "Removing the trailing comma after `False` in the `help(...)` call, if it is treated as a separate change from the general comma-after-lambda-body bug.",
+          "Keeping the odd column-4 indentation of standalone comments inside the lambda default, which is pre-existing formatting not discussed in the issue."
+        ],
+        "specified": true,
+        "reason": "The issue states the core bug: black adds a trailing comma after a lambda body when a lambda default contains a standalone comment inside parentheses that have a comment after the opening paren. Its expected behavior is no comma after the lambda body. The hidden test's new cases (the `handler = (  # comment ...)` case, the `.__name__` variant, and the function-return variant) are exactly this shape, so removing the comma there follows directly from the issue. The `help(...)` case changes from `): False,` to `): False`, which is the same bug class (comma added to the leftover part outside the default's brackets), so a fix that removes the spurious comma there is consistent with the issue. The comment indentation kept in the expected output matches the pre-existing expected output for the help case and is not altered by the fix, so a reasonable fix preserves it. The residual risk is that the help-call comma removal is a judgment call, but the issue's general \"no comma after the lambda body\" expectation covers it."
+      },
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/skip_magic_trailing_comma.py",
+        "tests": [
+          "tests.test_format::test_simple_format[skip_magic_trailing_comma]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Lambda default tuple with standalone comment inside parens keeps its trailing comma (issue's main bug)",
+          "Single-element subscript used as a lambda default keeps its trailing comma under --skip-magic-trailing-comma (mentioned in the issue)",
+          "Multi-element subscript trailing comma removed under --skip-magic-trailing-comma inside a lambda default (follows from existing behavior)",
+          "Single-element subscript trailing comma kept in a call chain followed by a power operator (hug_power_op path), with a specific expected split layout",
+          "Existing skip_magic_trailing_comma cases (annotations, collections, chained calls, tuple unpacking) that already passed"
+        ],
+        "behaviors_not_in_issue": [
+          "The power-operator case `value = alpha[beta,]() ** gamma * delta << ...` being split into parenthesized form with the subscript comma kept. The issue never mentions the `**` operator or hug_power_op; a reasonable fix could keep the comma only in the lambda path and get this line wrong or lay it out differently."
+        ],
+        "specified": false,
+        "reason": "The issue clearly describes the main bug (a standalone comment inside a lambda default's parentheses causing a trailing comma to be added after the lambda body) and the one-element subscript `a[1,]` comma being dropped under --skip-magic-trailing-comma. The diff adds the subscript cases and the test covers those, which the issue does describe. However, the hidden test also includes a separate scenario the issue never mentions: a long line `value = alpha[beta,]() ** gamma * delta << ...` that goes through the hug_power_op path. Its expected output (a parenthesized split with the subscript comma preserved) depends on how the power-operator code path rebuilds the line, which the issue does not describe. A reasonable fix that addresses only the lambda/delimiter_split case could produce different output for that line, so the test checks behavior beyond what the issue specifies."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "082ebabbe3c9"
 }

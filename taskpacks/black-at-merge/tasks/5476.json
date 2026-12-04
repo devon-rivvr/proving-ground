@@ -29,8 +29,51 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:25:26+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [
+        "--line-ranges",
+        "1-1"
+      ],
+      "jobs": 6,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:15:48+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_black.py::TestCaching.test_no_cache_when_line_ranges",
+        "tests": [
+          "tests.test_black.TestCaching::test_no_cache_when_line_ranges[check]",
+          "tests.test_black.TestCaching::test_no_cache_when_line_ranges[format]"
+        ],
+        "new_strings": [
+          ", [False, True], ids=["
+        ],
+        "behaviors_checked": [
+          "A run with --line-ranges must not write the file into the cache (format and --check variants), so the cache entry stays changed for that file.",
+          "After a ranged run, a plain --check on the same file must exit 1 because the unformatted second line still needs formatting.",
+          "The cache write is skipped for line-ranges runs, which the issue explicitly asks for (\"A --line-ranges run shouldnt mark the file as formatted in the cache\")."
+        ],
+        "behaviors_not_in_issue": [
+          "The test does not check a specific cache key format, message text, or new option; it only uses existing CLI flags and the existing Cache.read/is_changed API."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug directly: a --line-ranges run (both formatting and --check) writes the file into the cache as fully formatted, causing a later full --check to wrongly exit 0. The expected behavior is that a ranged run must not mark the file as formatted in the cache and a later full --check must exit 1. The hidden test checks exactly this: after a ranged run, the file is still reported as changed in the cache, and a full --check exits 1. Any reasonable fix that skips the cache write for line-range runs would pass, and the test relies only on existing CLI flags and the existing Cache API."
+      }
+    ],
+    "needs_review": [
+      "tests/test_black.py::TestCaching.test_no_cache_when_line_ranges"
+    ],
+    "review": null
+  },
   "env": "a5c4b77b8d74"
 }

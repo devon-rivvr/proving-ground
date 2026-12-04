@@ -30,8 +30,72 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:26:56+00:00",
+      "snippets": 4,
+      "scripts": 0,
+      "flags": [
+        "--preview"
+      ],
+      "jobs": 16,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:18:01+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__edge_case.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_long_strings__edge_case]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Unsplittable f-string as the sole argument of a function call is left unchanged, with no extra parentheses (issue example 1).",
+          "Unsplittable normal string as the sole argument of a function call is left unchanged, with no extra parentheses (issue example 2, the 'l ongstring...' case).",
+          "Unsplittable f-string as the sole element of a list display `[ f'...' ]` is left unchanged, with no extra parentheses and quotes normalized to double quotes.",
+          "Existing preview long-string behaviors in the same file (string splitting, wrapping in parens for assignments, returns, asserts, ternaries, and method-call strings) are unchanged, and these already pass before the fix."
+        ],
+        "behaviors_not_in_issue": [
+          "The list display case `[ f'...' ]` with a single unsplittable f-string. The issue only describes function-call arguments (and the title's generic 'string isn't split'). A reasonable fix that targets call arguments specifically could still add parentheses inside a list, so this expectation is not determined by the issue."
+        ],
+        "specified": false,
+        "reason": "The issue clearly describes the two function-call examples: an unsplittable f-string and an unsplittable normal string as sole arguments should not get extra parentheses. The hidden test also checks a list display containing the same unsplittable f-string, which the issue never mentions. Whether the fix must also cover list elements is not determined by the issue, so a reasonable fix limited to call arguments could fail this test. The remaining expectations in the file are existing behavior that already passed."
+      },
+      {
+        "key": "tests/test_trans.py::test_can_be_split",
+        "tests": [
+          "tests.test_trans::test_can_be_split"
+        ],
+        "new_strings": [
+          " A}longstringwithnospacesatalllongstringwithnospacesatall\"",
+          "\"this is a very long string that can easily be split across multiple lines\""
+        ],
+        "behaviors_checked": [
+          "Short strings such as '\"\"' and '\"short\"' are not splittable",
+          "A long string with no spaces is not splittable",
+          "An f-string whose only spaces are inside {} expression braces is not splittable",
+          "A string with a single space near the start, followed by a long run without spaces, is not splittable",
+          "Spaces inside a \\N{...} escape do not make a string splittable",
+          "A string with spaces between words is splittable",
+          "The internal API: StringSplitter(88, True).can_be_split(string) returning a bool"
+        ],
+        "behaviors_not_in_issue": [
+          "The StringSplitter class and its can_be_split(...) method, including its constructor arguments, which the issue never names",
+          "Spaces inside \\N{...} named escapes not counting as split points; the issue never mentions escape sequences",
+          "Behavior on the empty string '\"\"' and the other unit-level cases, which are only checkable through the internal helper rather than the formatter output"
+        ],
+        "specified": false,
+        "reason": "The issue describes a user-visible symptom: Black adds redundant parentheses around long strings that cannot be split, notably f-strings whose only spaces are inside the braces, and strings with a space very near the start or end. The first part of the hidden test (long strings with no spaces, the f-string-with-braces case, and the near-start-space case) matches that. However, the test calls an internal class and method, StringSplitter(88, True).can_be_split(...), which the issue never names, so a reasonable fix could use a different structure and fail. The test also checks that spaces inside a \\N{...} escape do not make a string splittable. The issue says nothing about escape sequences, and a reasonable fix could easily miss this case. Those are behaviors and interfaces the issue does not specify, so the test is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "082ebabbe3c9"
 }

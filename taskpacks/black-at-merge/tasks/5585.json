@@ -28,8 +28,54 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 9.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:27:09+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 6,
+      "showing_bug": [
+        "block1",
+        "block1 --fast",
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:18:31+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/fmtonoff_comments_before_fmt_on.py",
+        "tests": [
+          "tests.test_format::test_simple_format[fmtonoff_comments_before_fmt_on]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Content inside a `# fmt: off` region in a return annotation bracket is kept verbatim (issue's main bug)",
+          "The `# fmt: off` comment inside the brackets is placed at 4-space indentation in the expected output, not its original 8-space indentation",
+          "`# fmt: on # noqa:E125` after the closing `):` is preserved and the def signature is otherwise formatted as expected",
+          "Fmt:off/on regions inside call, list, dict brackets (values, foo, x, y, z, w, bar cases) keep their contents verbatim",
+          "Normal formatting outside fmt:off regions, e.g. `\"b\":   3` becomes `\"b\": 3`"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact indentation the `# fmt: off` comment receives when it sits inside the brackets of a return annotation (the expected output moves it from 8 to 4 spaces)",
+          "Multiple additional scenarios (call args with `_parse_flags`, `foo`, list/dict nesting, `# no fmt: on inside the brackets`, standalone comments with odd indent) that the issue does not mention",
+          "The test's expectation that the output retains the fmt:off region's content layout in these specific shapes, which depends on how a fix handles comments inside brackets rather than on anything the issue states"
+        ],
+        "specified": false,
+        "reason": "The issue states the core bug: content inside a `# fmt: off` block should not be reformatted. But the hidden test pins down many exact outputs the issue does not specify. Most notably, the expected output moves the `# fmt: off` comment inside the return-annotation brackets from 8 spaces to 4 spaces, while the issue itself says it is unclear what should happen to the comment's placement. The test also covers several extra scenarios (call arguments, nested list/dict cases, standalone comments with odd indentation) that the issue never mentions. A reasonable fix could plausibly produce different whitespace for the comment or for these other regions, so the exact expected output is not determined by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "082ebabbe3c9"
 }

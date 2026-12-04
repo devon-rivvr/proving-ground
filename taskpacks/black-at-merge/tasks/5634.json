@@ -29,8 +29,69 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 10.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:27:19+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 12,
+      "showing_bug": [
+        "block1",
+        "block1 --fast",
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:18:47+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_formats_preceding_code_and_preserves_trailing",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_fmt_off_unclosed_formats_preceding_code_and_preserves_trailing"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A `# fmt: off` with no matching `# fmt: on` disables formatting for the rest of the file, so trailing empty lines after it are preserved (issue example: file ends with blank lines under fmt: off).",
+          "Code before the unclosed `# fmt: off` (here the `def f(  a,  b  ):` header) is still formatted normally.",
+          "Content after the unclosed `# fmt: off`, including the `x =    1   + 2` line and the trailing blank lines, is emitted verbatim."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact count of trailing newlines preserved (the test uses two blank lines, the issue shows one); a fix that keeps all trailing empty lines verbatim handles this."
+        ],
+        "specified": true,
+        "reason": "The issue says trailing empty lines under `# fmt: off` should not be trimmed. The test applies that to an unclosed fmt: off nested inside a function. Formatting the code before the directive and leaving the region after it verbatim is standard fmt: off behavior, and the issue's own example is an unclosed fmt: off that runs to end of file. A reasonable fix that preserves the verbatim region including its trailing blank lines would pass this test."
+      },
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_trailing_blank_lines",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_fmt_off_unclosed_trailing_blank_lines"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "An unclosed '# fmt: off' region at top level keeps trailing blank lines at end of file unchanged (file not rewritten)",
+          "Same preservation when the fmt: off region is in a function body, including nested blocks and trailing comments at dedented levels",
+          "Trailing blank lines after unclosed fmt: off are preserved with CRLF line endings as well as LF",
+          "format_file_in_place returns False (no change) for these inputs"
+        ],
+        "behaviors_not_in_issue": [
+          "Specific handling of comments at dedented levels inside nested fmt: off blocks, beyond the general principle that fmt: off content is left verbatim",
+          "Exact CRLF handling details beyond the issue's general point"
+        ],
+        "specified": true,
+        "reason": "The issue states that trailing empty lines are wrongly removed under '# fmt: off'. The natural fix is that code under an unclosed fmt: off region, which runs to end of file, is emitted verbatim, so trailing blank lines are kept and the file is unchanged. Every test case is a variant of that same principle: top-level and nested fmt: off, trailing comments, and LF/CRLF line endings. A reasonable fix that keeps fmt: off content verbatim produces the expected unchanged output, so the test follows from the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "f6d94dfe5529"
 }

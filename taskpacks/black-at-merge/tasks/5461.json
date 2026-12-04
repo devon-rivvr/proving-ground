@@ -28,8 +28,44 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 5.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:25:01+00:00",
+      "snippets": 4,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 24,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:15:14+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_docstring_with_non_newline_line_break",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_docstring_with_non_newline_line_break"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Form feed, vertical tab, NEL, U+2028 and U+2029 inside a docstring line are not turned into line breaks by reformatting, so the docstring's value is unchanged.",
+          "The same docstring shapes are tested with the separator on the first line and on the second line of the docstring.",
+          "Formatting the already-formatted output again returns it unchanged (idempotence)."
+        ],
+        "behaviors_not_in_issue": [
+          "The test does not check U+001C to U+001E, though the issue lists them; this is a subset, so it is not a new requirement.",
+          "The test relies on a docstring_value helper that is not in the diff; this is test scaffolding, not a behavior the fix must provide."
+        ],
+        "specified": true,
+        "reason": "The issue states that these non-newline characters, which str.splitlines() breaks on, must be left alone inside a docstring and that the docstring's value must not change. It also states that real newlines still trigger the documented re-indentation, which the test's valid cases rely on. The test checks value preservation for the listed characters on both docstring lines, and idempotence of the output. Value preservation and idempotence both follow directly from fixing the described bug, and any reasonable fix that stops splitting on those characters would pass. The test does not require any specific message, option, or output choice beyond what the issue already implies."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a5c4b77b8d74"
 }

@@ -28,8 +28,49 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 9.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:27:00+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [
+        "--preview"
+      ],
+      "jobs": 8,
+      "showing_bug": [
+        "block1 --preview --unstable",
+        "block1 --preview --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:18:08+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__regression.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_long_strings__regression]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A multiline implicit string concatenation used as a function argument default value (def open_file_from_long_file_path(file_path=(...))) must not be merged into one line that exceeds the line length.",
+          "The parentheses around the implicit concatenation in the def default value are kept, so the value can be split across lines.",
+          "The expected output splits the default into one string per line inside parentheses, with the closing `),` and `):` placed as black normally does.",
+          "The rest of the regression data file (other cases) already passed before the fix and is not changed by the diff."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact layout of the split output (one string literal per line, parentheses retained) is not spelled out in the issue, but it follows from the existing parenthesized-split behavior that black uses elsewhere for the same construct."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug directly: a multiline implicit string concatenation in a function argument default is merged even though the result exceeds the line length, and the expected behavior is output that conforms to line length. The new hidden test case is exactly the issue's example. Its expected output keeps the parentheses and splits the concatenated strings one per line, which is the standard black layout for this construct and follows from fixing the described behavior rather than from an arbitrary choice. The rest of the file was already passing and the diff only adds this def case, so nothing unrelated is required."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "082ebabbe3c9"
 }

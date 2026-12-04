@@ -28,8 +28,65 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 11.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:28:00+00:00",
+      "snippets": 4,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 24,
+      "showing_bug": [
+        "block1",
+        "block1 --fast",
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:19:36+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/type_ignore_parenthesized_expression.py",
+        "tests": [
+          "tests.test_format::test_simple_format[type_ignore_parenthesized_expression]"
+        ],
+        "new_strings": [],
+        "specified": false,
+        "behaviors_checked": [
+          "Unchanged output for parenthesized name/attribute/subscript/dict/tuple values with type-ignore comments on the inner line and the closing paren",
+          "Output for f(a) with type ignore inside parens and a type ignore after the closing paren (issue's core case: two type ignores must not be merged onto one line)",
+          "Output when the inner value is wrapped in nested parentheses with type ignores at each level, including a comment moved to its own line",
+          "Output for a call with a type ignore on an argument line inside the parens",
+          "Output for the torch-style method-chain case inside a function, including how the continuation lines are re-indented",
+          "Output of 'x = f(a)  # type: ignore[arg-type]' followed by a '# comment' after the closing paren, and of a non-type-ignore comment inside the parens followed by a type-ignore on the closing paren"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact placement of a type-ignore comment moved onto its own line inside the parentheses for the nested-parens case",
+          "Exact re-indentation of call arguments in the torch-style method-chain case, which appears to dedent the arguments and is not described by the issue",
+          "Exact choice of which comment is kept and in what order when the parens are removed while a non-type-ignore comment is present ('# comment' after a type ignore)",
+          "Whether parentheses are kept or removed for the f(a)-with-trailing-comment cases"
+        ],
+        "reason": "The issue specifies only that black must not produce an INTERNAL ERROR when two type-ignore comments end up on one line, that leaving such code unchanged is acceptable, and that values ending in a bracket trigger the bug. The hidden test pins an exact expected output for many cases the issue never describes: a type-ignore comment being moved onto its own line inside nested parentheses, odd dedenting of call arguments in the method-chain case, and specific comment ordering and paren removal when a plain comment sits alongside a type ignore. A reasonable fix could legitimately produce different output for these (for example, keeping the parentheses), so the test checks behavior the issue does not determine."
+      }
+    ],
+    "needs_review": [],
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/type_ignore_parenthesized_expression.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:21:30+00:00"
+        }
+      }
+    }
+  },
   "env": "d5dc246a4129"
 }

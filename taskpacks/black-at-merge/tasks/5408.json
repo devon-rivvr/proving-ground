@@ -32,8 +32,67 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 8.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:23:48+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 6,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:12:57+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_github_output_in_cli",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_github_output_in_cli"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "When black formats no files, it writes is_formatted=false to the file named by the GITHUB_OUTPUT environment variable",
+          "When black reformats a file, it writes is_formatted=true to the GITHUB_OUTPUT file, including when --quiet is passed",
+          "With --check, when a file would be reformatted, it writes is_formatted=true to GITHUB_OUTPUT while exiting with code 1"
+        ],
+        "behaviors_not_in_issue": [
+          "Writing outputs to the file named by the GITHUB_OUTPUT environment variable, which is the mechanism the test relies on; the issue only asks for a status or count to be returned",
+          "The exact output key-value format 'is_formatted=true' / 'is_formatted=false' written to a file",
+          "The semantics of is_formatted under --check (reports true when a file would be reformatted, even though nothing is written)",
+          "Behavior under --quiet, which the issue does not mention in relation to this feature"
+        ],
+        "specified": false,
+        "reason": "The issue asks for black to report whether it changed files (a status flag or count) so later GitHub Actions steps can use it. It mentions an is_formatted flag only as seen in another action, and it never says how black should expose the value. The test depends on a specific mechanism: writing key=value lines to the file named by the GITHUB_OUTPUT environment variable. The issue does not mention GITHUB_OUTPUT or any file-based output. The test also fixes the behavior under --check (is_formatted=true while exiting 1) and under --quiet, neither of which the issue describes. A reasonable fix could return the status another way, such as printing it or using a different variable name, and fail this test. So the test checks details the issue does not give."
+      },
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_report_write_github_outputs",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_report_write_github_outputs"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Report.done() records Changed.NO as a same file and Changed.YES as a changed file",
+          "Report.write_github_outputs(path) writes outputs to a file for GitHub Actions",
+          "Output keys is_formatted, change_count, same_count, failure_count with lowercase true/false values and key=value line format",
+          "Report(quiet=True) still records counts for later output"
+        ],
+        "behaviors_not_in_issue": [
+          "The Report.write_github_outputs method name and its signature taking a file path",
+          "The exact output variable names: is_formatted, change_count, same_count, failure_count",
+          "The lowercase true/false string format and the key=value newline-terminated line format",
+          "The specific semantics that Report(quiet=True) still counts results for output"
+        ],
+        "specified": false,
+        "reason": "The issue asks only, in general terms, for the Black GitHub Action to expose whether files were changed or a count of changed files so later steps can use it. It does not name any output variables, a method or interface, or a file format. The hidden test requires specific names (is_formatted, change_count, same_count, failure_count), a Report.write_github_outputs(path) method that writes key=value lines to a file, and lowercase boolean strings. A reasonable fix could expose the status through different names, a different interface, or a different mechanism, and would fail this test. The exact interface is therefore not determined by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "71d8badfdf31"
 }

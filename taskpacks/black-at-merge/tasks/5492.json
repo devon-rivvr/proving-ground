@@ -28,8 +28,58 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 6.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:25:34+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [
+        "--preview",
+        "--line-length",
+        "88",
+        "--target-version",
+        "py314"
+      ],
+      "jobs": 8,
+      "showing_bug": [
+        "block1 --preview --line-length 88 --target-version py314",
+        "block1 --preview --line-length 88 --target-version py314 --fast",
+        "block1 --preview --line-length 88 --target-version py314 --unstable",
+        "block1 --preview --line-length 88 --target-version py314 --unstable --fast",
+        "block2 --preview --line-length 88 --target-version py314",
+        "block2 --preview --line-length 88 --target-version py314 --fast",
+        "block2 --preview --line-length 88 --target-version py314 --unstable",
+        "block2 --preview --line-length 88 --target-version py314 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:16:04+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_dict_values.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_long_dict_values]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Preview-mode formatting of a long attribute assignment whose RHS is a call with a dict argument containing a parenthesized ternary (class C case): the parentheses around the RHS must be kept and the call/dict exploded, with no line exceeding the 88-character limit.",
+          "Preview-mode formatting of the Random.func assignment (make_new_top_level_state_from_dict(...)): the previous output put a 91-character line over the limit; the updated expected output wraps the RHS in parentheses and explodes the call.",
+          "All other cases in preview_long_dict_values.py (x dicts, my_dict, tasks comprehensions, delimiter cases, nested dict/call) were already passing before the fix and are unchanged by the diff, so they are not new requirements."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact choice of wrapping the Random.func RHS in parentheses, rather than some other line-length-respecting layout, is only inferred from the issue's general rule that black should not exceed the line limit and should keep the parentheses."
+        ],
+        "specified": true,
+        "reason": "The issue reports a concrete bug: with --preview, black rewrites a parenthesized RHS whose call contains a dict with a long parenthesized ternary into a line exceeding the 88-character limit, and the expected behavior is that black keeps the existing parentheses and wraps the dict instead. The diff's new class C case is exactly that reproduction, and its expected output (keep `= (` ... `)` and explode the call and dict, every line within 88 chars) follows directly from the issue's expected behavior and standard black right-hand-split behavior. The changed Random.func expectation is the same class of bug (the old output's first line was 91 characters, over the limit), so producing parenthesized wrapping there is also a consequence of fixing the described overflow. The remaining pre-existing content was already passing and is not a new requirement. Minor residual risk exists in exact paren placement for the Random case, but a reasonable fix following the issue's rule should produce it."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "4a72da5c64d7"
 }

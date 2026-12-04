@@ -28,8 +28,50 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:27:40+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 12,
+      "showing_bug": [
+        "block1 --unstable",
+        "block1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:19:19+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__regression.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_long_strings__regression]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Parenthesized implicit string concatenation as a comparison operand in an assert should not be reformatted into an over-long line or an ugly split (the issue's example)",
+          "Keeping the parentheses around a long implicit string concatenation so it stays splittable",
+          "Removing redundant parentheses when the resulting line fits (e.g. `\"short \" \"string\".format(...)` becoming `\"short string\".format(...)`)",
+          "Exact layout of asserts with != , ==, and .upper()/.format() calls on implicit concatenations, including where the comparison operator is placed relative to the parenthesized block"
+        ],
+        "behaviors_not_in_issue": [
+          "Stripping parentheses around a concatenation when the joined string fits on one line, which the issue does not ask for",
+          "The precise split layout for each of the many added assert variants (e.g. `assert (\\n get_the_current_value()\\n == \"...\"\\n ...upper()\\n)`), which the issue does not determine",
+          "Behavior for `!=` comparisons, `.upper()` method calls, and `%` formatting operands inside asserts, which the issue never mentions",
+          "The exact expected output for the newly added `assert_on_error_message` function as a whole"
+        ],
+        "specified": false,
+        "reason": "The issue reports one case: an assert comparing to a parenthesized implicit string concatenation with a `.format()` call, which black reformats into an over-long, ugly line. The hidden test adds a whole function with many asserts and fixes exact expected output for each. The issue only gives the general direction (don't exceed line length, don't be ugly) and does not say when to keep or strip the parentheses, how to lay out `==` vs `!=` comparisons, how to handle `.upper()` or `%` operands, or whether a short concatenation should be joined onto one line. Several reasonable formatter outputs would satisfy the issue but differ from these exact expectations, so a competent fix could fail the test."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "d5dc246a4129"
 }

@@ -29,8 +29,75 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 6.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:25:29+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 6,
+      "showing_bug": [
+        "block1",
+        "block1 --fast",
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:15:55+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_ignored_encoding_declaration_stays_ignored",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_ignored_encoding_declaration_stays_ignored"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Leading blank lines are kept when removing them would move a coding cookie (on line 3 or later) onto line 1-2 and change decoding",
+          "Exact number of leading blank lines retained (two lines) in the encoding-declaration case, e.g. four leading blank lines reduced to two",
+          "Blank lines are still removed when no encoding cookie is at risk (one blank line removed before a comment and vim modeline)",
+          "A non-valid or unknown encoding declaration (coding: unknown-encoding) is also preserved with two leading blank lines"
+        ],
+        "behaviors_not_in_issue": [
+          "The specific strategy of retaining up to two leading lines rather than refusing to format the file",
+          "The exact count of retained blank lines (exactly two) when there are more than two leading blank lines",
+          "Preserving blank lines for an unknown-encoding cookie, which the issue does not discuss",
+          "Keeping one blank line before a non-cookie comment when a vim modeline is present at line 4"
+        ],
+        "specified": false,
+        "reason": "The issue offers two acceptable outcomes: keep the file decoding the same way, or refuse to format with an error. The hidden test commits to one specific fix: retain exactly up to two leading lines so the cookie stays out of lines 1-2. A reasonable fix that refuses to format the file (as the issue's author proposes) would produce different output or an error and fail these assertions. The exact retained-line count (four blank lines becoming two, one blank line kept before a comment) is an implementation choice the issue does not specify, and the test also covers an unknown-encoding cookie case that the issue does not mention."
+      },
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_ignored_encoding_declaration_stays_ignored_in_file",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_ignored_encoding_declaration_stays_ignored_in_file"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Black must not change the file's meaning when formatting a file whose coding cookie sits on line 3 after leading blank lines (issue's core bug)",
+          "For that input, formatting must succeed (format_file_in_place returns True, no error raised)",
+          "The leading blank lines must be kept in the output so the coding cookie stays on line 3 and remains ignored",
+          "Formatting of the non-ASCII line (x  =  \"\u00e9\" becomes x = \"\u00e9\") and the file is written back with the same encoding bytes",
+          "Same behavior with a utf-8 BOM prefix"
+        ],
+        "behaviors_not_in_issue": [
+          "That the fix must keep the leading blank lines rather than refusing to format; the issue explicitly allows either keeping the decoding the same or refusing with an error",
+          "That format_file_in_place returns True (succeeds) instead of raising an error for this input",
+          "That the leading blank lines are preserved verbatim in the output (a specific output choice among several acceptable ones)"
+        ],
+        "specified": false,
+        "reason": "The issue says black should either keep the file decoding the same way or refuse to format it with an error; both are acceptable. The hidden test picks one specific resolution: formatting must succeed (assertTrue on format_file_in_place) and the two leading blank lines must be kept in the output so the coding cookie stays on line 3 and remains ignored. A reasonable fix that refuses to format the file (the option the issue explicitly offers and the one the reporter proposes) would fail this test, and a fix that removes blank lines but otherwise keeps the encoding unchanged would also fail the exact expected bytes. The test therefore checks a behavior the issue does not choose between."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "4a72da5c64d7"
 }

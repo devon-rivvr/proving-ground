@@ -31,8 +31,58 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 5.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:24:27+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [
+        "--line-length",
+        "30"
+      ],
+      "jobs": 12,
+      "showing_bug": [
+        "block1 --line-length 30 --preview",
+        "block1 --line-length 30 --preview --fast",
+        "block1 --line-length 30 --unstable",
+        "block1 --line-length 30 --unstable --fast",
+        "block2 --line-length 30 --preview",
+        "block2 --line-length 30 --preview --fast",
+        "block2 --line-length 30 --unstable",
+        "block2 --line-length 30 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:14:51+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_parenthesize_expressions_with_comments.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_parenthesize_expressions_with_comments]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A long assignment whose right-hand side is a call with a parameter comment is wrapped in parentheses, with the call moved inside them, as Black already does for the same call without comments.",
+          "Comments before the first parameter, between parameters, and after the last parameter are kept in place inside the wrapped call.",
+          "An assignment whose call fits on the line after the 'x = ' prefix is left unchanged, even when the call contains parameter comments.",
+          "The same wrapping applies inside a method body, with the extra indentation carried through.",
+          "Standard blank-line handling around top-level statements and before a class definition."
+        ],
+        "behaviors_not_in_issue": [
+          "Any new preview-only flag or option beyond the existing --preview.",
+          "Any behavior specific to comments that differs from the non-comment case."
+        ],
+        "specified": true,
+        "reason": "The issue states the expected behavior: a call with parameter comments that exceeds the line limit should be wrapped in parentheses, consistent with the same call without comments. The hidden test's expected output follows from that rule. Its cases (comments before, between and after parameters, a fitting call that stays unchanged, and a method body) are all standard Black right-hand-side splitting applied to comment-containing calls. The test runs under --preview, which is the mode the fix targets. The issue does not name a new option or message, and the outputs match what the non-comment behavior would produce, so a competent fix should pass."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "8b8ae9e08e20"
 }

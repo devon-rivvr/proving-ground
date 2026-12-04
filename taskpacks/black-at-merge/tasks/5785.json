@@ -29,8 +29,77 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:28:31+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 12,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:21:06+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_cli_rejects_malformed_pyproject_toml_without_traceback",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_cli_rejects_malformed_pyproject_toml_without_traceback"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A malformed pyproject.toml found by auto-discovery (project root search) produces a clean error instead of a traceback",
+          "A malformed pyproject.toml passed via --config produces a clean error (exit code 1, 'Error reading configuration file:' on stderr)",
+          "A malformed [project] table with no [tool.black] section is also rejected cleanly",
+          "Invalid UTF-8 pyproject.toml is rejected cleanly with the same error path",
+          "The source file is not reformatted when the config is invalid"
+        ],
+        "behaviors_not_in_issue": [
+          "Invalid UTF-8 content as a specific case; the issue only shows a TOML syntax error, though it asks for a clean error for any malformed pyproject.toml",
+          "Exit code 1 is not stated explicitly, but it matches the existing clean-error path for --config"
+        ],
+        "specified": true,
+        "reason": "The issue asks that a malformed pyproject.toml, whether found by auto-discovery or given via --config, produce a clean \"Error reading configuration file:\" message instead of a traceback. The test checks exactly that for the malformed [tool.black] and malformed [project] cases, in both discovery modes. The issue states the message text and says the --config path already gives a clean error, so the exit code 1 and the unchanged source file follow from that existing behavior. The invalid UTF-8 case is not named in the issue, but it is malformed input that crashes with a traceback in the same way, so a fix that handles malformed pyproject.toml generally satisfies it. The check only requires the substring \"Error reading configuration file:\", which the issue gives, so the exact wording of the full message is not pinned down."
+      },
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_cli_with_explicit_valid_config_ignores_malformed_project_toml",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_cli_with_explicit_valid_config_ignores_malformed_project_toml"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A malformed pyproject.toml in the project root must not break a run that passes a valid --config explicitly (expects exit code 0)",
+          "Malformed pyproject.toml discovered automatically should produce a clean error rather than a traceback"
+        ],
+        "behaviors_not_in_issue": [
+          "When --config is given explicitly, a malformed auto-discovered pyproject.toml must be ignored and the run must succeed with exit code 0"
+        ],
+        "specified": false,
+        "reason": "The issue asks for a clean error when a malformed pyproject.toml is discovered automatically. It says nothing about what happens when --config is passed explicitly while a malformed pyproject.toml sits in the project root. The hidden test requires exit code 0 in that case, meaning the malformed pyproject.toml must be ignored during project-root discovery. A reasonable fix that reports a clean error during root discovery, which is what the issue's expected behavior describes, would exit nonzero and fail this test. The required behavior therefore goes beyond what the issue states."
+      }
+    ],
+    "needs_review": [],
+    "review": {
+      "overrides": {
+        "tests/test_black.py::BlackTestCase.test_cli_rejects_malformed_pyproject_toml_without_traceback": {
+          "specified": true,
+          "by": "claude",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Settled a judge/blind-reviewer disagreement. The issue asks for the same clean error as --config, whose handler catches (OSError, ValueError); UnicodeDecodeError is a ValueError, so mirroring it passes. Both Sonnet trials passed this test.",
+          "at": "2026-12-04T14:21:31+00:00"
+        },
+        "tests/test_black.py::BlackTestCase.test_cli_with_explicit_valid_config_ignores_malformed_project_toml": {
+          "specified": false,
+          "by": "claude",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:21:31+00:00"
+        }
+      }
+    }
+  },
   "env": "b70f878d63bd"
 }

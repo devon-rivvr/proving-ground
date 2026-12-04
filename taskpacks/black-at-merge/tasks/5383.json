@@ -28,8 +28,55 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:23:34+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 6,
+      "showing_bug": [
+        "block1",
+        "block1 --fast",
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:12:20+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_black.py::test_fmt_off_reindent_reports_black_not_the_user",
+        "tests": [
+          "tests.test_black::test_fmt_off_reindent_reports_black_not_the_user"
+        ],
+        "new_strings": [
+          "error: INTERNAL ERROR:"
+        ],
+        "behaviors_checked": [
+          "Input with a `# fmt: off` region inside an indented block is reformatted without the 'unindent does not match' error (the issue's core bug)",
+          "When Black's own output fails to re-parse, the run exits with code 123",
+          "The stderr message starts with 'error: INTERNAL ERROR:' and contains 'produced invalid code' and the Black issue tracker URL",
+          "The stderr keeps a 'cannot parse: <source>:' location pointing into Black's output"
+        ],
+        "behaviors_not_in_issue": [
+          "Reporting an internal error (exit code 123, 'INTERNAL ERROR:' prefix, 'produced invalid code' wording, issue-tracker URL) when Black's reformatted output fails to parse",
+          "The exact ordering and wording of the error message, and keeping a 'cannot parse:' location after the internal error",
+          "The specific reindent-to-4-spaces scenario with a second forced parse pass in this test input"
+        ],
+        "specified": false,
+        "reason": "The issue only reports that valid Python with a `# fmt: off` region in an indented block fails with \"unindent does not match any outer indentation level\" and asks that Black format it. It says nothing about how Black should report an internal failure when its own output is invalid. The hidden test asserts a particular error contract: exit code 123, stderr starting with \"error: INTERNAL ERROR:\", the phrase \"produced invalid code\", the issue-tracker URL, and a \"cannot parse:\" location retained after it. A reasonable fix could fix the indentation bug and still report errors differently, so these exact messages and exit codes are not determined by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "71d8badfdf31"
 }

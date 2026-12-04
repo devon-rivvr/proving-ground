@@ -30,8 +30,47 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 8.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:26:31+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:17:23+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/pep_701.py",
+        "tests": [
+          "tests.test_format::test_simple_format[pep_701]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Hex escapes inside f-string replacement fields (e.g. f\"{'\\xFF'}\" -> f\"{'\\xff'}\") are lowercased, as the issue requests",
+          "Unicode escapes \uface, \\U0001F60E and \\N{ox} inside f-string expressions are normalized (lowercase hex, uppercase \\N names), matching the existing normalization for plain strings",
+          "Debug f-string expressions (f\"{'\\xFF'=}\") are left unchanged, as the issue warns that changing them would alter output",
+          "Escapes in the literal (non-expression) part of an f-string, e.g. f\"outside \\xAA\", are normalized, since the restriction being removed was the blanket skip for any backslash in the string",
+          "Raw f-strings: the literal part of rf\"outside \\xAA {'\\xBB'}\" stays uppercase while the nested non-raw expression string '\\xBB' is normalized to '\\xbb'",
+          "Nested raw strings inside expressions (f\"{r'\\xFF'}\") are left unchanged",
+          "Existing f-string formatting cases in pep_701 (quotes, spacing, nesting) remain unchanged"
+        ],
+        "behaviors_not_in_issue": [
+          "Raw outer f-string rf\"...\" having its nested non-raw expression strings normalized; the issue does not address raw outer prefixes, so a reasonable fix could skip them entirely"
+        ],
+        "specified": true,
+        "reason": "The issue asks that f-strings containing escapes in their replacement fields become formattable, giving f\"{'\\xFF'}\" -> f\"{'\\xff'}\", and warns that debug (=) expressions must not change. The test's added cases follow from that: lowercasing hex escapes in nested strings, uppercasing \\N names as black already does for plain strings, and leaving debug expressions and nested raw strings alone. Normalizing the literal part of the f-string follows from removing the blanket skip. The one point not clearly determined by the issue is the raw outer prefix case rf\"outside \\xAA {'\\xBB'}\", where the literal stays uppercase while the nested string is normalized. That is a minor edge that a reasonable fix could handle differently, but it is a direct consequence of normalizing the expression's nested non-raw string, so I judge the test as specified overall."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "082ebabbe3c9"
 }

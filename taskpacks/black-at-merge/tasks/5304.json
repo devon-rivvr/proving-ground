@@ -31,8 +31,64 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 6.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:23:18+00:00",
+      "snippets": 4,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 24,
+      "showing_bug": [
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast",
+        "block2 --preview",
+        "block2 --preview --fast",
+        "block2 --unstable",
+        "block2 --unstable --fast",
+        "block4 --preview",
+        "block4 --preview --fast",
+        "block4 --unstable",
+        "block4 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:11:56+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_generator_parentheses.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_redundant_generator_parentheses]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Removing redundant parentheses around a sole generator argument in a function call (the issue's example, e.g. any((... for ...)) -> any(... for ...))",
+          "Removing redundant double parentheses around a generator in standalone, tuple, list, dict-value, and nested-call contexts",
+          "Removing parentheses around a generator used as a keyword argument value or star-argument",
+          "Keeping generator parentheses when the generator is a power-trailer target (.send, [0], .attribute, ())",
+          "Keeping parentheses when an inline comment is inside the generator, and when a call has a magic trailing comma or multiple arguments",
+          "Walrus and async generator variants of redundant parentheses removal"
+        ],
+        "behaviors_not_in_issue": [
+          "Keyword-argument (generator=...) and star-argument (*(...)) parenthesis removal, which the issue never mentions",
+          "Removing double parentheses in tuple, list, dict-value, and standalone expression contexts; the issue only concerns a sole generator argument in a call",
+          "Exact output when inline comments are present inside the generator (parentheses kept and exploded in a specific shape)",
+          "Exact exploded layout for a call with a trailing comma, e.g. consume((item for ...),) becoming a multi-line call",
+          "Walrus-expression and async-generator handling",
+          "Preservation of parentheses for power trailers like ((gen)).send(None) and ((gen))[0]"
+        ],
+        "specified": false,
+        "reason": "The issue only describes removing redundant parentheses around a generator that is the sole argument of a call (the any((...)) example), and offers the alternative of keeping them. The hidden test is a broad case file that additionally pins many behaviors the issue never mentions: removal in keyword-argument and star-argument contexts, removal of double parentheses in tuple, list, dict-value, and standalone contexts, walrus and async variants, preserved parentheses for power trailers, specific handling when an inline comment is present, and an exact exploded layout for a trailing-comma call. A reasonable fix could differ on any of these edge cases, so the exact expected output is not determined by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "11c03b1aecdc"
 }

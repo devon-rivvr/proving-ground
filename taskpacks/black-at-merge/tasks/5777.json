@@ -29,8 +29,55 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:28:28+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "flags": [
+        "--line-length",
+        "0"
+      ],
+      "jobs": 7,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:20:57+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_blackd.py::BlackDTestCase.test_blackd_invalid_line_length",
+        "tests": [
+          "tests.test_blackd.BlackDTestCase::test_blackd_invalid_line_length"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "X-Line-Length header value 'NaN' returns HTTP 400 (non-integer already rejected)",
+          "X-Line-Length header value '0' returns HTTP 400 (non-positive rejected, matching CLI --line-length >= 1)",
+          "X-Line-Length header value '-5' returns HTTP 400 (negative rejected)"
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue states the expected behavior directly: blackd should return 400 for a non-positive X-Line-Length, as the CLI does for --line-length < 1. The hidden test checks exactly this for \"0\" and \"-5\", and checks that \"NaN\" still returns 400, which the issue says already works. The test uses blackd.LINE_LENGTH_HEADER, an existing constant that the pre-fix test also used. A reasonable fix that adds a range check after parsing in blackd would pass it, and the issue leaves no ambiguity about the status code or the behavior."
+      }
+    ],
+    "needs_review": [],
+    "review": {
+      "overrides": {
+        "tests/test_blackd.py::BlackDTestCase.test_blackd_invalid_line_length": {
+          "specified": true,
+          "by": "claude",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:21:31+00:00"
+        }
+      }
+    }
+  },
   "env": "b70f878d63bd"
 }

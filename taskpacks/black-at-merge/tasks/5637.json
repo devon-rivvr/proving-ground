@@ -31,8 +31,93 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 9.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:27:19+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:18:52+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_is_filesystem_root",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_is_filesystem_root"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Reformatting the filesystem root (\"/\") should trigger a warning, as with `rm -rf /`",
+          "black.files.is_filesystem_root(path) returns True for the resolved root path and for Path(\"/\")",
+          "black.files.is_filesystem_root returns False for a temporary workspace directory and for a file inside it"
+        ],
+        "behaviors_not_in_issue": [
+          "The helper must be named `is_filesystem_root` and live in the `black.files` module",
+          "The helper's exact signature (a single Path argument, returning a bool)"
+        ],
+        "specified": false,
+        "reason": "The issue asks only that black warn when the user tries to reformat the root directory, in the style of `rm -rf /`. It names no function, module, or interface. The hidden test calls `black.files.is_filesystem_root(...)` directly and checks its boolean return on several paths. A reasonable fix could implement the warning with a different helper name, in a different module, or inline, and would fail this test even though it correctly warns on root. The interface is therefore not specified by the issue."
+      },
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_is_filesystem_root_error_handling",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_is_filesystem_root_error_handling"
+        ],
+        "new_strings": [
+          "permission denied",
+          "symlink loop"
+        ],
+        "behaviors_checked": [
+          "A helper `black.files.is_filesystem_root(Path)` exists and is called directly by the test",
+          "When `Path.resolve` raises OSError, the helper returns False for Path('/')",
+          "When `Path.resolve` raises RuntimeError, the helper returns False for Path('/')"
+        ],
+        "behaviors_not_in_issue": [
+          "The specific public function name and module location `black.files.is_filesystem_root`",
+          "Error handling: swallowing OSError and RuntimeError from Path.resolve and returning False",
+          "Using Path.resolve as the mechanism for detecting the filesystem root"
+        ],
+        "specified": false,
+        "reason": "The issue only asks for a warning when the user tries to reformat the filesystem root, like `rm -rf /`. It does not name any helper function, its module, or its signature. The hidden test calls `black.files.is_filesystem_root(Path(\"/\"))` directly and requires that it exist. It also requires that the helper return False when `Path.resolve` raises either OSError or RuntimeError. Neither the function name nor this error-handling contract follows from the issue. A reasonable fix that warns on root without this exact helper, or that handles resolve errors differently, would fail the test."
+      },
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_warn_on_reformatting_root",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_warn_on_reformatting_root"
+        ],
+        "new_strings": [
+          " project.",
+          " your project.",
+          "Warning: formatting the filesystem root can affect files outside",
+          "Warning: formatting the filesystem root can affect files outside your",
+          "], input=b"
+        ],
+        "behaviors_checked": [
+          "Running black on the filesystem root path '/' prints a warning to stderr",
+          "The warning text is exactly 'Warning: formatting the filesystem root can affect files outside your project.'",
+          "Passing the root path twice prints the warning only once",
+          "Formatting a normal temporary directory does not print the warning",
+          "Formatting from stdin ('-') does not print the warning"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact warning message wording, which the issue does not give",
+          "Deduplication so the warning appears only once when root is passed multiple times",
+          "The warning being printed to stderr specifically"
+        ],
+        "specified": false,
+        "reason": "The issue asks only for a warning when the user tries to reformat root, analogous to `rm -rf /`. The test asserts an exact warning string (\"Warning: formatting the filesystem root can affect files outside your project.\") that the issue never states, so a reasonable fix could word it differently and fail. It also requires the warning to appear exactly once when root is given multiple times, and to go to stderr, neither of which the issue specifies. The negative checks (normal directory and stdin do not warn) are reasonable, but the exact-message and dedup assertions are not determined by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "f6d94dfe5529"
 }

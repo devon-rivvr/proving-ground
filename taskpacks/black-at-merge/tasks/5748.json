@@ -31,8 +31,44 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:28:25+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:20:52+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_code_in_pyproject_toml",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_code_in_pyproject_toml"
+        ],
+        "new_strings": [
+          "Cannot use code in the pyproject.toml file."
+        ],
+        "behaviors_checked": [
+          "Running black with a pyproject.toml containing `code = ...` under [tool.black] must exit with code 2 (usage error).",
+          "The error output must contain the exact message 'Cannot use code in the pyproject.toml file.'"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact error message text 'Cannot use code in the pyproject.toml file.' is not given in the issue."
+        ],
+        "specified": false,
+        "reason": "The issue requires that `code` not be accepted as a [tool.black] setting, and that Black either report it as an invalid config key or reject it like `line-ranges`. The test checks the exact stderr message \"Cannot use code in the pyproject.toml file.\" The issue never gives this text. It explicitly allows the alternative of treating `code` as an unknown/invalid key, which would produce a different message. A reasonable fix that follows the issue's first option would fail the exact-message assertion, so the test checks an unspecified detail. The exit code 2 is consistent with the issue's usage-error pattern, but the message is not determined by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "b70f878d63bd"
 }

@@ -30,8 +30,51 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 8.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:27:03+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 6,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:18:17+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__overloaded_operators.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_long_strings__overloaded_operators]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Augmented assignment operators (+=, -=, *=, @=, /=, //=, %=, **=, <<=, >>=, &=, |=, ^=) with a long string on the right are split into parenthesized implicit-concatenation form, which the issue's /= example asks for.",
+          "Binary operators (+, -, *, @, /, //, %, **, <<, >>, &, |, ^) with a long string operand are wrapped in parentheses in the expected output.",
+          "Chained or mixed-precedence expressions such as `x * \"short\" * \"...\" % y`, `x * \"...\" % \"...\"`, and `x ** \"...\" ** y` have an exact parenthesization and line-break layout.",
+          "A string followed by a method call (`.replace(...)`) inside an operator expression is wrapped with the call's arguments split across lines.",
+          "Operator expressions nested inside a function call (`f(x * \"...\" % y)`) are expanded with the operator on its own line.",
+          "Trailing comments (`# keep this`) are preserved after the wrapped expression.",
+          "Redundant parentheses around the string (`x * (\"...\") % y`) are kept in the output."
+        ],
+        "behaviors_not_in_issue": [
+          "Which operators beyond augmented assignment should be handled; the issue only gives the /= example, though the title says 'overloaded operators'.",
+          "The exact line-break and parenthesization layout for chained or mixed-precedence operator expressions with %, **, and method calls.",
+          "How a string followed by .replace(...) inside an operator expression is split and indented.",
+          "How operator expressions nested in function-call arguments are expanded.",
+          "Whether redundant parentheses around a string operand are preserved."
+        ],
+        "specified": false,
+        "reason": "The issue only describes a single case: `/=` with a long string on the right-hand side should be split like other long strings. The title says 'overloaded operators' generally, so the broad operator set is arguably implied. But the hidden test pins down exact output for many edge cases the issue never mentions: chained and mixed-precedence expressions (`x * \"short\" * \"...\" % y`, `x ** \"...\" ** y`), method calls on the string, operators nested inside `f(...)`, and redundant parentheses. A reasonable fix could reasonably choose different parenthesization or line layout for these, so the exact expected output is not determined by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "082ebabbe3c9"
 }

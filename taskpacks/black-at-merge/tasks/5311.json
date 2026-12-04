@@ -28,8 +28,52 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 6.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:23:21+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 6,
+      "showing_bug": [
+        "block1",
+        "block1 --fast",
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:12:03+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip10.py",
+        "tests": [
+          "tests.test_format::test_simple_format[fmtskip10]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Black must not crash on `async def` / `async with` lines that contain a semicolon-separated statement and a trailing `# fmt: skip` comment.",
+          "A `# fmt: skip` line with semicolon-separated simple statements after `async with` / `async for` / `async def` headers is left unchanged in the output, matching the expected output in the data file.",
+          "Nested `async def` inside an `async def` body with `# fmt: skip` and semicolons is preserved unchanged.",
+          "Existing fmt:skip behavior for non-async compound statements (def, if, for, while) with semicolons still formats as before."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact handling of `async for` specifically; the issue names only `async def` and `async with`, but the same fmt:skip / semicolon path applies to any async compound statement, so it follows from the described fix.",
+          "Blank-line spacing around the new `async def afn()` block; this is standard Black behavior unaffected by the fix."
+        ],
+        "specified": true,
+        "reason": "The issue reports a crash when `async with` and `async def` one-liners with a semicolon carry a trailing `# fmt: skip`. The hidden test adds exactly these constructs (plus `async for` and a nested `async def`) with `# fmt: skip`. Since `# fmt: skip` means the line is emitted unchanged, the expected output is the input itself, which any fix that stops the crash and respects fmt:skip would produce. The `async for` and nested cases are the same code path as the reported bug (async compound header + semicolon + fmt:skip), so they follow from fixing the described behavior rather than introducing a new requirement. Blank-line handling around the new function is ordinary Black behavior already in place."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "73a680125820"
 }

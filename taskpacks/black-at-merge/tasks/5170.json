@@ -32,8 +32,51 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:22:16+00:00",
+      "snippets": 3,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 18,
+      "showing_bug": [
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast",
+        "block2 --preview",
+        "block2 --preview --fast",
+        "block2 --unstable",
+        "block2 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:10:32+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/yield_singleton_tuple.py",
+        "tests": [
+          "tests.test_format::test_simple_format[yield_singleton_tuple]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A single-element tuple used as a yield expression value (`yield x,`) is wrapped in parentheses, producing `yield (x,)`.",
+          "The test runs with --preview, so the change is expected to be gated behind preview mode; a fix that puts it in stable style would also pass this test."
+        ],
+        "behaviors_not_in_issue": [
+          "The --preview flag is not mentioned in the issue, but a fix that is either preview-only or stable still produces the expected output, so this does not change the outcome."
+        ],
+        "specified": true,
+        "reason": "The issue explicitly asks that single-element tuples in yield expressions be parenthesized, and gives the desired output `yield (f,)`. The hidden test checks exactly that case (`yield x,` becomes `yield (x,)`) and nothing beyond it. The only extra element is the --preview flag, which is a test-harness setting and does not change the expected output, so a reasonable fix would pass it."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "ebcf2a9eb37c"
 }

@@ -28,8 +28,55 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 6.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:24:48+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 12,
+      "showing_bug": [
+        "block1 --unstable",
+        "block1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:15:07+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__duplicate_comments.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_long_strings__duplicate_comments]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A multi-line call with a trailing comment after an argument (`d,  # comment`) and a parenthesized string argument `(\"e\")` must be collapsed to `a = b.c(d, \"e\")  # comment` without duplicating the comment.",
+          "A string split with a backslash line continuation (`\"aaa\\` newline `bbb\" + y  # comment`) must be joined into `\"aaabbb\" + y  # comment`, with the trailing comment preserved once.",
+          "The test runs with --unstable, so preview-style behavior is in effect."
+        ],
+        "behaviors_not_in_issue": [
+          "Joining a backslash-continued string literal into a single string (`\"aaa\\\\\\nbbb\"` becoming `\"aaabbb\"`) is a separate scenario the issue never mentions. The issue only describes the duplicated comment in a collapsed call with parenthesized argument."
+        ],
+        "specified": false,
+        "reason": "The issue clearly specifies the first part of the test: a comment inside a multi-line call whose parenthesized argument `(\"e\")` is unwrapped must not be duplicated, and the output should be `a = b.c(d, \"e\")  # comment`. A reasonable fix would produce that. However, the same hidden test data file also checks a second scenario the issue never mentions: a backslash line continuation inside a string literal (`\"aaa\\` / `bbb\" + y  # comment`) must be joined into `\"aaabbb\" + y  # comment`. Nothing in the issue describes string joining or backslash continuation handling, and a reasonable fix focused on the duplicated comment could leave that output unchanged, so the test checks behavior beyond what the issue asks for."
+      }
+    ],
+    "needs_review": [],
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__duplicate_comments.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:21:29+00:00"
+        }
+      }
+    }
+  },
   "env": "71d8badfdf31"
 }

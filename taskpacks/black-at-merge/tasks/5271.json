@@ -28,8 +28,63 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 6.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:23:05+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 12,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    },
+    "stale_issue": {
+      "by": "claude",
+      "note": "the issue's example formats the same before and after the fix even at the merge commit; extends Devon's stale decision for this pull request in the black pack (2026-12-04)",
+      "at": "2026-12-04T14:28:52+00:00"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:11:41+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_hug_parens_with_type_ignore.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_hug_parens_with_type_ignore]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Hugging `foo(  # type:ignore [ # type:ignore a ] )` must not produce two TypeIgnore nodes on one line (the reported crash), with `--unstable` preview mode",
+          "Hugging of a sole bracketed argument when a single `# type: ignore` is present, e.g. `foo(  # type: ignore [a]  # type: ignore )`",
+          "Hugging of `[ # type: ignore ( # type: ignore ... ) ]` where two type-ignore comments exist, with the inner parentheses kept",
+          "Single `# type: ignore` on `items = [ ( ... ) ]` with a parenthesized ternary: expected output removes the redundant parentheses around the ternary",
+          "Comment merging for `func(  # a [  # b \"c\", ] )` into `func([  # a  # b  \"c\", ])`, including removal of the magic trailing comma inside the brackets",
+          "Comments that carry no AST meaning (`# a`, `# b`) do not block hugging"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact output formatting for the case with no type-ignore comments: removing redundant parentheses around a ternary inside a list, which the issue does not mention",
+          "Merging of two ordinary (non-type-ignore) comments into one trailing comment line, `# a  # b`, after hugging",
+          "Removal of the magic trailing comma in `[ \"c\", ]` when hugging a sole argument",
+          "Exact placement of the comment when hugging where the first case's `[a]  # type: ignore` form is the expected output rather than some other valid layout"
+        ],
+        "specified": false,
+        "reason": "The issue describes only one crash: hugging `foo(# type:ignore [# type:ignore a])` must not join two type-ignore comments onto one line, and the output must stay equivalent to the source. The hidden test's data file, however, checks many outputs the issue never describes: merging of ordinary comments (`# a  # b`), removal of magic trailing commas, removal of redundant parentheses around a parenthesized ternary inside a list, and the exact layout of hugged single-element lists. A reasonable fix could hug correctly yet still produce different output for these cases, so the test checks behavior beyond what the issue specifies."
+      }
+    ],
+    "needs_review": [],
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_hug_parens_with_type_ignore.py": {
+          "specified": false,
+          "by": "devon",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Label check 2026-12-04: confirmed not specified.",
+          "at": "2026-12-04T14:21:29+00:00"
+        }
+      }
+    }
+  },
   "env": "24a51af10e75"
 }

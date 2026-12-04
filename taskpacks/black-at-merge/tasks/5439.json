@@ -31,8 +31,51 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:24:21+00:00",
+      "snippets": 3,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 18,
+      "showing_bug": [
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:14:42+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/blank_line_after_stub_method.py",
+        "tests": [
+          "tests.test_format::test_simple_format[blank_line_after_stub_method]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A top-level class following a class whose last method is a stub (`def test(): ...`) gets two blank lines.",
+          "A top-level class with a decorator following a stub method gets two blank lines before the decorator.",
+          "A top-level def following a class whose last method is a stub gets two blank lines.",
+          "Consecutive stub methods followed by a top-level class/def get two blank lines.",
+          "Nested class after a stub method inside a class gets one blank line (existing nested-class behavior)."
+        ],
+        "behaviors_not_in_issue": [
+          "Top-level def and decorated class after a stub method are not named explicitly in the issue, though they share the same mechanism as the class case.",
+          "Exact blank-line count for the nested Inner/Sibling case is not mentioned in the issue."
+        ],
+        "specified": true,
+        "reason": "The issue asks that two blank lines be added between top-level classes when the previous class's last method is a stub ending in `...`. The hidden test's main case matches that exactly. The test also checks top-level defs and decorated classes following a stub method, and nested-class spacing inside a class. These go through the same blank-line logic for a depth-0 definition after a stub def, so a reasonable fix to the issue would produce them. The nested case keeps the existing one-blank-line behavior, which a fix would not normally change. Some residual risk remains that a narrow class-only fix would differ on the def/decorator cases, so this is not fully certain."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "71d8badfdf31"
 }

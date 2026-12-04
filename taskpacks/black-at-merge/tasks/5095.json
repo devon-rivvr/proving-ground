@@ -34,8 +34,64 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 5.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:22:01+00:00",
+      "snippets": 3,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 18,
+      "showing_bug": [
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast",
+        "block2 --preview",
+        "block2 --preview --fast",
+        "block2 --unstable",
+        "block2 --unstable --fast",
+        "block3 --preview",
+        "block3 --preview --fast",
+        "block3 --unstable",
+        "block3 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:10:22+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_prefer_rhs_split_indexed_assignment.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_prefer_rhs_split_indexed_assignment]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Indexed assignment whose target is split across lines (`d[...][\n    a, b\n] = ...`): redundant parentheses around a short RHS (`10 - 5`) should be removed.",
+          "Redundant parentheses around RHS function calls (`some_function(arg1, arg2)`) and longer RHS that fits on the tail line should be removed.",
+          "A long RHS that does not fit on the tail line is still wrapped in parentheses and split across lines with the operator at line start.",
+          "Regression: ternary RHS (`kwargs[\"empty_label\"] = (... if ... else ...)`) keeps its parentheses and is not split inside the function call.",
+          "Regression: method-chain RHS with a short subscripted target keeps parentheses.",
+          "Regression: parenthesized tuple target `(self.next,) = (... if ... else ...)` is left unchanged.",
+          "Regression: annotated assignment `self.args: list[str] = (... if ... else ...)` keeps parentheses and the `]` of the annotation is not treated as a subscripted target."
+        ],
+        "behaviors_not_in_issue": [
+          "Ternary RHS keeping its parentheses when the target is short (regression case not mentioned in the issue).",
+          "Method-chain RHS keeping parentheses under a short subscripted target (not mentioned in the issue).",
+          "Parenthesized tuple targets being left unchanged (not mentioned in the issue).",
+          "Annotated assignments with a subscripted type annotation not being treated as indexed targets (not mentioned in the issue).",
+          "Specific line-splitting layout for a long binary RHS after parentheses are kept (the issue does not specify where the split occurs)."
+        ],
+        "specified": false,
+        "reason": "The issue covers only the core bug: redundant parentheses added around a short RHS in an indexed assignment whose target gets split. The hidden test also checks several behaviors the issue never mentions: ternary RHS, method-chain RHS, parenthesized tuple targets, and annotated assignments with subscripts. These are regression guards for an implementation that might over-apply the fix, and a reasonable fix could produce different output for them. The exact expected layout for the long-RHS case is also not pinned down by the issue. So the test checks behavior beyond what the issue requires."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "663c634383f0"
 }

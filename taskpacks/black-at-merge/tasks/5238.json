@@ -31,8 +31,48 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:22:44+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 6,
+      "showing_bug": [
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:11:15+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_fmt_off_class_blank_lines.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_fmt_off_class_blank_lines]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Two blank lines are emitted between an import and a following class when the class is preceded by a `# fmt: off` comment line, matching the issue's expected 'always 2 lines in this case'.",
+          "Blank-line handling when the input has zero blank lines between the import and the `# fmt: off` comment, with the class and its method body left unchanged under fmt: off semantics.",
+          "The fmt: off comment itself is preserved in the output directly above the class."
+        ],
+        "behaviors_not_in_issue": [
+          "The test runs with the --preview flag; the issue does not mention preview mode, but the expected behavior is the same blank-line count a stable fix would produce."
+        ],
+        "specified": true,
+        "reason": "The issue describes exactly this scenario: an import followed by `# fmt: off` and then a class should get 2 blank lines, and the issue states \"Always 2 lines in this case.\" The hidden test's input is the issue's reproduction (with no blank lines between the import and the comment), and its expected output is two blank lines before `# fmt: off` and the class, which is the behavior the issue asks for. The only extra detail is the --preview flag, which does not change the expected blank-line count, so a reasonable fix would produce the same output."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a3ed8f10491c"
 }

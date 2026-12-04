@@ -33,8 +33,77 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 9.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:26:11+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [
+        "--unstable"
+      ],
+      "jobs": 4,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:16:54+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_list_parentheses.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_redundant_list_parentheses]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Removing redundant parentheses around simple top-level expression statements (ast.Expr), e.g. (x), (1), (a + b), ([]), ({})",
+          "Keeping parentheses around top-level expressions when there is an associated comment or a multi-line ternary split",
+          "Removing redundant parentheses around list literals in assignments, return, yield, lambda bodies, if/while/for/with headers, function and keyword arguments, subscripts, attribute access, operators, and containers (test data, preview-gated)",
+          "Keeping parentheses around tuples containing lists, e.g. ([1, 2],) and foo(([1, 2],)), while stripping redundant nested parentheses around a one-element tuple like (([1, 2],)) -> ([1, 2],)"
+        ],
+        "behaviors_not_in_issue": [
+          "Removing parentheses around list literals in non-statement contexts such as assignments, return/yield values, lambda bodies, if/while/for/with conditions, function/keyword arguments, subscripts, attribute access, operators, and container elements",
+          "Removing redundant nested parentheses around list literals, e.g. (([1, 2])) and ((([1, 2])))",
+          "Removing parentheses around list comprehensions and starred list arguments",
+          "Tuple-specific handling: stripping one layer of parentheses from a single-element tuple containing a list, (([1, 2],)) -> ([1, 2],), while keeping the tuple parentheses",
+          "The test is gated behind a preview flag with a new feature name (redundant list parentheses) that the issue does not mention"
+        ],
+        "specified": false,
+        "reason": "The issue only asks to remove redundant parentheses around simple top-level expression statements (ast.Expr) such as (x), (1), (a + b), ([]), ({}), while keeping them when there is a comment or a multi-line ternary split. The hidden test instead checks a preview-gated \"redundant list parentheses\" feature across many contexts the issue never mentions: assignments, return/yield, lambda bodies, if/while/for/with headers, function and keyword arguments, subscripts, attribute access, operators, and container elements. It also requires specific tuple-handling behavior, where (([1, 2],)) becomes ([1, 2],) but ([1, 2],) and foo(([1, 2],)) are kept. A reasonable fix following the issue would not necessarily produce these outputs, so the test checks behavior beyond what the issue specifies."
+      },
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_top_level_parentheses.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_top_level_parentheses]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Removing redundant parentheses around simple top-level expressions (names, literals, calls, subscripts, binary ops)",
+          "Retaining parentheses for multiline ternaries, multiline implicit string concatenation, and long split expressions",
+          "Retaining parentheses for standalone comments inside the parentheses",
+          "Collapsing parentheses with inline comments into trailing comments",
+          "Nested redundant parentheses such as ((x)) and ((1 + 2)) reduced to a single level or none",
+          "Retaining parentheses for walrus, tuples, generator expressions, and some implicit string concatenations",
+          "Removing parentheses around yield, yield from, await, lambda and single-line ternary at statement level",
+          "Semicolon-separated statements and blank-line handling around blocks"
+        ],
+        "behaviors_not_in_issue": [
+          "Exactly which statement-level expressions keep parentheses (tuples, walrus, generator expressions, yield-in-parens, await, lambda, ternary on one line) versus having them removed; the issue only says keep parens when there is a comment or a multi-line ternary, and leaves other cases open",
+          "Handling of nested redundant parentheses like ((x)) and ((1 + 2)), and of parenthesized implicit string concatenation such as ((\"a\" \"b\")) -> (\"a\" \"b\") versus removing all parentheses",
+          "Exact placement of inline comments when parentheses are collapsed (e.g. '(  # comment\\n    x\\n)' becoming 'x  # comment') and the rule that a standalone comment inside parentheses keeps them",
+          "Retaining parentheses around f-string and string concatenation mixes such as (f\"{a}\" \"b\") but removing them around (\"a\" \"b\") in some forms",
+          "Whether the long multi-line expression and multi-line ternary cases keep parentheses unchanged, which the issue does not discuss",
+          "Use of the --preview flag and the preview-only gating of this behavior, plus the exact blank-line output around the semicolon and block cases"
+        ],
+        "specified": false,
+        "reason": "The issue states the general goal (remove redundant parentheses around top-level ast.Expr, keep them when there is an associated comment or a multi-line ternary, plus 'possibly other cases'). The hidden test, however, pins down many specific outputs the issue does not determine: which kinds of expressions (tuples, walrus, generator expressions, yield in parens, await, lambda, one-line ternaries, implicit string concatenation with f-strings) keep parentheses, how nested redundant parentheses collapse, how inline comments are relocated when parentheses are dropped, and blank-line layout. A reasonable fix could legitimately differ on several of these, so the test is not fully specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "082ebabbe3c9"
 }

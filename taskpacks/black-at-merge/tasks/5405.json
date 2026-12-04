@@ -28,8 +28,47 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 5.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:23:46+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "flags": [],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:12:51+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_header_bracket_5402.py",
+        "tests": [
+          "tests.test_format::test_simple_format[fmtskip_header_bracket_5402]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Formatting an `if (  # fmt: skip` header with a parenthesized condition succeeds instead of raising InvalidInput, and the header colon stays on the closing-bracket line.",
+          "The same fix applies to `while`, `for ... in (`, and `with (` headers, which the issue names explicitly.",
+          "Output for these headers is unchanged when the input is already formatted, so the expected output equals the input.",
+          "The `elif`, `except`, `async for`, `async with`, and `match`/`case` variants in the hidden test. The issue does not name them, but they share the same `_force_standalone_comment_split` path for compound-statement headers with a bracket on the `# fmt: skip` line."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact handling of `match`/`case` headers, which the issue never mentions.",
+          "Exact handling of `try`/`except` headers, which the issue never mentions."
+        ],
+        "specified": true,
+        "reason": "The issue describes a generic regression: a `# fmt: skip` on the opening bracket line of a parenthesized compound-statement header makes `_force_standalone_comment_split` separate the header `:` from `)`, producing unparseable output. The hidden test checks that already-formatted inputs round-trip unchanged. The issue names if/while/for/with, but the other headers (elif, except, async variants, match/case) go through the same mechanism, so a reasonable fix to that split should keep them unchanged. The main residual risk is match/case, which the issue does not mention, but the expected output is the input itself, so a fix that preserves the header colon with the bracket line would pass. I judge the test specified, with moderate confidence."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a13f07278f89"
 }

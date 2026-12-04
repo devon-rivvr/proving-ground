@@ -28,8 +28,59 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 7.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-04T14:23:28+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "flags": [
+        "--line-ranges",
+        "2-2"
+      ],
+      "jobs": 12,
+      "showing_bug": [
+        "block1 --line-ranges 2-2",
+        "block1 --line-ranges 2-2 --fast",
+        "block1 --line-ranges 2-2 --preview",
+        "block1 --line-ranges 2-2 --preview --fast",
+        "block1 --line-ranges 2-2 --unstable",
+        "block1 --line-ranges 2-2 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T14:12:08+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_line_ranges_line_by_line + tests/data/line_ranges_formatted/function_docstring.py",
+        "tests": [
+          "tests.test_format::test_line_ranges_line_by_line[function_docstring]"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Running black with --line-ranges on a single line within a function docstring-plus-return snippet must not insert a blank line after the docstring.",
+          "For an already-formatted file, applying --line-ranges to each single line in turn must leave the file unchanged (no-op on already-formatted code)."
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue gives this exact snippet (minus the test's trailing blank handling) and states the expected behavior: running `black --line-ranges 2-2` on it must produce no change. The hidden test generalizes this to every single-line range over an already-formatted file, which is the same requirement: formatting a line range of already-formatted code must not alter it. A reasonable fix that stops line-ranges from adding the blank line after the docstring would pass, and the test does not require any specific message, option, or other unstated behavior."
+      }
+    ],
+    "needs_review": [],
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_line_ranges_line_by_line + tests/data/line_ranges_formatted/function_docstring.py": {
+          "specified": true,
+          "by": "claude",
+          "note": "Carried from the black pack, where the issue and the tests are identical. Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:21:29+00:00"
+        }
+      }
+    }
+  },
   "env": "73a680125820"
 }

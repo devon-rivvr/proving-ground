@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from proving_ground.config import Target
+from proving_ground.config import WORK, Target
 
 
 @dataclass
@@ -58,6 +61,30 @@ def write_json(path: Path, data: Any) -> None:
 
 def save_task(target: Target, task: Task) -> None:
     write_json(target.pack / "tasks" / f"{task.number}.json", asdict(task))
+
+
+@contextmanager
+def pack_lock(target: Target) -> Iterator[None]:
+    """Hold the pack's lock, so two commands never write the same task at once."""
+    path = WORK / "locks" / f"{target.name}.lock"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
+
+
+def update_task(target: Target, number: int, change: Callable[[Task], None]) -> Task:
+    """Read the task as stored now, apply one change, and save it, under the pack's lock.
+    Commands that change part of a task use this, so they never write back a stale copy
+    over another command's change."""
+    with pack_lock(target):
+        task = load_task(target, number)
+        change(task)
+        save_task(target, task)
+    return task
 
 
 def load_task(target: Target, number: int) -> Task:

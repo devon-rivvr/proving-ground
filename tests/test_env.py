@@ -10,9 +10,12 @@ from proving_ground.runner import grade
 from proving_ground.taskpack.model import (
     Baseline,
     Task,
+    load_task,
     load_task_baseline,
     save_baseline,
     save_commit_baseline,
+    save_task,
+    update_task,
 )
 
 PYPROJECT = """
@@ -94,3 +97,19 @@ def test_task_baseline_must_share_the_task_environment(tmp_path: Path, monkeypat
     with pytest.raises(ValueError, match="its baseline in old"):
         load_task_baseline(target, task("m", "new"))
     assert load_task_baseline(target, task("m", "old")).env == "old"
+
+
+def test_update_task_keeps_changes_made_since_another_copy_was_loaded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(config, "PACKS", tmp_path / "packs")
+    monkeypatch.setattr(config, "WORK", tmp_path / "work")
+    target = replace(BLACK, name="demo")
+    save_task(target, task("m"))
+    stale_copy = load_task(target, 7)
+    update_task(target, 7, lambda t: t.details.__setitem__("issue_repro", {"verdict": "shows_bug"}))
+    update_task(target, 7, lambda t: setattr(t, "spec", {"units": []}))
+    stored = load_task(target, 7)
+    assert stored.details["issue_repro"] == {"verdict": "shows_bug"}
+    assert stored.spec == {"units": []}
+    assert "issue_repro" not in stale_copy.details

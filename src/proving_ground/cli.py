@@ -24,8 +24,10 @@ from proving_ground.taskpack.model import (
     load_task,
     load_task_baseline,
     load_tasks,
+    pack_lock,
     save_baseline,
     save_task,
+    update_task,
 )
 
 
@@ -64,8 +66,9 @@ def cmd_build(target: Target, args: argparse.Namespace) -> None:
             print(f"#{number} error: {e}", file=sys.stderr)
             traceback.print_exc(limit=2)
             continue
-        keep_spec(target, task)
-        save_task(target, task)
+        with pack_lock(target):
+            keep_spec(target, task)
+            save_task(target, task)
         problems = ",".join(task.problems) or "-"
         print(f"#{number} {task.status}: f2p={len(task.fail_to_pass)} problems={problems}", flush=True)
 
@@ -76,13 +79,13 @@ def cmd_spec(target: Target, args: argparse.Namespace) -> None:
         if task.status != "valid" or (task.spec and not args.force):
             continue
         try:
-            task.spec = spec.check_task(target, task)
+            result = spec.check_task(target, task)
         except Exception as e:
             print(f"#{task.number} error: {e}", file=sys.stderr)
             continue
-        save_task(target, task)
-        flagged = [u["key"] for u in task.spec["units"] if not u["specified"]]
-        verdict = "fully specified" if task.spec["fully_specified"] else f"not specified: {flagged}"
+        update_task(target, task.number, lambda t, r=result: setattr(t, "spec", r))
+        flagged = [u["key"] for u in result["units"] if not u["specified"]]
+        verdict = "fully specified" if result["fully_specified"] else f"not specified: {flagged}"
         print(f"#{task.number} {verdict}")
 
 
@@ -92,8 +95,7 @@ def cmd_repro(target: Target, args: argparse.Namespace) -> None:
         if task.status != "valid":
             continue
         result = repro.check_issue(target, task)
-        task.details["issue_repro"] = result
-        save_task(target, task)
+        update_task(target, task.number, lambda t, r=result: t.details.__setitem__("issue_repro", r))
         print(f"#{task.number} {result['verdict']} ({result['snippets']} snippets, flags {result['flags']})")
 
 
@@ -118,30 +120,29 @@ def cmd_review_sheet(target: Target, args: argparse.Namespace) -> None:
 
 def cmd_carry_reviews(target: Target, args: argparse.Namespace) -> None:
     source = TARGETS[args.source]
-    for task in load_tasks(target):
-        if task.status != "valid" or task.spec is None:
+    for number in [t.number for t in load_tasks(target) if t.status == "valid" and t.spec is not None]:
+        if not (source.pack / "tasks" / f"{number}.json").exists():
             continue
-        path = source.pack / "tasks" / f"{task.number}.json"
-        if not path.exists():
-            continue
-        before = load_task(source, task.number)
-        carried = report.carry_reviews(task, before, source.name, same_tests=spec.same_test_files)
-        if carried:
-            save_task(target, task)
-            print(f"#{task.number}: carried {carried} reviewed labels from {source.name}")
+        before = load_task(source, number)
+        counts: list[int] = []
+
+        def carry(t: Task, before: Task = before, counts: list[int] = counts) -> None:
+            counts.append(report.carry_reviews(t, before, source.name, spec.same_test_files))
+
+        update_task(target, number, carry)
+        if counts[0]:
+            print(f"#{number}: carried {counts[0]} reviewed labels from {source.name}")
 
 
 def cmd_label(target: Target, args: argparse.Namespace) -> None:
-    task = load_task(target, args.pr)
-    report.set_review(task, args.unit, args.specified == "yes", args.by, args.note)
-    save_task(target, task)
+    task = update_task(
+        target, args.pr, lambda t: report.set_review(t, args.unit, args.specified == "yes", args.by, args.note)
+    )
     print(f"#{task.number} fully specified: {task.spec['fully_specified']}")  # type: ignore[index]
 
 
 def cmd_mark_stale(target: Target, args: argparse.Namespace) -> None:
-    task = load_task(target, args.pr)
-    report.mark_stale(task, args.by, args.note)
-    save_task(target, task)
+    task = update_task(target, args.pr, lambda t: report.mark_stale(t, args.by, args.note))
     print(f"#{task.number} marked stale")
 
 

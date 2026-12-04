@@ -1,0 +1,38 @@
+{
+  "target": "sqlglot",
+  "number": 8793,
+  "title": "fix(sqlite): generate functions for temporal casts [CODEX]",
+  "merged_at": "2026-10-26T11:17:54Z",
+  "merge_sha": "634edd93bedaa5cb624098bb66fb99e07706f4ce",
+  "base_head": "634edd93bedaa5cb624098bb66fb99e07706f4ce",
+  "issue_number": 8791,
+  "issue_title": "sqlite: CAST(x AS DATETIME/TIMESTAMP/TIME) is generated verbatim, which SQLite treats as a numeric cast",
+  "issue_body": "**Fully reproducible code snippet**\n\nSQLite has no date/time storage classes, so `CAST(x AS DATETIME)` has NUMERIC affinity: `CAST('2014-09-01' AS DATETIME)` evaluates to the integer 2014. The sqlite generator already renders `CAST(x AS DATE)` as `DATE(x)`, but `DATETIME`, `TIMESTAMP` and `TIME` casts are emitted unchanged. This changes results after optimization, because `canonicalize` inserts such a cast when a string literal is compared with a `DATETIME` column.\n\n```python\nfrom sqlglot import parse_one\nfrom sqlglot.optimizer import optimize\n\nschema = {\"users\": {\"last_access\": \"DATETIME\"}}\nsql = \"SELECT COUNT(*) FROM users WHERE last_access > '2014-09-01'\"\nprint(optimize(parse_one(sql, read=\"sqlite\"), schema=schema, dialect=\"sqlite\").sql(dialect=\"sqlite\"))\n```\n\nActual (main at f0b4347):\n\n```\nSELECT COUNT(*) AS \"_col_0\" FROM \"users\" AS \"users\" WHERE \"users\".\"last_access\" > CAST('2014-09-01' AS DATETIME)\n```\n\nIn SQLite that is `last_access > 2014`, and text sorts after any integer, so every row matches. On the BIRD Mini-Dev `codebase_community` database the original query returns 5,146 and the optimized one 40,325.\n\nExpected: `DATETIME('2014-09-01')` (and `TIME(x)` for `TIME`), mirroring the existing `DATE(x)` case in `SQLiteGenerator.cast_sql`.\n\nNotes: adding `DATETIME`/`TIMESTAMP`/`TIMESTAMPNTZ` \u2192 `DATETIME(x)` and `TIME` \u2192 `TIME(x)` in `cast_sql` fixes it; one expectation in `tests/dialects/test_dialect.py` (`CAST(a AS DATETIME)` \u2192 sqlite) changes accordingly. I have this on a branch with tests and can open a PR if that is preferred.\n\n**Official Documentation**\n\nSQLite datatypes and CAST affinity rules (a type name that is not TEXT/REAL/INTEGER/BLOB gets NUMERIC affinity): https://www.sqlite.org/datatype3.html#affinity_name_examples and https://www.sqlite.org/lang_expr.html#castexpr. Date/time functions: https://www.sqlite.org/lang_datefunc.html.\n",
+  "test_files": [
+    "tests/dialects/test_dialect.py",
+    "tests/dialects/test_sqlite.py",
+    "tests/fixtures/optimizer/canonicalize.sql"
+  ],
+  "other_files": [
+    "sqlglot/generators/sqlite.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_dialect.TestDialect::test_cast",
+    "tests.dialects.test_sqlite.TestSQLite::test_cast",
+    "tests.test_optimizer.TestOptimizer::test_canonicalize"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-10-26T10:44:03Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 37.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "568cffacfe94"
+}

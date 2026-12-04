@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 9287,
+  "title": "fix(sqlite): count calendar day boundaries in DATEDIFF [CODEX]",
+  "merged_at": "2026-11-20T15:41:29Z",
+  "merge_sha": "679c8c9949fc71f718739e2d8cc33a2426270f63",
+  "base_head": "679c8c9949fc71f718739e2d8cc33a2426270f63",
+  "issue_number": 9271,
+  "issue_title": "SQLite: DATEDIFF in days truncates elapsed time instead of counting day boundaries",
+  "issue_body": "For timestamps, the SQLite output for a DAY difference counts whole 24-hour periods, while DuckDB, Snowflake and most other engines count the calendar-day boundaries crossed:\n\n```python\nimport sqlglot\nsqlglot.transpile(\"SELECT DATE_DIFF('day', TIMESTAMP '2024-03-01 23:59:59', TIMESTAMP '2024-03-02 00:00:00')\", read=\"duckdb\", write=\"sqlite\")\n# [\"SELECT CAST((JULIANDAY(DATETIME('2024-03-02 00:00:00')) - JULIANDAY(DATETIME('2024-03-01 23:59:59'))) AS INTEGER)\"]\n```\n\n| a | b | DuckDB `DATE_DIFF('day', b, a)` | SQLite output |\n|---|---|---|---|\n| 2024-03-02 00:00:00 | 2024-03-01 23:59:59 | 1 | 0 |\n| 2024-03-01 23:59:59 | 2024-03-02 00:00:00 | -1 | 0 |\n| 2024-03-02 12:00:00 | 2024-03-01 12:00:01 | 1 | 0 |\n\nTaking the date of each operand first gives DuckDB's result in all of these cases, as well as for plain dates and across a year boundary:\n\n```sql\nCAST(JULIANDAY(DATE(a)) - JULIANDAY(DATE(b)) AS INTEGER)\n```\n\nThis only changes the DAY unit. I haven't prepared a patch because it changes the existing `test_datediff` expectation, and you may prefer a different form.\n\nI can't open a pull request here because the repository now accepts them only from collaborators. I found this while running BenchBox benchmarks. This issue was drafted with Claude.",
+  "test_files": [
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/sqlite.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_datediff",
+    "tests.dialects.test_sqlite.TestSQLite::test_datediff_day_boundary"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-19T20:44:41Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 49.2,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "04a419d5f00d"
+}

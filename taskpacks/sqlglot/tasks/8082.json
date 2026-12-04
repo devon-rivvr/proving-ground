@@ -1,0 +1,37 @@
+{
+  "target": "sqlglot",
+  "number": 8082,
+  "title": "fix(sqlite)!: preserve json_extract semantics instead of rewriting to -> [CLAUDE]",
+  "merged_at": "2026-08-07T13:06:06Z",
+  "merge_sha": "fa10c2c6460d18c17acbc10faecca9748be7a6c3",
+  "base_head": "fa10c2c6460d18c17acbc10faecca9748be7a6c3",
+  "issue_number": 8076,
+  "issue_title": "SQLite: `json_extract(x, path)` is rendered as `x -> path`, which returns JSON text instead of a SQL value",
+  "issue_body": "**Affects:** still reproduces on `main` at `9e98d2ca` (2026-08-07), and on the 30.14.0 release. Engine behaviour verified against SQLite 3.53.x.\n\n**Read/write dialects:** `read=\"sqlite\"` \u2192 `dialect=\"sqlite\"`.\n\n## Fully reproducible code example\n\n```python\nimport sqlglot\nprint(sqlglot.parse_one(\"SELECT json_extract(a, '$.k') FROM t\", read=\"sqlite\").sql(dialect=\"sqlite\"))\n# SELECT a -> '$.k' FROM t\n```\n\nThe two are not equivalent in SQLite \u2014 `json_extract()` returns a SQL value, `->` returns a JSON representation:\n\n```\nsqlite> SELECT json_extract('{\"k\":\"v\"}', '$.k'), '{\"k\":\"v\"}' -> '$.k';\nv|\"v\"\nsqlite> SELECT json_extract('{\"n\":null}', '$.n') IS NULL, ('{\"n\":null}' -> '$.n') IS NULL;\n1|0\n```\n\nA number extracted as text sorts lexicographically, so `MIN`/`MAX` pick the wrong row; a JSON null arriving as the text `'null'` breaks `IS NULL` and `COALESCE`. No `unsupported()` call is made, so `ErrorLevel.RAISE` does not catch it.\n\n**Documentation:**\n- SQLite [JSON1 \u2014 `->` \"always returns a JSON representation\", `->>` \"returns an SQL representation\"](https://www.sqlite.org/json1.html#jptr)\n- SQLite [`json_extract()` \u2014 SQL representation for a single path argument](https://www.sqlite.org/json1.html#jex)\n\n## Where it happens\n\nThe SQLite generator renders single-path `exp.JSONExtract` as `->` unconditionally (multi-path calls already keep the function form, since they have no operator equivalent). There is no reliable marker on the node to branch on: the `only_json_types` arg is also absent for `exp.JSONExtract` nodes built from Trino/BigQuery/DuckDB functions, for which the `->` rendering is correct \u2014 so this likely needs a parse-side change rather than a generator check.\n\nThe accompanying PR fixes this at parse time: single-path `json_extract` builds `exp.JSONExtractScalar` \u2014 it agrees with `->>` on value and SQL type across every JSON type (all nine verified) \u2014 carrying an optional `json_subtype` arg for the one behaviour that differs: `json_extract` attaches SQLite's internal JSON subtype to object/array results and `->>` does not, observable when the result feeds another JSON function:\n\n```\nsqlite> SELECT json_set('{}', '$.x', json_extract('{\"a\":{\"b\":1}}', '$.a'));\n{\"x\":{\"b\":1}}\nsqlite> SELECT json_set('{}', '$.x', '{\"a\":{\"b\":1}}' ->> '$.a');\n{\"x\":\"{\\\"b\\\":1}\"}\n```\n\nThe sqlite generator renders the marked node back as `JSON_EXTRACT(...)` and the bare node as `->>`, so both spellings round-trip with exact semantics, subtype included; other dialects ignore the marker (`scalar_only` and `json_type` are the existing precedents for variant args on this node).\n\n---\n\n*Investigated with LLM assistance; every engine result above was run against live SQLite.*\n\n\n\n",
+  "test_files": [
+    "tests/dialects/test_mysql.py",
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/json.py",
+    "sqlglot/generators/sqlite.py",
+    "sqlglot/parsers/sqlite.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "RogerHYang",
+    "issue_created_at": "2026-08-07T09:39:46Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 31.4,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "1685844c36b1"
+}

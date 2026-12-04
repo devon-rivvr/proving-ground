@@ -1,0 +1,42 @@
+{
+  "target": "sqlglot",
+  "number": 8536,
+  "title": "fix(optimizer)!: expand USING columns first in star expansion",
+  "merged_at": "2026-10-07T15:18:40Z",
+  "merge_sha": "aa64321744bcb38828146b33ead1c0529dd64652",
+  "base_head": "aa64321744bcb38828146b33ead1c0529dd64652",
+  "issue_number": 8516,
+  "issue_title": "columns order in star expansion (*)",
+  "issue_body": "**problem:**\nstar expansion (only exp.Star) does not preserve the column order of a from clause.\n\ncurrently `_expand_stars` in qualify_columns.py do the following : \n\n`tables.extend(scope.selected_sources)`  (around line 1035)\nand selected_sources iter sources (via `scope.references`) by kind :`itertools.chain(self.derived_tables, self.udtfs)`,\nwhich is not the order an engine would use.\n\nThe consequences is that optimize would not rewrite to an equivalent query (is it a bug or not from your perspective, i don't know :)).\n\n**solution**\ncomputing an **ordered_source iterable** from the ast would resolve the problem. \ni did this in my internal tool that use sqlglot. you just need to traverse a tree of join.\n\n**related**\nthere is another similar problem with output ordering concerning using/natural with postgres.\npostgres put using/natural column first, sqlglot does not.\n\n**snippets**\n```\nfrom sqlglot import parse_one\nfrom sqlglot.optimizer.qualify import qualify\n\nschema = {\"a\": {\"a_id\": \"int\", \"k\": \"int\"}, \n          \"b\": {\"b_id\": \"int\", \"k\": \"int\"}}\n\nselect = \"\"\"select * from (select * from a) as j cross join b\"\"\"\nprint(qualify(parse_one(select), schema= schema).sql())\n\nselect2 = \"\"\"select * from a cross join b using (k) \"\"\"\nprint(qualify(parse_one(select2), schema= schema, dialect=\"postgres\").sql())\n```\n\ni would happily contribute if you feel it is necessary.\n",
+  "test_files": [
+    "tests/fixtures/optimizer/canonicalize_internal_names.sql",
+    "tests/fixtures/optimizer/qualify_columns.sql"
+  ],
+  "other_files": [
+    "sqlglot-integration-tests",
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/dialects/duckdb.py",
+    "sqlglot/dialects/mysql.py",
+    "sqlglot/dialects/sqlite.py",
+    "sqlglot/dialects/starrocks.py",
+    "sqlglot/optimizer/qualify_columns.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_canonicalize_internal_names",
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "VaggelisD",
+    "issue_created_at": "2026-10-05T15:33:32Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 33.1,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a657e99b058a"
+}

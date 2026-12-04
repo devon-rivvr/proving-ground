@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 8863,
+  "title": "fix(bigquery): escape backticks and backslashes in quoted identifiers",
+  "merged_at": "2026-11-02T12:47:23Z",
+  "merge_sha": "c39005c3438ef7d64930666e98824de242462682",
+  "base_head": "c39005c3438ef7d64930666e98824de242462682",
+  "issue_number": 8862,
+  "issue_title": "BigQuery: quoted identifiers escape a backtick by doubling it and leave a backslash unescaped, which BigQuery reads differently",
+  "issue_body": "**Before you file an issue**\n- read dialect: `bigquery`; write dialect: `bigquery`\n- Reproduced on 30.27.0 and on `main` (6de2df31b0): `BigQuery.Tokenizer` still declares only `STRING_ESCAPES = [\"\\\\\"]` and no `IDENTIFIER_ESCAPES`, and `Generator.__init__` still sets `_escaped_identifier_end = IDENTIFIER_END * 2`.\n\n**Summary**\n\nBigQuery quoted identifiers use the same escape sequences as string literals: a backtick inside a quoted identifier is written `` \\` `` and a backslash `\\\\`. sqlglot's BigQuery generator instead doubles the backtick and emits a backslash as is, and the tokenizer rejects the backslash-escaped form. So a quoted identifier that sqlglot believes is one token is read by BigQuery as two tokens, or as a different name.\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\nfrom sqlglot import exp, parse_one\n\nprint(sqlglot.__version__)\n\n# 1. A name containing a backtick is rendered with a doubled backtick\nident = exp.Identifier(this=\"a`b\", quoted=True)\nprint(ident.sql(dialect=\"bigquery\"))\n\n# 2. A name containing a backslash is rendered with the backslash as is\nident = exp.Identifier(this=\"a\\\\b\", quoted=True)\nprint(ident.sql(dialect=\"bigquery\"))\n\n# 3. BigQuery's own escape form does not tokenize\ntry:\n    parse_one(\"SELECT 1 AS `a\\\\`b`\", read=\"bigquery\")\nexcept Exception as e:\n    print(type(e).__name__, str(e).splitlines()[0])\n\n# 4. An escaped backslash is kept as two characters in the identifier name\nprint(repr(parse_one(\"SELECT 1 AS `a\\\\\\\\b`\", read=\"bigquery\").expressions[0].alias))\n```\n\nOutput:\n\n```\n30.27.0\n`a``b`\n`a\\b`\nTokenError Error tokenizing 'SELECT 1 AS `a\\`b'\n'a\\\\\\\\b'\n```\n\nExpected:\n\n```\n`a\\`b`\n`a\\\\b`\n<parses; the alias is the name a`b>\n'a\\\\b'\n```\n\n**What BigQuery does with the generated SQL** (run on BigQuery, 2026-11-01)\n\n```sql\nSELECT 1 AS `a``b`\n-- Syntax error: Expected end of input but got identifier `b` at [1:16]\n-- i.e. the identifier ends at the doubled backtick and `b` is a second token\n\nSELECT 1 AS `a\\\\b`\n-- Invalid field name \"a\\b\" ...\n-- i.e. \\\\ is read as one backslash, so the name sqlglot meant (a\\b) needs \\\\\n\nSELECT 1 AS `a\\b`\n-- Invalid field name \"a\" ...  (\\b was read as the backspace escape)\n\nSELECT column_name FROM (SELECT 1 AS `a\\`b`) AS t, UNNEST([1]) AS column_name\n-- runs; `a\\`b` is accepted as one identifier (as a top-level output column it is then\n-- rejected by the column-name character rules, which is a schema rule, not a lexical one)\n```\n\n**Official Documentation**\n\n- [Lexical structure, quoted identifiers](https://docs.cloud.google.com/bigquery/docs/reference/standard-sql/lexical#quoted_identifiers): quoted identifiers \"Must be enclosed by backtick (`) characters\" and \"Have the same escape sequences as string literals.\"\n- [Lexical structure, escape sequences](https://docs.cloud.google.com/bigquery/docs/reference/standard-sql/lexical#escape_sequences): the table lists `` \\` `` for a backtick and `\\\\` for a backslash.\n\n**Context**\n\n#8533 made the generator apply the tokenizer's `IDENTIFIER_ESCAPES` when rendering a quoted identifier, which fixed the same backslash case for ClickHouse. BigQuery does not benefit because its tokenizer does not list `\\` as an identifier escape, and the identifier end is always escaped by doubling. A fix would be `IDENTIFIER_ESCAPES = [\"\\\\\"]` on `BigQuery.Tokenizer` plus escaping the identifier end with the escape character, rather than doubling it, for a dialect that lists one.\n\nHappy to open a PR if that shape is acceptable.\n\n*Drafted with Claude; the output above was produced by running the snippet and the queries.*\n",
+  "test_files": [
+    "tests/dialects/test_bigquery.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/bigquery.py",
+    "sqlglot/generators/bigquery.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_bigquery.TestBigQuery::test_bigquery"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "ege-arhan",
+    "issue_created_at": "2026-11-01T09:12:49Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 41.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "e698f154e3d1"
+}

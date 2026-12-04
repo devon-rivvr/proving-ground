@@ -1,0 +1,39 @@
+{
+  "target": "sqlglot",
+  "number": 8502,
+  "title": "fix(snowflake): parse LIST and LS stage commands [GPT-6.1]",
+  "merged_at": "2026-10-03T22:41:23Z",
+  "merge_sha": "f337c70ee42614bb3224fe8c54b7af5be286eb85",
+  "base_head": "f337c70ee42614bb3224fe8c54b7af5be286eb85",
+  "issue_number": 8500,
+  "issue_title": "Snowflake: valid LIST stage commands raise parse errors or parse as aliases",
+  "issue_body": "### Description\n\nSQLGlot's Snowflake dialect does not recognise `LIST` as a stage command:\n\n- Table-stage references raise `ParseError`.\n- A named-stage reference parses as an `Alias` and generates SQL with different semantics.\n\nReproduced with SQLGlot **30.20.0**, Python **3.11.16**, and current `main` at [`bffcdefc16b01527ee252ad2bf322b0bbff33bc8`](https://github.com/tobymao/sqlglot/commit/bffcdefc16b01527ee252ad2bf322b0bbff33bc8).\n\n### Fully reproducible code snippet\n\n```python\nimport sqlglot\nfrom sqlglot.errors import ParseError\n\nfor sql in (\n    \"LIST @%table1\",\n    \"LIST @db1.schema1.%table1\",\n    \"LIST @named_stage\",\n):\n    print(f\"\\nSQL: {sql}\")\n    try:\n        expression = sqlglot.parse_one(sql, read=\"snowflake\")\n        print(repr(expression))\n        print(\"Generated SQL:\", expression.sql(dialect=\"snowflake\"))\n    except ParseError as error:\n        print(f\"ParseError: {error}\")\n```\n\n### Actual behaviour\n\n**`LIST @%table1`**\n\n```text\nParseError: Required keyword: 'this' missing for <class 'sqlglot.expressions.core.Parameter'>. Line 1, Col: 7.\n```\n\n**`LIST @db1.schema1.%table1`**\n\n```text\nParseError: Invalid expression / Unexpected token. Line 1, Col: 10.\n```\n\n**`LIST @named_stage`**\n\n```text\nAlias(\n  this=Column(\n    this=Identifier(this=LIST, quoted=False)),\n  alias=Parameter(\n    this=Var(this=named_stage)))\n```\n\nGenerated SQL:\n\n```sql\nLIST AS $named_stage\n```\n\n### Expected behaviour\n\nThese statements should parse as Snowflake stage commands, not ordinary SQL expressions, and preserve their meaning when generated.\n\nIf structured `LIST` support is out of scope, parsing them as `exp.Command` with the arguments preserved would avoid both the parse errors and the incorrect alias interpretation.\n\n### Official documentation\n\nThe official [Snowflake LIST reference](https://docs.snowflake.com/en/sql-reference/sql/list) defines:\n\n```text\nLIST { internalStage | externalStage } [ PATTERN = '<regex_pattern>' ]\n\ninternalStage ::=\n    @[<namespace>.]<int_stage_name>[/<path>]\n  | @[<namespace>.]%<table_name>[/<path>]\n  | @~[/<path>]\n```\n\nIt states that `<namespace>` is the database and/or schema containing the stage or table. This permits the fully qualified table-stage reference above.\n\nThe documentation also explicitly gives:\n\n```sql\nLIST @%mytable;\nLIST @mystage/path1;\n```\n\nThe path is optional, so the bare named-stage form is valid too.\n\n### Local workaround\n\nTreating `LIST` as `TokenType.COMMAND` in a Snowflake tokenizer subclass makes all three examples parse as `exp.Command`:\n\n```python\nfrom typing import ClassVar\n\nfrom sqlglot.dialects.snowflake import Snowflake\nfrom sqlglot.tokenizer_core import TokenType\n\n\nclass SnowflakeWithStageCommands(Snowflake):\n    class Tokenizer(Snowflake.Tokenizer):\n        KEYWORDS: ClassVar[dict[str, TokenType]] = {\n            **Snowflake.Tokenizer.KEYWORDS,\n            \"LIST\": TokenType.COMMAND,\n        }\n```\n\nThis is a downstream workaround, not a proposed requirement for the upstream implementation.\n",
+  "test_files": [
+    "tests/dialects/test_snowflake.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/snowflake.py",
+    "sqlglot/expressions/query.py",
+    "sqlglot/generator.py",
+    "sqlglot/parsers/snowflake.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_list_stage",
+    "tests.dialects.test_snowflake.TestSnowflake::test_list_stage_alias",
+    "tests.dialects.test_snowflake.TestSnowflake::test_list_stage_pattern"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "tekumara",
+    "issue_created_at": "2026-10-03T12:16:30Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 64.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "e02977e5d877"
+}

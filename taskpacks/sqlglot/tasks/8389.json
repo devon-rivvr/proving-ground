@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8389,
+  "title": "fix(optimizer)!: preserve precedence when collapsing CASE and IF",
+  "merged_at": "2026-09-19T11:32:42Z",
+  "merge_sha": "06c7b3dd7b656ff5ed80337ee668cf58318e002b",
+  "base_head": "06c7b3dd7b656ff5ed80337ee668cf58318e002b",
+  "issue_number": 8380,
+  "issue_title": "simplify: collapsing a CASE under an arithmetic operator drops the grouping of the branch",
+  "issue_body": "When `simplify` resolves a CASE to one of its branches, the branch replaces the CASE without parentheses. If the CASE is an operand of an arithmetic operator and the branch is itself a binary expression, the result changes meaning.\n\n**Fully reproducible code snippet**\n\nChecked on main (`19077cc`):\n\n```python\nfrom sqlglot import parse_one\nfrom sqlglot.optimizer.simplify import simplify\n\nfor sql in [\n    \"SELECT x * CASE WHEN FALSE THEN NULL ELSE a - b END FROM t\",\n    \"SELECT x * (CASE WHEN 1 IS NULL THEN NULL ELSE 1 - b END) FROM t\",\n    \"SELECT x - CASE WHEN TRUE THEN a + b ELSE c END FROM t\",\n]:\n    print(simplify(parse_one(sql, read=\"duckdb\")).sql(dialect=\"duckdb\"))\n```\n\nOutput:\n\n```sql\nSELECT x * a - b FROM t\nSELECT x * 1 - b FROM t\nSELECT x - a + b FROM t\n```\n\nExpected:\n\n```sql\nSELECT x * (a - b) FROM t\nSELECT x * (1 - b) FROM t\nSELECT x - (a + b) FROM t\n```\n\nWith values, DuckDB gives `SELECT 2 * CASE WHEN FALSE THEN NULL ELSE 10 - 5 END` = 10, while the simplified `SELECT 2 * 10 - 5` = 15.\n\nThe second case shows that parentheses written around the CASE don't help: they are removed while the node is still a CASE, and the CASE is collapsed afterwards.\n\n**Context**\n\nFound through SQLMesh's `@SAFE_SUB` macro, which builds `CASE WHEN ... IS NULL THEN NULL ELSE a - b END`. When an argument is a literal, the rendered model computes the wrong value (SQLMesh/sqlmesh#5649). SQLMesh can work around it by emitting an explicit paren around the branch (SQLMesh/sqlmesh#6074), but hand written CASE expressions hit the same thing.\n\n**Official Documentation**\n\nOperator precedence (PostgreSQL, same rules in DuckDB): https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-PRECEDENCE\n",
+  "test_files": [
+    "tests/fixtures/optimizer/simplify.sql"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/simplify.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_simplify"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-09-17T15:10:11Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 30.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "7a050d062eb2"
+}

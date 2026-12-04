@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 9319,
+  "title": "fix(duckdb): preserve parentheses in ordered-set percentile arguments [CODEX]",
+  "merged_at": "2026-11-23T11:31:05Z",
+  "merge_sha": "2f42ed3fe2acda934293465b58dfe6315381ca3d",
+  "base_head": "2f42ed3fe2acda934293465b58dfe6315381ca3d",
+  "issue_number": 9305,
+  "issue_title": "DuckDB generator: WITHIN GROUP percentile with a CAST fraction produces unbalanced parentheses",
+  "issue_body": "Transpiling an ordered-set percentile whose fraction ends in ) (for example a CAST) to DuckDB produces invalid SQL.\n\nimport sqlglot\nsql = \"SELECT percentile_cont(cast(0.9 as float)) WITHIN GROUP (ORDER BY x ASC) AS p FROM t\"\nprint(sqlglot.transpile(sql, read=\"postgres\", write=\"duckdb\")[0])\n\nOutput (30.33.0):\n\nSELECT QUANTILE_CONT(x, CAST(0.9 AS DOUBLE ORDER BY x ASC) AS p FROM t\n\nDuckDB rejects it: Parser Error: syntax error at or near \"ORDER\". A literal fraction works (QUANTILE_CONT(x, 0.9 ORDER BY x ASC)), and DuckDB runs the original percentile_cont(...) WITHIN GROUP (ORDER BY x) as written. percentile_disc and CAST(... AS DOUBLE PRECISION) fail the same way.\n\nCause: in DuckDBGenerator.withingroup_sql,\n\nthis = self.sql(expression, \"this\").rstrip(\")\")\nreturn f\"{this}{expression_sql})\"\n\nrstrip(\")\") removes every trailing parenthesis, not only the function's own, so the ) that closes the CAST is removed too. I suspect that removing exactly one ([:-1] or removesuffix(\")\")) is what is meant.\n",
+  "test_files": [
+    "tests/dialects/test_duckdb.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/duckdb.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_duckdb"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-21T16:10:08Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 38.1,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "04a419d5f00d"
+}

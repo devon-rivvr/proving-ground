@@ -1,0 +1,39 @@
+{
+  "target": "sqlglot",
+  "number": 9320,
+  "title": "fix(spark): preserve exact ordered percentiles [CODEX]",
+  "merged_at": "2026-11-23T11:53:39Z",
+  "merge_sha": "c6ef895430c3ee7d5d29c9c3cabd07e04064d372",
+  "base_head": "c6ef895430c3ee7d5d29c9c3cabd07e04064d372",
+  "issue_number": 9306,
+  "issue_title": "Databricks/Spark: PERCENTILE_CONT/DISC \u2026 WITHIN GROUP is rewritten to PERCENTILE_APPROX, dropping the sort direction",
+  "issue_body": "When writing the databricks or spark dialects, an exact PERCENTILE_CONT or PERCENTILE_DISC with WITHIN GROUP is rewritten to PERCENTILE_APPROX(col, p). This has two effects:\n\n1. An exact percentile silently becomes an approximation.\n2. ORDER BY \u2026 DESC is dropped, so the result is a different value, not just a less precise one.\n\nThe same rewrite happens when the source dialect is Databricks, so Databricks to Databricks changes the query's meaning.\n\nReproduction (sqlglot 30.24.0)\n\nimport sqlglot\n\nfor sql in [\n    \"SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY x) FROM t\",\n    \"SELECT PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY x DESC) FROM t\",\n    \"SELECT PERCENTILE_DISC(0.9) WITHIN GROUP (ORDER BY x) FROM t\",\n]:\n    for dialect in (\"postgres\", \"duckdb\", \"snowflake\", \"databricks\", \"spark\"):\n        print(dialect.ljust(11), sqlglot.transpile(sql, read=\"postgres\", write=dialect)[0])\n\n# Databricks to Databricks\nprint(sqlglot.transpile(\n    \"SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY x DESC) FROM t\",\n    read=\"databricks\", write=\"databricks\")[0])\n\nActual output (second query shown; the other two behave the same way)\n\npostgres    SELECT PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY x DESC) FROM t\nduckdb      SELECT QUANTILE_CONT(x, 0.25 ORDER BY x DESC NULLS FIRST) FROM t\nsnowflake   SELECT PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY x DESC) FROM t\ndatabricks  SELECT PERCENTILE_APPROX(x, 0.25) FROM t\nspark       SELECT PERCENTILE_APPROX(x, 0.25) FROM t\n\nThe Databricks to Databricks case prints SELECT PERCENTILE_APPROX(x, 0.5) FROM t.\n\nExpected\n\nDatabricks supports the exact form, so the output should keep it, for example:\n\nSELECT PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY x DESC) FROM t\n\n- percentile_cont (https://docs.databricks.com/aws/en/sql/language-manual/functions/percentile_cont): percentile_cont(percentile) WITHIN GROUP (ORDER BY sortKey [ASC | DESC]), Databricks SQL and Runtime 10.4 LTS and above.\n- percentile_disc (https://docs.databricks.com/aws/en/sql/language-manual/functions/percentile_disc): the same syntax, Runtime 11.3 LTS and above.\n- approx_percentile (https://docs.databricks.com/aws/en/sql/language-manual/functions/approx_percentile) is documented as a separate, approximate function.\n\nCause\n\nSpark2Generator has:\n\nexp.WithinGroup: transforms.preprocess([transforms.remove_within_group_for_percentiles]),\n\nSparkGenerator (the Spark 3+ dialect) and DatabricksGenerator inherit it without overriding it. remove_within_group_for_percentiles replaces the percentile with exp.ApproxQuantile built from the sort column and the fraction, and discards the Order node, including its direction. That seems right for Spark 2, which lacks the WITHIN GROUP form, but it also applies to Spark 3+ and Databricks, which have it as of Spark 3.3.0\n",
+  "test_files": [
+    "tests/dialects/test_postgres.py",
+    "tests/dialects/test_spark.py"
+  ],
+  "other_files": [
+    "sqlglot-integration-tests",
+    "sqlglot/generators/databricks.py",
+    "sqlglot/generators/spark.py",
+    "sqlglot/generators/spark2.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_postgres.TestPostgres::test_postgres",
+    "tests.dialects.test_spark.TestSpark::test_ordered_percentiles"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-21T16:33:25Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 51.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "04a419d5f00d"
+}

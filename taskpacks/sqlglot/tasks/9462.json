@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 9462,
+  "title": "fix(optimizer): scope subqueries in UNNEST expressions [CODEX]",
+  "merged_at": "2026-12-01T17:32:31Z",
+  "merge_sha": "b08c2e47d7684f320d3eaa3c154e9e1c49d88ae2",
+  "base_head": "b08c2e47d7684f320d3eaa3c154e9e1c49d88ae2",
+  "issue_number": 9450,
+  "issue_title": "qualify and traverse_scope skip a subquery passed to UNNEST outside FROM, e.g. x IN UNNEST((SELECT ...))",
+  "issue_body": "Read dialect: bigquery\nWrite dialect: bigquery\nStill happens on main: yes, at 9637bba54\n\n**Fully reproducible code snippet**\n```python\nimport sqlglot\nfrom sqlglot.optimizer.qualify import qualify\nfrom sqlglot.optimizer.scope import traverse_scope\n\nschema = {\"t\": {\"a\": \"INT64\"}, \"u\": {\"b\": \"INT64\"}}\n\nfor sql in (\n    \"SELECT a FROM t WHERE a IN UNNEST((SELECT ARRAY_AGG(b) FROM u))\",\n    \"SELECT a FROM t WHERE ARRAY_LENGTH((SELECT ARRAY_AGG(b) FROM u)) > a\",\n):\n    expression = sqlglot.parse_one(sql, read=\"bigquery\")\n    print([table.name for scope in traverse_scope(expression) for table in scope.tables])\n    print(qualify(expression, schema=schema, dialect=\"bigquery\").sql(dialect=\"bigquery\"))\n```\n\nActual (30.32.0 and main at 9637bba54):\n```\n['t']\nSELECT `t`.`a` AS `a` FROM `t` AS `t` WHERE `t`.`a` IN UNNEST((SELECT ARRAY_AGG(`b`) FROM `u`))\n['u', 't']\nSELECT `t`.`a` AS `a` FROM `t` AS `t` WHERE ARRAY_LENGTH((SELECT ARRAY_AGG(`u`.`b`) AS `_col_0` FROM `u` AS `u`)) > `t`.`a`\n```\n\nExpected: the subquery under `IN UNNEST` gets a scope and is qualified, as the same subquery is in the second query:\n```\n['u', 't']\nSELECT `t`.`a` AS `a` FROM `t` AS `t` WHERE `t`.`a` IN UNNEST((SELECT ARRAY_AGG(`u`.`b`) AS `_col_0` FROM `u` AS `u`))\n```\n\nThe same happens when the `UNNEST` is a projection: `SELECT UNNEST((SELECT ARRAY_AGG(b) FROM u)) FROM t (postgres, duckdb) and SELECT EXPLODE((SELECT COLLECT_LIST(b) FROM u)) FROM t (spark)` also leave `b` unqualified and `u` out of `traverse_scope`.\n\n**Official Documentation**\nBigQuery IN UNNEST: https://cloud.google.com/bigquery/docs/reference/standard-sql/operators#in_operators\n\n\n",
+  "test_files": [
+    "tests/fixtures/optimizer/qualify_columns.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/scope.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns",
+    "tests.test_optimizer.TestOptimizer::test_scope"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-12-01T13:26:21Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 45.1,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "c05cd254768a"
+}

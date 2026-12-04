@@ -1,0 +1,48 @@
+{
+  "target": "sqlglot",
+  "number": 9288,
+  "title": "fix(postgres): preserve DATE_PART semantics and EXTRACT result types [CODEX]",
+  "merged_at": "2026-11-20T16:28:48Z",
+  "merge_sha": "ca0d9539429c0e5e94aad1dbaa2a8138604951c7",
+  "base_head": "ca0d9539429c0e5e94aad1dbaa2a8138604951c7",
+  "issue_number": 9272,
+  "issue_title": "Postgres: DATE_PART is rewritten as EXTRACT, and both are typed INT",
+  "issue_body": "PostgreSQL's `EXTRACT` returns `numeric` and `DATE_PART` returns `double precision` (PostgreSQL 16.2: `pg_typeof(EXTRACT(YEAR FROM DATE '2020-06-01'))` is `numeric`, `pg_typeof(DATE_PART('year', DATE '2020-06-01'))` is `double precision`, and `EXTRACT(SECOND FROM TIMESTAMP '2020-06-01 12:34:56.5')` is `56.500000`). sqlglot parses both into `exp.Extract`, types them as `INT`, and writes `DATE_PART` back as `EXTRACT`:\n\n```python\nimport sqlglot\nfrom sqlglot.optimizer.annotate_types import annotate_types\ne = annotate_types(sqlglot.parse_one(\"SELECT DATE_PART('year', d)\", read=\"postgres\"), dialect=\"postgres\")\ne.sql(\"postgres\"), e.selects[0].type.sql(\"postgres\")\n# ('SELECT EXTRACT(YEAR FROM d)', 'INT')\nsqlglot.transpile(\"SELECT DATE_PART('isodow'::varchar(6), current_date)\", read=\"postgres\", write=\"postgres\")\n# [\"SELECT EXTRACT(CAST('isodow' AS VARCHAR(6)) FROM CURRENT_DATE)\"]\n```\n\nPostgreSQL rejects the second output with `syntax error at or near \"CAST\"`. The round trip also changes the result type from double precision to numeric.\n\nSuggested fix: an optional `return_type` arg on `exp.Extract` that the PostgreSQL parser sets (`DECIMAL` for `EXTRACT`, `DOUBLE` for `DATE_PART`), used by `annotate_types`, with the PostgreSQL generator writing `DATE_PART(...)` for the double case. Redshift opts out of the `EXTRACT` type because its type depends on the input, and its `DATE_PART`, documented as `DOUBLE PRECISION`, now round-trips as `DATE_PART`: https://github.com/BenchBox-dev/benchbox-sqlglot/commit/c81e4be287a61e7ba6d090617c19d732224ab3e8. I checked the types against a PostgreSQL 16.2 server; the full test suite passes.\n\nI can't open a pull request here because the repository now accepts them only from collaborators, so the fix is linked above in case it helps. I found this while running BenchBox benchmarks. The issue and fix were drafted with Claude.",
+  "test_files": [
+    "tests/dialects/test_postgres.py",
+    "tests/dialects/test_redshift.py",
+    "tests/fixtures/optimizer/annotate_types.sql"
+  ],
+  "other_files": [
+    "sqlglot-integration-tests",
+    "sqlglot/expressions/temporal.py",
+    "sqlglot/generators/postgres.py",
+    "sqlglot/generators/redshift.py",
+    "sqlglot/parsers/postgres.py",
+    "sqlglot/parsers/redshift.py",
+    "sqlglot/typing/postgres.py",
+    "sqlglot/typing/redshift.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_postgres.TestPostgres::test_postgres",
+    "tests.dialects.test_redshift.TestRedshift::test_date_part_column",
+    "tests.dialects.test_redshift.TestRedshift::test_identity",
+    "tests.dialects.test_redshift.TestRedshift::test_quoted_date_part",
+    "tests.dialects.test_redshift.TestRedshift::test_redshift",
+    "tests.test_optimizer.TestOptimizer::test_annotate_types"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-19T20:44:42Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 45.6,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "04a419d5f00d"
+}

@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8403,
+  "title": "fix(duckdb): drop TIMESTAMP_LTZ precision [CODEX]",
+  "merged_at": "2026-09-19T12:24:47Z",
+  "merge_sha": "9beb769dbffdbabc73b4459137ce2be21678765f",
+  "base_head": "9beb769dbffdbabc73b4459137ce2be21678765f",
+  "issue_number": 8402,
+  "issue_title": "DuckDB: TIMESTAMP_LTZ precision produces invalid TIMESTAMPTZ(9)",
+  "issue_body": "## Summary\n\nTranspiling Snowflake `TIMESTAMP_LTZ(9)` to DuckDB produces `TIMESTAMPTZ(9)`, which DuckDB rejects because its time-zone-aware timestamp type does not accept type parameters. SQLGlot already drops the precision for `TIMESTAMP_TZ(9)` but does not do the same for `TIMESTAMP_LTZ(9)`.\n\nReproduced with SQLGlot 30.17.0 and on `main` at a070393d34aae2fda84f70896a3c3d90820720b5. Execution checked with DuckDB 1.5.5.\n\n## Reproduction\n\n```python\nimport duckdb\nimport sqlglot\n\nsql = sqlglot.transpile(\n    \"CREATE TABLE table1(ts TIMESTAMP_LTZ(9))\",\n    read=\"snowflake\",\n    write=\"duckdb\",\n)[0]\nprint(sql)\nduckdb.connect().execute(sql)\n```\n\nActual SQL:\n\n```sql\nCREATE TABLE table1 (ts TIMESTAMPTZ(9))\n```\n\nDuckDB error:\n\n```text\nBinder Error: Type 'TIMESTAMP WITH TIME ZONE' does not take any type parameters\n```\n\nExpected SQL:\n\n```sql\nCREATE TABLE table1 (ts TIMESTAMPTZ)\n```\n\nReplacing `TIMESTAMP_LTZ(9)` with `TIMESTAMP_TZ(9)` already produces the expected SQL.\n\n## Cause\n\nBoth Snowflake types retain their precision in the parsed AST. In [DuckDB's `_datatype_sql`](https://github.com/tobymao/sqlglot/blob/a070393d34aae2fda84f70896a3c3d90820720b5/sqlglot/generators/duckdb.py#L654-L662), the parameter-stripping branch handles `TIME`, `TIMETZ` and `TIMESTAMPTZ`, but not `TIMESTAMPLTZ`.\n\n`TIMESTAMPLTZ` instead reaches the generic generator, where `TYPE_MAPPING` renames it to `TIMESTAMPTZ` while retaining its parameters.\n\n## Evidence this appears to be an oversight\n\nThe history suggests the LTZ mapping missed an existing target-type restriction, rather than intentionally preserving precision:\n\n- [PR #2041](https://github.com/tobymao/sqlglot/pull/2041) introduced precision stripping for `TIMESTAMPTZ` and `TIMETZ` on 11 August 2023. Its code comment explicitly states: `Type TIMESTAMP / TIME WITH TIME ZONE does not support any modifiers`.\n- [PR #6622](https://github.com/tobymao/sqlglot/pull/6622) added the `TIMESTAMPLTZ: \"TIMESTAMPTZ\"` mapping on 7 January 2026, but left the existing parameter-stripping branch unchanged.\n- Both source types now map to the same DuckDB type, so DuckDB's restriction applies equally to both. In DuckDB 1.5.5, the generated SQL for `TIMESTAMP_TZ(9)` and unparameterised `TIMESTAMP_LTZ` executes successfully, while the generated SQL for `TIMESTAMP_LTZ(9)` fails with the error above.\n\nThis is an inference from the code and history, not a documented statement of maintainer intent.\n\n## Official documentation\n\n- [Snowflake date and time types](https://docs.snowflake.com/en/sql-reference/data-types-datetime): all timestamp variations accept fractional-second precision from 0 to 9, defaulting to 9.\n- [DuckDB timestamp types](https://duckdb.org/docs/stable/sql/data_types/timestamp.html): `TIMESTAMPTZ` has microsecond precision; there is no nanosecond-precision time-zone-aware timestamp type.\n\nThe source types differ in time-zone semantics, but both accept the same precision range. DuckDB's lack of nanosecond precision affects both mappings; it does not explain why only LTZ retains an unsupported type parameter.\n",
+  "test_files": [
+    "tests/dialects/test_duckdb.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/duckdb.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_timestamps_with_time_zone_precision"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "tekumara",
+    "issue_created_at": "2026-09-19T11:22:57Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 32.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "7a050d062eb2"
+}

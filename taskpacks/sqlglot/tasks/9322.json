@@ -1,0 +1,46 @@
+{
+  "target": "sqlglot",
+  "number": 9322,
+  "title": "fix(dialects): preserve NULL elements in ARRAY_REMOVE filters [CODEX]",
+  "merged_at": "2026-11-23T13:05:50Z",
+  "merge_sha": "ae01f91cd6364921462b037b01f59f71207dc977",
+  "base_head": "ae01f91cd6364921462b037b01f59f71207dc977",
+  "issue_number": 9301,
+  "issue_title": "postgres/spark/trino -> duckdb: ARRAY_REMOVE emits _u <> target and drops NULL elements",
+  "issue_body": "**Before you file an issue**\n- Read dialect: `postgres` (also affects `spark`, `trino`, `snowflake`)\n- Write dialect: `duckdb` (also affects `clickhouse` via `remove_from_array_using_filter`)\n- Verified on `main` @ `089891f2521780e2c5b243005017af9db62f25a6`\n\n**Fully reproducible code snippet**\n\n`remove_from_array_using_filter` (`sqlglot/dialects/dialect.py:2754`) builds `exp.NEQ(this=lambda_id, expression=expression.expression)`, emitting `_u <> target`. Under SQL three-valued logic, both `NULL <> 2` and `_u <> NULL` evaluate to `NULL`, which DuckDB's `LIST_FILTER` treats as false:\n\n```python\nimport duckdb\nimport sqlglot\n\n# 1. Non-NULL target: NULL elements inside the array are silently dropped\ns1 = sqlglot.transpile(\n    \"SELECT ARRAY_REMOVE(ARRAY[1, 2, NULL, 2], 2)\",\n    read=\"postgres\",\n    write=\"duckdb\",\n)[0]\nprint(s1)\n# SELECT LIST_FILTER([1, 2, NULL, 2], LAMBDA _u : _u <> 2)\nprint(duckdb.sql(s1).fetchall())\n# [([1],)]  -- expected: [([1, None],)] (same for spark and trino -> duckdb)\n\n# 2. NULL target in Postgres: all elements are dropped instead of removing NULLs\ns2 = sqlglot.transpile(\n    \"SELECT ARRAY_REMOVE(ARRAY[1, 2, NULL, 2], NULL)\",\n    read=\"postgres\",\n    write=\"duckdb\",\n)[0]\nprint(s2)\n# SELECT LIST_FILTER([1, 2, NULL, 2], LAMBDA _u : _u <> NULL)\nprint(duckdb.sql(s2).fetchall())\n# [([],)]   -- expected: [([1, 2, 2],)]\n```\n\nUsing `exp.NullSafeNEQ` (`_u IS DISTINCT FROM target`) preserves `NULL` elements when `target` is non-NULL (`[1, None]`), removes `NULL` elements for Postgres `ARRAY_REMOVE(arr, NULL)` (`[1, 2, 2]`), keeps `NULL` arrays as `NULL`, and stays compatible with the existing `ARRAY_FUNCS_PROPAGATES_NULLS` `CASE WHEN target IS NULL THEN NULL ELSE ... END` wrapper for dialects like Snowflake/Spark/Trino.\n\n**Official Documentation**\n- PostgreSQL `array_remove` (\"Comparisons are done using `IS NOT DISTINCT FROM` semantics, so it is possible to remove `NULL`s\"): https://www.postgresql.org/docs/current/functions-array.html\n- Apache Spark `array_remove`: https://spark.apache.org/docs/latest/api/sql/index.html#array_remove\n- Trino `array_remove`: https://trino.io/docs/current/functions/array.html#array_remove\n- DuckDB `list_filter`: https://duckdb.org/docs/stable/sql/functions/list.html#list_filterlist-lambda",
+  "test_files": [
+    "tests/dialects/test_clickhouse.py",
+    "tests/dialects/test_dialect.py",
+    "tests/dialects/test_duckdb.py",
+    "tests/dialects/test_trino.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/dialects/hive.py",
+    "sqlglot/dialects/presto.py",
+    "sqlglot/dialects/redshift.py",
+    "sqlglot/dialects/snowflake.py",
+    "sqlglot/generators/clickhouse.py",
+    "sqlglot/parser.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_clickhouse.TestClickhouse::test_array_remove",
+    "tests.dialects.test_dialect.TestDialect::test_operators",
+    "tests.dialects.test_duckdb.TestDuckDB::test_array_remove",
+    "tests.dialects.test_trino.TestTrino::test_array_remove"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-21T13:45:04Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 48.4,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "04a419d5f00d"
+}

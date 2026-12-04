@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 9285,
+  "title": "fix(sqlite): wrap parenthesized set operation operands [CODEX]",
+  "merged_at": "2026-11-20T13:23:22Z",
+  "merge_sha": "0fc1041b68f30a6aab14b3301cb6fe0467fea662",
+  "base_head": "0fc1041b68f30a6aab14b3301cb6fe0467fea662",
+  "issue_number": 9269,
+  "issue_title": "SQLite: parenthesized SELECT operands of EXCEPT/UNION/INTERSECT produce a syntax error",
+  "issue_body": "SQLite does not accept a parenthesized query as an operand of a set operation, but sqlglot writes one when the source query has it:\n\n```python\nimport sqlglot\nsqlglot.transpile(\"(SELECT DISTINCT a FROM t) EXCEPT (SELECT DISTINCT a FROM u)\", read=\"duckdb\", write=\"sqlite\")\n# ['(SELECT DISTINCT a FROM t) EXCEPT (SELECT DISTINCT a FROM u)']\n```\n\nRunning that on SQLite fails with `near \"(\": syntax error`. TPC-DS Q87 has this shape.\n\nThe generator already rewrites a parenthesized operand as `SELECT * FROM (...)` when `SET_OP_PARENTHESIZED_OPERANDS` is off (SQLite only), but only when the operand is itself a set operation. Expected output:\n\n```sql\nSELECT * FROM (SELECT DISTINCT a FROM t) EXCEPT SELECT * FROM (SELECT DISTINCT a FROM u)\n```\n\nSuggested fix: in `Generator.setop_sql`, change `isinstance(node.unnest(), exp.SetOperation)` to `isinstance(node.unnest(), exp.Query)`, with tests in `tests/dialects/test_sqlite.py`: https://github.com/BenchBox-dev/benchbox-sqlglot/commit/1d53fac835afd11e875ccda8cf036b238894474d. I checked the outputs on SQLite and compared rows with DuckDB for EXCEPT, INTERSECT, UNION and ORDER BY/LIMIT operands; the full test suite passes.\n\nI can't open a pull request here because the repository now accepts them only from collaborators, so the fix is linked above in case it helps. I found this while running BenchBox benchmarks. The issue and fix were drafted with Claude.",
+  "test_files": [
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/generator.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_parenthesized_set_operands"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-19T20:44:39Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 51.1,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62114677be27"
+}

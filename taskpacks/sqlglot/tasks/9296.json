@@ -1,0 +1,39 @@
+{
+  "target": "sqlglot",
+  "number": 9296,
+  "title": "fix(sqlite): support conflict resolution in UPDATE statements [CODEX]",
+  "merged_at": "2026-11-20T18:07:09Z",
+  "merge_sha": "68ef75b2b6e6d1223115f16c9ff257fea662ab5c",
+  "base_head": "68ef75b2b6e6d1223115f16c9ff257fea662ab5c",
+  "issue_number": 9281,
+  "issue_title": "SQLite: UPDATE OR REPLACE (and the other conflict actions) fails to parse",
+  "issue_body": "`UPDATE OR REPLACE` (and `OR IGNORE`, `OR ABORT`, `OR FAIL`, `OR ROLLBACK`) fails to parse. `INSERT OR REPLACE` already works and is covered in `test_sqlite.py`, but the same prefix is valid on `UPDATE` too.\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nsqlglot.parse_one(\"UPDATE OR REPLACE t SET b = 'x'\", read=\"sqlite\")\n# sqlglot.errors.ParseError: Expected table name but got <Token token_type: TokenType.OR, text: OR, ...>\n```\n\nThe other four conflict actions fail the same way. SQLite 3.45.3 accepts all five.\n\n**Official Documentation**\n\nhttps://www.sqlite.org/lang_update.html\nhttps://www.sqlite.org/lang_conflict.html\n\nFound by running a set of statements through SQLite 3.45.3 and through sqlglot (30.33.1.dev54, main at b812ff95a) and comparing the results.\n",
+  "test_files": [
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/dialects/sqlite.py",
+    "sqlglot/expressions/dml.py",
+    "sqlglot/generator.py",
+    "sqlglot/generators/teradata.py",
+    "sqlglot/parser.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_update_or"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-20T12:50:46Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 43.3,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "04a419d5f00d"
+}

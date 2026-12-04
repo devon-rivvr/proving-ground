@@ -1,0 +1,37 @@
+{
+  "target": "sqlglot",
+  "number": 9494,
+  "title": "fix(duckdb): preserve bare JSON keys",
+  "merged_at": "2026-12-03T17:51:46Z",
+  "merge_sha": "e4bc3c45cc07f803b10f704dc58a084e115a1487",
+  "base_head": "e4bc3c45cc07f803b10f704dc58a084e115a1487",
+  "issue_number": 9486,
+  "issue_title": "DuckDB: a bare JSON key (`j ->> 'a.b'`) is re-parsed as a JSONPath, so the round trip reads a different key",
+  "issue_body": "We hit this when parsing user-written DuckDB queries, rewriting them and printing them back.\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nfor sql in (\n    \"SELECT j ->> 'a.b' FROM t\",\n    \"SELECT j ->> '[0]' FROM t\",\n    \"SELECT json_extract_string(j, 'a.b') FROM t\",\n):\n    print(sqlglot.parse_one(sql, read=\"duckdb\").sql(dialect=\"duckdb\"))\n```\n\nOutput (30.37.0 and main at 976ddf9a8):\n\n```sql\nSELECT j ->> '$.a.b' FROM t\nSELECT j ->> '$[0]' FROM t\nSELECT j ->> '$.a.b' FROM t\n```\n\nExpected: `'$.\"a.b\"'` and `'$.\"[0]\"'` (or the literal left as written).\n\nIn DuckDB these are different paths:\n\n```sql\nSELECT j ->> 'a.b', j ->> '$.a.b', j ->> '[0]', j ->> '$[0]'\nFROM (SELECT '{\"a.b\": \"dot\", \"a\": {\"b\": \"nested\"}, \"[0]\": \"key\"}'::JSON AS j);\n-- dot, nested, key, NULL   (DuckDB 2.0.1 and 1.5.6)\n```\n\nDuckDB treats a string without a `$` or `/` prefix as a single key. SQLGlot instead parses `.` and `[` as JSONPath syntax, changing which key is read.\n\nThe same happens for `->`, `json_extract`, `json_extract_path_text` and the path argument of `json_keys`. Plain keys are unaffected (`'a'` \u2192 `'$.a'`), and `'a b'` \u2192 `'$.\"a b\"'` is already correct.\n\nRelated: #3185 (same for Postgres, fixed in #3191; `read=\"postgres\"` \u2192 `write=\"duckdb\"` already prints `'$.\"a.b\"'`).\n\n**Official Documentation**\n\n- https://duckdb.org/docs/stable/data/json/json_functions \u2014 \"The JSONPath syntax separates fields with a `.`, and accesses array elements with `[i]`, and always starts with `$`.\"\n- https://github.com/duckdb/duckdb/blob/v2.0.1/extension/json/json_functions.cpp#L20-L46\n\nI used an LLM (Claude) to help narrow this down and write it up.\n",
+  "test_files": [
+    "tests/dialects/test_duckdb.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/duckdb.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_duckdb",
+    "tests.dialects.test_duckdb.TestDuckDB::test_json_path_bare_keys",
+    "tests.dialects.test_duckdb.TestDuckDB::test_json_path_numeric_keys",
+    "tests.dialects.test_duckdb.TestDuckDB::test_json_path_wildcard_version"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-12-03T14:02:46Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 42.6,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "c05cd254768a"
+}

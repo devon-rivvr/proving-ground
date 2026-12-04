@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 8538,
+  "title": "fix(trino): preserve precision for timestamp and time literals (#8534)",
+  "merged_at": "2026-10-07T12:02:02Z",
+  "merge_sha": "e1e0d2e52f45247bfa0ab815eb8a7388ea50a0e8",
+  "base_head": "e1e0d2e52f45247bfa0ab815eb8a7388ea50a0e8",
+  "issue_number": 8534,
+  "issue_title": "Wrong transpilation of timestamp literals.",
+  "issue_body": "Trino, Presto and others have a way of writing timestamp literals: `TIMESTAMP <str>`. In sqlglot, these get parsed as `CAST` nodes that cast a string literal to the correct type. However, these nodes currently do not store the precision of the literal, and do not roundtrip (in meaning) because they all rewritten as a cast to `TIMESTAMP` (no precision), which in Trino, for example, defaults to `TIMESTAMP(3)`. This means the literal value gets truncated or rounded. This can affect other dialects that have timestamp or time literals and different time units, both for parsing and for generation.\n\nThe below code gives \n```python\nimport sqlglot\n\nsql = \"SELECT TIMESTAMP '2026-03-01 00:00:00.1234'\"\ngen = sqlglot.transpile(sql, read=\"trino\", write=\"trino\")[0]\nassert gen != \"SELECT CAST('2026-03-01 00:00:00.1234' AS TIMESTAMP)\"\n```",
+  "test_files": [
+    "tests/dialects/test_trino.py"
+  ],
+  "other_files": [
+    "sqlglot/parser.py",
+    "sqlglot/parsers/trino.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_trino.TestTrino::test_trino"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "ansh-rohilla",
+    "issue_created_at": "2026-10-06T13:54:14Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 40.6,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a657e99b058a"
+}

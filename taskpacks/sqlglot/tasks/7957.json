@@ -1,0 +1,37 @@
+{
+  "target": "sqlglot",
+  "number": 7957,
+  "title": "fix(jsonpath): preserve falsey union members [CODEX]",
+  "merged_at": "2026-07-26T23:51:30Z",
+  "merge_sha": "ba0bff3d9164217f06cfcf9fadbdfd35ae84eefe",
+  "base_head": "ba0bff3d9164217f06cfcf9fadbdfd35ae84eefe",
+  "issue_number": 7956,
+  "issue_title": "JSONPath union parser drops zero and empty-string members",
+  "issue_body": "**Before you file an issue**\n\n- The defect reproduces on current `main` commit `33de21fc21cdc05755a2de39318b292c10ccec0f`.\n- The affected code is SQLGlot's dialect-independent JSONPath parser.\n- Fresh open and closed issue, pull-request, source-history, and release searches found no exact duplicate.\n\n**Fully reproducible code snippet**\n\n```python\nfrom sqlglot.jsonpath import parse\n\nprint(parse(\"$[1,0]\"))\nprint(parse('$[\"a\",0]'))\nprint(parse('$[\"a\",\"\"]'))\n```\n\nIn each case, the second member is silently absent from the parsed expression.\nThe members `0` and the empty string are valid JSONPath union members. A\nnon-falsey second member such as `$[1,2]` is retained as a control.\n\n**Expected behavior**\n\nValid zero and empty-string union members must be retained.\n\n**Root cause**\n\nThe bracket-union parser tests each later member's truthiness instead of the\n`False` sentinel returned when no literal is present. Singleton classification\nalso uses the last parsed value rather than the retained first member.\n\n**Proposed correction**\n\nCheck the parser sentinel and classify a singleton from `indexes[0]`.\n\n**Validation**\n\nThe isolated local correction has positive regressions for zero and empty\nstrings, an adversarial leading-empty-string case, a singleton control, and a\npassing full JSONPath test module. The changed files also pass Ruff, mypy, and\n`git diff --check`. The linked correction is available in PR #7957 at commit `1d09a8cdb378279e9a2e5a802933fdd9414d56bd`.\n\n**Official documentation**\n\n- SQLGlot API: https://sqlglot.com/sqlglot.html\n- Repository contribution guide: https://github.com/tobymao/sqlglot/blob/main/CONTRIBUTING.md\n\r\n",
+  "test_files": [
+    "tests/test_jsonpath.py"
+  ],
+  "other_files": [
+    "sqlglot/jsonpath.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_jsonpath.TestJsonpath::test_union_preserves_falsey_members"
+  ],
+  "status": "invalid",
+  "problems": [
+    "oracle_differs_from_main"
+  ],
+  "details": {
+    "author": "wb1936",
+    "issue_created_at": "2026-07-26T06:09:08Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 23.9,
+    "failing_at_base": [],
+    "github_merge_commit": "9518fe51d98bfad6a18eb48b1fb1f92ee26208b5"
+  },
+  "spec": null,
+  "env": "67c2067690e4"
+}

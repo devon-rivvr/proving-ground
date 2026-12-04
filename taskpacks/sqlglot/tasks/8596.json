@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 8596,
+  "title": "fix(teradata): default window aggregate frame to the whole partition [CLAUDE]",
+  "merged_at": "2026-10-12T12:08:32Z",
+  "merge_sha": "e38929edd78a20f74fc19fee819e14ac23add687",
+  "base_head": "e38929edd78a20f74fc19fee819e14ac23add687",
+  "issue_number": 8595,
+  "issue_title": "Teradata: window aggregates with ORDER BY and no frame clause silently become running totals when transpiled",
+  "issue_body": "**Before you file an issue**\n- Read dialect: `teradata`\n- Write dialect: `snowflake` (also reproduces with `duckdb`, `postgres` and other ANSI-default targets)\n- Reproduced on `main` @ `a00dc2e5c`\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nsql = \"SELECT p, d, x, SUM(x) OVER (PARTITION BY p ORDER BY d) AS s FROM t\"\nfor w in (\"snowflake\", \"duckdb\", \"postgres\"):\n    print(w, sqlglot.transpile(sql, read=\"teradata\", write=w)[0])\n```\n\nCurrent output (identical for all three targets):\n```sql\nSELECT p, d, x, SUM(x) OVER (PARTITION BY p ORDER BY d NULLS FIRST) AS s FROM t\n```\n\nIn Teradata, a window aggregate that has `ORDER BY` but no `ROWS` clause covers the **whole partition**. ANSI-default engines such as Snowflake, DuckDB and Postgres use `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`, which is a **running total**. The query transpiles without error, but it silently returns different numbers.\n\nFor rows `(p='A', d=1, x=10), ('A', 2, 20), ('A', 3, 30)`:\n\n| d | Teradata `s` | Transpiled `s` |\n|---|---|---|\n| 1 | 60 | 10 |\n| 2 | 60 | 30 |\n| 3 | 60 | 60 |\n\n**Expected output** (Snowflake, for example):\n```sql\nSELECT p, d, x, SUM(x) OVER (PARTITION BY p ORDER BY d NULLS FIRST ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS s FROM t\n```\n\n**Scope**\n- Teradata's docs list the affected window aggregates: AVG, CORR, COUNT, COVAR_POP/SAMP, MAX, MIN, REGR_*, STDDEV_POP/SAMP, SUM, VAR_POP/SAMP.\n- The docs say `FIRST_VALUE`/`LAST_VALUE` have a different default, so they need separate handling.\n- Ranking and navigation functions (`ROW_NUMBER`, `RANK`, `LAG`, `LEAD`, \u2026) take no frame and aren't affected.\n- Windows without `ORDER BY` already cover the whole partition in every engine, so they're unaffected.\n\n**Possible approach**\nWhen the Teradata parser reads an aggregate window that has `ORDER BY` and no frame, it could attach an explicit `ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING`. The Teradata generator could then leave that default frame out, so Teradata\u2192Teradata round trips stay unchanged.\n\n**Official Documentation**\n- Teradata, *The Window Specification \u2192 ANSI Compliance*: https://docs.teradata.com/r/Enterprise_IntelliFlex_VMware/SQL-Functions-Expressions-and-Predicates/Ordered-Analytical/Window-Aggregate-Functions/The-Window-Specification/ANSI-Compliance. Key line: \"Teradata SQL window aggregate functions use ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING.\"\n- Snowflake, *Window function syntax and usage*: https://docs.snowflake.com/sql-reference/functions-window-syntax",
+  "test_files": [
+    "tests/dialects/test_teradata.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/teradata.py",
+    "sqlglot/parsers/teradata.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_teradata.TestTeradata::test_window_aggregate_default_frame"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "bhuvan-uda",
+    "issue_created_at": "2026-10-11T14:46:55Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 31.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "fbb984668e7c"
+}

@@ -1,0 +1,41 @@
+{
+  "target": "sqlglot",
+  "number": 8537,
+  "title": "feat(databricks): Retain LIMIT ALL in recursive CTEs during roundtrip",
+  "merged_at": "2026-10-07T19:06:37Z",
+  "merge_sha": "54e1455fd7566b2f0b8450a49b5c274b6161d625",
+  "base_head": "54e1455fd7566b2f0b8450a49b5c274b6161d625",
+  "issue_number": 8513,
+  "issue_title": "Databricks: LIMIT ALL is dropped from recursive CTEs, restoring the default row cap",
+  "issue_body": "Databricks recursive CTEs with an explicit `LIMIT ALL` lose that clause when parsed and regenerated with the Databricks dialect. In this case, removing the clause changes execution limits.\n\n**Before you file an issue**\n\n- Both read and write dialects are explicitly `databricks`.\n- Reproduced on the latest PyPI release, SQLGlot **30.21.0** (Python 3.11).\n- Also reproduced from current `main`, commit [47b94d424a05768a2e3b416cc4282b8449f8197f](https://github.com/tobymao/sqlglot/commit/47b94d424a05768a2e3b416cc4282b8449f8197f), using Python 3.12.\n- Searched existing issues and PRs. #7213 is related but concerns removal of the `RECURSIVE` keyword, which remains intact in this reproduction.\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nsql = \"\"\"\nWITH RECURSIVE seq(n) AS (\n    SELECT 1\n    UNION ALL\n    SELECT n + 1 FROM seq WHERE n < 3\n)\nSELECT n FROM seq\nLIMIT ALL\n\"\"\"\n\nexpression = sqlglot.parse_one(sql, read=\"databricks\")\nprint(expression.sql(dialect=\"databricks\"))\nprint(expression.args.get(\"limit\"))\n```\n\nActual output on both 30.21.0 and the above main commit:\n\n```sql\nWITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 3) SELECT n FROM seq\n```\n\nThe AST limit is `None`.\n\nExpected: the generated Databricks SQL retains `LIMIT ALL`, for example:\n\n```sql\nWITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 3) SELECT n FROM seq LIMIT ALL\n```\n\n**Why this matters**\n\nDatabricks documents a default 1,000,000-row limit for recursive CTE results. On Databricks Runtime 17.2+, `LIMIT ALL` suspends that limit completely. Consequently, removing it can cause a regenerated query with a large recursive result to encounter a limit that the original query explicitly disabled.\n\nThe small reproduction above demonstrates the round-trip loss; it does not itself reach the row cap. The execution impact is based on the documented Databricks semantics, rather than a live warehouse test.\n\nThis surfaced when rewriting table references for validation and then generating SQL from the AST. A numeric `LIMIT` survives generation, but a large numeric value remains a finite cap and is not exactly equivalent to `LIMIT ALL`.\n\nPreserving an explicit `LIMIT ALL` for Databricks recursive queries would keep the original execution behaviour.\n\n**Official Documentation**\n\n- [Databricks recursive CTE limitations](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-qry-select-cte#limitations): default recursive row cap and the special effect of `LIMIT ALL`.\n- [Databricks LIMIT clause](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-qry-select-limit): `LIMIT ALL` syntax.\n",
+  "test_files": [
+    "tests/dialects/test_dialect.py"
+  ],
+  "other_files": [
+    "sqlglot-integration-tests",
+    "sqlglot/expressions/query.py",
+    "sqlglot/generator.py",
+    "sqlglot/generators/snowflake.py",
+    "sqlglot/generators/sqlite.py",
+    "sqlglot/generators/tsql.py",
+    "sqlglot/parser.py",
+    "sqlglot/planner.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "no_fail_to_pass"
+  ],
+  "details": {
+    "author": "fivetran-amrutabhimsenayachit",
+    "issue_created_at": "2026-10-05T10:52:30Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 36.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a657e99b058a"
+}

@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 8300,
+  "title": "fix(transforms): keep the table when dropping an unnamed UNIQUE constraint [CLAUDE]",
+  "merged_at": "2026-09-02T11:13:54Z",
+  "merge_sha": "c6c1fa4d3775eadd8673ddb9a8d4211dfe1cdd4f",
+  "base_head": "c6c1fa4d3775eadd8673ddb9a8d4211dfe1cdd4f",
+  "issue_number": 8297,
+  "issue_title": "Table level UNIQUE constraint drops the entire CREATE TABLE on Spark, Databricks, Hive and Materialize",
+  "issue_body": "**Fully reproducible code snippet**\n\nA table level `UNIQUE` constraint without any constraint name makes the whole `CREATE TABLE` go away when you generate for Spark, Databricks, Hive, Spark2 or Materialize. Only the words `CREATE TABLE` are left. And there is no warning also.\n\n```python\nfrom sqlglot import parse_one\n\nsql = \"CREATE TABLE t (a INT, b STRING, UNIQUE (a))\"\n\nfor d in [\"databricks\", \"spark\", \"spark2\", \"hive\", \"materialize\", \"snowflake\", \"duckdb\"]:\n    print(d, \"->\", repr(parse_one(sql, read=\"duckdb\").sql(dialect=d)))\n```\n\nOutput on main (`30.17.1.dev96`):\n\n```\ndatabricks -> 'CREATE TABLE'\nspark -> 'CREATE TABLE'\nspark2 -> 'CREATE TABLE'\nhive -> 'CREATE TABLE'\nmaterialize -> 'CREATE TABLE'\nsnowflake -> 'CREATE TABLE t (a INT, b VARCHAR, UNIQUE (a))'\nduckdb -> 'CREATE TABLE t (a INT, b TEXT, UNIQUE (a))'\n```\n\nWhat I expected is that the constraint gets dropped and the rest of the table stays. That is what the other two spellings of the same constraint are already doing:\n\n```\nCREATE TABLE t (a INT UNIQUE)                     -> 'CREATE TABLE t (a INT)'\nCREATE TABLE t (a INT, CONSTRAINT c UNIQUE (a))   -> 'CREATE TABLE t (a INT)'\nCREATE TABLE t (a INT, UNIQUE (a))                -> 'CREATE TABLE'\n```\n\n`PRIMARY KEY (a)` and `FOREIGN KEY (a) REFERENCES u(b)` in the same place are both fine. So it is the unnamed table level `UNIQUE` only.\n\n**Notes**\n\n`remove_unique_constraints` in `sqlglot/transforms.py` is popping the parent of the constraint and not the constraint itself:\n\n```python\nfor constraint in expression.find_all(exp.UniqueColumnConstraint):\n    if constraint.parent:\n        constraint.parent.pop()\n```\n\nBut the parent is not the same node in all three spellings:\n\n| input | `constraint.parent` |\n| --- | --- |\n| `a INT UNIQUE` | `ColumnConstraint` |\n| `CONSTRAINT c UNIQUE (a)` | `Constraint` |\n| `UNIQUE (a)` | `Schema` |\n\nFor the first two the parent is a wrapper around the constraint, so popping the same is correct. For the third one the `UniqueColumnConstraint` is sitting directly inside `Schema.expressions`, so the parent is the `Schema` itself, which is `Create.this`. Popping that takes away the table name and all the columns, and then the generator has nothing left to print.\n\nThe transform is used by `generators/spark.py`, `generators/spark2.py`, `generators/hive.py` and `generators/materialize.py`. Databricks is getting it from Spark.\n\nDropping the constraint is fine, these engines do not enforce `UNIQUE` anyway. The problem is dropping the table. And it is silent, so a DDL script which you transpile will just fail at the engine with a syntax error and nothing points back to the constraint.\n\nI hit this while round tripping the statements in `tests/fixtures/identity.sql` through different write dialects and checking the output is stable.\n\n**Official Documentation**\n\n- Databricks [CREATE TABLE constraints](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-ddl-create-table-constraint), which is the reason the constraint has to be dropped in the first place\n- The unnamed table level form is standard SQL and Postgres, DuckDB and Snowflake all accept it. So it does come up when existing DDL is being converted over to Spark or Databricks.\n\nHappy to send a PR if you want one. It looked small enough that you may prefer to do it yourself only, so do let me know.\n",
+  "test_files": [
+    "tests/dialects/test_spark.py",
+    "tests/test_transforms.py"
+  ],
+  "other_files": [
+    "sqlglot/transforms.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_spark.TestSpark::test_ddl",
+    "tests.test_transforms.TestTransforms::test_remove_unique_constraints"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "PhuocOng",
+    "issue_created_at": "2026-09-01T18:48:29Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 27.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "08f571bc2ca1"
+}

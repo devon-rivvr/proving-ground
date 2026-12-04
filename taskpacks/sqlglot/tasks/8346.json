@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8346,
+  "title": "fix(sqlite): correct nanosecond date difference multiplier [COPILOT]",
+  "merged_at": "2026-09-14T12:22:33Z",
+  "merge_sha": "9831daa7b785c941ff7c7f90e7640349cec15151",
+  "base_head": "9831daa7b785c941ff7c7f90e7640349cec15151",
+  "issue_number": 8345,
+  "issue_title": "SQLite nanosecond date differences are ten times too small",
+  "issue_body": "Transpiling a one-day nanosecond difference from T-SQL to SQLite returns `8640000000000` instead of `86400000000000`.\r\n\r\nReproduced on `main` at `5cfb5997a`, Python 3.13.15 and SQLite 3.53.1:\r\n\r\n```python\r\nimport sqlite3\r\nimport sqlglot\r\n\r\nquery = \"SELECT DATEDIFF_BIG(NANOSECOND, '2024-01-01', '2024-01-02')\"\r\ngenerated = sqlglot.transpile(\r\n    query, read=\"tsql\", write=\"sqlite\", unsupported_level=sqlglot.ErrorLevel.RAISE\r\n)[0]\r\nwith sqlite3.connect(\":memory:\") as connection:\r\n    actual = connection.execute(generated).fetchone()[0]\r\n\r\nexpected = 24 * 60 * 60 * 10**9\r\nprint(generated)\r\nprint(\"actual:\", actual)\r\nprint(\"expected:\", expected)\r\n```\r\n\r\nOutput:\r\n\r\n```text\r\nSELECT CAST((JULIANDAY('2024-01-02') - JULIANDAY('2024-01-01')) * 8640000000000.0 AS INTEGER)\r\nactual: 8640000000000\r\nexpected: 86400000000000\r\n```\r\n\r\n[SQLite's `JULIANDAY` difference is in days](https://www.sqlite.org/lang_datefunc.html), so the nanosecond multiplier is `86400 * 10**9`. The `NANOSECOND` branch of `SQLiteGenerator.datediff_sql` is missing one zero. The [T-SQL input uses documented `DATEDIFF_BIG` syntax](https://learn.microsoft.com/en-us/sql/t-sql/functions/datediff-big-transact-sql).\r\n\r\nThis reports the conversion factor only, not nanosecond precision in SQLite's floating-point date arithmetic. The exact one-day example avoids that precision question.\r\n\r\nDisclosure: investigated with GitHub Copilot; the generated SQL was executed locally on SQLite. No SQL Server engine was run.",
+  "test_files": [
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/sqlite.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_datediff"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "PhuocOng",
+    "issue_created_at": "2026-09-13T04:50:54Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 31.1,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "6be81e98469a"
+}

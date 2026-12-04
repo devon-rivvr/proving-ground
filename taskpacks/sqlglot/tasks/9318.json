@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 9318,
+  "title": "fix(sqlite): preserve timezone-aware timestamp casts in date arithmetic [CODEX]",
+  "merged_at": "2026-11-23T11:30:49Z",
+  "merge_sha": "7adae875c036dae90fa8a043f23c64f76406d3c3",
+  "base_head": "7adae875c036dae90fa8a043f23c64f76406d3c3",
+  "issue_number": 9304,
+  "issue_title": "SQLite: CAST AS TIMESTAMPTZ (MySQL TIMESTAMP) becomes a number",
+  "issue_body": "MySQL's `TIMESTAMP` type parses as `TIMESTAMPTZ`, and the SQLite generator writes `CAST(x AS TIMESTAMPTZ)`. SQLite gives that declared type NUMERIC affinity, so the cast turns the timestamp text into a number:\n\n```python\nimport sqlite3, sqlglot\nsql = sqlglot.transpile(\"SELECT CAST('2024-01-15 23:30:00' AS TIMESTAMP)\", read=\"mysql\", write=\"sqlite\")[0]\n# \"SELECT CAST('2024-01-15 23:30:00' AS TIMESTAMPTZ)\"\nsqlite3.connect(\":memory:\").execute(sql).fetchall()   # [(2024,)]\n```\n\nInterval arithmetic on it then produces dates like `'-4707-06-10'` (`DATE(CAST(... AS TIMESTAMPTZ), '1 DAY')`). A plain `TIMESTAMP` cast is written as `DATETIME(x)`; writing `TIMESTAMPTZ` and `TIMESTAMPLTZ` casts the same way would keep the text.\n\nI found this while running BenchBox benchmarks on SQLite. The issue was drafted with Claude.\n",
+  "test_files": [
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/sqlite.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-21T15:41:44Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 37.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "04a419d5f00d"
+}

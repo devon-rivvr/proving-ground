@@ -1,0 +1,45 @@
+{
+  "target": "sqlglot",
+  "number": 8512,
+  "title": "fix!: scope preserved function names to their dialect",
+  "merged_at": "2026-10-05T10:54:20Z",
+  "merge_sha": "a980f017130a5d9c485c53c878982155362ca4de",
+  "base_head": "a980f017130a5d9c485c53c878982155362ca4de",
+  "issue_number": 8497,
+  "issue_title": "PRESERVE_ORIGINAL_NAMES leaks the source function name into a different write dialect",
+  "issue_body": "Read `clickhouse`, write `bigquery`, and the reverse. Reproduces on\nmain (`bffcdefc1`).\n\n```python\nimport sqlglot\n\nsqlglot.transpile(\"SELECT isNaN(x), arrayReverse(a)\", read=\"clickhouse\", write=\"bigquery\")\n# ['SELECT isNaN(x), arrayReverse(a)']\n# expected ['SELECT IS_NAN(x), ARRAY_REVERSE(a)'], which is what write=\"postgres\" already gives\n\nsqlglot.transpile(\"SELECT FROM_HEX(s)\", read=\"bigquery\", write=\"clickhouse\")\n# ['SELECT FROM_HEX(s)']\n# expected ['SELECT UNHEX(s)']\n```\n\nBigQuery has `IS_NAN` and `ARRAY_REVERSE`, not `isNaN` or\n`arrayReverse`. ClickHouse 26.9 rejects `FROM_HEX` with\n`Function with name FROM_HEX does not exist`.\n\n| Input | Read \u2192 write | Now | Expected | Target accepts \"now\" |\n|---|---|---|---|---|\n| `isNaN(x)` | clickhouse \u2192 bigquery | `isNaN(x)` | `IS_NAN(x)` | no (per docs) |\n| `arrayReverse(a)` | clickhouse \u2192 bigquery | `arrayReverse(a)` | `ARRAY_REVERSE(a)` | no (per docs) |\n| `JSONExtractString(j, 'a')` | clickhouse \u2192 bigquery | `JSONEXTRACTSTRING(j, '$.a')` | `JSON_EXTRACT_SCALAR(j, '$.a')` | no (per docs) |\n| `FROM_HEX(s)` | bigquery \u2192 clickhouse | `FROM_HEX(s)` | `UNHEX(s)` | no, ClickHouse 26.9 |\n\nBoth dialects set `PRESERVE_ORIGINAL_NAMES`. The parser stores the\ninput name in `meta[\"name\"]`, and `function_fallback_sql` reuses it\nwhenever the write dialect has the flag, without checking which\ndialect the name came from. The flag is meant for round trips within\none dialect (#1983 added it for case-sensitive ClickHouse names, and\nits docstring mentions `JSON_VALUE` vs `JSON_EXTRACT_SCALAR` in\nBigQuery), so the leak happens between any\ntwo of the dialects that set it: ClickHouse, BigQuery and Drill.\n\n`_json_extract_sql` in the BigQuery generator reads `meta[\"name\"]`\nthe same way: `JSONExtractString(j, 'a')` from ClickHouse becomes\n`JSONEXTRACTSTRING(j, '$.a')` instead of `JSON_EXTRACT_SCALAR(j, '$.a')`.\n\nI ran into this in #8487: ClickHouse now parses `isInfinite(x)` into\n`IsInf`, but writing BigQuery still gives\n`isInfinite(x)` rather than `IS_INF(x)`, so that PR tests BigQuery only\nas a read dialect.\n\nOne possible fix is to record the reading dialect next to the name\nand reuse the name only when writing that same dialect. I tried this\nlocally in `function_fallback_sql` and the test suite still passes;\n`_json_extract_sql` would need the same check. Happy to send a PR if\nthat direction works for you.\n\nhttps://docs.cloud.google.com/bigquery/docs/reference/standard-sql/mathematical_functions#is_nan\nhttps://clickhouse.com/docs/reference/functions/regular-functions/encoding-functions#unhex\n",
+  "test_files": [
+    "tests/dialects/test_bigquery.py",
+    "tests/dialects/test_clickhouse.py",
+    "tests/dialects/test_dialect.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/bigquery.py",
+    "sqlglot/dialects/clickhouse.py",
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/dialects/drill.py",
+    "sqlglot/generator.py",
+    "sqlglot/generators/bigquery.py",
+    "sqlglot/parser.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_bigquery.TestBigQuery::test_bigquery",
+    "tests.dialects.test_bigquery.TestBigQuery::test_json_extract",
+    "tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse",
+    "tests.dialects.test_dialect.TestDialect::test_preserve_original_names"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-10-03T07:51:17Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 38.1,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "2fe5c38adeef"
+}

@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 9161,
+  "title": "fix(hive): handle MILLISECOND and MICROSECOND in DATEADD",
+  "merged_at": "2026-11-17T04:54:36Z",
+  "merge_sha": "2359d11a233680ae9e9b7f8162377fe90ff99af6",
+  "base_head": "2359d11a233680ae9e9b7f8162377fe90ff99af6",
+  "issue_number": 9160,
+  "issue_title": "DATEADD with MILLISECOND or MICROSECOND produces wrong output for Hive and Spark",
+  "issue_body": "**Read dialect:** `tsql` (also any dialect that produces `exp.DateAdd`/`exp.DateSub`)\n**Write dialects:** `hive`, `spark`, `spark2`\n**Tested on:** main at `3194cf845` (v30.32.1.dev5)\n\n## Repro\n\n```python\nimport sqlglot\n\nsqlglot.transpile(\"SELECT DATEADD(MILLISECOND, 500, ts) FROM t\", read=\"tsql\", write=\"hive\")\n# ['SELECT DATE_ADD(ts, 500) FROM t']\n\nsqlglot.transpile(\"SELECT DATEADD(MILLISECOND, 500, ts) FROM t\", read=\"tsql\", write=\"spark\")\n# ['SELECT DATE_ADD(ts, 500) FROM t']\n\nsqlglot.transpile(\"SELECT DATEADD(MICROSECOND, 100, ts) FROM t\", read=\"tsql\", write=\"hive\")\n# ['SELECT DATE_ADD(ts, 100) FROM t']\n```\n\nExpected:\n\n| Input | Expected Hive output | Expected Spark output |\n|-------|----------------------|-----------------------|\n| `DATEADD(MILLISECOND, 500, ts)` | `CAST(ts AS TIMESTAMP) + INTERVAL '500' MILLISECOND` | `TIMESTAMPADD(MILLISECOND, 500, ts)` |\n| `DATEADD(MICROSECOND, 100, ts)` | `CAST(ts AS TIMESTAMP) + INTERVAL '100' MICROSECOND` | `TIMESTAMPADD(MICROSECOND, 100, ts)` |\n| `DATEADD(SECOND, 30, ts)` | `CAST(ts AS TIMESTAMP) + INTERVAL '30' SECOND` \u2713 | `TIMESTAMPADD(SECOND, 30, ts)` \u2713 |\n\n`SECOND` already works correctly after #9085. `MILLISECOND` and `MICROSECOND` do not.\n\n## Root cause\n\n#9083 / #9085 added `dateadd_sql` overrides to `HiveGenerator`, `SparkGenerator`, and `Spark2Generator` to route sub-day units through `INTERVAL` or `TIMESTAMPADD` instead of falling back to `_add_date_sql`. The guard condition was:\n\n```python\nif expression.text(\"unit\").upper() in (\"HOUR\", \"MINUTE\", \"SECOND\"):\n```\n\n`MILLISECOND` and `MICROSECOND` were not included, so they reach `_add_date_sql`, which looks up the unit in `DATE_DELTA_INTERVAL`. That dict has no entry for sub-second units, so the default `(\"DATE_ADD\", 1)` applies \u2014 adding `N` days instead of `N` milliseconds or microseconds.\n\n## Severity\n\nSilent wrong result, exits 0. For 500 ms the query adds 500 days instead. The error is 86,400,000\u00d7 for milliseconds and 86,400,000,000\u00d7 for microseconds.\n\n## Fix\n\nAdd `\"MILLISECOND\"` and `\"MICROSECOND\"` to the guard tuple in all three generators. The existing codepaths already produce the correct output for those units once they are admitted.",
+  "test_files": [
+    "tests/dialects/test_snowflake.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/spark.py",
+    "sqlglot/generators/spark2.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_subday_dateadd"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "saanvimundra",
+    "issue_created_at": "2026-11-16T20:22:19Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 42.6,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62114677be27"
+}

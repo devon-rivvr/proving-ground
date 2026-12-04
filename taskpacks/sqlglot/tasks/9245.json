@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 9245,
+  "title": "fix(postgres): parse the @ absolute value operator [CLAUDE]",
+  "merged_at": "2026-11-19T17:12:50Z",
+  "merge_sha": "670dd01c53e7d4a9beb426e76a4a982010f07af7",
+  "base_head": "670dd01c53e7d4a9beb426e76a4a982010f07af7",
+  "issue_number": 9244,
+  "issue_title": "Postgres: @ (absolute value) is parsed as a parameter and written as $x",
+  "issue_body": "In Postgres, `@` is the prefix absolute value operator. sqlglot tokenizes it as a parameter, so it's written back as `$x`, and `@ -5.0`, the example in the Postgres docs, fails to parse.\n\n```python\nfrom sqlglot import parse_one\nparse_one(\"SELECT @ x FROM t\", read=\"postgres\").sql(\"postgres\")\n# 'SELECT $x FROM t'      expected: 'SELECT ABS(x) FROM t'\nparse_one(\"SELECT @ -5.0\", read=\"postgres\")\n# ParseError: Required keyword: 'this' missing for <class 'sqlglot.expressions.core.Parameter'>\n```\n\nOn Postgres 17:\n- `SELECT @ x FROM (VALUES (-3)) t(x)` returns `3`.\n- `SELECT @ -3 + 1` returns `2`, the same as `ABS(-3 + 1)`.\n- `SELECT $x FROM (VALUES (-3)) AS t(x)` fails with `syntax error at or near \"$\"`.\n\nDuckDB's parser already handles `@` this way.\n\nDocs: https://www.postgresql.org/docs/current/functions-math.html (Table 9.4, `@ numeric_type`)\n",
+  "test_files": [
+    "tests/dialects/test_postgres.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/postgres.py",
+    "sqlglot/parsers/postgres.py",
+    "sqlglot/tokenizer_core.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_postgres.TestPostgres::test_absolute_value_operator"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "Pratik-Kumar-Dhakar",
+    "issue_created_at": "2026-11-19T16:42:22Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 41.7,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62114677be27"
+}

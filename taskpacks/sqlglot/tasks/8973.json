@@ -1,0 +1,43 @@
+{
+  "target": "sqlglot",
+  "number": 8973,
+  "title": "fix(generator): guard modulo by zero when transpiling from safe-division dialects",
+  "merged_at": "2026-11-10T15:18:07Z",
+  "merge_sha": "0c1b5ee65056ffd90b68705f469b8d36fc459b13",
+  "base_head": "0c1b5ee65056ffd90b68705f469b8d36fc459b13",
+  "issue_number": 8953,
+  "issue_title": "Modulo by zero isn't guarded like division when transpiling from SQLite/MySQL (e.g. to DuckDB).",
+  "issue_body": "SQLite and MySQL return NULL for `x % 0`, the same as for `x / 0`. sqlglot already keeps this for division by wrapping the divisor in `NULLIF`, but modulo is passed through unchanged, so the query errors on dialects where modulo by zero raises.\n\n```python\nimport sqlglot\n\nprint(sqlglot.transpile(\"SELECT a / b FROM t\", read=\"sqlite\", write=\"duckdb\")[0])\n# SELECT a / NULLIF(b, 0) FROM t\n\nprint(sqlglot.transpile(\"SELECT a % b FROM t\", read=\"sqlite\", write=\"duckdb\")[0])\n# SELECT a % b FROM t\n```\n\nWith a row where `b = 0`, SQLite returns NULL but DuckDB 2.0 raises:\n\n```\nInvalid Input Error: Division by zero in expression (a % b)\n```\n\nSame for literals (`SELECT 7 % 0`, `SELECT 7.5 % 0`) and for `read=\"mysql\"`. Postgres and BigQuery also raise on modulo by zero, and get the same unguarded output (`a % b` / `MOD(a, b)`).\n\nExpected: `SELECT a % NULLIF(b, 0) FROM t`, matching what division does.\n\nIt looks like the parser only sets `safe` on `exp.Div` (`parser.py`, where it sets `typed` and `safe` from the dialect), and `Generator.mod_sql` has no equivalent of the `NULLIF` wrapping in `div_sql`. Tested on main at 1300a99fe.",
+  "test_files": [
+    "tests/dialects/test_hive.py",
+    "tests/dialects/test_mysql.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/expressions/core.py",
+    "sqlglot/generator.py",
+    "sqlglot/generators/bigquery.py",
+    "sqlglot/generators/druid.py",
+    "sqlglot/generators/exasol.py",
+    "sqlglot/generators/oracle.py",
+    "sqlglot/parser.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_hive.TestHive::test_hive",
+    "tests.dialects.test_mysql.TestMySQL::test_safe_mod"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-09T15:43:43Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 36.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

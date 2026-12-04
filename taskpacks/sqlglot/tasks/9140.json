@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 9140,
+  "title": "fix(generator): keep the lambda of Spark's EXISTS(array, lambda) [CLAUDE]",
+  "merged_at": "2026-11-16T14:41:03Z",
+  "merge_sha": "8802c5a7c9745703a29a824f4e245d44671ad940",
+  "base_head": "8802c5a7c9745703a29a824f4e245d44671ad940",
+  "issue_number": 9032,
+  "issue_title": "Spark/Databricks EXISTS(arr, lambda) silently drops lambda predicate in other dialects (and FORALL not mapped to ArrayAll)",
+  "issue_body": "### Summary\nWhen parsing Spark/Databricks/Hive's higher-order array function `EXISTS(arr, x -> ...)` into `exp.Exists(this=arr, expression=Lambda(...))`, `HiveGenerator.exists_sql` handles `expression.expression` via `function_fallback_sql`, while the base `Generator.exists_sql` ignores `expression.expression` and silently drops the lambda predicate across all other dialects (DuckDB, Trino, Postgres, Snowflake, BigQuery, etc.).\n\nRelatedly, Spark/Databricks `FORALL(arr, x -> ...)` parses as an anonymous `FORALL` call instead of `exp.ArrayAll`, even though `DuckDBGenerator.arrayall_sql` already lowers `exp.ArrayAll` to `LIST_REDUCE(LIST_TRANSFORM(...))`.\n\n### Steps to reproduce\n```python\nimport sqlglot\n\n# 1. Lambda predicate is silently dropped in non-Hive dialects:\nfor dst in (\"duckdb\", \"trino\", \"postgres\", \"snowflake\", \"bigquery\"):\n    print(dst, \"->\", sqlglot.transpile(\"SELECT EXISTS(arr, x -> x > 2) FROM t\", read=\"spark\", write=dst)[0])\n\n# 2. FORALL is not mapped to exp.ArrayAll:\nprint(\"duckdb FORALL ->\", sqlglot.transpile(\"SELECT FORALL(arr, x -> x > 0) FROM t\", read=\"spark\", write=\"duckdb\")[0])\n```\n\n### Actual\n```text\nduckdb -> SELECT EXISTS(arr) FROM t\ntrino -> SELECT EXISTS(arr) FROM t\npostgres -> SELECT EXISTS(arr) FROM t\nsnowflake -> SELECT EXISTS(arr) FROM t\nbigquery -> SELECT EXISTS(arr) FROM t\nduckdb FORALL -> SELECT FORALL(arr, LAMBDA x : x > 0) FROM t\n```\nIn DuckDB 1.5.5, `SELECT EXISTS(arr) FROM t` fails with `Parser Error: syntax error at or near \"arr\"`, and `SELECT FORALL(arr, LAMBDA x : x > 0) FROM t` fails with `Catalog Error: Scalar Function with name forall does not exist!`.\n\n### Expected\n- `EXISTS(arr, x -> ...)` should preserve the lambda predicate (or translate to the target dialect's array-any equivalent, e.g. `ANY_MATCH` in Trino / `LIST_BOOL_OR(LIST_TRANSFORM(...))` in DuckDB, or flag via `self.unsupported` where unsupported) rather than silently dropping `expression.expression`.\n- `FORALL(arr, x -> ...)` in Spark/Databricks should map to `exp.ArrayAll` so DuckDB uses its existing `arrayall_sql` (`LIST_REDUCE(LIST_TRANSFORM(...))`).\n",
+  "test_files": [
+    "tests/dialects/test_hive.py"
+  ],
+  "other_files": [
+    "sqlglot/generator.py",
+    "sqlglot/generators/presto.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_hive.TestHive::test_hive"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "EnesSoydan",
+    "issue_created_at": "2026-11-12T14:24:54Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 42.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62114677be27"
+}

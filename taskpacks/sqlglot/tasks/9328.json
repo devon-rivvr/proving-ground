@@ -1,0 +1,41 @@
+{
+  "target": "sqlglot",
+  "number": 9328,
+  "title": "fix(clickhouse): resolve forward projection aliases [CODEX]",
+  "merged_at": "2026-11-24T14:02:54Z",
+  "merge_sha": "a4db5e7f17472f18bb6008265d5e71f368bd024a",
+  "base_head": "a4db5e7f17472f18bb6008265d5e71f368bd024a",
+  "issue_number": 9277,
+  "issue_title": "Clickhouse: support forward-references to aliases",
+  "issue_body": "**Is your feature request related to a problem? Please describe.**\n\nClickhouse allows alias references to be used in any order.\n\nFor example, the following is fine:\n\n```sql\nselect\n  derived as src * 2,\n  1 as src\nfrom _\n```\n\nHowever, SQLGlot's optimizer (my usage is via sqlmesh) rejects the above.\n\n**Describe the solution you'd like**\n\nI'd like SQLGlot's optimizer to accept the above.\n\n**Describe alternatives you've considered**\n\n- Reorder my views to have annoying meta columns at the very start instead of at the end where they belong\n- Wrapping everything in CTEs to work around this\n\n**Additional context**\n\nI've prepared a patch for this as a demo - LLM assisted, any contained stupidity is mine and not the fault of the robot.\n\nhttps://github.com/tobymao/sqlglot/compare/main...jwhitaker-gridcog:sqlglot:jw/forward-alias-refs?expand=1",
+  "test_files": [
+    "tests/fixtures/optimizer/qualify_columns.sql",
+    "tests/fixtures/optimizer/qualify_columns__invalid.sql",
+    "tests/test_lineage.py",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/clickhouse.py",
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/optimizer/qualify_columns.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_lineage.TestLineage::test_clickhouse_forward_alias",
+    "tests.test_optimizer.TestOptimizer::test_projection_alias_flags",
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-20T05:18:40Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 48.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "eb18a70b4b7b"
+}

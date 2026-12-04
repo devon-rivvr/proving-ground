@@ -1,0 +1,39 @@
+{
+  "target": "sqlglot",
+  "number": 7702,
+  "title": "Fix!: parse xor(a,b,c) as xor(a,xor(b,c)), fix value unpacking bug in `normalize`",
+  "merged_at": "2026-06-03T14:12:52Z",
+  "merge_sha": "3e42f927cf1deb65eafc0eea5904507fe613795b",
+  "base_head": "3e42f927cf1deb65eafc0eea5904507fe613795b",
+  "issue_number": 7698,
+  "issue_title": "ValueError in normalize optimizer: \"too many values to unpack (expected 2)\"",
+  "issue_body": "## Environment\n- sqlglot version: 30.6.0\n- python version: 3.12\n- read/write dialects: Spark\n\n## Description\nWhen optimizing complex SQL queries with nested OR/AND expressions, the `normalize` optimizer rule crashes with a `ValueError` in the `_predicate_lengths()` function.\n\nError message: `ValueError: too many values to unpack (expected 2)`.\n\nLocation:\n- File: sqlglot/optimizer/normalize.py\n- Line: 143\n- Function: `_predicate_lengths()`\n- Code: `Code: left, right = expression.args.values()`\n\n<details>\n  <summary>Stack trace</summary>\n  File \".../site-packages/sqlglot/optimizer/normalize.py\", line 118, in normalization_distance\n    for length in _predicate_lengths(expression, dnf, max_):\n\nFile \".../site-packages/sqlglot/optimizer/normalize.py\", line 151, in _predicate_lengths\n    yield from _predicate_lengths(right, dnf, max_, depth)\n\nFile \".../site-packages/sqlglot/optimizer/normalize.py\", line 146, in _predicate_lengths\n    for a in _predicate_lengths(left, dnf, max_, depth):\n\nFile \".../site-packages/sqlglot/optimizer/normalize.py\", line 146, in _predicate_lengths\n    for a in _predicate_lengths(left, dnf, max_, depth):\n\n    [... skipping similar frames: _predicate_lengths at line 146 (1 times)]\n\nFile \".../site-packages/sqlglot/optimizer/normalize.py\", line 146, in _predicate_lengths\n    for a in _predicate_lengths(left, dnf, max_, depth):\n\nFile \".../site-packages/sqlglot/optimizer/normalize.py\", line 143, in _predicate_lengths\n    left, right = expression.args.values()\n\nValueError: too many values to unpack (expected 2)\n</details>\n\n## Root Cause\nThe `_predicate_lengths()` function assumes all connector expressions (AND/OR) are binary trees with exactly 2 arguments (`this` and `expression`). However, during optimization, it encounters expression nodes with 3 or more arguments, causing the unpacking operation to fail.\n\n## Query Pattern That Triggers the Bug\nThe bug occurs with complex CASE statements containing multiple nested OR/AND conditions:\n```sql\nSELECT\n  CASE\n    WHEN column_a IS NOT DISTINCT FROM 'value1'\n    AND (\n      column_b IS NOT DISTINCT FROM 'status_a'\n      AND column_c IS NOT DISTINCT FROM 'status_a'\n      AND column_d IS NOT DISTINCT FROM 'status_a'\n      AND column_e IS NOT DISTINCT FROM 'status_a'\n      AND column_f IS NOT DISTINCT FROM 'status_a'\n      AND column_g IS NOT DISTINCT FROM 'status_a'\n    )\n    THEN 'result_a'\n    WHEN NOT column_a IS NOT DISTINCT FROM 'value1'\n    OR (\n      column_b IS NOT DISTINCT FROM 'status_b'\n      AND column_c IS NOT DISTINCT FROM 'status_b'\n      AND column_d IS NOT DISTINCT FROM 'status_b'\n      AND column_e IS NOT DISTINCT FROM 'status_b'\n      AND column_f IS NOT DISTINCT FROM 'status_b'\n      AND column_g IS NOT DISTINCT FROM 'status_b'\n    )\n    THEN 'result_b'\n    WHEN column_a IS NOT DISTINCT FROM 'value1'\n    AND (\n      column_b IS NOT DISTINCT FROM 'status_c'\n      OR column_c IS NOT DISTINCT FROM 'status_c'\n      OR column_d IS NOT DISTINCT FROM 'status_c'\n      OR column_e IS NOT DISTINCT FROM 'status_c'\n      OR column_f IS NOT DISTINCT FROM 'status_c'\n      OR column_g IS NOT DISTINCT FROM 'status_c'\n    )\n    THEN 'result_c'\n    ELSE 'result_d'\n  END AS result\nFROM table\n```\n\n## Reproduction notes\nParsing SQL text with `sqlglot.parse_one()` automatically normalizes expressions into binary trees. The bug requires an expression tree structure for programmatic query construction with `sqlglot.expressions.and_()` or `sqlglot.expressions.or_()` that combines multiple predicates. \nIt appears the `_predicate_lengths()` generator function needs to handle n-ary expression nodes, not just binary trees.\n",
+  "test_files": [
+    "tests/dialects/test_clickhouse.py",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/core.py",
+    "sqlglot/generators/clickhouse.py",
+    "sqlglot/optimizer/normalize.py",
+    "sqlglot/parsers/clickhouse.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse",
+    "tests.test_optimizer.TestOptimizer::test_normalize"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-06-02T21:30:30Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 31.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "380f287da5c8"
+}

@@ -1,0 +1,42 @@
+{
+  "target": "sqlglot",
+  "number": 8464,
+  "title": "fix(athena)!: inherit Trino dialect, parser and generator defaults",
+  "merged_at": "2026-09-29T14:25:34Z",
+  "merge_sha": "b4d9e37d84a61eeb78e8d652f697e2e0d4d57869",
+  "base_head": "b4d9e37d84a61eeb78e8d652f697e2e0d4d57869",
+  "issue_number": 8458,
+  "issue_title": "Athena: `CONCAT_WS` is wrapped in a NULL-propagating `CASE`",
+  "issue_body": "Since 30.7.0 (#7544), `CONCAT_WS` built for Athena is wrapped in a `CASE` that returns NULL if any argument is NULL:\n\n```python\nfrom sqlglot import exp\n\nargs = (exp.Literal.string(\"-\"), exp.column(\"a\"), exp.column(\"b\"))\n\nexp.func(\"CONCAT_WS\", *args, dialect=\"trino\").sql(\"trino\")\n# CONCAT_WS('-', a, b)\n\nexp.func(\"CONCAT_WS\", *args, dialect=\"athena\").sql(\"athena\")\n# CASE WHEN '-' IS NULL OR a IS NULL OR b IS NULL THEN NULL ELSE CONCAT_WS('-', CAST(a AS VARCHAR), CAST(b AS VARCHAR)) END\n```\n\nParsing Athena SQL isn't affected (`transpile(\"SELECT CONCAT_WS('-', a, b)\", read=\"athena\", write=\"athena\")` round-trips), since that goes through the Trino parser.\n\nAthena engine version 3 functions are [based on Trino](https://docs.aws.amazon.com/athena/latest/ug/functions-env3.html), and Trino's `CONCAT_WS` [skips NULL arguments after the separator](https://trino.io/docs/current/functions/string.html), so the `CASE` changes the result: `CONCAT_WS('?', 'path', NULL)` should return `'path'`, not NULL. #7544 set `CONCAT_WS_COALESCE = True` on `Trino`, but `Athena` extends `Dialect` directly, so it keeps the default `False`. (`Presto` also has the default; I haven't checked its semantics.)\n\nReproduced on 30.20.0 and main. We ran into this in Ibis while upgrading sqlglot (ibis-project/ibis#12021), and setting the flag gave the expected result on Athena. I have a one-line fix setting `CONCAT_WS_COALESCE = True` on `Athena`, with a test, and can open a PR.\n",
+  "test_files": [
+    "tests/dialects/test_athena.py",
+    "tests/fixtures/optimizer/annotate_functions.sql",
+    "tests/test_anonymize.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/athena.py",
+    "sqlglot/generators/athena.py",
+    "sqlglot/parsers/athena.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_athena.TestAthena::test_func_builder",
+    "tests.dialects.test_athena.TestAthena::test_max_nodes",
+    "tests.dialects.test_athena.TestAthena::test_qualify",
+    "tests.test_anonymize.TestAnonymize::test_athena_known_function_kept",
+    "tests.test_optimizer.TestOptimizer::test_annotate_funcs"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-09-29T03:50:02Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 26.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "4c9ed7a84835"
+}

@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 8572,
+  "title": "fix(optimizer)!: preserve CASE branches before always-true conditions",
+  "merged_at": "2026-10-09T01:44:21Z",
+  "merge_sha": "1e2cc210e2a336defd9037dfc66d9dae1e72780e",
+  "base_head": "1e2cc210e2a336defd9037dfc66d9dae1e72780e",
+  "issue_number": 8567,
+  "issue_title": "simplify: wrong simplification of case expression",
+  "issue_body": "Simplify remove earlier condition  when a later condition  is TRUE.\nThis is unsound, the simplification should occur only when previous branches are all proven FALSE.\n\n```\nfrom sqlglot.optimizer import optimize\n\nschema = {\"a\": {\"id\": \"int\", \"k\": \"int\"}}\nselect = \"\"\"select case when a.id > 0 then a.k when true then 2 end from a\"\"\"\nprint(optimize(select, schema= schema))\n```\nresult : SELECT 2 AS \"_col_0\" FROM \"a\" AS \"a\"\n\nnow the query always return 2, when before, a.id > 0 would have returned a.k\n\n\n",
+  "test_files": [
+    "tests/fixtures/optimizer/optimizer.sql",
+    "tests/fixtures/optimizer/simplify.sql"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/simplify.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_optimize",
+    "tests.test_optimizer.TestOptimizer::test_simplify"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-10-08T18:55:52Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 32.7,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a657e99b058a"
+}

@@ -1,0 +1,38 @@
+{
+  "target": "sqlglot",
+  "number": 8599,
+  "title": "fix(expressions) : hash flag for case-sensitive nodes [CLAUDE]",
+  "merged_at": "2026-10-12T12:12:18Z",
+  "merge_sha": "cf39265a3e8efd8c32bab7f9c9b4f123fdfbf682",
+  "base_head": "cf39265a3e8efd8c32bab7f9c9b4f123fdfbf682",
+  "issue_number": 8598,
+  "issue_title": "Expressions: some case-sensitive nodes compare equal",
+  "issue_body": "### Situation:\n\nThe hash algorithm on exp.Expression look for a case-sensitive flag : **_hash_raw_args**\n\nThe flag is currently set for exp.Literal and exp.Identifier. \n\n### Problem: \nSome nodes does not have the flag and are wrongly considered case-insensitive.\n\n### Example:\n```python\nfrom sqlglot.optimizer import optimize\nq = \"SELECT * FROM (SELECT j ->> 'Key' AS v FROM t) AS x JOIN (SELECT j ->> 'key' AS v FROM t) AS y ON x.v = y.v\"\nprint(optimize(parse_one(q, dialect=\"postgres\"), schema={\"t\": {\"j\": \"JSONB\"}}, dialect=\"postgres\").sql(dialect=\"postgres\"))\n```\n### Result: \n```sql\nWITH \"x\" AS (SELECT \"t\".\"j\" ->> 'Key' AS \"v\" FROM \"t\" AS \"t\") SELECT \"x\".\"v\" AS \"v\", \"y\".\"v\" AS \"v\" FROM \"x\" AS \"x\" JOIN \"x\" AS \"y\" ON \"x\".\"v\" = \"y\".\"v\"\n```\n-> since wrapper nodes of 'Key' and 'key' are considered equals, the optimizer rewrite the query (using a cte for 'Key'), which drop 'key'\n\n",
+  "test_files": [
+    "tests/test_expressions.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/core.py",
+    "sqlglot/expressions/ddl.py",
+    "sqlglot/expressions/json.py",
+    "sqlglot/expressions/properties.py",
+    "sqlglot/expressions/query.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_expressions.TestExprs::test_eq_case_sensitive_text"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "laravioli",
+    "issue_created_at": "2026-10-11T19:31:26Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 38.4,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "fbb984668e7c"
+}

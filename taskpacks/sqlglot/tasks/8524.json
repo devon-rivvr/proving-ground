@@ -1,0 +1,37 @@
+{
+  "target": "sqlglot",
+  "number": 8524,
+  "title": "fix(duckdb): preserve Spark array slice length",
+  "merged_at": "2026-10-07T10:37:31Z",
+  "merge_sha": "818483464bf50a1b41d6982dbc172e7934141c52",
+  "base_head": "818483464bf50a1b41d6982dbc172e7934141c52",
+  "issue_number": 8520,
+  "issue_title": "SQLGlot translates Spark array slice length as a DuckDB end index",
+  "issue_body": "\n#### Before you file an issue\n\n- [x] Read dialect specified: `sqlglot.parse_one(query, read=\"spark\")`.\n- [x] Write dialect specified: `ast.sql(dialect=\"duckdb\")`.\n- [x] Issue still exists on `main`, checked on October 5, 2026 at\n  commit [`50d7ce4`](https://github.com/tobymao/sqlglot/commit/50d7ce4a9808aed6beb4127c4f60d309219c664d).\n\n#### Fully reproducible code snippet\n\n```python\nimport duckdb\nimport sqlglot\n\nprint(\"SQLGlot:\", sqlglot.__version__)\nprint(\"DuckDB:\", duckdb.__version__)\nquery = \"SELECT slice(split('abcdef', ''), 2, 4) AS chars\"\nast = sqlglot.parse_one(query, read=\"spark\")\ntranslated = ast.sql(dialect=\"duckdb\")\nprint(translated)\nprint(duckdb.sql(translated).fetchall())\n```\n\n**Actual generated SQL:**\n\n```sql\nSELECT ARRAY_SLICE(STR_SPLIT_REGEX('abcdef', ''), 2, 4) AS chars\n```\n\n**Actual result:** `[(['b', 'c', 'd'],)]`.\n\n**Expected result (matching Apache Spark):** `[(['b', 'c', 'd', 'e'],)]`.\n\n**One valid expected translation for this input:**\n\n```sql\nSELECT ARRAY_SLICE(STR_SPLIT_REGEX('abcdef', ''), 2, 5) AS chars\n```\n\nSpark's third `slice` argument is a length; DuckDB's is an inclusive end index.\nFor this positive start and length, the translated end should be\n`start + length - 1` (5), but remains 4. The translated query returns three\narray elements instead of four.\n\n#### Official Documentation\n\n- [Apache Spark collection functions](https://spark.apache.org/docs/latest/sql-ref-functions-builtin.html#collection-functions):\n  `slice(x, start, length)` uses a 1-based start position and a length.\n- [DuckDB list slicing](https://duckdb.org/docs/current/sql/functions/list#slicing):\n  `array_slice` uses beginning and ending indices, including the ending element.\n",
+  "test_files": [
+    "tests/dialects/test_duckdb.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/array.py",
+    "sqlglot/generators/duckdb.py",
+    "sqlglot/parsers/spark2.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_spark_array_slice",
+    "tests.dialects.test_duckdb.TestDuckDB::test_spark_array_slice_bounds"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "subotac",
+    "issue_created_at": "2026-10-05T16:55:02Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 51.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a657e99b058a"
+}

@@ -1,0 +1,38 @@
+{
+  "target": "sqlglot",
+  "number": 8948,
+  "title": "feat(teradata): parse EXECUTE macro calls [CODEX]",
+  "merged_at": "2026-11-09T14:26:58Z",
+  "merge_sha": "062a971e79e2a77a6d1084bbd3d901a1b25540f3",
+  "base_head": "062a971e79e2a77a6d1084bbd3d901a1b25540f3",
+  "issue_number": 8947,
+  "issue_title": "Teradata EXEC / EXECUTE macro calls are not parsed as structured expressions [CODEX]",
+  "issue_body": "On upstream `main` at `3457400b5d5a1888fc8b4327c0eab04e4cc989f4`, `EXEC` macro calls raise a parse error, while `EXECUTE` calls fall back to `exp.Command`.\n\n```python\nfrom sqlglot import parse_one\n\nparse_one(\"EXEC example_db.example_macro(1, 'value')\", read=\"teradata\")\nparse_one(\"EXECUTE example_db.example_macro(1, 'value')\", read=\"teradata\")\n```\n\nExpected: an `exp.Execute` with a separately accessible macro identifier and argument expressions.\n\nA narrow parser/generator change could support ordinary macro invocations, preserve omitted arguments and other unsupported execution forms as opaque commands, and normalize `EXEC` to `EXECUTE`. This does not request full BTEQ scripting or macro execution support.\n\nAI-assisted report prepared with Codex. The examples above are invented.\n",
+  "test_files": [
+    "tests/dialects/test_teradata.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/teradata.py",
+    "sqlglot/generators/teradata.py",
+    "sqlglot/parsers/teradata.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_teradata.TestTeradata::test_execute",
+    "tests.dialects.test_teradata.TestTeradata::test_execute_command_fallback",
+    "tests.dialects.test_teradata.TestTeradata::test_execute_parse_errors"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "Walkeer",
+    "issue_created_at": "2026-11-09T13:17:58Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 39.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

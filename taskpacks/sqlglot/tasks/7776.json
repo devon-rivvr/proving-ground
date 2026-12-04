@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 7776,
+  "title": "fix(snowflake): transpile FROM_ISO8601_TIMESTAMP to cast",
+  "merged_at": "2026-06-22T09:54:22Z",
+  "merge_sha": "7db4d2515435ba3d0651f2bd467fca1a747be265",
+  "base_head": "7db4d2515435ba3d0651f2bd467fca1a747be265",
+  "issue_number": 7775,
+  "issue_title": "from_iso8601_timestamp is not correctly transpiled from Trino to Snowflake",
+  "issue_body": "```\n>>> parsed = sqlglot.parse_one(\"select from_iso8601_timestamp('2022-07-01T07:00:00+00:00')\", \"trino\")\n>>> parsed\nSelect(\n  expressions=[\n    FromISO8601Timestamp(\n      this=Literal(this='2022-07-01T07:00:00+00:00', is_string=True))])\n>>> parsed.sql(\"snowflake\")\n\"SELECT FROM_ISO8601_TIMESTAMP('2022-07-01T07:00:00+00:00')\"\n```\n\nhttps://trino.io/docs/current/functions/datetime.html#from_iso8601_timestamp\n\nExpected: `TO_TIMESTAMP` should be used for Snowflake.",
+  "test_files": [
+    "tests/dialects/test_presto.py"
+  ],
+  "other_files": [
+    "sqlglot/generator.py",
+    "sqlglot/generators/duckdb.py",
+    "sqlglot/generators/presto.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_presto.TestPresto::test_cast"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "baruchoxman",
+    "issue_created_at": "2026-06-21T20:45:17Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 29.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "e568771c0d4c"
+}

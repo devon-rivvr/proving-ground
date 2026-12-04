@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 9139,
+  "title": "fix(optimizer): wrap merged projections used as the operand of IN / BETWEEN [CLAUDE]",
+  "merged_at": "2026-11-16T16:20:54Z",
+  "merge_sha": "1d064dfb3fcb3cbc84106def136b6743340d5d1e",
+  "base_head": "1d064dfb3fcb3cbc84106def136b6743340d5d1e",
+  "issue_number": 9138,
+  "issue_title": "merge_subqueries: inlined boolean projection under IN / BETWEEN loses its parentheses, inverting results",
+  "issue_body": "When `merge_subqueries` inlines a projection that is a comparison (or `IS NULL`, `AND`, `BETWEEN`, ...) into an outer `IN` or `BETWEEN`, it isn't wrapped in parentheses, so the operator precedence changes.\n\n```python\nimport duckdb\nfrom sqlglot.optimizer import optimize\n\ncon = duckdb.connect()\ncon.execute(\"CREATE TABLE t(x INT); INSERT INTO t VALUES (0), (5)\")\n\nsql = \"SELECT s.x, s.big IN (FALSE) AS r FROM (SELECT x, x > 1 AS big FROM t) AS s ORDER BY 1\"\nopt = optimize(sql, schema={\"t\": {\"x\": \"INT\"}}, dialect=\"duckdb\").sql(\"duckdb\")\n\nprint(opt)                         # SELECT \"t\".\"x\" AS \"x\", \"t\".\"x\" > 1 IN (FALSE) AS \"r\" FROM \"t\" AS \"t\" ORDER BY \"x\"\nprint(con.execute(sql).fetchall()) # [(0, True), (5, False)]\nprint(con.execute(opt).fetchall()) # [(0, False), (5, True)]\n```\n\n`x > 1 IN (FALSE)` parses as `x > (1 IN (FALSE))`, so the result is inverted. With `x IS NULL AS p` and `s.p IN (TRUE)` the output `x IS NULL IN (TRUE)` is a syntax error in DuckDB, and `BETWEEN` has the same problem.\n\nThe cause is in `merge_subqueries.py`: the replacement is only wrapped when the parent is `exp.Unary` / `exp.Binary`, and `exp.In` / `exp.Between` are `Predicate`s, not `Binary`.\n\nChecked on main (b385119d7). I found this with Claude's help while differential-testing the optimizer against DuckDB; I'll open a PR.",
+  "test_files": [
+    "tests/fixtures/optimizer/merge_subqueries.sql"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/merge_subqueries.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_merge_subqueries"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "arpangupta1805",
+    "issue_created_at": "2026-11-16T11:01:44Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 40.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62114677be27"
+}

@@ -1,0 +1,39 @@
+{
+  "target": "sqlglot",
+  "number": 8156,
+  "title": "fix(postgres)!: don't transpile JSONB_CONTAINS to the ? operator",
+  "merged_at": "2026-08-13T15:57:49Z",
+  "merge_sha": "cefce19186791442c9995239e1e2bd4931db863a",
+  "base_head": "cefce19186791442c9995239e1e2bd4931db863a",
+  "issue_number": 8152,
+  "issue_title": "Postgres: `jsonb_contains(...)` transpiles to key-existence operator `?`",
+  "issue_body": "In PostgreSQL, `jsonb_contains(x, y)` implements JSONB containment and is equivalent to `x @> y`. SQLGlot instead generates `x ? y`, which tests whether the text value `y` exists as a top-level key or array element in `x`.\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nsql = \"SELECT jsonb_contains(x, y)\"\nprint(sqlglot.parse_one(sql, read=\"postgres\").sql(dialect=\"postgres\"))\n```\n\nActual:\n\n```\nSELECT x ? y\n```\n\nExpected:\n\n```\nSELECT x @> y\n```\n\nPreserving `jsonb_contains(x, y)` would also be semantically correct.\n\nThe behavior is not specific to `read=\"postgres\"`. The default, Postgres, and DuckDB parsers all produce `exp.JSONBContains` for the function call, and the Postgres generator emits `?` for that node.\n\n## Why this is incorrect\n\nA well-typed containment call has a JSONB right-hand side:\n\n```python\nimport sqlglot\n\nsql = \"\"\"SELECT jsonb_contains('{\"a\": 1}'::jsonb, '{\"a\": 1}'::jsonb)\"\"\"\nprint(sqlglot.transpile(sql, read=\"postgres\", write=\"postgres\")[0])\n```\n\nSQLGlot generates:\n\n```\nSELECT CAST('{\"a\": 1}' AS JSONB) ? CAST('{\"a\": 1}' AS JSONB)\n```\n\nOn PostgreSQL 17.10, the original expression returns `true`, while the generated expression fails because `?` accepts `text`, not `jsonb`:\n\n```sql\nSELECT jsonb_contains('{\"a\": 1}'::jsonb, '{\"a\": 1}'::jsonb);\n-- t\n\nSELECT CAST('{\"a\": 1}' AS JSONB) ? CAST('{\"a\": 1}' AS JSONB);\n-- ERROR:  operator does not exist: jsonb ? jsonb\n```\n\n**Official Documentation**\n\nPostgreSQL documents [`@>` as containment and `?` as top-level existence](https://www.postgresql.org/docs/current/functions-json.html). The [containment documentation](https://www.postgresql.org/docs/current/datatype-json.html#JSON-CONTAINMENT) also describes these as distinct operations. PostgreSQL's catalogs map `jsonb_contains` to `@>` and `jsonb_exists` to `?`.\n\nThe operators themselves are unaffected: both `x @> y` and `x ? y` round-trip correctly.\n\n## Cause\n\n`exp.JSONBContains` is a `Func` named `JSONB_CONTAINS` (`sqlglot/expressions/json.py`), so the shared function parser maps `jsonb_contains(...)` to that node.\n\nSeparately, the Postgres parser also represents the `?` operator as `exp.JSONBContains`, and the Postgres generator emits `?` for every `exp.JSONBContains`. The AST therefore cannot distinguish a parsed `jsonb_contains(...)` call from a parsed `?` operator.\n\nBy contrast, PostgreSQL's `@>` operator is represented as `exp.ArrayContainsAll`.\n\n## Suggested direction\n\nOverride the inherited Postgres function mapping for `JSONB_CONTAINS` so that the function call builds the same node as `@>`. This lets Postgres output canonicalize `jsonb_contains(x, y)` to `x @> y` without changing how a real `x ? y` operator is represented or generated.\n\nDo not emit `@>` for every `JSONBContains`. That would change real `?` queries.\n\n---\n\n*Investigated with LLM assistance; reproduced against SQLGlot `main` at `aa3e8f2de` (`30.17.1.dev2`) and verified against PostgreSQL 17.10.*",
+  "test_files": [
+    "tests/dialects/test_postgres.py"
+  ],
+  "other_files": [
+    "sqlglot-integration-tests",
+    "sqlglot/expressions/json.py",
+    "sqlglot/generator.py",
+    "sqlglot/generators/postgres.py",
+    "sqlglot/parser.py",
+    "sqlglot/parsers/postgres.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_postgres.TestPostgres::test_postgres"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-08-13T07:13:34Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 26.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "0b8e22913a4b"
+}

@@ -1,0 +1,39 @@
+{
+  "target": "sqlglot",
+  "number": 7792,
+  "title": "feat(parser): parse `CALLED ON NULL INPUT` as a property instead of `Command`",
+  "merged_at": "2026-06-24T15:09:40Z",
+  "merge_sha": "9f18b7705833c54478ce990c3319d2153ecb8be9",
+  "base_head": "9f18b7705833c54478ce990c3319d2153ecb8be9",
+  "issue_number": 4916,
+  "issue_title": "sqlglot parsing issue with Snowflake's `CALLED ON NULL INPUT` clause",
+  "issue_body": "## Issue Description\nWhen parsing Snowflake UDFs/PROCEDUREs that includes the `CALLED ON NULL INPUT` clause in user-defined function and stored procedure definitions, sqlglot incorrectly creates a `Command` expression instead of a proper `Create` expression. This causes downstream issues when trying to analyze or manipulate the AST.\n\n## Reproducible Code Snippet\n\n```python\nimport sqlglot\n\n# This SQL should parse into a Create expression but results in a Command expression\nproblem_sql = \"\"\"\nCREATE OR REPLACE FUNCTION func.example_function(x FLOAT)\nRETURNS FLOAT\nLANGUAGE SQL\nCALLED ON NULL INPUT\nAS\n$$\n  RETURN x * 2;\n$$;\n\"\"\"\n\n# Parse with correct dialect specified\nast = sqlglot.parse_one(problem_sql, read=\"snowflake\")\nprint(f\"Expression type: {type(ast)}\")  # Shows sqlglot.expressions.Command instead of Create\n\n# This version works correctly without the CALLED ON NULL INPUT clause\nworking_sql = \"\"\"\nCREATE OR REPLACE FUNCTION func.example_function_working(x FLOAT)\nRETURNS FLOAT\nLANGUAGE SQL\nAS\n$$\n  RETURN x * 2;\n$$;\n\"\"\"\n\nast_working = sqlglot.parse_one(working_sql, read=\"snowflake\")\nprint(f\"Working version expression type: {type(ast_working)}\")  # Shows sqlglot.expressions.Create\n```\n\n## Demonstrating the difference\n\n```python\n# Further inspect the difference in parsing\nproblem_ast = sqlglot.parse_one(problem_sql, read=\"snowflake\")\nworking_ast = sqlglot.parse_one(working_sql, read=\"snowflake\")\n\nprint(\"Problem SQL parsing:\")\nprint(f\"- Expression type: {type(problem_ast)}\")\nprint(f\"- Expression structure: {problem_ast}\")\n\nprint(\"\\nWorking SQL parsing:\")\nprint(f\"- Expression type: {type(working_ast)}\")\nprint(f\"- Expression structure: {working_ast}\")\n```\n\n## Official Documentation\n\n- [Snowflake CREATE FUNCTION documentation](https://docs.snowflake.com/en/sql-reference/sql/create-function#syntax) shows `CALLED ON NULL INPUT` as a valid option:\n  ```\n  CREATE [ OR REPLACE ] FUNCTION [ IF NOT EXISTS ] <name> ( [ <arg_name> <arg_data_type> ] [ , ... ] )\n    RETURNS <result_data_type>\n    [ { CALLED ON NULL INPUT | RETURNS NULL ON NULL INPUT | STRICT } ]\n    ...\n  ```\n\n- [Snowflake CREATE PROCEDURE documentation](https://docs.snowflake.com/en/sql-reference/sql/create-procedure#syntax) also includes this clause:\n  ```\n  CREATE [ OR REPLACE ] PROCEDURE [ IF NOT EXISTS ] <name> ( [ <arg_name> <arg_data_type> ] [ , ... ] )\n    RETURNS <result_data_type>\n    [ { CALLED ON NULL INPUT | RETURNS NULL ON NULL INPUT | STRICT } ]\n    ...\n  ```\n\n## Expected Behavior\nsqlglot should parse the SQL with `CALLED ON NULL INPUT` into a proper `Create` expression, recognizing this clause as a valid part of the function/procedure definition in Snowflake SQL. The `CALLED ON NULL INPUT` should be captured as a property of the `Create` expression, not cause the parser to produce a `Command` expression.\n\n## Environment Information\n- sqlglot version: 26.11.1\n- Python version: 3.11.6\n- Operating system: MacOS 15",
+  "test_files": [
+    "tests/dialects/test_postgres.py",
+    "tests/dialects/test_snowflake.py",
+    "tests/fixtures/identity.sql"
+  ],
+  "other_files": [
+    "sqlglot/expressions/properties.py",
+    "sqlglot/generator.py",
+    "sqlglot/parser.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_postgres.TestPostgres::test_ddl",
+    "tests.dialects.test_snowflake.TestSnowflake::test_user_defined_functions"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "eruditmorina",
+    "issue_created_at": "2025-03-26T14:27:22Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 22.1,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "e568771c0d4c"
+}

@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 9116,
+  "title": "fix(sqlite): map JSON and JSONB casts to JSON function (#9113)",
+  "merged_at": "2026-11-16T10:27:50Z",
+  "merge_sha": "1a9c2d0607019e82c7defab7d6c50ec489737401",
+  "base_head": "1a9c2d0607019e82c7defab7d6c50ec489737401",
+  "issue_number": 9113,
+  "issue_title": "SQLite: CAST(x AS JSON) is generated verbatim, which SQLite evaluates as a numeric cast",
+  "issue_body": "**Fully reproducible code snippet**\n\nSQLite has no JSON type, so `CAST(x AS JSON)` gets NUMERIC affinity: `CAST('{\"a\": 1}' AS JSON)` evaluates to the integer `0`. The sqlite generator emits JSON casts unchanged, so a very common Postgres pattern silently returns NULL after transpiling:\n\n```python\nimport sqlite3, sqlglot\n\nsql = \"\"\"SELECT '{\"a\": 1}'::json ->> 'a'\"\"\"\nout = sqlglot.transpile(sql, read=\"postgres\", write=\"sqlite\")[0]\nprint(out)\n# SELECT CAST('{\"a\": 1}' AS JSON) ->> '$.a'\nprint(sqlite3.connect(\":memory:\").execute(out).fetchall())\n# [(None,)]   Postgres returns '1'\n```\n\nSame with `read=\"duckdb\"` / `read=\"mysql\"`: `SELECT CAST('{\"a\": 1}' AS JSON)` stays as is, and SQLite returns `0` instead of the JSON text.\n\nExpected: `JSON(x)` (or just `x`) for `JSON`/`JSONB` casts, like the temporal casts that became `DATE(x)` / `DATETIME(x)` / `TIME(x)` in #8793. `JSON(x)` keeps the cast's validation (it errors on malformed input), and `JSON('{\"a\": 1}') ->> '$.a'` returns `1`. BigQuery's `JSON '...'` literal already becomes a plain string here, so the target output works fine with SQLite's JSON functions.\n\n**Official Documentation**\n\n- Type affinity rules (a declared type with none of INT/CHAR/CLOB/TEXT/BLOB/REAL/FLOA/DOUB is NUMERIC): https://www.sqlite.org/datatype3.html#determination_of_column_affinity\n- CAST to NUMERIC affinity: https://www.sqlite.org/lang_expr.html#castexpr\n- `json(X)`: https://www.sqlite.org/json1.html#jmini\n\nTested on main at b294f7f, SQLite 3.54.1.\n",
+  "test_files": [
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/sqlite.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_cast"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "Gowthamsuryagolla",
+    "issue_created_at": "2026-11-15T15:20:10Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 41.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62114677be27"
+}

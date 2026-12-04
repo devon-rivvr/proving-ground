@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8971,
+  "title": "fix(optimizer): don't simplify zoned DATE_TRUNC/TIMESTAMP_TRUNC [CLAUDE]",
+  "merged_at": "2026-11-10T13:56:37Z",
+  "merge_sha": "547fee896acb63c6bfd13147968a0e564feb45e9",
+  "base_head": "547fee896acb63c6bfd13147968a0e564feb45e9",
+  "issue_number": 8970,
+  "issue_title": "simplify ignores the time-zone argument of TIMESTAMP_TRUNC / DATE_TRUNC",
+  "issue_body": "`simplify_datetrunc` folds truncations and rewrites comparisons on them using UTC-midnight unit\nboundaries, ignoring `zone`. With a time zone, BigQuery truncates to boundaries in that zone, so\nthe rewritten expression returns different results.\n\nReproduced on `main` (eb88a8b), 30.30.0 and 30.24.0, with `python-dateutil` installed.\n\n**Fully reproducible code snippet**\n\n```python\nfrom sqlglot import parse_one\nfrom sqlglot.optimizer.simplify import simplify\n\nfor sql in [\n    \"TIMESTAMP_TRUNC(TIMESTAMP '2024-02-10 03:00:00+00', DAY, 'America/New_York')\",\n    \"TIMESTAMP_TRUNC(x, DAY, 'America/New_York') >= TIMESTAMP '2024-01-01 03:00:00'\",\n    \"TIMESTAMP_TRUNC(x, DAY, 'America/New_York') = TIMESTAMP '2024-01-01 00:00:00'\",\n    \"TIMESTAMP_TRUNC(x, DAY, 'America/New_York') IN (TIMESTAMP '2024-01-01 00:00:00')\",\n]:\n    print(simplify(parse_one(sql, read=\"bigquery\"), dialect=\"bigquery\").sql(dialect=\"bigquery\"))\n```\n\nOutput:\n\n```sql\nCAST('2024-02-10 00:00:00+00:00' AS TIMESTAMP)\nx >= CAST('2024-01-02 00:00:00' AS TIMESTAMP)\nx < CAST('2024-01-02 00:00:00' AS TIMESTAMP) AND x >= CAST('2024-01-01 00:00:00' AS TIMESTAMP)\nx < CAST('2024-01-02 00:00:00' AS TIMESTAMP) AND x >= CAST('2024-01-01 00:00:00' AS TIMESTAMP)\n```\n\nRun on BigQuery, the original and the simplified expressions disagree:\n\n| Expression | Original | Simplified |\n|---|---|---|\n| `TIMESTAMP_TRUNC(TIMESTAMP '2024-02-10 03:00:00+00', DAY, 'America/New_York')` | `2024-02-09 05:00:00 UTC` | `2024-02-10 00:00:00 UTC` |\n| `>=` with `x = TIMESTAMP '2024-01-01 06:00:00+00'` | `true` | `false` |\n| `=` with `x = TIMESTAMP '2024-01-01 02:00:00+00'` | `false` | `true` |\n\n**Expected output**\n\nThe expressions unchanged: a truncation carrying a `zone` is left as written.\n\n**Official Documentation**\n\nhttps://cloud.google.com/bigquery/docs/reference/standard-sql/timestamp_functions#timestamp_trunc\n",
+  "test_files": [
+    "tests/fixtures/optimizer/simplify.sql"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/simplify.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_simplify"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "talzel",
+    "issue_created_at": "2026-11-10T10:46:51Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 39.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

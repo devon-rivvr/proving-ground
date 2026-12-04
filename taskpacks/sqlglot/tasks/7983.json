@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 7983,
+  "title": "fix(optimizer): do not decorrelate negated comparison EXISTS",
+  "merged_at": "2026-07-30T11:40:09Z",
+  "merge_sha": "b4b6bb0aaaf89a307f4f3d1e36d2e534fe2b4c02",
+  "base_head": "b4b6bb0aaaf89a307f4f3d1e36d2e534fe2b4c02",
+  "issue_number": 7958,
+  "issue_title": "Correlated subquery unnesting collapses negated correlation predicates",
+  "issue_body": "**Before you file an issue**\n\n- The defect is reproduced on current `main` commit `33de21fc21cdc05755a2de39318b292c10ccec0f`.\n- The relevant path is SQLGlot's dialect-independent optimizer and Python executor, so separate read and write dialect settings do not apply.\n- Open and closed issue, pull-request, source-history, and release searches found no exact duplicate.\n\n**Fully reproducible code snippet**\n\n```python\nfrom sqlglot.executor import execute\n\ntables = {x: [{id: 1}, {id: 2}, {id: 3}], y: [{id: 1}, {id: 2}]}\nsql = \"\nSELECT x.id FROM x AS x\nWHERE EXISTS (SELECT 1 FROM y AS y WHERE NOT (y.id = x.id))\n\"\nprint(execute(sql, tables=tables).rows)\n```\n\nThe result is empty. SQL semantics require IDs 1, 2, and 3 because each `x` row has at least one unequal `y` row. Replacing the inner predicate with the positive equality `y.id = x.id` is a control and correctly returns IDs 1 and 2. The optimized affected plan contains `WHERE FALSE`.\n\n**Expected behavior**\n\nDecorrelation must preserve the polarity and truth value of correlated predicates.\n\n**Root cause**\n\n`decorrelate` extracts the correlated comparison without preserving a direct enclosing `NOT`. It then replaces the inner comparison with `TRUE`, so `NOT (y.id = x.id)` collapses to `NOT (TRUE)`.\n\n**Proposed correction**\n\nNormalize a directly negated comparison to its complementary comparison before decorrelation. When there is no positive equality join key, aggregate the inner comparison key, join that aggregate on `TRUE`, and evaluate the preserved comparison with `ARRAY_ANY`.\n\n**Validation**\n\nThe isolated local correction passes focused optimizer and executor regressions, positive and `NOT EXISTS` controls, `NULL`/empty-input adversarial cases, the full executor suite, the relevant optimizer fixture, Ruff, mypy, and `git diff --check`.\n\n**Official Documentation**\n\n- SQLGlot optimizer and executor API: https://sqlglot.com/sqlglot.html\n- Repository contribution guide: https://github.com/tobymao/sqlglot/blob/main/CONTRIBUTING.md",
+  "test_files": [
+    "tests/fixtures/optimizer/unnest_subqueries.sql",
+    "tests/test_executor.py"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/unnest_subqueries.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_executor.TestExecutor::test_unsupported_subqueries",
+    "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "treysp",
+    "issue_created_at": "2026-07-26T08:16:04Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 34.3,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "67c2067690e4"
+}

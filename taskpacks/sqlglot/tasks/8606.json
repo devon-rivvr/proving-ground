@@ -1,0 +1,43 @@
+{
+  "target": "sqlglot",
+  "number": 8606,
+  "title": "fix(oracle): expand alternative quoting and support national literals",
+  "merged_at": "2026-10-12T12:49:30Z",
+  "merge_sha": "08f2405cfddc874f4366cbcca9e25233fcb11281",
+  "base_head": "08f2405cfddc874f4366cbcca9e25233fcb11281",
+  "issue_number": 8580,
+  "issue_title": "Oracle: alternative-quoted string literals (q'[...]', q'{...}', q'!...!') fail to tokenize or parse",
+  "issue_body": "**Before you file an issue**\n- read dialect: `oracle` (`parse_one(sql, read=\"oracle\")`)\n- write dialect: n/a, the input does not parse\n- Still exists on `main` (a00dc2e, 2026-10-10); also on 30.18.0 and 30.22.0\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nfor sql in [\n    \"SELECT q'[it's]' FROM dual\",\n    \"SELECT q'{it's}' FROM dual\",\n    \"SELECT q'!it's!' FROM dual\",\n    \"SELECT nq'[it's]' FROM dual\",\n]:\n    try:\n        print(repr(sqlglot.parse_one(sql, read=\"oracle\")))\n    except Exception as e:\n        print(type(e).__name__, \"<-\", sql)\n```\n\nOutput:\n\n```\nTokenError <- SELECT q'[it's]' FROM dual\nParseError <- SELECT q'{it's}' FROM dual\nParseError <- SELECT q'!it's!' FROM dual\nTokenError <- SELECT nq'[it's]' FROM dual\n```\n\nThe `[` form raises `TokenError: Error tokenizing 'SELECT q'[it's]' FROM dua'`; the `{` and `!` forms raise `ParseError: Invalid expression / Unexpected token. Line 1, Col: 13.` because `q` is lexed as an identifier and `'{it'` as a string.\n\n**Expected**\n\nEach statement parses to a `Select` whose single projection is a string literal with the content `it's`, i.e. the same AST as `SELECT 'it''s' FROM dual`.\n\n**Official documentation**\n\nOracle Database SQL Language Reference, \"Text Literals\": https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Literals.html\n\nRelevant rules from that page:\n\n- \"quote_delimiter is any single- or multibyte character except space, tab, and return.\"\n- \"If the opening quote_delimiter is one of [, {, <, or (, then the closing quote_delimiter must be the corresponding ], }, >, or ). In all other cases, the opening and closing quote_delimiter must be the same character.\"\n- The `nq'...'` form is the national-character-set variant (`nq'\u00ef \u01781234 \u00ef'` appears as an example on the page).\n\n**Notes**\n\n`sqlglot/dialects/oracle.py`'s `Tokenizer` defines `UNICODE_STRINGS` (`U'...'`) and `NESTED_COMMENTS = False` but no entry for the `q'` forms, so the base tokenizer sees `q` as an identifier start and the following `'` as an ordinary string.\n\nAdding fixed pairs to the Oracle `Tokenizer.QUOTES` covers the bracket forms and common same-character delimiters. Verified on 30.22.0 with a subclass:\n\n```python\nQUOTES = [\n    *tokens.Tokenizer.QUOTES,\n    *[(prefix + \"'\" + opener, closer + \"'\")\n      for prefix in (\"q\", \"Q\", \"nq\", \"NQ\", \"nQ\", \"Nq\")\n      for opener, closer in ((\"[\", \"]\"), (\"{\", \"}\"), (\"(\", \")\"), (\"<\", \">\"),\n                             (\"!\", \"!\"), (\"#\", \"#\"), (\"|\", \"|\"), (\"~\", \"~\"), (\"^\", \"^\"))],\n]\n```\n\nWith that, `SELECT q'[it's]' FROM dual` tokenizes to a `STRING` token `it's` and parses to a `Select`, and `INSERT INTO t VALUES (q'[x]'); CREATE TABLE u (id NUMBER)` splits into two statements. Because the quote table is passed to the Rust tokenizer as settings, no change in `sqlglotrs` seems required.\n\nTwo limits of that approach: Oracle allows any non-whitespace character as the delimiter, which a fixed-pair table cannot express in full, and the closing delimiter must be immediately followed by `'`, which the pair encoding does enforce. If a general solution is preferred over a pair table, the tokenizer would need a small custom scan after `q'`.\n",
+  "test_files": [
+    "tests/dialects/test_oracle.py",
+    "tests/test_anonymize.py",
+    "tests/test_parser.py"
+  ],
+  "other_files": [
+    "sqlglot/anonymize.py",
+    "sqlglot/dialects/oracle.py",
+    "sqlglot/parser.py",
+    "sqlglot/tokenizer_core.py",
+    "sqlglot/tokens.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_oracle.TestOracle::test_alternative_quoting",
+    "tests.dialects.test_oracle.TestOracle::test_national_alternative_quoting",
+    "tests.test_anonymize.TestAnonymize::test_quotes_preserved",
+    "tests.test_parser.TestParser::test_text_match_excludes_delimited_tokens"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-10-10T05:27:24Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 44.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "fbb984668e7c"
+}

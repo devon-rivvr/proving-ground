@@ -1,0 +1,37 @@
+{
+  "target": "sqlglot",
+  "number": 8632,
+  "title": "fix(mysql): preserve population and sample aggregate semantics [CODEX]",
+  "merged_at": "2026-10-14T20:38:46Z",
+  "merge_sha": "f814e4cb2a8743bba63e8818bae25207bbd3966f",
+  "base_head": "f814e4cb2a8743bba63e8818bae25207bbd3966f",
+  "issue_number": 8626,
+  "issue_title": "MySQL STDDEV and VARIANCE are transpiled as sample instead of population",
+  "issue_body": "**Before you file an issue**\n- Read dialect: `mysql` / `duckdb`\n- Write dialect: `duckdb` / `mysql`\n- Reproduced on 30.22.0 and on `main` @ `b9c5f8d4a`\n  \n**Fully reproducible code snippet**\nIn MySQL, `STDDEV` and `VARIANCE` are population functions (synonyms for `STDDEV_POP` and `VAR_POP`), but sqlglot treats them as the sample versions, so the result changes when transpiling to or from MySQL.\n```python\nimport sqlglot\nsqlglot.transpile(\"SELECT STDDEV(x), VARIANCE(x)\", read=\"mysql\", write=\"duckdb\")\n# ['SELECT STDDEV(x), VARIANCE(x)']\n# expected: ['SELECT STDDEV_POP(x), VAR_POP(x)']\n \nsqlglot.transpile(\"SELECT STDDEV(x), VARIANCE(x)\", read=\"duckdb\", write=\"mysql\")\n# ['SELECT STDDEV(x), VARIANCE(x)']\n# expected: ['SELECT STDDEV_SAMP(x), VAR_SAMP(x)']\n```\nMySQL's `STD(x)` is also population, but it isn't recognized and is passed through as `STD(x)`.\n\nI ran into this while working on an ibis fix (ibis-project/ibis#12161).\n\n**Official Documentation**\n- MySQL: https://dev.mysql.com/doc/refman/8.4/en/aggregate-functions.html#function_stddev and https://dev.mysql.com/doc/refman/8.4/en/aggregate-functions.html#function_variance\n- DuckDB: https://duckdb.org/docs/stable/sql/functions/aggregates (`stddev` is an alias of `stddev_samp`)",
+  "test_files": [
+    "tests/dialects/test_duckdb.py",
+    "tests/dialects/test_mysql.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/mysql.py",
+    "sqlglot/parsers/mysql.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_duckdb",
+    "tests.dialects.test_mysql.TestMySQL::test_statistical_aggregates"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "yousefissa",
+    "issue_created_at": "2026-10-14T05:11:17Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 55.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "fbb984668e7c"
+}

@@ -1,0 +1,37 @@
+{
+  "target": "sqlglot",
+  "number": 8369,
+  "title": "fix(spark/databricks): emit SQL function determinism correctly [CODEX]",
+  "merged_at": "2026-09-17T10:08:39Z",
+  "merge_sha": "65eb23b53420212c20f394d399ca18efefec90e3",
+  "base_head": "65eb23b53420212c20f394d399ca18efefec90e3",
+  "issue_number": 8368,
+  "issue_title": "`DETERMINISTIC` in `CREATE FUNCTION` renders as invalid `IMMUTABLE` for Hive/Spark/Databricks dialects",
+  "issue_body": "**Before you file an issue**\n- [x] Specified the \"read\" dialect (`databricks`)\n- [x] Specified the \"write\" dialect (`databricks`)\n- [x] Checked the issue still exists on the latest release (30.18.0) and main\n\n**Fully reproducible code snippet**\n```python\nimport sqlglot\n\nsql = \"CREATE FUNCTION f(col STRING) RETURNS STRING DETERMINISTIC RETURN col\"\nfor d in (\"databricks\", \"spark\", \"hive\"):\n    print(d, \"->\", sqlglot.parse_one(sql, read=d).sql(dialect=d))\n```\n\nOutput:\n```\ndatabricks -> CREATE FUNCTION f(col STRING) RETURNS STRING IMMUTABLE RETURN col\nspark -> CREATE FUNCTION f(col STRING) RETURNS STRING IMMUTABLE RETURN col\nhive -> CREATE FUNCTION f(col STRING) RETURNS STRING IMMUTABLE AS RETURN col\n```\n\n**Expected behaviour**\n\nRound-tripping through the `databricks`/`spark`/`hive` dialects should be a no-op and produce valid SQL for that dialect: \n`CREATE FUNCTION f(col STRING) RETURNS STRING DETERMINISTIC RETURN col`.\n\n**What actually happens**\n\nsqlglot instead emits `IMMUTABLE` in place of `DETERMINISTIC`:\n`CREATE FUNCTION f(col STRING) RETURNS STRING IMMUTABLE RETURN col`\n\n`IMMUTABLE` isn't valid syntax in that position for Databricks SQL (or Spark/Hive SQL) \u2014 only `DETERMINISTIC`/`NOT DETERMINISTIC` is accepted there. Running the generated SQL against Databricks fails with:\n[PARSE_SYNTAX_ERROR] Syntax error at or near 'IMMUTABLE'. SQLSTATE: 42601\n\n`DETERMINISTIC` is parsed into a generic `exp.StabilityProperty(this=exp.Literal.string(\"IMMUTABLE\"))` (`sqlglot/parser.py:1328`). The default generator transform for `StabilityProperty` just prints the stored literal (`sqlglot/generator.py:264`, `lambda _, e: e.name`), i.e. `IMMUTABLE`. Only the BigQuery generator overrides this to round-trip correctly:\n```python\n# sqlglot/generators/bigquery.py:401-402\nexp.StabilityProperty: lambda self, e: (\n    \"DETERMINISTIC\" if e.name == \"IMMUTABLE\" else \"NOT DETERMINISTIC\"\n),\n```\n`sqlglot/generators/{hive,spark,databricks}.py` have no equivalent override, so they inherit the generic `IMMUTABLE` output, which is invalid for those dialects.\n\n**Official documentation**\n[Databricks Create Function](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-ddl-create-sql-function)\n\n*(Disclaimer: this report was drafted with the help of an LLM (Claude), based on my own investigation of the root cause; I've verified the repro and the cited source locations myself.)*",
+  "test_files": [
+    "tests/dialects/test_databricks.py",
+    "tests/dialects/test_spark.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/spark.py",
+    "sqlglot/parsers/spark.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_databricks.TestDatabricks::test_databricks",
+    "tests.dialects.test_spark.TestSpark::test_ddl"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "jaideeppyne",
+    "issue_created_at": "2026-09-16T07:52:05Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 35.3,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "6be81e98469a"
+}

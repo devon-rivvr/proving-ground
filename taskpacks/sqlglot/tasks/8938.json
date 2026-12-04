@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 8938,
+  "title": "fix(redshift): drop DISTKEY/SORTKEY/DISTSTYLE when generating other dialects [CLAUDE]",
+  "merged_at": "2026-11-09T11:04:10Z",
+  "merge_sha": "cf6027514078544cbc3c1a470072946285efa475",
+  "base_head": "cf6027514078544cbc3c1a470072946285efa475",
+  "issue_number": 8937,
+  "issue_title": "Redshift DISTKEY / SORTKEY / DISTSTYLE break transpilation to other dialects",
+  "issue_body": "Transpiling a Redshift `CREATE TABLE` that has `SORTKEY` to any dialect other than Redshift or DuckDB raises an error:\n\n```python\nimport sqlglot\nsqlglot.transpile(\"CREATE TABLE t (a INT) DISTKEY(a) SORTKEY(a)\", read=\"redshift\", write=\"snowflake\")\n# ValueError: Unsupported expression type list\n```\n\nWithout `SORTKEY`, the other two properties don't crash but produce invalid SQL:\n\n```python\nsqlglot.transpile(\"CREATE TABLE t (a INT) DISTKEY(a) DISTSTYLE ALL\", read=\"redshift\", write=\"snowflake\")\n# ['CREATE TABLE t (a INT) DISTKEY=a DISTSTYLE=ALL']\n```\n\nSame result for postgres, databricks, tsql and clickhouse. DuckDB already drops them, since it marks all properties unsupported by default.\n\nThese are Redshift-only, so I think they should be `UNSUPPORTED` in the base generator's `PROPERTIES_LOCATION` and set to `POST_SCHEMA` only in the Redshift generator, as is done for `InteractiveProperty` (Snowflake) and `PhysicalProperty` (Oracle). I have a small PR with tests for this.\n\nFound on main @ b99f5d58b. I used Claude Code to help investigate this.\n",
+  "test_files": [
+    "tests/dialects/test_redshift.py"
+  ],
+  "other_files": [
+    "sqlglot/generator.py",
+    "sqlglot/generators/redshift.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_redshift.TestRedshift::test_identity"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "zgurung",
+    "issue_created_at": "2026-11-08T00:49:53Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 42.2,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

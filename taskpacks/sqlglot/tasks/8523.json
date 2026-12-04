@@ -1,0 +1,37 @@
+{
+  "target": "sqlglot",
+  "number": 8523,
+  "title": "fix(duckdb): transpile Spark CONCAT_WS on arrays to ARRAY_TO_STRING (#8521)",
+  "merged_at": "2026-10-07T13:31:50Z",
+  "merge_sha": "3096a591d65b1b00ba9abdf482fc7b7973a6e6af",
+  "base_head": "3096a591d65b1b00ba9abdf482fc7b7973a6e6af",
+  "issue_number": 8521,
+  "issue_title": "SQLGlot translates Spark concat_ws on an array into array stringification",
+  "issue_body": "\n#### Before you file an issue\n\n- [x] Read dialect specified: `sqlglot.parse_one(query, read=\"spark\")`.\n- [x] Write dialect specified: `ast.sql(dialect=\"duckdb\")`.\n- [x] Issue still exists on `main`, checked on October 5, 2026 at\n      commit [`50d7ce4`](https://github.com/tobymao/sqlglot/commit/50d7ce4a9808aed6beb4127c4f60d309219c664d).\n\n#### Fully reproducible code snippet\n\n```python\nimport duckdb\nimport sqlglot\n\nprint(\"SQLGlot:\", sqlglot.__version__)\nprint(\"DuckDB:\", duckdb.__version__)\nquery = \"SELECT concat_ws(',', array('b', 'c', 'd', 'e')) AS joined\"\nast = sqlglot.parse_one(query, read=\"spark\")\ntranslated = ast.sql(dialect=\"duckdb\")\nprint(translated)\nprint(duckdb.sql(translated).fetchall())\n```\n\n**Actual generated SQL:**\n\n```sql\nSELECT CONCAT_WS(',', ['b', 'c', 'd', 'e']) AS joined\n```\n\n**Actual result:** `[('[b, c, d, e]',)]`.\n\n**Expected result (matching Apache Spark):** `[('b,c,d,e',)]`.\n\n**One valid expected translation for this input:**\n\n```sql\nSELECT ARRAY_TO_STRING(['b', 'c', 'd', 'e'], ',') AS joined\n```\n\nSpark joins the array's elements; DuckDB's `concat_ws` stringifies the array\nargument. The translation preserves the function call without adapting this\nbehavior, returning bracketed array text instead of joined elements.\n\n#### Official Documentation\n\n- [Apache Spark string functions](https://spark.apache.org/docs/latest/sql-ref-functions-builtin.html#string-functions):\n  `concat_ws` accepts strings or arrays of strings and joins them with a separator.\n- [DuckDB text functions](https://duckdb.org/docs/current/sql/functions/text):\n  `concat_ws` accepts string arguments; `array_to_string` joins array elements\n  using a delimiter.\n",
+  "test_files": [
+    "tests/dialects/test_duckdb.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/duckdb.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_concat_ws",
+    "tests.dialects.test_duckdb.TestDuckDB::test_concat_ws_typed",
+    "tests.dialects.test_duckdb.TestDuckDB::test_concat_ws_unknown_types"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "ansh-rohilla",
+    "issue_created_at": "2026-10-05T16:56:34Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 33.8,
+    "failing_at_base": [],
+    "github_merge_commit": "a2b5b1c18caccca8ecd5964d92a429fbe2dbeb2a"
+  },
+  "spec": null,
+  "env": "a657e99b058a"
+}

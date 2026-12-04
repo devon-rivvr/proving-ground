@@ -1,0 +1,37 @@
+{
+  "target": "sqlglot",
+  "number": 9222,
+  "title": "fix(sqlite): parse 'now' as the current date/timestamp [CLAUDE]",
+  "merged_at": "2026-11-19T12:43:38Z",
+  "merge_sha": "d4f68af87f9f238f269fc470c2860dc1d0caffde",
+  "base_head": "d4f68af87f9f238f269fc470c2860dc1d0caffde",
+  "issue_number": 9221,
+  "issue_title": "SQLite: date('now') is transpiled to CAST('now' AS DATE)",
+  "issue_body": "`'now'` is a special time value in SQLite's date functions, but sqlglot treats it as a regular string, so the output fails at runtime:\n\n```python\nimport sqlglot\n\nsqlglot.transpile(\"SELECT date('now'), strftime('%Y', 'now')\", read=\"sqlite\", write=\"duckdb\")\n# [\"SELECT CAST('now' AS DATE), STRFTIME(CAST('now' AS TIMESTAMP), '%Y')\"]\n# DuckDB: Conversion Error: invalid date field format: \"now\"\n```\n\nExpected something like `SELECT CURRENT_DATE, STRFTIME(CURRENT_TIMESTAMP, '%Y')`. The one-argument `strftime(fmt)` path already fills in `CURRENT_TIMESTAMP`, so mapping the `'now'` literal the same way seems consistent.\n\nOne caveat: SQLite's `'now'` is UTC, while `CURRENT_DATE` in most targets follows the session time zone.\n\nTested on main (`87bb5d3d`).\n\n**Official Documentation**\nhttps://www.sqlite.org/lang_datefunc.html#time_values (\"The string 'now' is converted into the current date and time\")\n",
+  "test_files": [
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/sqlite.py",
+    "sqlglot/parsers/sqlite.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_now",
+    "tests.dialects.test_sqlite.TestSQLite::test_strftime",
+    "tests.dialects.test_sqlite.TestSQLite::test_strftime_fractional_seconds"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "EnesSoydan",
+    "issue_created_at": "2026-11-19T11:51:45Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 48.7,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62114677be27"
+}

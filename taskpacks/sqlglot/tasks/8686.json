@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 8686,
+  "title": "fix(mysql): relative xor/or/and precedence closes #8684",
+  "merged_at": "2026-10-20T11:22:40Z",
+  "merge_sha": "fdd0e9a464f0f9ec425c56ae83fc87a5e2052087",
+  "base_head": "fdd0e9a464f0f9ec425c56ae83fc87a5e2052087",
+  "issue_number": 8684,
+  "issue_title": "MySQL XOR is parsed at AND precedence and optimizer folds a true expression to false",
+  "issue_body": "## Summary and reproduction\n\nWith `sqlglot==30.23.0`:\n\n```python\nimport sqlglot\nfrom sqlglot.optimizer import optimize\nquery = \"SELECT TRUE XOR FALSE AND FALSE\"\nprint(optimize(sqlglot.parse_one(query, read=\"mysql\"), dialect=\"mysql\"))\n```\n\nObserved on 2026-10-19: `SELECT FALSE AS \"_col_0\"`. [MySQL binds `AND` above logical `XOR`](https://dev.mysql.com/doc/refman/8.4/en/operator-precedence.html), so the source means `TRUE XOR (FALSE AND FALSE)` and is true. The observed fold corresponds to `(TRUE XOR FALSE) AND FALSE`, which is false.\n\nThe [MySQL parser configuration](https://github.com/tobymao/sqlglot/blob/ad8764a0436a7b5c500b783ebe50dbf20c1e477c/sqlglot/parsers/mysql.py#L72-L80) puts `XOR` in the `CONJUNCTION` tier alongside `AND`, so the parser builds the grouping that the optimizer folds to false.\n",
+  "test_files": [
+    "tests/dialects/test_mysql.py",
+    "tests/fixtures/optimizer/simplify.sql"
+  ],
+  "other_files": [
+    "sqlglot/parsers/mysql.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_mysql.TestMySQL::test_xor_precedence",
+    "tests.test_optimizer.TestOptimizer::test_simplify"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-10-20T00:46:38Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 50.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "cb1f7efa69a7"
+}

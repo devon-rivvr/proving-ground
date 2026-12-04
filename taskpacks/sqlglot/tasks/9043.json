@@ -1,0 +1,38 @@
+{
+  "target": "sqlglot",
+  "number": 9043,
+  "title": "fix(optimizer): preserve semi and anti join aliases in ON clauses",
+  "merged_at": "2026-11-13T11:56:18Z",
+  "merge_sha": "e7e7f6c45fdcdb5d56ecd4e90279e46503f331dd",
+  "base_head": "e7e7f6c45fdcdb5d56ecd4e90279e46503f331dd",
+  "issue_number": 9037,
+  "issue_title": "qualify_columns: SEMI / ANTI JOIN table alias matching an outer column is rewritten to a struct field lookup, returning wrong rows",
+  "issue_body": "### Summary\n\nWhen optimizing a query with a `SEMI JOIN` or `ANTI JOIN` whose RHS table/alias name matches a column on another table in scope, `sqlglot.optimizer.qualify_columns` misinterprets `alias.col` in the `ON` clause as a struct field lookup (`\"outer_table\".\"alias\".\"col\"`).\n\n- If the outer column is a `STRUCT`, the optimized query executes silently against the outer table's struct field instead of the joined table's column and returns **wrong rows**.\n- If the outer column is a scalar type (e.g. `VARCHAR`, `INT`), DuckDB fails with a `Binder Error`.\n\nVerified on `main` (`3f22a0eef`) with `duckdb==1.5.5`.\n\n### Fully reproducible code snippet\n\n```python\nimport duckdb\nimport sqlglot\nfrom sqlglot.optimizer import optimize\n\ncon = duckdb.connect(\":memory:\")\ncon.execute(\"\"\"\nCREATE TABLE t1 (id INT, k INT, s STRUCT(k INT));\nINSERT INTO t1 VALUES (1, 10, {'k': 10}), (2, 20, {'k': 99}), (3, 30, {'k': 30});\nCREATE TABLE t2 (k INT);\nINSERT INTO t2 VALUES (20);\n\"\"\")\nschema = {\"t1\": {\"id\": \"INT\", \"k\": \"INT\", \"s\": \"STRUCT(k INT)\"}, \"t2\": {\"k\": \"INT\"}}\n\nfor sql in (\n    \"SELECT t1.id FROM t1 SEMI JOIN t2 AS s ON t1.k = s.k\",\n    \"SELECT t1.id FROM t1 ANTI JOIN t2 AS s ON t1.k = s.k\",\n):\n    opt_sql = optimize(sqlglot.parse_one(sql, read=\"duckdb\"), schema=schema, dialect=\"duckdb\").sql(dialect=\"duckdb\")\n    print(\"SQL:             \", sql)\n    print(\"Optimized SQL:   \", opt_sql)\n    print(\"Unoptimized rows:\", con.execute(sql).fetchall())\n    print(\"Optimized rows:  \", con.execute(opt_sql).fetchall())\n    print()\n\n# Also fails with a Binder Error when t1.s is a scalar column:\ncon2 = duckdb.connect(\":memory:\")\ncon2.execute(\"CREATE TABLE t1 (id INT, k INT, s VARCHAR); INSERT INTO t1 VALUES (1, 10, 'x');\")\ncon2.execute(\"CREATE TABLE t2 (k INT); INSERT INTO t2 VALUES (10);\")\nschema2 = {\"t1\": {\"id\": \"INT\", \"k\": \"INT\", \"s\": \"VARCHAR\"}, \"t2\": {\"k\": \"INT\"}}\nsql2 = \"SELECT t1.id FROM t1 SEMI JOIN (SELECT DISTINCT k FROM t2) AS s ON t1.k = s.k\"\nopt_sql2 = optimize(sqlglot.parse_one(sql2, read=\"duckdb\"), schema=schema2, dialect=\"duckdb\").sql(dialect=\"duckdb\")\nprint(\"Scalar s Optimized SQL:\", opt_sql2)\ncon2.execute(opt_sql2).fetchall()\n```\n\nOutput:\n```text\nSQL:              SELECT t1.id FROM t1 SEMI JOIN t2 AS s ON t1.k = s.k\nOptimized SQL:    SELECT \"t1\".\"id\" AS \"id\" FROM \"t1\" AS \"t1\" SEMI JOIN \"t2\" AS \"s\" ON \"t1\".\"k\" = \"t1\".\"s\".\"k\"\nUnoptimized rows: [(2,)]\nOptimized rows:   [(1,), (3,)]\n\nSQL:              SELECT t1.id FROM t1 ANTI JOIN t2 AS s ON t1.k = s.k\nOptimized SQL:    SELECT \"t1\".\"id\" AS \"id\" FROM \"t1\" AS \"t1\" ANTI JOIN \"t2\" AS \"s\" ON \"t1\".\"k\" = \"t1\".\"s\".\"k\"\nUnoptimized rows: [(1,), (3,)]\nOptimized rows:   [(2,)]\n\nScalar s Optimized SQL: WITH \"s\" AS (SELECT DISTINCT \"t2\".\"k\" AS \"k\" FROM \"t2\" AS \"t2\") SELECT \"t1\".\"id\" AS \"id\" FROM \"t1\" AS \"t1\" SEMI JOIN \"s\" AS \"s\" ON \"t1\".\"k\" = \"t1\".\"s\".\"k\"\nduckdb.duckdb.BinderException: Binder Error: Cannot extract field 'k' from expression \"s\" because it is not a struct, union, map, or json\n```\n\n### Root Cause\n\nIn `sqlglot/optimizer/qualify_columns.py` (`_convert_columns_to_dots`, lines 775\u2013835), `column_table not in scope.selected_sources` causes `s.k` to be treated as a struct/JSON column access because `SEMI`/`ANTI JOIN` RHS sources are tracked in `scope.semi_or_anti_join_tables` (and `scope.sources`) rather than `scope.selected_sources`. `source_resolver.get_table(root)` then resolves `s` to column `t1.s` and replaces `s.k` with `exp.Dot.build([t1.s, k])`.\n",
+  "test_files": [
+    "tests/fixtures/optimizer/qualify_columns.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/qualify_columns.py",
+    "sqlglot/optimizer/resolver.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns",
+    "tests.test_optimizer.TestOptimizer::test_qualify_semi_anti_join_alias_shadowing_column",
+    "tests.test_optimizer.TestOptimizer::test_qualify_semi_anti_join_column_aliases"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-12T14:58:06Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 45.4,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

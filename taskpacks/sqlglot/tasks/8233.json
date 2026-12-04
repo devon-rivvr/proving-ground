@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8233,
+  "title": "Fix(postgres): don't emit JSON_EXTRACT_PATH with no keys for a root-only JSON path [CLAUDE]",
+  "merged_at": "2026-08-22T03:19:49Z",
+  "merge_sha": "ce427c96246a8a0bc4f05a47a39adbba0bc7a7b1",
+  "base_head": "ce427c96246a8a0bc4f05a47a39adbba0bc7a7b1",
+  "issue_number": 8232,
+  "issue_title": "Postgres: a root-only JSON path (`$`) generates JSON_EXTRACT_PATH with no path arguments, which PostgreSQL rejects",
+  "issue_body": "- Read dialect: `postgres` (any read dialect that yields a root-only `JSONPath`)\n- Write dialect: `postgres`\n- Still reproduces on `main` at `05eed63b2`\n\nA root-only JSON path (`$`) is generated as `JSON_EXTRACT_PATH` / `JSON_EXTRACT_PATH_TEXT` with no path arguments. PostgreSQL has no such overload, so the statement is rejected.\n\n```\ninput:    SELECT json_extract(a, '$') FROM t\nemitted:  SELECT JSON_EXTRACT_PATH(a) FROM t\nexpected: SELECT a #> '{}' FROM t\n```\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nfor sql in [\"SELECT json_extract(a, '$') FROM t\", \"SELECT json_extract_scalar(a, '$') FROM t\"]:\n    print(sqlglot.parse_one(sql, read=\"postgres\").sql(dialect=\"postgres\"))\n```\n\n```\nSELECT JSON_EXTRACT_PATH(a) FROM t\nSELECT JSON_EXTRACT_PATH_TEXT(a) FROM t\n```\n\nA path with one key is generated correctly, which isolates the root-only case:\n\n```python\nimport sqlglot\n\nprint(sqlglot.parse_one(\"SELECT json_extract(a, '$.k') FROM t\", read=\"postgres\").sql(dialect=\"postgres\"))\n# SELECT JSON_EXTRACT_PATH(a, 'k') FROM t\n```\n\n**On PostgreSQL 17.10**\n\n`json_extract_path` is declared `json_extract_path(from_json json, VARIADIC path_elems text[])`, and no overload matches a lone `json` argument:\n\n| statement | result |\n|---|---|\n| `json_extract_path('{\"a\":1}'::json)` \u2014 emitted | `ERROR: function json_extract_path(json) does not exist` |\n| `json_extract_path_text('{\"a\":1}'::json)` \u2014 emitted | `ERROR: function json_extract_path_text(json) does not exist` |\n| `'{\"a\":1}'::json #> '{}'` | `{\"a\":1}` |\n| `'{\"a\":1}'::json #>> '{}'` | `{\"a\":1}` |\n\n`#> '{}'` and `#>> '{}'` take an empty path array and return the whole document, which is what a root-only path means. (`json_extract_path(x, VARIADIC ARRAY[]::text[])` also works, but that is not what is emitted.)\n\nNote `a -> '$'` is not an alternative spelling \u2014 on PostgreSQL that looks up a key literally named `$`.\n\nRound-tripping does not surface this: `JSON_EXTRACT_PATH(a)` re-parses cleanly as an anonymous function call, so the tree survives `parse -> generate -> parse` and only the server rejects it.\n\n**Where it comes from**\n\n`json_extract_segments` (`sqlglot/dialects/dialect.py:2268`) builds the argument list by skipping path parts that render empty:\n\n```python\nsegments = []\nfor segment in path.expressions:\n    escape = segment.args.get(\"quoted\")\n    path = self.sql(segment)\n    if path:                       # JSONPathRoot renders as \"\", so it is skipped\n        ...\n        segments.append(path)\n...\nreturn self.func(name, expression.this, *segments)\n```\n\n`JSONPathRoot` renders as the empty string, so for `$` nothing is appended, `segments` is empty, and the function is emitted with only its first argument. Postgres reaches this via `_json_extract_sql` (`sqlglot/generators/postgres.py:183`). Dialects that keep the path as a single string literal argument are unaffected \u2014 sqlite, mysql, duckdb, presto, trino, bigquery, hive, spark and databricks all keep `$` intact.\n\nA possible fix is to emit `#> '{}'` for `JSONExtract` and `#>> '{}'` for `JSONExtractScalar` when the path is root-only. The scalar form needs the operator rather than a cast, since `'\"x\"'::json #>> '{}'` returns `x` while `('\"x\"'::json)::text` returns `\"x\"`.\n\n**Official Documentation**\n\n- PostgreSQL [JSON Functions and Operators](https://www.postgresql.org/docs/current/functions-json.html) \u2014 `json_extract_path(from_json json, VARIADIC path_elems text[])`, and the `#>` / `#>>` path operators.\n\n---\n\n*Investigated with LLM assistance. The reproduction was run against `main` at `05eed63b2` and the PostgreSQL 17.10 results were run live; I verified both myself.*\n",
+  "test_files": [
+    "tests/dialects/test_postgres.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/postgres.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_postgres.TestPostgres::test_postgres"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "jaideeppyne",
+    "issue_created_at": "2026-08-20T22:02:43Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 24.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "08f571bc2ca1"
+}

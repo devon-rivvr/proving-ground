@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 7770,
+  "title": "feat!: preserve line breaks between consecutive comments in pretty mode",
+  "merged_at": "2026-06-20T18:23:38Z",
+  "merge_sha": "5ad2addd1ca4cd057c297519a5e5f5fe9c17131d",
+  "base_head": "5ad2addd1ca4cd057c297519a5e5f5fe9c17131d",
+  "issue_number": 7764,
+  "issue_title": "Comments in different lines combined into a single line",
+  "issue_body": "When parsing and formatting SQL with comments in separate lines they end up combined in a single line:\n\n```python\n>>> import sqlglot\n>>> sqlglot.parse_one(\"-- one comment\\n-- another comment\\nSELECT 1;\").sql()\n'/* one comment */ /* another comment */ SELECT 1'\n>>>\n```\n\nWhat I expected:\n\n```sql\n/* one comment */\n/* another comment */\nSELECT 1\n```\n\nWhat I got:\n\n```sql\n/* one comment */ /* another comment */ SELECT 1\n```\n\nThe SQL is technically valid, but some services (like [Satori](https://satoricyber.com/)) extract metadata from comments, and this behavior breaks their expectations.\n\nWould it be possible to change this behavior so the linebreaks are preserved, even if it's via an optional parameter? I'm happy to work on a PR if this the right direction.",
+  "test_files": [
+    "tests/test_transpile.py"
+  ],
+  "other_files": [
+    "sqlglot/generator.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_transpile.TestTranspile::test_comments"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "tobymao",
+    "issue_created_at": "2026-06-18T22:45:55Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 28.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "1c9a9c6ef007"
+}

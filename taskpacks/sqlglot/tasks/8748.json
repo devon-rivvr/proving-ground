@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8748,
+  "title": "fix(optimizer): don't fold decimal division by zero [CLAUDE]",
+  "merged_at": "2026-10-22T21:03:37Z",
+  "merge_sha": "b994fa759bb85182ae4a589c1d01973829236047",
+  "base_head": "b994fa759bb85182ae4a589c1d01973829236047",
+  "issue_number": 8747,
+  "issue_title": "`optimize` raises `decimal.DivisionByZero` on decimal / 0",
+  "issue_body": "**Fully reproducible code snippet**\n\n```python\nfrom sqlglot.optimizer import optimize\n\noptimize(\"SELECT 1.0 / 0\")    # decimal.DivisionByZero\noptimize(\"SELECT 1.0 / 0.0\")  # decimal.DivisionByZero\noptimize(\"SELECT 1 / 0\").sql()  # 'SELECT 1 / 0 AS \"_col_0\"', int case is fine\n```\n\nDefault read/write dialect, on main (8fb04fb3).\n\nExpected: leave the division unfolded, same as the int case. Divide-by-zero behaviour is engine-specific (error, NULL or inf), so it shouldn't fold, and the optimizer shouldn't crash.\n\n**Official Documentation**\nNot dialect-specific. The error comes from Python's `decimal` during constant folding in `simplify`.\n\nI propose a small fix (tests included) that skip folding when divisor=0; I can open a PR if that's helpful.\n",
+  "test_files": [
+    "tests/fixtures/optimizer/simplify.sql"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/simplify.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_simplify"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "Debasishhh",
+    "issue_created_at": "2026-10-22T17:36:00Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 34.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "568cffacfe94"
+}

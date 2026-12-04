@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 7778,
+  "title": "fix(presto): transpile FROM_ISO8601_DATE to cast",
+  "merged_at": "2026-06-22T09:57:13Z",
+  "merge_sha": "43a3d9fc9503e667d1979dba6131feb8851a588b",
+  "base_head": "43a3d9fc9503e667d1979dba6131feb8851a588b",
+  "issue_number": 7777,
+  "issue_title": "from_iso8601_date is not correctly transpiled from Trino to other dialects",
+  "issue_body": "Similar to #7775, the Trino [`from_iso8601_date`](https://trino.io/docs/current/functions/datetime.html#from_iso8601_date) function is not transpiled to other dialects. It isn't even recognized as a dedicated expression \u2014 it parses as `Anonymous` and passes through verbatim to every dialect:\n\n```python\n>>> import sqlglot\n>>> p = sqlglot.parse_one(\"SELECT FROM_ISO8601_DATE('2020-05-11')\", \"trino\")\n>>> repr(p)\nSelect(\n  expressions=[\n    Anonymous(\n      this=FROM_ISO8601_DATE,\n      expressions=[\n        Literal(this='2020-05-11', is_string=True)])])\n>>> for d in [\"snowflake\", \"duckdb\", \"spark\", \"bigquery\"]:\n...     print(d, \"->\", p.sql(d))\nsnowflake -> SELECT FROM_ISO8601_DATE('2020-05-11')\nduckdb   -> SELECT FROM_ISO8601_DATE('2020-05-11')\nspark    -> SELECT FROM_ISO8601_DATE('2020-05-11')\nbigquery -> SELECT FROM_ISO8601_DATE('2020-05-11')\n```\n\n`FROM_ISO8601_DATE` only exists in Presto/Trino. For other dialects it should be transpiled to a `CAST(... AS DATE)`, e.g.:\n\n```sql\n-- snowflake/duckdb/spark/bigquery\nSELECT CAST('2020-05-11' AS DATE)\n```\n\nThis mirrors the `from_iso8601_timestamp` fix in #7775 / #7776.",
+  "test_files": [
+    "tests/dialects/test_presto.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/temporal.py",
+    "sqlglot/generator.py",
+    "sqlglot/generators/presto.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_presto.TestPresto::test_cast"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "baruchoxman",
+    "issue_created_at": "2026-06-21T20:55:42Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 25.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "e568771c0d4c"
+}

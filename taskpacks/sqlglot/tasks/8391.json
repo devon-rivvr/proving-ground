@@ -1,0 +1,38 @@
+{
+  "target": "sqlglot",
+  "number": 8391,
+  "title": "feat(trino): preserve Spark CONCAT_WS array semantics",
+  "merged_at": "2026-09-18T13:49:01Z",
+  "merge_sha": "90d44b8556a19ddf8d4d43395a39f589a42ab748",
+  "base_head": "90d44b8556a19ddf8d4d43395a39f589a42ab748",
+  "issue_number": 8386,
+  "issue_title": "Spark \u2192 Trino: CONCAT_WS casts array arguments to VARCHAR",
+  "issue_body": "Spark-to-Trino transpilation casts an array argument of `CONCAT_WS` to `VARCHAR`, producing SQL that Trino cannot execute. This reproduces with a literal array, so no table schema is needed.\n\n**Before you file an issue**\n- Read dialect: `spark`\n- Write dialect: `trino`\n- Reproduced with release 30.18.0 and upstream `main` at `539b1125dbe698145057a58efaff2eb7ae2dfdbd`.\n\n**Fully reproducible code snippet**\n```python\nimport sqlglot\n\nsql = \"SELECT CONCAT_WS('', ARRAY('a', 'b'))\"\nprint(sqlglot.transpile(sql, read=\"spark\", write=\"trino\")[0])\n```\n\nActual output:\n```sql\nSELECT CONCAT_WS('', CAST(ARRAY['a', 'b'] AS VARCHAR))\n```\n\nExpected behavior: concatenate the array elements to produce `'ab'`, without casting the array to a scalar string. For this input, one valid target expression is:\n```sql\nSELECT COALESCE(ARRAY_JOIN(ARRAY['a', 'b'], ''), '')\n```\n\nA general fix should preserve Spark's skipping of null elements and its empty-string result for null/empty arrays, while retaining support for scalar arguments and null separators.\n\nThe cast is introduced by `Generator.convert_concat_args()` when the expression has `safe=True` and the target uses strict string concatenation. No optimizer call is needed to reproduce this.\n\nRelated: #4460 contains the same array-to-varchar cast, but its discussion focuses on `COLLECT_SET` / `SET_AGG`. The cast above still reproduces independently on current main.\n\n**Official Documentation**\n- [Spark CONCAT_WS](https://spark.apache.org/docs/latest/api/sql/index.html#concat_ws)\n- [Trino ARRAY_JOIN](https://trino.io/docs/current/functions/array.html#array_join)\n- [Trino CONCAT_WS overloads](https://trino.io/docs/current/functions/string.html#concat_ws)\n\nThe generated SQL was reproduced locally; the engine semantics above are based on the linked documentation. This report was prepared with Codex assistance.\n",
+  "test_files": [
+    "tests/dialects/test_trino.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/string.py",
+    "sqlglot/generators/trino.py",
+    "sqlglot/parsers/hive.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_trino.TestTrino::test_concat_ws",
+    "tests.dialects.test_trino.TestTrino::test_concat_ws_typed",
+    "tests.dialects.test_trino.TestTrino::test_concat_ws_unknown_types"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-09-17T21:19:04Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 36.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "7a050d062eb2"
+}

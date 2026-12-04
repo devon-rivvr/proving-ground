@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 8260,
+  "title": "fix(dialect): fall back on TokenError when an operand isn't a JSON path",
+  "merged_at": "2026-08-25T16:20:48Z",
+  "merge_sha": "88419b1aa19453be7fca80c0178362b1fbf2d6e1",
+  "base_head": "88419b1aa19453be7fca80c0178362b1fbf2d6e1",
+  "issue_number": 8249,
+  "issue_title": "DuckDB/SQLite: a JSON key containing an apostrophe raises TokenError, losing the statement",
+  "issue_body": "- Read dialect: `duckdb`, `sqlite`\n- Write dialect: n/a \u2014 the failure is on input, before any generation\n- Still reproduces on `main` at `a60171e8`\n\nA JSON key containing an apostrophe raises `TokenError` during parsing, so the whole statement is lost. The input is valid SQL in both dialects and the apostrophe is escaped correctly.\n\n```\ninput:    SELECT a -> 'it''s' FROM t     -- valid DuckDB and SQLite; the key is: it's\nraised:   sqlglot.errors.TokenError: Error tokenizing 'it''\nexpected: parses, with the key preserved\n```\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nsqlglot.parse_one(\"SELECT a -> 'it''s' FROM t\", read=\"duckdb\")\n```\n\n```\nsqlglot.errors.TokenError: Error tokenizing 'it''\n```\n\nSame for `read=\"sqlite\"`.\n\nThe SQL tokenizer handles the literal correctly anywhere else, which isolates it to the JSON path re-read:\n\n```python\nimport sqlglot\n\nprint(sqlglot.parse_one(\"SELECT 'it''s' FROM t\", read=\"duckdb\").sql(dialect=\"duckdb\"))\n# SELECT 'it''s' FROM t\n```\n\nIt fails only where the literal is the operand of `->` / `->>`.\n\n**Where it comes from**\n\n`Dialect.to_json_path` (`sqlglot/dialects/dialect.py:1171`) already has a fallback for an operand that is not a JSON path \u2014 warn, and return the literal unchanged:\n\n```python\n            try:\n                return parse_json_path(path_text, self)\n            except ParseError as e:\n                if self.STRICT_JSON_PATH_SYNTAX and not path_text.lstrip().startswith(\n                    (\"lax\", \"strict\")\n                ):\n                    logger.warning(f\"Invalid JSON path syntax. {str(e)}\")\n\n        return path\n```\n\n`JSONPathTokenizer` raises `TokenError`, which derives from `SqlglotError` directly rather than from `ParseError`, so it escapes this handler and aborts the parse instead of falling back.\n\nDuckDB shows the intent most clearly: it sets `STRICT_JSON_PATH_SYNTAX = False` (`sqlglot/dialects/duckdb.py:25`) to relax exactly this kind of operand, and still fails, because the exception escapes before the flag is consulted.\n\nThe tokenizer raises because it maps `'` to `QUOTE` with `STRING_ESCAPES = [\"\\\\\"]` (`sqlglot/jsonpath.py:14`), and `path.name` has already been unescaped by the SQL tokenizer \u2014 so `'it''s'` arrives as `it's` and the apostrophe opens a string that is never closed.\n\nWidening the except clause makes both dialects parse, and the operand stays a plain literal so it round-trips with the escaping intact:\n\n```diff\n-            except ParseError as e:\n+            except (ParseError, TokenError) as e:\n```\n\n```\nunpatched   duckdb   TokenError          patched   SELECT a -> 'it''s' FROM t\n            sqlite   TokenError                    SELECT a -> 'it''s' FROM t\n```\n\nI have not opened a PR, per the new-contributor guidance in CONTRIBUTING.\n\n**Related**\n\n#3185 was the same fallback failing on a `ParseError` it did catch (a `-` in a key), and was fixed. This is the sibling exception class that still escapes it. The apostrophe issues fixed so far \u2014 #4090, #8108, #8114 \u2014 are all about the generated path literal rather than the parser.\n\n**Official Documentation**\n\n- DuckDB [JSON functions](https://duckdb.org/docs/stable/data/json/json_functions) \u2014 `->` takes a JSON path.\n- SQLite [path arguments](https://sqlite.org/json1.html#path_arguments) and [string literals](https://sqlite.org/lang_expr.html#literal_values_constants_) \u2014 `''` escapes a literal apostrophe, and a path key may hold arbitrary characters.\n\n---\n\n*Investigated with LLM assistance. The reproductions and the before/after check were run against `main` at `a60171e8`; I verified them myself.*\n",
+  "test_files": [
+    "tests/dialects/test_duckdb.py",
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/dialect.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_duckdb",
+    "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "jaideeppyne",
+    "issue_created_at": "2026-08-24T21:58:56Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 33.3,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "08f571bc2ca1"
+}

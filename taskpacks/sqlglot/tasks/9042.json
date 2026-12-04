@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 9042,
+  "title": "fix(optimizer): preserve positional joins during optimization",
+  "merged_at": "2026-11-12T15:41:20Z",
+  "merge_sha": "24503a1f148795ff77a9fe6e99b28bdce20a2658",
+  "base_head": "24503a1f148795ff77a9fe6e99b28bdce20a2658",
+  "issue_number": 9038,
+  "issue_title": "optimize_joins breaks POSITIONAL JOIN by adding ON TRUE and reordering it",
+  "issue_body": "### Summary\n\n`sqlglot.optimizer.optimize_joins` breaks `POSITIONAL JOIN` in two ways:\n1. `normalize()` unconditionally attaches `ON TRUE` to `POSITIONAL JOIN`, which produces a syntax error in DuckDB because `POSITIONAL JOIN` does not take an `ON` clause.\n2. `_is_reorderable()` treats `POSITIONAL JOIN` as reorderable, allowing `reorder_joins()` to move `POSITIONAL JOIN` ahead of other joins. Unlike inner joins, `POSITIONAL JOIN` aligns rows by position and outer-pads mismatched lengths with `NULL`s, so reordering it changes row pairing and causes subsequent inner joins to drop `NULL`-padded rows.\n\nVerified on `main` (`3f22a0eef`) with `duckdb==1.5.5`.\n\n### Fully reproducible code snippet\n\n```python\nimport duckdb\nimport sqlglot\nfrom sqlglot.optimizer import optimize\nfrom sqlglot.optimizer.optimize_joins import optimize_joins\n\ncon = duckdb.connect(\":memory:\")\ncon.execute(\"\"\"\nCREATE TABLE a (id INT, val VARCHAR);\nINSERT INTO a VALUES (1, 'a1'), (2, 'a2'), (3, 'a3');\nCREATE TABLE b (val VARCHAR);\nINSERT INTO b VALUES ('b1'), ('b2'), ('b3');\nCREATE TABLE c (id INT);\nINSERT INTO c VALUES (1), (2), (3);\n\"\"\")\nschema = {\n    \"a\": {\"id\": \"INT\", \"val\": \"VARCHAR\"},\n    \"b\": {\"val\": \"VARCHAR\"},\n    \"c\": {\"id\": \"INT\"},\n}\n\nsql1 = \"SELECT a.id, b.val FROM a POSITIONAL JOIN b\"\nopt1 = optimize(sqlglot.parse_one(sql1, read=\"duckdb\"), schema=schema, dialect=\"duckdb\").sql(dialect=\"duckdb\")\nprint(\"Unoptimized 1:\", con.execute(sql1).fetchall())\nprint(\"Optimized 1:  \", opt1)\ntry:\n    con.execute(opt1).fetchall()\nexcept Exception as e:\n    print(\"Error 1:      \", e)\n\nprint()\nsql2 = \"SELECT a.id, b.val FROM a JOIN c ON a.id = c.id AND c.id = 2 POSITIONAL JOIN b\"\noj2 = optimize_joins(sqlglot.parse_one(sql2, read=\"duckdb\")).sql(dialect=\"duckdb\")\nprint(\"Unoptimized 2:\", con.execute(sql2).fetchall())\nprint(\"optimize_joins 2:\", oj2)\n```\n\nOutput:\n```text\nUnoptimized 1: [(1, 'b1'), (2, 'b2'), (3, 'b3')]\nOptimized 1:   SELECT \"a\".\"id\" AS \"id\", \"b\".\"val\" AS \"val\" FROM \"a\" AS \"a\" POSITIONAL JOIN \"b\" AS \"b\" ON TRUE\nError 1:       Parser Error: syntax error at or near \"ON\"\n\nUnoptimized 2: [(2, 'b1'), (None, 'b2'), (None, 'b3')]\noptimize_joins 2: SELECT a.id, b.val FROM a POSITIONAL JOIN b ON TRUE JOIN c ON a.id = c.id AND c.id = 2\n```\n\nNotice in query 2 that even without `ON TRUE`, evaluating `a POSITIONAL JOIN b` before filtering `c.id = 2` pairs `a.id = 2` with `'b2'` instead of `'b1'` and drops the `(None, 'b2')` / `(None, 'b3')` padded rows.\n\n### Root Cause\n\nIn `sqlglot/optimizer/optimize_joins.py`:\n- `normalize()` (lines 97\u2013111) skips `PASTE`, `nearest`, `CROSS`, and `using`, but not `POSITIONAL`, so `if not join.args.get(\"on\") and not join.args.get(\"using\"): join.set(\"on\", exp.true())` adds `ON TRUE`.\n- `_is_reorderable()` (lines 140\u2013143) only checks `join.side or join.kind == \"PASTE\" or join.args.get(\"nearest\") or not join.alias_or_name`, allowing `POSITIONAL JOIN` to be reordered.\n",
+  "test_files": [
+    "tests/fixtures/optimizer/optimizer.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/optimize_joins.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_optimize",
+    "tests.test_optimizer.TestOptimizer::test_optimize_positional_joins"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-12T14:58:08Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 43.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

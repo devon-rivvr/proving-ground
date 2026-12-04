@@ -1,0 +1,40 @@
+{
+  "target": "sqlglot",
+  "number": 8879,
+  "title": "fix(expression): prevent unhandled ValueError in is_int on large exponents [GEMINI]",
+  "merged_at": "2026-11-02T16:03:51Z",
+  "merge_sha": "9619dd185b2f7bbaa77d4ecb3abe44b83ac0905b",
+  "base_head": "9619dd185b2f7bbaa77d4ecb3abe44b83ac0905b",
+  "issue_number": 8878,
+  "issue_title": "Expression.is_int raises ValueError for numeric literals exceeding decimal.MAX_EMAX",
+  "issue_body": "- **Read dialect:** `postgres` and `duckdb` (the direct type-annotation reproducer is dialect-independent).\n- **Write dialect:** `duckdb` (`ast.sql(dialect=\"duckdb\")`). The exception occurs during parsing/type annotation, before SQL generation.\n- **Checked on main:** Yes. Reproduced on `upstream/main` at commit `7696edf997155cf872d93e1ab3787dc72301bf47` (`sqlglot 30.27.1.dev4`) using Python 3.11.0 and 3.12.3.\n\n### Fully reproducible code snippet\n\n**Test A \u2014 Direct type annotation**\n\n```python\nfrom decimal import MAX_EMAX\n\nfrom sqlglot import exp\nfrom sqlglot.optimizer.annotate_types import annotate_types\n\nliteral = exp.Literal.number(f\"1E{MAX_EMAX + 1}\")\nannotate_types(literal)\n```\n\n**Test B \u2014 PostgreSQL and DuckDB parsing**\n\n```python\nfrom decimal import MAX_EMAX\n\nimport sqlglot\n\nindex = f\"1E{MAX_EMAX + 1}\"\nsql = f\"SELECT arr[{index}]\"\n\nfor read_dialect in (\"postgres\", \"duckdb\"):\n    ast = sqlglot.parse_one(sql, read=read_dialect)\n    print(ast.sql(dialect=\"duckdb\"))\n```\n\n**Actual output:**\n\nBoth tests raise an unhandled exception:\n\n```text\nValueError: Invalid numeric literal: '1E1000000000000000000'\n```\n\n**Expected output:**\n\n- Test A should complete type annotation and classify the literal as `exp.DType.DOUBLE`.\n- Test B should parse without an unhandled `ValueError` and allow SQL generation using the DuckDB dialect.\n\n**Root cause:**\n\n`Expression.is_int` calls `self.to_py()` without handling `ValueError`. For an exponent exceeding `decimal.MAX_EMAX`, `Decimal()` raises `InvalidOperation`, which `Literal.to_py()` wraps in `ValueError`. That exception propagates through `_annotate_literal()` during type annotation.\n\n### Official Documentation\n\n- [[PostgreSQL \u2014 Numeric Constants](https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-CONSTANTS)](https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-CONSTANTS)\n- [[PostgreSQL \u2014 Array Subscripts](https://www.postgresql.org/docs/current/sql-expressions.html#SQL-SYNTAX-SUBSCRIPTS)](https://www.postgresql.org/docs/current/sql-expressions.html#SQL-SYNTAX-SUBSCRIPTS)\n- [[DuckDB \u2014 Indexing](https://duckdb.org/docs/lts/sql/dialect/indexing)](https://duckdb.org/docs/lts/sql/dialect/indexing)\n- [[Python \u2014 Decimal MAX_EMAX](https://docs.python.org/3/library/decimal.html#decimal.MAX_EMAX)](https://docs.python.org/3/library/decimal.html#decimal.MAX_EMAX)",
+  "test_files": [
+    "tests/dialects/test_duckdb.py",
+    "tests/dialects/test_postgres.py",
+    "tests/test_expressions.py",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/core.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_duckdb",
+    "tests.dialects.test_postgres.TestPostgres::test_postgres",
+    "tests.test_expressions.TestExprs::test_is_int",
+    "tests.test_optimizer.TestOptimizer::test_annotate_types"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "shadye-6",
+    "issue_created_at": "2026-11-02T14:46:40Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 36.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "e698f154e3d1"
+}

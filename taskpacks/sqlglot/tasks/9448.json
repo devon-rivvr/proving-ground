@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 9448,
+  "title": "fix(duckdb): handle dynamic time zones in BigQuery TIMESTAMP [CODEX]",
+  "merged_at": "2026-12-02T13:15:08Z",
+  "merge_sha": "a7124cf8e695a28cdac946837111949d55ed20d2",
+  "base_head": "a7124cf8e695a28cdac946837111949d55ed20d2",
+  "issue_number": 9437,
+  "issue_title": "BigQuery -> DuckDB: TIMESTAMP(x, zone) is left untranspiled when the zone is a column",
+  "issue_body": "When transpiling BigQuery to DuckDB SQL, `TIMESTAMP(x, zone)` is transpiled to `AT TIME ZONE` when the zone is a string literal, but passed through unchanged when it's a column, which DuckDB can't parse. Checked on main (ab8753a25).\n\nFull disclosure, I used Claude to help investigate and draft this after encountering the bug at work.\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nfor sql in [\"SELECT TIMESTAMP(dt, 'America/Chicago') FROM t\", \"SELECT TIMESTAMP(dt, tz) FROM t\"]:\n    print(sqlglot.transpile(sql, read=\"bigquery\", write=\"duckdb\")[0])\n```\n\nOutput:\n\n```\nSELECT CAST(dt AS TIMESTAMP) AT TIME ZONE 'America/Chicago' FROM t\nSELECT TIMESTAMP(dt, tz) FROM t\n```\n\nDuckDB rejects the second output with `Parser Error: syntax error at or near \"FROM\"`.\n\nExpected:\n\n```\nSELECT CAST(dt AS TIMESTAMP) AT TIME ZONE tz FROM t\n```\n\nIn DuckDB 2.0.1 this evaluates each row in its own zone, e.g. 2024-01-15 12:00:00 with tz = 'America/Chicago' \u2192 2024-01-15 18:00:00+00, the same as the literal form.\n\n**Cause and suggested fix**\n\n`no_timestamp_sql` only builds `AtTimeZone` when `zone.name.lower() in TIMEZONES`, which a column name never is. `DATE(ts, tz)` already handles a column zone (#6581).\n\n```diff\n--- a/sqlglot/dialects/dialect.py\n+++ b/sqlglot/dialects/dialect.py\n@@ -2058,7 +2058,7 @@\n\n         target_type = annotate_types(expression, dialect=self.dialect).type or exp.DType.TIMESTAMP\n         return self.sql(exp.cast(expression.this, target_type))\n-    if zone.name.lower() in TIMEZONES:\n+    if not zone.is_string or zone.name.lower() in TIMEZONES:\n         return self.sql(\n             exp.AtTimeZone(\n                 this=exp.cast(expression.this, exp.DType.TIMESTAMP),\n```\n\n`no_timestamp_sql` is shared with Snowflake and Presto, so they'd change too, matching their literal-zone output (`CONVERT_TIMEZONE(tz, CAST(dt AS TIMESTAMP))` and `AT_TIMEZONE(CAST(dt AS TIMESTAMP), tz)`). With the change, `test_duckdb`, `test_bigquery`, `test_snowflake`, `test_presto` and `test_dialect` all still pass.\n\n**Official Documentation**\n\n- BigQuery `TIMESTAMP`: https://cloud.google.com/bigquery/docs/reference/standard-sql/timestamp_functions#timestamp\n- DuckDB `AT TIME ZONE`: https://duckdb.org/docs/stable/sql/functions/timestamptz#at-time-zone",
+  "test_files": [
+    "tests/dialects/test_bigquery.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/duckdb.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_bigquery.TestBigQuery::test_bigquery"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-12-01T02:51:36Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 37.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "c05cd254768a"
+}

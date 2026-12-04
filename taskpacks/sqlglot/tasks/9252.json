@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 9252,
+  "title": "fix(postgres): respect prefix root operator precedence [CODEX]",
+  "merged_at": "2026-11-19T17:16:53Z",
+  "merge_sha": "54f33fbfe9461729181dde1404b7e73bc026cedb",
+  "base_head": "54f33fbfe9461729181dde1404b7e73bc026cedb",
+  "issue_number": 9248,
+  "issue_title": "Postgres: |/ and ||/ bind tighter than + and *, so |/ 16 + 9 becomes SQRT(16) + 9",
+  "issue_body": "The Postgres prefix operators `|/` (square root) and `||/` (cube root) bind tighter than `+` and `*` in sqlglot, which changes results.\n\n```python\nfrom sqlglot import transpile\ntranspile(\"SELECT |/ 16 + 9, ||/ 27 + 37, |/ 16 * 4\", read=\"postgres\", write=\"postgres\")\n# ['SELECT SQRT(16) + 9, CBRT(27) + 37, SQRT(16) * 4']\n# expected ['SELECT SQRT(16 + 9), CBRT(27 + 37), SQRT(16 * 4)']\n```\n\nOn Postgres 17:\n- `SELECT |/ 16 + 9, ||/ 27 + 37, |/ 16 * 4` returns `5|4|8`.\n- The transpiled `SELECT SQRT(16) + 9, CBRT(27) + 37, SQRT(16) * 4` returns `13|40|16`.\n\nDuckDB gets the same wrong output.\n\nPostgres gives prefix operators the \"any other operator\" precedence, which is looser than `+`, `-`, `*`, `/` and tighter than comparisons, so `|/ 25 < 6` is `SQRT(25) < 6`. `UNARY_PARSERS` in `parser.py` parses the operand of `PIPE_SLASH` and `DPIPE_SLASH` with `_parse_unary`. Only the Postgres tokenizer emits those tokens.\n\nDocs: https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-PRECEDENCE\n",
+  "test_files": [
+    "tests/dialects/test_postgres.py"
+  ],
+  "other_files": [
+    "sqlglot/parser.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_postgres.TestPostgres::test_root_operator_precedence"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-19T16:53:06Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 38.4,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62114677be27"
+}

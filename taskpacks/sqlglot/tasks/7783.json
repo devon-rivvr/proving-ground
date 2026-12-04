@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 7783,
+  "title": "fix(snowflake): preserve `PATTERN` clause on staged files without `FILE_FORMAT`",
+  "merged_at": "2026-06-22T13:37:43Z",
+  "merge_sha": "2637c5696e4ce34d54600154376f400ba06d1860",
+  "base_head": "2637c5696e4ce34d54600154376f400ba06d1860",
+  "issue_number": 7782,
+  "issue_title": "Snowflake: `PATTERN` clause is dropped when staged file has no `FILE_FORMAT`",
+  "issue_body": "**Fully reproducible code snippet**\n\nWhen reading from a Snowflake stage with a `PATTERN` but no `FILE_FORMAT`, the `PATTERN => ...` clause is silently dropped on output:\n\n```\nsql = \"SELECT * FROM @mystage (PATTERN => '.*data-100.*')\"\nprint(sqlglot.parse_one(sql, dialect=\"snowflake\").sql(dialect=\"snowflake\"))\n```\nActual output:\n\n```\nSELECT * FROM @mystage\n```\n\nExpected output:\n\n```\nSELECT * FROM @mystage (PATTERN => '.*data-100.*')\n```\n\n**Official Documentation**\n\nAccording to: https://docs.snowflake.com/en/user-guide/querying-stage#optional-parameters\nboth `FILE_FORMAT` and `PATTERN` are optional parameters and can be passed separately from each other.",
+  "test_files": [
+    "tests/dialects/test_snowflake.py"
+  ],
+  "other_files": [
+    "sqlglot/generator.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_staged_files"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "eruditmorina",
+    "issue_created_at": "2026-06-22T13:18:48Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 26.4,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "e568771c0d4c"
+}

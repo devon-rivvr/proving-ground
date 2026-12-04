@@ -1,0 +1,51 @@
+{
+  "target": "sqlglot",
+  "number": 9026,
+  "title": "fix(generator): prevent SELECT_KINDS leaks in compiled builds [CODEX]",
+  "merged_at": "2026-11-12T11:16:01Z",
+  "merge_sha": "233e6f378f2b291628fa1dbf42dabf7491806066",
+  "base_head": "233e6f378f2b291628fa1dbf42dabf7491806066",
+  "issue_number": 9019,
+  "issue_title": "sqlglot[c]: every `.sql(dialect=...)` leaks 56 bytes for most dialects (mypyc bug, one-line workaround)",
+  "issue_body": "\nWith `sqlglot[c]`, building a generator for most dialects leaks one 56-byte object, so every\n`Expression.sql(dialect=...)` call leaks. Pure-Python sqlglot doesn't. Still present in 30.31.0 (latest).\n\nReproduction (`uv run --isolated --no-project --python 3.11 --with \"sqlglot[c]==30.31.0\" python repro.py`):\n\n```python\nimport gc\nimport sys\nimport tracemalloc\n\nimport sqlglot\nfrom sqlglot import exp\nfrom sqlglot.dialects.dialect import Dialect\n\nN = 10_000\n\n\ndef leaked_per_call(fn) -> float:\n    for _ in range(100):\n        fn()\n    gc.collect()\n    tracemalloc.start()\n    before = tracemalloc.get_traced_memory()[0]\n    for _ in range(N):\n        fn()\n    gc.collect()\n    after = tracemalloc.get_traced_memory()[0]\n    tracemalloc.stop()\n    return (after - before) / N\n\n\ncompiled = sqlglot.generator.__file__.endswith((\".so\", \".pyd\"))\nprint(f\"sqlglot {sqlglot.__version__}, compiled={compiled}, Python {sys.version.split()[0]}\")\nfor name in (None, \"bigquery\", \"dax\", \"clickhouse\", \"postgres\", \"tsql\"):\n    dialect = Dialect.get_or_raise(name)\n    print(f\"  {name or 'default':10s} generator(): {leaked_per_call(dialect.generator):5.1f} B leaked per call\")\n\ncolumn = exp.column(\"x\")\nprint(f\"  exp.column('x').sql(dialect='clickhouse'): {leaked_per_call(lambda: column.sql(dialect='clickhouse')):5.1f} B leaked per call\")\n\nast = sqlglot.parse_one(\"SELECT a FROM t WHERE b IN (1, 2, 3)\", read=\"postgres\")\nprint(f\"  parse_one(read='postgres').sql(dialect='clickhouse'): {leaked_per_call(lambda: ast.sql(dialect='clickhouse')):5.1f} B leaked per call\")\n```\n\nOutput:\n\n```\nsqlglot 30.31.0, compiled=True, Python 3.11.13\n  default    generator():   0.0 B leaked per call\n  bigquery   generator():   0.0 B leaked per call\n  dax        generator():   0.0 B leaked per call\n  clickhouse generator():  56.0 B leaked per call\n  postgres   generator():  56.0 B leaked per call\n  tsql       generator():  56.0 B leaked per call\n  exp.column('x').sql(dialect='clickhouse'):  56.0 B leaked per call\n  parse_one(read='postgres').sql(dialect='clickhouse'):  56.0 B leaked per call\n```\n\nWith `sqlglot==30.31.0` (pure Python), every line prints 0.0.\n\n**Cause.** `Generator.SELECT_KINDS: tuple[str, ...] = (\"STRUCT\", \"VALUE\")` (generator.py:419) is not a\n`ClassVar`, so mypyc compiles it into an instance attribute with a default. The generators that override it\n(`SELECT_KINDS: tuple[str, ...] = ()` in ClickHouse, Postgres, MySQL, T-SQL, Snowflake, Hive, ... and their\nsubclasses) hit a mypyc bug: the subclass defaults setup stores the base tuple, then overwrites it without\nreleasing it (python/mypy#22446). That is the 56 bytes: one 2-tuple per generator. DAX, PRQL and Solr don't\noverride it and don't leak.\n\n**Workaround.** Declare it as a `ClassVar`, like `STRUCT_DELIMITER` already is:\n\n```python\nSELECT_KINDS: t.ClassVar[tuple[str, ...]] = (\"STRUCT\", \"VALUE\")\n```\n\nand the same annotation on the overrides. Checked on the mypyc reproduction: with `ClassVar` no subclass leaks,\nand instances still read the right value. It is the only non-`ClassVar` container default on `Generator` in\n30.31.0.\n\n**Impact.** 56 bytes per call looks harmless, but in a long-running service rendering large statements (an\n`IN` list of 400k literals), each leaked tuple sits among millions of short-lived objects and, most likely,\nkeeps their pymalloc arena from being released. On Linux (glibc, Python 3.11), rendering such a statement 3\ntimes per iteration with `.sql(dialect=\"clickhouse\")` grew RSS by 256 MiB over 600 iterations with `sqlglot[c]`,\nand by 0 with pure Python or with one reused generator. That is consistent with the ~2 GiB a day we saw per\n8-worker gunicorn pod in production. The leak check from #7533 likely misses it: the leaked tuples hold only\nstrings, so CPython's collector stops tracking them and they never show up in `gc.get_objects()`.\n\nChecked on main: `Generator.SELECT_KINDS` (generator.py:419) is still not a `ClassVar`, and the mypy bug is still\npresent on mypy master.\n\nDocumentation: none applies, this is a mypyc compiler bug, tracked at https://github.com/python/mypy/issues/22446.\n",
+  "test_files": [
+    "tests/test_generator.py"
+  ],
+  "other_files": [
+    "sqlglot/generator.py",
+    "sqlglot/generators/athena.py",
+    "sqlglot/generators/clickhouse.py",
+    "sqlglot/generators/dremio.py",
+    "sqlglot/generators/drill.py",
+    "sqlglot/generators/druid.py",
+    "sqlglot/generators/duckdb.py",
+    "sqlglot/generators/exasol.py",
+    "sqlglot/generators/hive.py",
+    "sqlglot/generators/mysql.py",
+    "sqlglot/generators/oracle.py",
+    "sqlglot/generators/postgres.py",
+    "sqlglot/generators/presto.py",
+    "sqlglot/generators/snowflake.py",
+    "sqlglot/generators/sqlite.py",
+    "sqlglot/generators/tableau.py",
+    "sqlglot/generators/teradata.py",
+    "sqlglot/generators/tsql.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "no_fail_to_pass"
+  ],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-12T10:35:55Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 36.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

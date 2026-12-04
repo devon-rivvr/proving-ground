@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 8760,
+  "title": "fix(optimizer): keep CROSS JOIN with LIMIT 1 and split the LEFT JOIN row check",
+  "merged_at": "2026-10-23T16:36:17Z",
+  "merge_sha": "4d7421ee43612043f11574d98227319d5e1f9855",
+  "base_head": "4d7421ee43612043f11574d98227319d5e1f9855",
+  "issue_number": 8750,
+  "issue_title": "eliminate_joins drops a CROSS JOIN whose LIMIT 1 side returns zero rows",
+  "issue_body": "### Description\n\n`_has_single_output_row` in `sqlglot/optimizer/eliminate_joins.py` treats `_is_limit_1` as \"guarantees exactly\none output row\" (`_has_single_output_row`, lines 121-126; `_is_limit_1`, lines 129-131). `LIMIT 1` guarantees\n**at most** one row, not at least one: if the child is\nempty (or all rows are filtered out), the subquery returns zero rows and the `CROSS JOIN` must return zero rows.\n\n`eliminate_joins` removes the join anyway, returning all outer rows.\n\n### Reproducer (sqlglot 30.24.0)\n\n```python\nimport sqlglot\nfrom sqlglot.optimizer import optimize\n\nsql = \"SELECT a.k FROM a CROSS JOIN (SELECT b.k FROM b WHERE b.v > 100 LIMIT 1) AS sub\"\nprint(optimize(sqlglot.parse_one(sql),\n               schema={\"a\": {\"k\": \"INT\"}, \"b\": {\"k\": \"INT\", \"v\": \"INT\"}}).sql())\n# SELECT \"a\".\"k\" AS \"k\" FROM \"a\" AS \"a\"\n```\n\nData: `a = {(1)}`, `b = {(1, 10)}` (no row satisfies `v > 100`).\n\n- Expected: `[]` (the cross-join side is empty).\n- Actual: `[(1,)]`.\n\n### Root cause\n\n`eliminate_joins.py:56-65` (`_should_eliminate_join`) + `eliminate_joins.py:121-126` (`_has_single_output_row`, `_is_limit_1` at 129-131):\n`_is_limit_1` is accepted as proof of a single output row. `LIMIT 1` only caps cardinality at 1; it does not\nguarantee existence.\n\n### Suggested fix\n\nRemove `_is_limit_1` from `_has_single_output_row`, or require a proven non-empty child (e.g. an ungrouped\naggregate, a `VALUES` row, or a table with a known non-empty constraint) in addition to `LIMIT 1`.\n",
+  "test_files": [
+    "tests/fixtures/optimizer/eliminate_joins.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/eliminate_joins.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_eliminate_joins"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "geooo109",
+    "issue_created_at": "2026-10-23T01:51:54Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 29.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "568cffacfe94"
+}

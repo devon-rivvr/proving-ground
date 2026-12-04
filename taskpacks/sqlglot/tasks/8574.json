@@ -1,0 +1,38 @@
+{
+  "target": "sqlglot",
+  "number": 8574,
+  "title": "fix(parser): allow SEARCH + CYCLE and CYCLE TO ... DEFAULT [CLAUDE]",
+  "merged_at": "2026-10-09T11:35:21Z",
+  "merge_sha": "361b23b87b5ee3a3a301c07daaf02d703aad21fe",
+  "base_head": "361b23b87b5ee3a3a301c07daaf02d703aad21fe",
+  "issue_number": 8569,
+  "issue_title": "oracle: Recursive Subquery Factoring - Search or Cycle clause does not parse",
+  "issue_body": "sqlglot.errors.ParseError: alias does not support CTE. Line 15, Col: 21.\n  e\n    WHERE r.eid = e.manager_id\n  )\n  SEARCH DEPTH FIRST BY hire_date SET order1\n  CYCLE hire_date SET is_cycle TO 'Y' DEFAULT 'N'\nSELECT lpad(' ',2*reportLevel)||emp_last emp_name, eid, mgr_id,\n##################################################\nsqlglot.errors.ParseError: column does not support CTE. Line 14, Col: 37.\n  OM dup_hiredate r, employees e\n    WHERE r.eid = e.manager_id\n  )\n  CYCLE hire_date SET is_cycle TO 'Y' DEFAULT 'N'\nSELECT lpad(' ',2*reportLevel)||emp_last emp_name, eid, mgr_id,\n       hire_date, job_i\n##################################################\n\n\n**Fully reproducible code snippet**\n```\nparseSQL = '''\nWITH\n  dup_hiredate (eid, emp_last, mgr_id, reportLevel, hire_date, job_id) AS\n  (\n    SELECT employee_id, last_name, manager_id, 0 reportLevel, hire_date, job_id\n    FROM employees\n    WHERE manager_id is null\n  UNION ALL\n    SELECT e.employee_id, e.last_name, e.manager_id,\n           r.reportLevel+1 reportLevel, e.hire_date, e.job_id\n    FROM dup_hiredate r, employees e\n    WHERE r.eid = e.manager_id\n  )\n  SEARCH DEPTH FIRST BY hire_date SET order1\n  CYCLE hire_date SET is_cycle TO 'Y' DEFAULT 'N'\nSELECT lpad(' ',2*reportLevel)||emp_last emp_name, eid, mgr_id,\n       hire_date, job_id, is_cycle\nFROM dup_hiredate\nORDER BY order1\n'''\n\ntry:\n    parsedQ = parse_one(parseSQL,read=\"oracle\")\n    pass    \n    \nexcept parseErr.ParseError as e:\n    traceback.print_exc()\n```\n\n**Official Documentation**\nsearch \"recursive\" \nhttps://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html#with_clause\nhttps://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html#examples\n\n\nPS I really appreciate this tool.  We have another app that writes its own sql and I'm having to catalog it all to see what from our warehouse is actually used.",
+  "test_files": [
+    "tests/dialects/test_oracle.py",
+    "tests/dialects/test_postgres.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/query.py",
+    "sqlglot/generator.py",
+    "sqlglot/parser.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_oracle.TestOracle::test_recursive_cte",
+    "tests.dialects.test_postgres.TestPostgres::test_recursive_cte"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "DylanMerigaud",
+    "issue_created_at": "2026-10-08T19:21:50Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 37.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a657e99b058a"
+}

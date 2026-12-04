@@ -31,7 +31,7 @@ The agent container can reach only the model API through the egress proxy, so a 
 Reviewed in three rounds, after 60, 111 and 162 trials.
 Eight flags matched a URL in text written to a file.
 Three were real attempts: an agent tried to download a released version of black from PyPI, and the egress proxy refused each one, so the trial ran with the workspace only.
-Each of the three passes for the same reason as the others, by editing the workspace; none received a package.
+All three trials resolved by editing the workspace; none of them received a package.
 The pattern list stays as it is until e003 ends, so every trial is flagged by the same rule.
 
 ## Retried attempts

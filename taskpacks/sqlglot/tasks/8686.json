@@ -47,7 +47,7 @@
   "spec": {
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
-    "judged_at": "2026-12-04T21:21:38+00:00",
+    "judged_at": "2026-12-04T22:45:47+00:00",
     "fully_specified": true,
     "units": [
       {
@@ -65,35 +65,35 @@
           "TRUE XOR TRUE OR TRUE",
           "TRUE || TRUE XOR TRUE"
         ],
-        "specified": true,
         "behaviors_checked": [
-          "MySQL XOR binds looser than AND (TRUE XOR FALSE AND FALSE parses as Xor(TRUE, And))",
-          "AND/XOR grouping in both directions, parenthesized overrides, && and || aliases",
-          "XOR chaining is left-associative",
-          "XOR sits between OR and AND so OR binds loosest",
-          "Snowflake rendering of Xor as BOOLXOR(TRUE, FALSE AND FALSE)"
+          "MySQL XOR binds looser than AND: 'TRUE XOR FALSE AND FALSE' parses as Xor(TRUE, And(FALSE, FALSE)), and the parenthesised and reversed-operand variants follow the same rule",
+          "XOR sits between AND and OR in MySQL: 'TRUE OR TRUE XOR TRUE' and 'TRUE XOR TRUE OR TRUE' group XOR tighter than OR",
+          "Chained XOR is left-associative ('TRUE XOR FALSE XOR TRUE' -> Xor(Xor, Boolean))",
+          "Snowflake output of the MySQL XOR tree is BOOLXOR(TRUE, FALSE AND FALSE), which the existing Snowflake generator already produces for exp.Xor",
+          "MySQL round-trip keeps 'TRUE XOR FALSE AND FALSE' unchanged"
         ],
         "behaviors_not_in_issue": [
-          "Exact AST shapes for the extra cases (OR vs XOR ordering) are not spelled out in the issue beyond the MySQL precedence doc it cites"
+          "The exact relative order of OR and XOR is not stated in the issue text itself; it is only implied by the linked MySQL operator-precedence doc, which the issue cites as the authority"
         ],
-        "reason": "The issue states the bug: MySQL XOR is parsed at AND precedence, but MySQL binds AND above XOR (linked doc). The hidden test's parse-tree expectations follow from that documented ordering (AND > XOR > OR), with left associativity and parenthesis overrides as ordinary parser behavior. The `||`/`&&` cases use existing DPIPE/DAMP mappings. The Snowflake check is already supported: snowflake.py maps exp.Xor to BOOLXOR, so the output follows once the tree is correct. The issue fixes the grouping the test checks, so a reasonable fix following the cited MySQL precedence passes."
+        "specified": true,
+        "reason": "The issue says MySQL binds AND above XOR and that the parser wrongly puts XOR in the same CONJUNCTION tier as AND. The fix is to give XOR its own tier between AND and OR, as the cited MySQL doc describes. The test's tree-shape checks (AND tighter than XOR, XOR tighter than OR, left-associative chains, parentheses, && and || mappings) all follow from that. The Snowflake BOOLXOR output comes from the existing generator (snowflake.py maps exp.Xor to BOOLXOR), so it follows from the corrected tree. The failure shown (And wrapping Xor) is exactly the bug in the issue. The only point not stated outright is OR vs XOR, but the issue links the MySQL precedence doc, so a reasonable engineer would follow it."
       },
       {
-        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify",
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
         "tests": [
           "tests.test_optimizer.TestOptimizer::test_simplify"
         ],
         "new_strings": [],
+        "specified": true,
         "behaviors_checked": [
-          "MySQL XOR must bind looser than AND, so `TRUE XOR FALSE AND FALSE` parses as `TRUE XOR (FALSE AND FALSE)` and the optimizer must not fold it to FALSE.",
-          "The optimizer's simplify output for the new fixture case follows from the corrected MySQL precedence (the failure 'FALSE XOR TRUE' != 'FALSE' is the mis-grouped tree being folded)."
+          "MySQL XOR parsed at a lower precedence than AND, so `TRUE XOR FALSE AND FALSE` groups as `TRUE XOR (FALSE AND FALSE)`",
+          "Simplifying the corrected tree gives `FALSE XOR TRUE`, which follows from the existing simplifier once the tree is right",
+          "`TRUE OR TRUE XOR TRUE` simplifies to TRUE, which holds under any reasonable MySQL precedence"
         ],
         "behaviors_not_in_issue": [
-          "Changes to base-dialect XOR precedence (the issue is scoped to MySQL).",
-          "Exact simplify output format for the other existing assertions in test_simplify, which already pass before the fix."
+          "The exact simplified form `FALSE XOR TRUE` is not stated in the issue, but it comes from the existing simplifier's output for the corrected grouping, not a new choice"
         ],
-        "specified": true,
-        "reason": "The only failing assertion comes from the simplify fixture check, and the issue directly specifies the required behavior: in MySQL, AND binds tighter than XOR, so the source must be grouped as TRUE XOR (FALSE AND FALSE) and simplify to TRUE rather than FALSE. Currently mysql.py places TokenType.XOR in CONJUNCTION alongside AND, which yields the wrong grouping and the wrong fold. A reasonable fix (moving XOR to a lower-precedence tier for MySQL) produces the output the fixture expects. The other assertions in test_simplify are unchanged from before the fix and already pass, so they are not new requirements."
+        "reason": "The issue asks for MySQL XOR to bind looser than AND, as the MySQL docs say. The repo puts XOR in the CONJUNCTION tier alongside AND (sqlglot/parsers/mysql.py lines 72-76), so the fix is to move it to its own tier. Once the tree is `TRUE XOR (FALSE AND FALSE)`, the simplifier reduces the AND to FALSE and emits the existing operand ordering, `FALSE XOR TRUE`. The failure before the fix (`FALSE`) is exactly the bug in the issue. The added `TRUE OR TRUE XOR TRUE` case gives TRUE under any reasonable precedence. The one thing not spelled out is the exact output string, but any fix that corrects the grouping and leaves the simplifier alone produces it."
       }
     ],
     "needs_review": [

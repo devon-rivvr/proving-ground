@@ -45,8 +45,8 @@
   "spec": {
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
-    "judged_at": "2026-12-04T22:38:51+00:00",
-    "fully_specified": true,
+    "judged_at": "2026-12-04T22:45:34+00:00",
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/test_optimizer.py::TestOptimizer.test_optimize + tests/fixtures/optimizer/optimizer.sql",
@@ -55,32 +55,35 @@
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "CASE expression simplification keeps earlier WHEN branches that are not proven FALSE when a later WHEN is always TRUE",
-          "The always-TRUE branch is rendered as the ELSE default (SQL text 'ELSE 2'), the natural form once earlier branches are preserved",
-          "Existing always-FALSE branch removal and IF simplification behaviour is unchanged (pre-existing, already passing)"
+          "Removing CASE branches before an always-true WHEN must not happen (the soundness bug in the issue)",
+          "Expected output for the new fixture: earlier branch kept and WHEN TRUE rewritten as ELSE 2",
+          "Existing simplify_case code path in sqlglot/optimizer/simplify.py that returns the always-true branch early"
         ],
         "behaviors_not_in_issue": [
-          "Exact choice to render a trailing WHEN TRUE as ELSE rather than leaving the WHEN TRUE branch in place (a minor alternative the issue does not choose between)"
+          "That a later always-true WHEN branch must be rewritten into an ELSE clause rather than left as a WHEN TRUE branch",
+          "The exact generated string 'CASE WHEN ... THEN ... ELSE 2 END' for the new fixture"
         ],
-        "specified": true,
-        "reason": "The issue states the bug: the simplifier drops earlier CASE conditions when a later condition is TRUE, which is unsound. The current code in simplify.py (simplify_conditionals, lines 1448-1449) returns the TRUE branch value outright, discarding earlier WHEN branches, which matches the failure shown (output '2 AS \"result\"'). The fix the issue requires is to preserve earlier branches that are not proven FALSE. The expected output, which keeps 'WHEN x.a > 1 THEN x.b' and makes the TRUE branch the ELSE value, is the natural result of that fix. The only unstated choice is ELSE versus keeping 'WHEN TRUE THEN 2', and the simplifier's existing style favours ELSE, so a competent fix would match it."
+        "specified": false,
+        "reason": "The issue requires that earlier CASE branches not be dropped when a later condition is TRUE, and the failure before the fix (the query collapsing to `2 AS \"result\"`) is exactly that bug. But the test's expected output also requires a particular form: the TRUE branch is turned into `ELSE 2` with the trailing branches removed. A reasonable fix could instead stop simplifying and keep `WHEN TRUE THEN 2`, which is equally sound and would fail this exact-string check. The issue does not choose between these outputs, so the test depends on an unstated choice."
       },
       {
-        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify",
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
         "tests": [
           "tests.test_optimizer.TestOptimizer::test_simplify"
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "CASE simplification must not drop earlier WHEN branches whose conditions are not proven FALSE (issue example: CASE WHEN a.id > 0 THEN a.k WHEN TRUE THEN 2 END must keep the a.id > 0 branch)",
-          "The failing assertion expects CASE WHEN a > 1 THEN b WHEN TRUE THEN 2 to simplify to CASE WHEN a > 1 THEN b ELSE 2 END, i.e. the earlier non-constant branch is kept and the TRUE branch becomes the ELSE"
+          "A CASE whose earlier WHEN conditions are not provably false must keep them when a later WHEN is TRUE (the issue's unsound-removal bug).",
+          "A WHEN TRUE branch after undecided conditions is turned into the ELSE, dropping any later branches and the original ELSE (e.g. CASE WHEN cond THEN x WHEN TRUE THEN y END -> CASE WHEN cond THEN x ELSE y END).",
+          "Branches with FALSE or NULL conditions are dropped while the rest is kept, and the simple CASE x WHEN form is already rewritten to CASE WHEN x = v.",
+          "Execute-true fixtures check that the simplified query returns the same results in DuckDB."
         ],
         "behaviors_not_in_issue": [
-          "The exact output form (ELSE 2 rather than a WHEN TRUE branch) is not spelled out, but it is the existing canonical form for a TRUE branch and follows from keeping the earlier condition",
-          "The other assertions in test_simplify (concat, anonymous, escaping, gen output) are not changed by the fix and already pass"
+          "The exact output form when a TRUE branch follows undecided conditions: the test expects it folded into ELSE rather than left as WHEN TRUE. The issue does not say this, though it is the natural sound simplification given the existing always_true handling.",
+          "Constant folding such as 1 + 1 = 2 inside WHEN, and NULL-condition removal, already exist in the simplifier."
         ],
         "specified": true,
-        "reason": "The issue states that the simplifier wrongly removes earlier CASE conditions when a later condition is TRUE, and that it should only do so when earlier branches are proven FALSE. The failing assertion in the hidden test is exactly this case: CASE WHEN a > 1 THEN b WHEN TRUE THEN 2 END is collapsed to 2, while the expected output keeps the a > 1 branch as CASE WHEN a > 1 THEN b ELSE 2 END. A reasonable fix that stops dropping undetermined earlier branches yields this output, with the TRUE branch becoming the ELSE as the existing code does for TRUE conditions. The rest of the test either already passes or is not changed by the diff. The data fixture itself was not available to me, so this judgment relies on the single failing line shown."
+        "reason": "The issue states the bug: a later TRUE condition must not remove earlier, undecided conditions. The fixture's main failing case is the issue's example, and the expected output SELECT CASE WHEN a > 1 THEN b ELSE 2 END follows directly from keeping the earlier condition. The fixed output then follows the simplifier's existing handling, where an always-true branch becomes the value of the default. The other fixtures (FALSE/NULL branch removal, simple CASE rewriting, constant folding in WHEN) rely on behavior already in the code. The one slightly open point is folding a WHEN TRUE into ELSE rather than keeping it, but that is the natural sound simplification and is consistent with the existing always-true handling, so I judge it implied."
       }
     ],
     "needs_review": [],

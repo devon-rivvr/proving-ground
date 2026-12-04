@@ -49,27 +49,29 @@
   "spec": {
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
-    "judged_at": "2026-12-04T20:51:47+00:00",
+    "judged_at": "2026-12-04T22:45:05+00:00",
     "fully_specified": false,
     "units": [
       {
-        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify",
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
         "tests": [
           "tests.test_optimizer.TestOptimizer::test_simplify"
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "Complement laws (x AND NOT x, x OR NOT x, and the absorption/elimination variants) must not fire on nullable operands, since they change UNKNOWN results.",
-          "The hidden test compares simplify output to exact expected strings in tests/fixtures/optimizer/simplify.sql. The failing line is (A AND B) OR (A AND NOT B) versus the old expected 'A AND TRUE'. The issue supports leaving bare nullable columns unsimplified there.",
-          "Existing non-null literal simplifications such as 100 OR NOT 100 and TRUE OR NOT TRUE must keep working.",
-          "Simplifier stress tests and AST-mutation checks in test_simplify are unchanged by the PR and already pass."
+          "Complement absorption A AND (NOT A OR B) must no longer simplify to A AND B when A may be NULL (issue's core bug).",
+          "Complement elimination (A AND B) OR (A AND NOT B) and related laws must no longer fold to A AND TRUE / B AND TRUE / NOT A when operands may be NULL.",
+          "IS NULL-based complements (x IS NULL AND (NOT (x IS NULL) OR B) -> B AND x IS NULL) fold because IS NULL is never NULL.",
+          "Exact canonical output forms for the unsimplified expressions (e.g. (B OR NOT A) AND (NOT A OR NOT B) ordering).",
+          "Clickhouse-specific expectations: t_bool.a AND (NOT t_bool.a OR t_bool.b) -> t_bool.a AND t_bool.b and the clickhouse elimination case folding to t_bool.a."
         ],
         "behaviors_not_in_issue": [
-          "Exact expected output for every changed fixture line. Several cases are not determined by the issue, for example NULL OR NOT NULL, which could fold to NULL or stay unchanged, and how duplicate terms are collapsed in larger OR chains.",
-          "Whether literal NULL complements are folded to NULL, which the issue does not say."
+          "Dialect-specific non-null reasoning: the clickhouse fixtures assume t_bool.a is non-null under the clickhouse dialect, but the issue says the optimizer is dialect-independent and only asks for proof of non-nullness from a safe physical source.",
+          "Exact printed ordering of the retained expressions such as (B OR NOT A) AND (NOT A OR NOT B), which the issue does not specify.",
+          "Whether a non-null proof for t_bool columns comes from the schema or the dialect; the issue does not say which source counts."
         ],
         "specified": false,
-        "reason": "The issue clearly requires that complement-based laws apply only when the operand is proven non-null, which explains the failing line (A AND B) OR (A AND NOT B) and the general direction of the fixture change. But test_simplify compares exact simplifier strings across many fixture cases, and several of those outputs depend on choices the issue leaves open. Examples are how a literal NULL complement is handled and how partially simplified OR and AND chains are shaped. A competent fix that is still correct could produce different strings and fail the test, so the exact expectations are not fully specified."
+        "reason": "The issue clearly requires that complement-based laws not fire when the operand may be NULL, so the first failing assertion (A AND TRUE vs unsimplified (A AND B) OR (A AND NOT B)) follows from the issue. However, the test also checks behaviors the issue does not determine. The clickhouse cases require folding t_bool.a AND (NOT t_bool.a OR t_bool.b) to t_bool.a AND t_bool.b, which needs a non-null proof for a dialect-specific column. The issue states the optimizer is dialect-independent and never mentions dialect-based nullability, so a reasonable fix could keep these unsimplified. The test also pins exact canonical output orderings for retained expressions (for example, (B OR NOT A) AND (NOT A OR NOT B)), which a reasonable fix could print differently. Those details make the test not specified."
       }
     ],
     "needs_review": [],

@@ -46,25 +46,29 @@
   "spec": {
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
-    "judged_at": "2026-12-04T21:03:26+00:00",
-    "fully_specified": true,
+    "judged_at": "2026-12-04T22:45:20+00:00",
+    "fully_specified": false,
     "units": [
       {
-        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify",
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
         "tests": [
           "tests.test_optimizer.TestOptimizer::test_simplify"
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "Collapsing a CASE that is an operand of an arithmetic operator must keep the grouping of a binary branch (issue's Mul/Sub/Add examples).",
-          "The failing fixture line, '-(a + b)' expected versus '-a + b' produced, is a CASE collapsed under unary minus, which is an arithmetic operator; the expected parenthesized form is the only correct rendering of that.",
-          "Existing simplify fixture cases (e.g. CASE WHEN ... THEN x ELSE y END simplification) must keep their current outputs."
+          "Collapsing a CASE under an arithmetic operator must keep the branch grouped (e.g. x * CASE ... ELSE a - b END -> x * (a - b)), as the issue describes.",
+          "Same grouping for a CASE as the left operand, a division operand, and a unary minus operand.",
+          "Parenthesizing a collapsed branch under the || concat operator and under NOT.",
+          "NOT CASE WHEN TRUE THEN a AND b ELSE c END simplifies to NOT a OR NOT b (De Morgan form).",
+          "IF(...) collapsing under an operator, which the simplifier handles through the same If path."
         ],
         "behaviors_not_in_issue": [
-          "Unary negation specifically is not among the issue's examples, but it is an arithmetic operator and the issue's rule covers it; no alternative correct output exists for '-(a + b)'."
+          "Parenthesization of a collapsed branch under || (DPipe) or other non-arithmetic operators.",
+          "Expected De Morgan rewrite of NOT over a collapsed AND branch (NOT a OR NOT b).",
+          "Exact output form for NOT and IF cases the issue does not mention."
         ],
-        "specified": true,
-        "reason": "The hidden test is the simplify fixture check. The only failure shown is a CASE collapsed under unary minus: the expected output '-(a + b)' is produced by the fix, and the current output '-a + b' is wrong. The issue states the general rule that a CASE collapsed under an arithmetic operator must keep its binary branch grouped, and parentheses are the only correct rendering here. A reasonable fix that wraps binary branches in parentheses when the CASE sits under an arithmetic operator should produce this output. The exact fixture file is not visible to me, so I judged from the single failing line and the issue's stated rule."
+        "specified": false,
+        "reason": "The issue specifies the core bug: a CASE collapsed to a binary branch under an arithmetic operator loses its grouping, so the result should be parenthesized (e.g. x * (a - b), x - (a + b)). A fix that does that would satisfy those fixture lines. But the hidden test's added fixtures also cover behaviors the issue never mentions: parenthesizing a collapsed branch under the || concat operator (CASE WHEN TRUE THEN NOT p ... END || 'x' -> (NOT p) || 'x'), NOT over a collapsed AND branch that must come out as the De Morgan form NOT a OR NOT b, and IF(...) variants. A reasonable fix limited to arithmetic operators would fail these, and the De Morgan output in particular is a specific simplification choice the issue does not state. The test is therefore not fully specified by the issue."
       }
     ],
     "needs_review": [],

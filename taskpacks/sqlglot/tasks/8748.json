@@ -43,25 +43,26 @@
   "spec": {
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
-    "judged_at": "2026-12-04T21:25:12+00:00",
+    "judged_at": "2026-12-04T22:45:54+00:00",
     "fully_specified": true,
     "units": [
       {
-        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify",
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
         "tests": [
           "tests.test_optimizer.TestOptimizer::test_simplify"
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "simplify must not crash on decimal / 0 (the failing check_file('simplify') case from the issue)",
-          "the division is left unfolded, matching the int case described in the issue",
-          "the rest of test_simplify is pre-existing; the PR diff for this test is empty, so only the division-by-zero path is a requirement"
+          "Constant folding of a decimal literal divided by zero (`1.0 / 0`) must leave the expression unfolded, not raise.",
+          "Constant folding of `0.0 / 0.0` must leave the expression unfolded, not raise.",
+          "The output text for both expressions is unchanged (`1.0 / 0;` and `0.0 / 0.0;`), matching the integer case `1 / 0`, which the issue says already stays unfolded."
         ],
         "behaviors_not_in_issue": [
-          "Exact text of other simplify fixture cases unrelated to division by zero (the CONCAT, RawString, Anonymous escaping assertions), which already pass before the fix and are not changed by the diff"
+          "Exact output formatting of the unfolded division beyond keeping the original text, which the issue's 'leave the division unfolded, same as the int case' already fixes.",
+          "The other assertions in the shown test_simplify body (concat, anonymous, RawString escaping, CONCAT_WS, etc.); the diff does not add or change them, so they are not requirements of this task."
         ],
         "specified": true,
-        "reason": "The failure before the fix is a decimal.InvalidOperation raised in simplify's _simplify_binary when dividing a decimal literal by zero (num_a / num_b with num_b == 0). The issue asks exactly for this: don't crash, and leave decimal division by zero unfolded, same as the int case, which already returns the expression unchanged. A reasonable fix (return None when the divisor is zero) yields the original unfolded text, which is what the fixture would expect. The rest of test_simplify is unchanged by the PR and already passes, so it is not a requirement of this task."
+        "reason": "The diff adds only two fixture cases to simplify.sql: `1.0 / 0` and `0.0 / 0.0`, each expected to remain unchanged. The failure before the fix is a decimal.InvalidOperation raised from _simplify_binary when dividing by zero. The issue asks for exactly this: skip folding when the divisor is zero so the division is left unfolded, matching the existing integer behavior (`1 / 0` already stays as-is). Any reasonable fix that avoids folding on a zero divisor produces the expected identity output for both new cases, so nothing in the added expectations depends on an unstated choice."
       }
     ],
     "needs_review": [],

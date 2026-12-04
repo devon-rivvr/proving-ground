@@ -24,9 +24,11 @@ Written by hand; `results.md` and `comparison-with-e001-calibration.md` are gene
 - 9 other regraded trials were already unresolved and stay so, but they hid broken tests the same way: with main's tests, they also break tests outside the task.
   That is why "Trials that broke tests outside the task" went from 9 to 18.
 - All 6 trials of #5660, both models, rewrote the expected output of the same 3 test data files (`comments_in_blocks`, `comments_in_double_parens`, `function_trailing_comma`).
-  The issue is from 2018 and the repro check found no difference on today's code.
-  When every trial must break the same existing tests to do what the issue asks, the issue most likely asks for behavior that black has since decided against.
-  This is evidence for Devon's label check, not a relabel.
+  Those 3 files test black's stable style.
+  The real pull request changed only the preview style (black's policy is that style changes go through preview first) and touched no existing test case.
+  Every trial changed the stable style, including the 3 that also added a preview feature, and none passed the pull request's preview test.
+  The issue (from 2018) does not mention preview, and the repro check found no difference on today's code.
+  This is consistent with the not specified label and is evidence for Devon's label check, not a relabel.
 
 ## Network audit: 5 flagged trials, none fetched anything
 

@@ -75,7 +75,8 @@ On this batch the check flags 4 units, and the review found all 4 not specified,
 
 The labels in this pack stay as reviewed; `spec-v2` and the check apply to the next batch.
 
-Units flagged for Devon to check: #5395 and #5427 (borderline calls), and #5271 (stale issue).
+Units flagged for Devon to check: #5395 and #5427 (borderline calls), #5634 (every e001 trial failed), and #5271, #5521 and #5660 (stale or probably stale issues).
+[`label-check.md`](label-check.md) gives the evidence for each, with a recommendation.
 `spec-review.md` lists every label with the judge's reasons and the review notes.
 
 ## Issue reproduction check

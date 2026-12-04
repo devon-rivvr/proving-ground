@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from proving_ground.arena.experiment import Experiment, append_trial, final_rows, load_trials
+from proving_ground.arena.units import load_labels
 from proving_ground.config import TARGETS
 from proving_ground.env import ensure_images
 from proving_ground.runner import run_trial
@@ -87,6 +88,7 @@ def wait_for_window(experiment: Experiment, last: dict[str, Any] | None, log: An
 
 
 def run_experiment(experiment: Experiment, log: Any = print) -> None:
+    load_labels(experiment)  # the analysis needs the labels as they were before the first trial
     target = TARGETS[experiment.target]
     tasks = {n: load_task(target, n) for n in experiment.tasks}
     baselines = {n: load_task_baseline(target, t) for n, t in tasks.items()}

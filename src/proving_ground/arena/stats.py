@@ -34,6 +34,11 @@ def bootstrap_ci(
     return (lo, hi)
 
 
+def interval_label(alpha: float) -> str:
+    """The confidence level of a two-sided interval at this alpha, such as "95%" or "97.5%"."""
+    return f"{(1 - alpha) * 100:.4g}%"
+
+
 def mde(n_tasks: int, sd: float, *, alpha: float, power: float) -> float:
     """Smallest true mean difference a two-sided paired test detects with the given power."""
     if n_tasks <= 0:

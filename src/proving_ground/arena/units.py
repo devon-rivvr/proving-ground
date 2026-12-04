@@ -2,6 +2,10 @@
 
 If the task statement check means anything, agents should pass tests that the issue
 specifies far more often than tests it does not, on the same model and the same runs.
+
+Labels can change after an experiment runs: a person's review may relabel a unit once
+outcomes are known. An experiment is analyzed with the labels it ran with, so each one
+keeps a snapshot, experiments/<name>/labels.json, written before its first trial.
 """
 
 from __future__ import annotations
@@ -11,9 +15,49 @@ import statistics
 from pathlib import Path
 from typing import Any
 
+from proving_ground.arena.experiment import Experiment
 from proving_ground.config import TARGETS
-from proving_ground.taskpack.model import load_task
+from proving_ground.taskpack.model import Task, load_task
 from proving_ground.taskpack.report import unit_label
+
+# task -> unit key -> {"specified": label, "tests": the unit's FAIL_TO_PASS test ids}
+Labels = dict[str, dict[str, dict[str, Any]]]
+
+
+def snapshot(tasks: list[Task]) -> Labels:
+    """Every unit's label and tests, as the task files give them now."""
+    out: Labels = {}
+    for task in sorted(tasks, key=lambda t: t.number):
+        assert task.spec is not None, f"#{task.number} has no task statement check"
+        out[str(task.number)] = {
+            u["key"]: {"specified": unit_label(task, u["key"]), "tests": u["tests"]} for u in task.spec["units"]
+        }
+    return out
+
+
+def labels_path(experiment: Experiment) -> Path:
+    return experiment.folder / "labels.json"
+
+
+def freeze_labels(experiment: Experiment) -> Path:
+    """Write the experiment's label snapshot. Refuses once it exists: a snapshot never changes."""
+    path = labels_path(experiment)
+    if path.exists():
+        raise FileExistsError(f"{path} exists; labels are frozen")
+    target = TARGETS[experiment.target]
+    path.write_text(json.dumps(snapshot([load_task(target, n) for n in experiment.tasks]), indent=1) + "\n")
+    return path
+
+
+def load_labels(experiment: Experiment) -> Labels:
+    path = labels_path(experiment)
+    if not path.exists():
+        raise FileNotFoundError(f"{path} is missing: run `proving-ground arena-freeze {experiment.name}`")
+    labels: Labels = json.loads(path.read_text())
+    missing = {str(n) for n in experiment.tasks} - labels.keys()
+    if missing:
+        raise ValueError(f"{path} has no labels for tasks {sorted(missing)}")
+    return labels
 
 
 def failed_tests(row: dict[str, Any]) -> list[str] | None:
@@ -27,10 +71,9 @@ def failed_tests(row: dict[str, Any]) -> list[str] | None:
     return None
 
 
-def unit_outcomes(target_name: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """One entry per (scored trial, unit): task, arm, unit key, label, passed."""
-    target = TARGETS[target_name]
-    tasks: dict[int, Any] = {}
+def unit_outcomes(experiment: Experiment, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One entry per (scored trial, unit): task, arm, unit key, frozen label, passed."""
+    labels = load_labels(experiment)
     out = []
     for row in rows:
         if row["outcome"] not in ("resolved", "agent_failure"):
@@ -38,14 +81,13 @@ def unit_outcomes(target_name: str, rows: list[dict[str, Any]]) -> list[dict[str
         failed = failed_tests(row)
         if failed is None:
             continue
-        task = tasks.setdefault(row["task"], load_task(target, row["task"]))
-        for unit in task.spec["units"]:
+        for key, unit in labels[str(row["task"])].items():
             out.append(
                 {
                     "task": row["task"],
                     "arm": row["arm"],
-                    "unit": unit["key"],
-                    "specified": unit_label(task, unit["key"]),
+                    "unit": key,
+                    "specified": unit["specified"],
                     "passed": not set(unit["tests"]) & set(failed),
                 }
             )

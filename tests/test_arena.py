@@ -185,3 +185,9 @@ def test_arm_effort_is_validated_and_labeled() -> None:
     assert Arm("haiku", "claude-haiku-5-5").effort_label == "not set (CLI default: medium)"
     with pytest.raises(ValueError, match="unknown effort"):
         Arm("opus", "claude-opus-5-5", effort="ultra")
+
+
+def test_interval_label_follows_alpha() -> None:
+    assert stats.interval_label(0.05) == "95%"
+    assert stats.interval_label(0.025) == "97.5%"
+    assert "97.5% interval" in compare.verdict("x", "b", "a", -0.5, 0.1, alpha=0.025)

@@ -18,13 +18,14 @@ def settled(experiment: Experiment, rows: list[dict]) -> str:
     return f"{len(rows)} of {len(experiment.tasks) * len(experiment.arms) * experiment.trials}"
 
 
-def verdict(arm: str, b: str, a: str, lo: float, hi: float) -> str:
-    """The pre-registered rule: lower in b only if the whole 95% interval is below zero."""
+def verdict(arm: str, b: str, a: str, lo: float, hi: float, *, alpha: float = 0.05) -> str:
+    """The pre-registered rule: lower in b only if the whole interval is below zero."""
+    level = stats.interval_label(alpha)
     if hi < 0:
-        return f"- {arm}: resolves fewer {b} tasks than {a} tasks (the 95% interval lies below zero)."
+        return f"- {arm}: resolves fewer {b} tasks than {a} tasks (the {level} interval lies below zero)."
     if lo > 0:
-        return f"- {arm}: resolves more {b} tasks than {a} tasks (the 95% interval lies above zero)."
-    return f"- {arm}: no difference can be called (the 95% interval includes zero)."
+        return f"- {arm}: resolves more {b} tasks than {a} tasks (the {level} interval lies above zero)."
+    return f"- {arm}: no difference can be called (the {level} interval includes zero)."
 
 
 def render(a: Experiment, b: Experiment) -> str:
@@ -43,7 +44,7 @@ def render(a: Experiment, b: Experiment) -> str:
         f"Trials settled: {settled(a, rows_a)} in {a.name}, {settled(b, rows_b)} in {b.name}.",
         "",
         f"| Arm | {a.name} resolve rate ({len(a.tasks)} tasks) | {b.name} resolve rate ({len(b.tasks)} tasks) "
-        f"| Difference ({b.name} minus {a.name}) | 95% interval |",
+        f"| Difference ({b.name} minus {a.name}) | {stats.interval_label(b.alpha)} interval |",
         "| --- | --- | --- | --- | --- |",
     ]
     verdicts = []
@@ -53,7 +54,7 @@ def render(a: Experiment, b: Experiment) -> str:
         mb = statistics.fmean(vb) if vb else float("nan")
         lo, hi = stats.bootstrap_diff_unpaired(va, vb, resamples=b.bootstrap_resamples, alpha=b.alpha, seed=b.seed)
         out.append(f"| {arm} | {pct(ma)} | {pct(mb)} | {signed_pts(mb - ma)} | {signed_pts(lo)} to {signed_pts(hi)} |")
-        verdicts.append(verdict(arm, b.name, a.name, lo, hi))
+        verdicts.append(verdict(arm, b.name, a.name, lo, hi, alpha=b.alpha))
     out += ["", *verdicts]
     out += [
         "",
@@ -63,7 +64,7 @@ def render(a: Experiment, b: Experiment) -> str:
         " of points usually go undetected.",
     ]
 
-    outcomes = units.unit_outcomes(a.target, rows_a) + units.unit_outcomes(b.target, rows_b)
+    outcomes = units.unit_outcomes(a, rows_a) + units.unit_outcomes(b, rows_b)
     out += [
         "",
         "## Test units across both experiments, by task statement label",

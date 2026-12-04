@@ -1,0 +1,146 @@
+{
+ "5167": {
+  "tests/test_black.py::TestASTSafety.test_mixed_target_versions_with_runtime_no_warning": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.TestASTSafety::test_mixed_target_versions_with_runtime_no_warning"
+   ]
+  }
+ },
+ "5244": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/type_params.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[type_params]"
+   ]
+  }
+ },
+ "5312": {
+  "tests/test_format.py::test_line_ranges_line_by_line + tests/data/line_ranges_formatted/function_docstring.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_line_ranges_line_by_line[function_docstring]"
+   ]
+  }
+ },
+ "5395": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/trailing_comment_after_optional_parens.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[trailing_comment_after_optional_parens]"
+   ]
+  }
+ },
+ "5436": {
+  "tests/test_black.py::BlackTestCase.test_disjoint_line_ranges_leave_repeated_middle_line_unchanged": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_disjoint_line_ranges_leave_repeated_middle_line_unchanged"
+   ]
+  },
+  "tests/test_black.py::BlackTestCase.test_line_ranges_do_not_format_later_identical_lines": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_line_ranges_do_not_format_later_identical_lines"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/line_ranges_diff_edge_case.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[line_ranges_diff_edge_case]"
+   ]
+  },
+  "tests/test_ranges.py::test_repeated_lines_between_disjoint_ranges_stay_unselected": {
+   "specified": true,
+   "tests": [
+    "tests.test_ranges::test_repeated_lines_between_disjoint_ranges_stay_unselected"
+   ]
+  },
+  "tests/test_ranges.py::test_repeated_lines_map_to_their_original_positions": {
+   "specified": true,
+   "tests": [
+    "tests.test_ranges::test_repeated_lines_map_to_their_original_positions[1-2]",
+    "tests.test_ranges::test_repeated_lines_map_to_their_original_positions[2-3]",
+    "tests.test_ranges::test_repeated_lines_map_to_their_original_positions[3-4]"
+   ]
+  }
+ },
+ "5471": {
+  "tests/test_black.py::TestFileCollection.test_get_sources_force_exclude_with_parent_dir_path": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.TestFileCollection::test_get_sources_force_exclude_with_parent_dir_path"
+   ]
+  }
+ },
+ "5568": {
+  "tests/test_black.py::BlackTestCase.test_python315": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_python315"
+   ]
+  },
+  "tests/test_black.py::BlackTestCase.test_python315_version_detection": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_python315_version_detection"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/python315.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[python315]"
+   ]
+  }
+ },
+ "5634": {
+  "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_formats_preceding_code_and_preserves_trailing": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_fmt_off_unclosed_formats_preceding_code_and_preserves_trailing"
+   ]
+  },
+  "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_trailing_blank_lines": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_fmt_off_unclosed_trailing_blank_lines"
+   ]
+  }
+ },
+ "5703": {
+  "tests/test_format.py::test_line_ranges_line_by_line + tests/data/line_ranges_formatted/fmt_skip_async.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_line_ranges_line_by_line[fmt_skip_async]"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/line_ranges_fmt_skip_async.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[line_ranges_fmt_skip_async]"
+   ]
+  }
+ },
+ "5728": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_in_fstring.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[fmtskip_in_fstring]"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_in_tstring.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[fmtskip_in_tstring]"
+   ]
+  }
+ },
+ "5777": {
+  "tests/test_blackd.py::BlackDTestCase.test_blackd_invalid_line_length": {
+   "specified": true,
+   "tests": [
+    "tests.test_blackd.BlackDTestCase::test_blackd_invalid_line_length"
+   ]
+  }
+ }
+}

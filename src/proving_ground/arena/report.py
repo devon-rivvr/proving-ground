@@ -72,7 +72,8 @@ def render(experiment: Experiment) -> str:
         "",
         "## Primary metric: resolve rate per arm",
         "",
-        "| Arm | Model | Effort | Resolved | Scored trials | Resolve rate (mean of per-task rates) | 95% interval |",
+        "| Arm | Model | Effort | Resolved | Scored trials | Resolve rate (mean of per-task rates) | "
+        f"{stats.interval_label(experiment.alpha)} interval |",
         "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for arm in arms:
@@ -99,7 +100,8 @@ def render(experiment: Experiment) -> str:
         observed = stats.mde(len(diffs), sd, alpha=experiment.alpha, power=experiment.power)
         out += [
             f"{arm} minus {experiment.baseline_arm}, over {len(diffs)} tasks scored in both arms: "
-            f"{signed_pts(diff)} (95% interval {signed_pts(ci[0])} to {signed_pts(ci[1])}).",
+            f"{signed_pts(diff)} ({stats.interval_label(experiment.alpha)} interval "
+            f"{signed_pts(ci[0])} to {signed_pts(ci[1])}).",
             "",
             f"Planned MDE: {planned * 100:.0f} points (assumed sd {experiment.assumed_sd}, "
             f"{len(experiment.tasks)} tasks, alpha {experiment.alpha}, power {experiment.power}).",
@@ -148,7 +150,7 @@ def render(experiment: Experiment) -> str:
             f"| {arm} | {med('turns'):.0f} | {med('api_seconds'):.0f} s | {med('wall_seconds'):.0f} s "
             f"| ${cost:.2f} | {med('output_tokens'):.0f} |"
         )
-    outcomes = units.unit_outcomes(experiment.target, settled)
+    outcomes = units.unit_outcomes(experiment, settled)
     out += [
         "",
         "The list-price estimate is computed by Claude Code. It is not billed: runs use the subscription.",

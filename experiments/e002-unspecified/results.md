@@ -7,10 +7,10 @@ Trials settled: 96 of 96 planned. Attempts recorded: 96.
 
 ## Primary metric: resolve rate per arm
 
-| Arm | Model | Resolved | Scored trials | Resolve rate (mean of per-task rates) | 95% interval |
-| --- | --- | --- | --- | --- | --- |
-| haiku-5-5 | `claude-haiku-5-5` | 13 | 48 | 27% | 8% to 48% |
-| sonnet-5-5 | `claude-sonnet-5-5` | 13 | 48 | 27% | 8% to 48% |
+| Arm | Model | Effort | Resolved | Scored trials | Resolve rate (mean of per-task rates) | 95% interval |
+| --- | --- | --- | --- | --- | --- | --- |
+| haiku-5-5 | `claude-haiku-5-5` | not set (CLI default: medium) | 13 | 48 | 27% | 8% to 48% |
+| sonnet-5-5 | `claude-sonnet-5-5` | not set (CLI default: medium) | 13 | 48 | 27% | 8% to 48% |
 
 ## Paired comparison
 

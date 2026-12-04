@@ -5,7 +5,7 @@ Each label was set by the model judge and then by a blind review, with Claude se
 The evidence below includes experiment outcomes, which were not available when the labels were set.
 
 A changed label applies to future experiments only.
-e001 and e002 keep the labels frozen in their `experiment.json`, because changing a label after seeing outcomes would bias their results.
+e001 and e002 keep the labels they ran with in their `labels.json`, because changing a label after seeing outcomes would bias their results.
 
 **Decided 2026-12-04:** Devon accepted every recommendation below, including the `stale_issue` flag.
 The decisions are recorded in the task files (`spec.review` and `details.stale_issue`).

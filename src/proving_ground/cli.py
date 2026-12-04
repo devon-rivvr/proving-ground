@@ -14,6 +14,7 @@ from proving_ground.arena import batch as arena_batch
 from proving_ground.arena import compare as arena_compare
 from proving_ground.arena import regrade as arena_regrade
 from proving_ground.arena import report as arena_report
+from proving_ground.arena import units
 from proving_ground.arena.experiment import load_experiment
 from proving_ground.config import TARGETS, Target
 from proving_ground.runner import EFFORT_LEVELS, run_trial
@@ -170,6 +171,10 @@ def cmd_run(target: Target, args: argparse.Namespace) -> None:
     print(json.dumps({k: record[k] for k in keys}, indent=2))
 
 
+def cmd_arena_freeze(target: Target, args: argparse.Namespace) -> None:
+    print(units.freeze_labels(load_experiment(args.name)))
+
+
 def cmd_arena_run(target: Target, args: argparse.Namespace) -> None:
     experiment = load_experiment(args.name)
     try:
@@ -237,6 +242,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--by", required=True)
     p.add_argument("--note", required=True)
 
+    p = sub.add_parser("arena-freeze", help="snapshot the unit labels an experiment runs with")
+    p.add_argument("name")
     p = sub.add_parser("arena-run", help="run (or resume) an experiment's trials")
     p.add_argument("name")
     p = sub.add_parser("arena-report", help="write an experiment's results.md from its trials")
@@ -265,6 +272,7 @@ def main(argv: list[str] | None = None) -> None:
         "label": cmd_label,
         "mark-stale": cmd_mark_stale,
         "carry-reviews": cmd_carry_reviews,
+        "arena-freeze": cmd_arena_freeze,
         "arena-run": cmd_arena_run,
         "arena-report": cmd_arena_report,
         "arena-regrade": cmd_arena_regrade,

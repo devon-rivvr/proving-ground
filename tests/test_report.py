@@ -1,5 +1,10 @@
+import json
+from pathlib import Path
+
 import pytest
 
+from proving_ground.arena import units
+from proving_ground.arena.experiment import Arm, Experiment
 from proving_ground.taskpack.model import Task
 from proving_ground.taskpack.report import carry_reviews, fully_specified, headline, mark_stale, set_review, summary
 
@@ -66,3 +71,19 @@ def test_reviews_carry_only_to_an_identical_task() -> None:
     other.issue_body = "changed"
     assert carry_reviews(other, source, "black", same_tests=lambda x, y: True) == 0
     assert fully_specified(other) is True
+
+
+def test_label_snapshot_keeps_the_labels_of_the_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    task = make_task(7, {"a": True, "b": True})
+    exp = Experiment(name="e", target="black", tasks=[7], arms=[Arm("x", "m")], baseline_arm="x", trials=1, seed=1)
+    monkeypatch.setattr(units, "labels_path", lambda e: tmp_path / "labels.json")
+    with pytest.raises(FileNotFoundError, match="arena-freeze"):
+        units.load_labels(exp)
+    (tmp_path / "labels.json").write_text(json.dumps(units.snapshot([task])))
+    set_review(task, "b", False, by="devon", note="relabeled after the outcomes")
+    rows = [{"task": 7, "arm": "x", "outcome": "agent_failure", "fail_to_pass_failed": ["b"]}]
+    outcomes = units.unit_outcomes(exp, rows)
+    assert [(o["unit"], o["specified"], o["passed"]) for o in outcomes] == [("a", True, True), ("b", True, False)]
+    (tmp_path / "labels.json").write_text("{}")
+    with pytest.raises(ValueError, match="no labels for tasks"):
+        units.load_labels(exp)

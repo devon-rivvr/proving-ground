@@ -64,7 +64,7 @@ Claude makes small calls itself and lists them here for Devon.
   Separately, the suite ran one worker per core, and the executor's TPC-H and TPC-DS tests ran the Docker VM out of memory, so crashed workers looked like failing tests, in two baselines too.
   Fixed: a test also links through a fixture file named in its function, in any module; the suite runs four workers; images carry a hash of their recipe and an outdated one is rebuilt; the 13 affected candidates and both baselines are rebuilt.
 - **Agents try to download the package they are fixing.**
-  In e003's first 162 trials, three agents (Opus once, Haiku twice) ran `pip download black==<version>`, presumably to compare with a release.
+  In e003's first 208 trials, three agents (Opus once, Haiku twice) ran `pip download black==<version>`, presumably to compare with a release; no other trial tried to fetch anything, flagged or not (checked in the full transcripts).
   The egress proxy refused all three. On an open network a release newer than the task's commit can contain the fix itself, so blocking everything but the model API is necessary, not just tidy.
 - **A judge unit left out the fixture file its test reads.**
   A unit showed a test with the data file it was parametrized by, but not a file the test names in a string, as sqlglot's `check_file("simplify")` reads `tests/fixtures/optimizer/simplify.sql`.

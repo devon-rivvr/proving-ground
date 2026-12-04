@@ -1,0 +1,27 @@
+{
+  "name": "e001-calibration",
+  "target": "black",
+  "tasks": [5167, 5244, 5312, 5395, 5436, 5471, 5568, 5634, 5703, 5728, 5777],
+  "arms": [
+    {"name": "haiku-5-5", "model": "claude-haiku-5-5"},
+    {"name": "sonnet-5-5", "model": "claude-sonnet-5-5"}
+  ],
+  "baseline_arm": "haiku-5-5",
+  "trials": 3,
+  "seed": 20261204,
+  "max_turns": 60,
+  "trial_timeout_seconds": 1800,
+  "infra_retries": 2,
+  "five_hour_max": 0.6,
+  "seven_day_max": 0.25,
+  "alpha": 0.05,
+  "power": 0.8,
+  "assumed_sd": 0.4,
+  "bootstrap_resamples": 10000,
+  "notes": {
+    "task_set": "Headline set of taskpacks/black after the 2026-12-04 review, frozen at commit time of this file.",
+    "claude_code_version": "2.1.336",
+    "agent_image": "pg-agent (docker/agent/Dockerfile)",
+    "agent_prompt": "proving_ground.runner.AGENT_PROMPT at this commit"
+  }
+}

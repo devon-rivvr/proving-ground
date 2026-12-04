@@ -78,6 +78,26 @@ The labels in this pack stay as reviewed; `spec-v2` and the check apply to the n
 Units flagged for Devon to check: #5395 and #5427 (borderline calls), and #5271 (stale issue).
 `spec-review.md` lists every label with the judge's reasons and the review notes.
 
+## Issue reproduction check
+
+`proving-ground repro` asks whether the issue's own example still shows the bug on the task's starting code (stored in each task as `details.issue_repro`).
+It runs every Python code block in the issue with the pre-fix tree and with main, in a container with no network.
+A block that imports black runs as a script; any other block is formatted twice, with the options the issue mentions, with and without the preview and unstable styles, and with and without `--fast`.
+The two trees differ only by the pull request, so any difference comes from the fix.
+It does not say which behavior is right, and it is information for review, not a gate.
+
+On the 27 valid tasks:
+
+- 16 show the bug.
+- 4 have no Python code block: #5427, #5542, #5637, #5748.
+- 7 show no difference:
+  - #5271: the issue is stale; the review found this by hand.
+  - #5521 and #5660: issues from 2022 and 2018 whose examples format the same before and after the fix; probably stale.
+  - #5259, #5471, #5475, #5785: bugs that a code block cannot show (an example written as a diff, a path and configuration bug, a performance bug, a configuration file bug).
+
+#5521 and #5660 are already in the not fully specified set.
+Whether a task whose issue does not reproduce should leave the pack, or be labeled not specified, is a decision for Devon.
+
 ## Known limits
 
 - The suite runs without the Jupyter extras, so notebook tasks cannot be built yet.

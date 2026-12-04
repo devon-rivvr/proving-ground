@@ -35,7 +35,26 @@
     "leaked_lines": [],
     "other_tests_broken": [],
     "oracle_regressions": [],
-    "suite_seconds": 6.6
+    "suite_seconds": 6.6,
+    "issue_repro": {
+      "checked_at": "2026-12-04T07:18:32+00:00",
+      "snippets": 5,
+      "scripts": 0,
+      "flags": [
+        "--line-ranges",
+        "2-3"
+      ],
+      "jobs": 30,
+      "showing_bug": [
+        "block3 --line-ranges 2-3",
+        "block3 --line-ranges 2-3 --fast",
+        "block3 --line-ranges 2-3 --preview",
+        "block3 --line-ranges 2-3 --preview --fast",
+        "block3 --line-ranges 2-3 --unstable",
+        "block3 --line-ranges 2-3 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
   "spec": {
     "judge_model": "claude-haiku-5-5",

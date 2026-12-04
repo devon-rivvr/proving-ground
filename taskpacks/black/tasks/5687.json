@@ -40,7 +40,23 @@
     "leaked_lines": [],
     "other_tests_broken": [],
     "oracle_regressions": [],
-    "suite_seconds": 6.5
+    "suite_seconds": 6.5,
+    "issue_repro": {
+      "checked_at": "2026-12-04T07:19:41+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 6,
+      "showing_bug": [
+        "block1",
+        "block1 --fast",
+        "block1 --preview",
+        "block1 --preview --fast",
+        "block1 --unstable",
+        "block1 --unstable --fast"
+      ],
+      "verdict": "shows_bug"
+    }
   },
   "spec": {
     "judge_model": "claude-haiku-5-5",

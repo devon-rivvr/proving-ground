@@ -28,7 +28,16 @@
     "leaked_lines": [],
     "other_tests_broken": [],
     "oracle_regressions": [],
-    "suite_seconds": 6.6
+    "suite_seconds": 6.6,
+    "issue_repro": {
+      "checked_at": "2026-12-04T07:18:14+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
   "spec": {
     "judge_model": "claude-haiku-5-5",

@@ -29,7 +29,21 @@
     "leaked_lines": [],
     "other_tests_broken": [],
     "oracle_regressions": [],
-    "suite_seconds": 6.5
+    "suite_seconds": 6.5,
+    "issue_repro": {
+      "checked_at": "2026-12-04T07:19:49+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "flags": [
+        "--target-version",
+        "py314"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
   "spec": {
     "judge_model": "claude-haiku-5-5",

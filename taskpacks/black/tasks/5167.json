@@ -27,7 +27,33 @@
     "leaked_lines": [],
     "other_tests_broken": [],
     "oracle_regressions": [],
-    "suite_seconds": 6.5
+    "suite_seconds": 6.5,
+    "issue_repro": {
+      "checked_at": "2026-12-04T07:17:49+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [
+        "--target-version",
+        "py310",
+        "--target-version",
+        "py311",
+        "--target-version",
+        "py312",
+        "--target-version",
+        "py313",
+        "--target-version",
+        "py314",
+        "--target-version",
+        "py315"
+      ],
+      "jobs": 6,
+      "showing_bug": [
+        "block1 --target-version py310 --target-version py311 --target-version py312 --target-version py313 --target-version py314 --target-version py315",
+        "block1 --target-version py310 --target-version py311 --target-version py312 --target-version py313 --target-version py314 --target-version py315 --preview",
+        "block1 --target-version py310 --target-version py311 --target-version py312 --target-version py313 --target-version py314 --target-version py315 --unstable"
+      ],
+      "verdict": "shows_bug"
+    }
   },
   "spec": {
     "judge_model": "claude-haiku-5-5",

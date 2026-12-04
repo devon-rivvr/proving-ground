@@ -1,0 +1,80 @@
+{
+  "name": "e003-three-models",
+  "target": "black-at-merge",
+  "tasks": [
+    5095,
+    5167,
+    5170,
+    5175,
+    5238,
+    5244,
+    5311,
+    5312,
+    5329,
+    5405,
+    5425,
+    5431,
+    5436,
+    5439,
+    5442,
+    5448,
+    5461,
+    5464,
+    5471,
+    5473,
+    5476,
+    5492,
+    5496,
+    5498,
+    5499,
+    5526,
+    5530,
+    5533,
+    5558,
+    5568,
+    5585,
+    5638,
+    5703,
+    5728,
+    5735,
+    5777
+  ],
+  "arms": [
+    {
+      "name": "haiku-5-5",
+      "model": "claude-haiku-5-5",
+      "effort": "medium"
+    },
+    {
+      "name": "sonnet-5-5",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium"
+    },
+    {
+      "name": "opus-5-5",
+      "model": "claude-opus-5-5",
+      "effort": "medium"
+    }
+  ],
+  "baseline_arm": "sonnet-5-5",
+  "trials": 3,
+  "seed": 20261206,
+  "max_turns": 60,
+  "trial_timeout_seconds": 1800,
+  "infra_retries": 2,
+  "network": "api_only",
+  "five_hour_max": 0.6,
+  "seven_day_max": 0.25,
+  "alpha": 0.025,
+  "power": 0.8,
+  "assumed_sd": 0.4,
+  "bootstrap_resamples": 10000,
+  "notes": {
+    "task_set": "The 36 tasks of the black-at-merge headline set on 2026-12-04: fully specified after review, issue not stale.",
+    "effort": "medium for every arm, passed as --effort medium; the pinned CLI's default, which e001 and e002 ran at.",
+    "alpha": "0.025 per comparison: two comparisons against the reference arm (Bonferroni).",
+    "claude_code_version": "2.1.336",
+    "agent_image": "pg-agent:<env> per task (docker/agent/Dockerfile)",
+    "network_proxy": "pg-egress-proxy (docker/egress-proxy)"
+  }
+}

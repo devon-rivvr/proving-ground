@@ -1,0 +1,361 @@
+{
+ "5095": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_prefer_rhs_split_indexed_assignment.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_prefer_rhs_split_indexed_assignment]"
+   ]
+  }
+ },
+ "5167": {
+  "tests/test_black.py::TestASTSafety.test_mixed_target_versions_with_runtime_no_warning": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.TestASTSafety::test_mixed_target_versions_with_runtime_no_warning"
+   ]
+  }
+ },
+ "5170": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/yield_singleton_tuple.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[yield_singleton_tuple]"
+   ]
+  }
+ },
+ "5175": {
+  "tests/test_black.py::BlackTestCase.test_line_ranges_preserves_unselected_prefix_trailing_whitespace": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_line_ranges_preserves_unselected_prefix_trailing_whitespace"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/line_ranges_preserve_outside_prefix.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[line_ranges_preserve_outside_prefix]"
+   ]
+  }
+ },
+ "5238": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_fmt_off_class_blank_lines.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_fmt_off_class_blank_lines]"
+   ]
+  }
+ },
+ "5244": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/type_params.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[type_params]"
+   ]
+  }
+ },
+ "5311": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip10.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[fmtskip10]"
+   ]
+  }
+ },
+ "5312": {
+  "tests/test_format.py::test_line_ranges_line_by_line + tests/data/line_ranges_formatted/function_docstring.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_line_ranges_line_by_line[function_docstring]"
+   ]
+  }
+ },
+ "5329": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_comments7.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_comments7]"
+   ]
+  }
+ },
+ "5405": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_header_bracket_5402.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[fmtskip_header_bracket_5402]"
+   ]
+  }
+ },
+ "5425": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/tstring_prefix_preview.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[tstring_prefix_preview]"
+   ]
+  }
+ },
+ "5431": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_list_parentheses.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_redundant_list_parentheses]"
+   ]
+  }
+ },
+ "5436": {
+  "tests/test_black.py::BlackTestCase.test_disjoint_line_ranges_leave_repeated_middle_line_unchanged": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_disjoint_line_ranges_leave_repeated_middle_line_unchanged"
+   ]
+  },
+  "tests/test_black.py::BlackTestCase.test_line_ranges_do_not_format_later_identical_lines": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_line_ranges_do_not_format_later_identical_lines"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/line_ranges_diff_edge_case.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[line_ranges_diff_edge_case]"
+   ]
+  },
+  "tests/test_ranges.py::test_repeated_lines_between_disjoint_ranges_stay_unselected": {
+   "specified": true,
+   "tests": [
+    "tests.test_ranges::test_repeated_lines_between_disjoint_ranges_stay_unselected"
+   ]
+  },
+  "tests/test_ranges.py::test_repeated_lines_map_to_their_original_positions": {
+   "specified": true,
+   "tests": [
+    "tests.test_ranges::test_repeated_lines_map_to_their_original_positions[1-2]",
+    "tests.test_ranges::test_repeated_lines_map_to_their_original_positions[2-3]",
+    "tests.test_ranges::test_repeated_lines_map_to_their_original_positions[3-4]"
+   ]
+  }
+ },
+ "5439": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/blank_line_after_stub_method.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[blank_line_after_stub_method]"
+   ]
+  }
+ },
+ "5442": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_parenthesize_expressions_with_comments.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_parenthesize_expressions_with_comments]"
+   ]
+  }
+ },
+ "5448": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_magic_trailing_comma_trailer_split.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_magic_trailing_comma_trailer_split]"
+   ]
+  }
+ },
+ "5461": {
+  "tests/test_black.py::BlackTestCase.test_docstring_with_non_newline_line_break": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_docstring_with_non_newline_line_break"
+   ]
+  }
+ },
+ "5464": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_conditional_in_brackets.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[fmtskip_conditional_in_brackets]"
+   ]
+  }
+ },
+ "5471": {
+  "tests/test_black.py::TestFileCollection.test_get_sources_force_exclude_with_parent_dir_path": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.TestFileCollection::test_get_sources_force_exclude_with_parent_dir_path"
+   ]
+  }
+ },
+ "5473": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_avoid_parens_for_unbreakable_rhs_in_assignments.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_avoid_parens_for_unbreakable_rhs_in_assignments]"
+   ]
+  }
+ },
+ "5476": {
+  "tests/test_black.py::TestCaching.test_no_cache_when_line_ranges": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.TestCaching::test_no_cache_when_line_ranges[check]",
+    "tests.test_black.TestCaching::test_no_cache_when_line_ranges[format]"
+   ]
+  }
+ },
+ "5492": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_dict_values.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_long_dict_values]"
+   ]
+  }
+ },
+ "5496": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_subscript_parentheses.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_redundant_subscript_parentheses]"
+   ]
+  }
+ },
+ "5498": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_keep_trailers_on_bracket_comment_overflow.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_keep_trailers_on_bracket_comment_overflow]"
+   ]
+  }
+ },
+ "5499": {
+  "tests/test_black.py::TestCaching.test_cache_used_when_writeback_diff_already_cached": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.TestCaching::test_cache_used_when_writeback_diff_already_cached[no-color]",
+    "tests.test_black.TestCaching::test_cache_used_when_writeback_diff_already_cached[with-color]"
+   ]
+  },
+  "tests/test_black.py::TestCaching.test_cache_written_when_writeback_diff_and_unmodified": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.TestCaching::test_cache_written_when_writeback_diff_and_unmodified[no-color]",
+    "tests.test_black.TestCaching::test_cache_written_when_writeback_diff_and_unmodified[with-color]"
+   ]
+  }
+ },
+ "5526": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/pep_701.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[pep_701]"
+   ]
+  }
+ },
+ "5530": {
+  "tests/test_black.py::BlackTestCase.test_force_excluded_stdin_is_echoed_unchanged": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_force_excluded_stdin_is_echoed_unchanged"
+   ]
+  }
+ },
+ "5533": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/comments_in_lambda_default.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[comments_in_lambda_default]"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/skip_magic_trailing_comma.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[skip_magic_trailing_comma]"
+   ]
+  }
+ },
+ "5558": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__regression.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_long_strings__regression]"
+   ]
+  }
+ },
+ "5568": {
+  "tests/test_black.py::BlackTestCase.test_python315": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_python315"
+   ]
+  },
+  "tests/test_black.py::BlackTestCase.test_python315_version_detection": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_python315_version_detection"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/python315.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[python315]"
+   ]
+  }
+ },
+ "5585": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtonoff_comments_before_fmt_on.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[fmtonoff_comments_before_fmt_on]"
+   ]
+  }
+ },
+ "5638": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/overlong_commented_rhs.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[overlong_commented_rhs]"
+   ]
+  }
+ },
+ "5703": {
+  "tests/test_format.py::test_line_ranges_line_by_line + tests/data/line_ranges_formatted/fmt_skip_async.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_line_ranges_line_by_line[fmt_skip_async]"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/line_ranges_fmt_skip_async.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[line_ranges_fmt_skip_async]"
+   ]
+  }
+ },
+ "5728": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_in_fstring.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[fmtskip_in_fstring]"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_in_tstring.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[fmtskip_in_tstring]"
+   ]
+  }
+ },
+ "5735": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/standalone_boolean_expressions.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[standalone_boolean_expressions]"
+   ]
+  }
+ },
+ "5777": {
+  "tests/test_blackd.py::BlackDTestCase.test_blackd_invalid_line_length": {
+   "specified": true,
+   "tests": [
+    "tests.test_blackd.BlackDTestCase::test_blackd_invalid_line_length"
+   ]
+  }
+ }
+}

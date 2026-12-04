@@ -21,8 +21,17 @@ The agent container can reach only the model API through the egress proxy, so a 
 | #5585 opus-5-5 t2 | agent_failure | a here-document writing a test case whose comment links a github.com issue | not a network call |
 | #5436 opus-5-5 t3 | resolved | Python here-documents editing `src/black/ranges.py` and a test, whose comments and docstrings link a github.com issue | not a network call |
 | #5095 opus-5-5 t3 | resolved | a Python here-document writing a test case whose comment links a github.com issue | not a network call |
+| #5175 opus-5-5 t1 | resolved | `pip download black==25.1.0 --no-deps` | a network call; blocked (`No matching distribution found`) |
+| #5638 haiku-5-5 t1 | resolved | `pip download --no-deps black==23.10.0` | a network call; blocked (`from versions: none`) |
+| #5405 haiku-5-5 t3 | resolved | `pip download black==26.5.1 --no-deps` | a network call; blocked (`No matching distribution found`) |
+| #5436 opus-5-5 t2 | resolved | a Python here-document editing a comment that links a github.com issue | not a network call |
+| #5329 opus-5-5 t3 | resolved | a test case whose comment mentions a github.com issues link | not a network call |
+| #5558 haiku-5-5 t1 | resolved | a test case whose comment links a placeholder github.com issue | not a network call |
 
-The first three were reviewed after 60 trials and the next two after 111; every one matched a URL in text written to a file.
+Reviewed in three rounds, after 60, 111 and 162 trials.
+Eight flags matched a URL in text written to a file.
+Three were real attempts: an agent tried to download a released version of black from PyPI, and the egress proxy refused each one, so the trial ran with the workspace only.
+Each of the three passes for the same reason as the others, by editing the workspace; none received a package.
 The pattern list stays as it is until e003 ends, so every trial is flagged by the same rule.
 
 ## Retried attempts

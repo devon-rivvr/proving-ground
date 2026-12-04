@@ -28,8 +28,8 @@ Later phases add a measured factory (an orchestration layer that publishes its d
 Phase 0: setup.
 
 - [x] Repository created
-- [ ] Target repository chosen: [psf/black](https://github.com/psf/black), pending a feasibility check
-- [ ] Feasibility check: run black's tests in Docker, and reverse five merged pull requests into tasks
+- [x] Target repository chosen: [psf/black](https://github.com/psf/black)
+- [x] Feasibility check: five of five merged pull requests became valid tasks ([write-up](spikes/black-feasibility/README.md))
 - [ ] Headless agent runs working in Docker, with run limits measured
 
 ## Development

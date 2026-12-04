@@ -1,0 +1,833 @@
+{
+ "4881": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_wrap_comprehension_in.py": {
+   "behaviors_checked": [
+    "Removing redundant parens around an `or` iterable in a comprehension's `in` clause when the comprehension is short (the issue's example)",
+    "Keeping parens around lambda and ternary iterables in comprehensions",
+    "Collapsing redundant nested parens around a yield expression in a comprehension iterable (`(((yield b)))` -> `(yield b)`), which the failing diff shows",
+    "Retaining up to one level of parens for `in` iterables with delimiters versus removing them for simple names and dotted names",
+    "Splitting long comprehensions with the iterable wrapped in parens, including nested list and dict comprehensions"
+   ],
+   "behaviors_not_in_issue": [
+    "Collapsing `(((yield b)))` to `(yield b)` in a comprehension iterable",
+    "Keeping exactly one level of parens for `((traits_instructions or []))` while removing parens for `(traits_instructions)` and `(traits.instructions)`",
+    "Removing parens around a bare name or dotted name iterable such as `(traits.instructions)` in short comprehensions",
+    "Exact wrapping and splitting output for nested list comprehensions and dict comprehensions with parenthesized long iterables",
+    "Preserving parens around a bare yield expression as the only iterable"
+   ],
+   "specified": false,
+   "reason": "The issue only asks that the parentheses around a boolean `or` iterable in a comprehension's `in` clause not be removed in a way that hurts readability. The hidden test checks a much wider set of behaviors that the issue never mentions: how parentheses around bare names and dotted names are handled, keeping one level of parens for delimiter-containing iterables, collapsing nested parens around `yield` expressions, and the exact split layout of nested list and dict comprehensions. The failing diff itself shows the yield collapse (`(((yield b)))` -> `(yield b)`), which the issue does not describe. A reasonable fix could make different choices on these points and still satisfy the issue, so the test is not fully specified by it."
+  }
+ },
+ "5095": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_prefer_rhs_split_indexed_assignment.py": {
+   "behaviors_checked": [
+    "Indexed assignment whose RHS is a short expression (10 - 5) should drop the redundant parentheses after the line split, matching the issue's example.",
+    "Unparenthesized-input cases: an indexed assignment with redundant parentheses around a short RHS should have them removed.",
+    "RHS longer but still fitting on the tail line (1 + 1 + ... + 1) loses its parentheses.",
+    "RHS with a function call (some_function(arg1, arg2)) loses its parentheses.",
+    "A long RHS that does not fit on the tail line (aaa + bbb) is wrapped in parentheses with the operands split onto separate lines.",
+    "Regression: a ternary RHS with a short non-indexed-looking target (kwargs[\"empty_label\"] = (... if ... else ...)) keeps its parentheses and is not split inside the call.",
+    "Regression: a method-chain RHS (two_factor_form[\"totp_value\"] = (...)) keeps its parentheses.",
+    "Regression: a parenthesized tuple target `(self.next,) = (ternary)` is left alone.",
+    "Regression: an annotated assignment `self.args: list[str] = (ternary)` keeps its parentheses and the `]` in the annotation is not treated as a subscript target."
+   ],
+   "behaviors_not_in_issue": [
+    "The exact layout of a long parenthesized binary RHS that must be wrapped across lines with the operator leading the second line.",
+    "Keeping parentheses on ternary RHS assignments to subscripted/attribute targets when the RHS is split.",
+    "Keeping parentheses on method-chain RHS when the target is a short subscript.",
+    "Tuple-target parenthesized assignments being unaffected by the change.",
+    "Annotated assignments with a subscript in the annotation not being treated as indexed assignments."
+   ],
+   "specified": false,
+   "reason": "The issue only describes removing the superfluous parentheses around a short RHS (e.g. `10 - 5`) when an indexed assignment's subscript is split. The hidden test goes well beyond that: it also requires the exact wrapping layout of a long `aaa + bbb` RHS, and it checks several regression cases that the issue never mentions, namely ternary RHS with a plain subscript target, method-chain RHS, parenthesized tuple targets, and annotated assignments whose annotation contains a subscript. Those cases keep their parentheses, and a reasonable fix that broadly strips or preserves parentheses could get them wrong. The failure before the fix shows only the short-RHS parenthesization, but the test as a whole checks behaviors the issue does not specify."
+  }
+ },
+ "5167": {
+  "tests/test_black.py::TestASTSafety.test_mixed_target_versions_with_runtime_no_warning": {
+   "behaviors_checked": [
+    "With multiple target versions that include the running Python version (e.g. py3N and py3N+1 on Python 3.N), Black must not print the 'cannot parse code formatted for Python' safety warning on stderr.",
+    "Formatting simple code ('x = 1\\n') with these targets produces no 'Warning:' text on stderr."
+   ],
+   "behaviors_not_in_issue": [
+    "The test does not check the exact wording of any warning, only the absence of 'Warning:'.",
+    "The test does not check the formatted output or the exit code."
+   ],
+   "specified": true,
+   "reason": "The issue reports a spurious safety-check warning when the target list includes the running Python version (3.14) alongside higher targets (py315), and the user expects the warning only when every target exceeds the runtime. The hidden test checks exactly that: with a target equal to the runtime version plus one higher target, no 'Warning:' appears on stderr. The failing output shows the same spurious warning the issue describes. A reasonable fix (skip or suppress the safety-check warning when any target is at or below the running interpreter) would pass. The test does not depend on any unstated message, option, or name."
+  }
+ },
+ "5189": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtonoff_comment_only_with.py": {
+   "behaviors_checked": [
+    "Black does not crash (INTERNAL ERROR) on the reproducer with fmt: off / fmt: on comments between with-statements and a match statement",
+    "Output keeps the with-statement indentation valid (no stray leading space before the second `with`)",
+    "Exact blank-line placement in the output: one blank line inserted between `# fmt: on` and `# xxx`, none before the second `with`, and two blank lines before `def fn`"
+   ],
+   "behaviors_not_in_issue": [
+    "The exact number of blank lines Black should emit between the fmt:off/fmt:on comment block and the following `# xxx` comment (the expected output inserts exactly one)",
+    "The exact blank-line handling between `# fmt: on` and the following `with` statement, which the issue does not describe"
+   ],
+   "specified": false,
+   "reason": "The issue only says Black crashes with an INTERNAL ERROR on the reproducer and that it should not. The hidden test additionally pins the exact formatted output. The failure before the fix shows the crash-related problem (the stray leading space before the second `with`), which the fix must remove, and that part follows from the issue. But the expected output also requires one specific blank-line layout: a single blank line inserted between `# fmt: on` and `# xxx`, and no blank line before the second `with`. The issue does not state how Black should space comments around fmt:off/fmt:on regions, and a reasonable fix could legitimately emit zero, one, or two blank lines there. So the exact expected output depends on a choice the issue does not make, and the test is not fully specified."
+  }
+ },
+ "5241": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/unstable_comment_on_optional_parens.py": {
+   "behaviors_checked": [
+    "Inline comment after an opening parenthesis of an optional-paren assert statement must stay on that line and not migrate across formatter passes (issue case, first part of the data file)",
+    "Inline comment after an opening parenthesis in an assignment RHS (`x = (  # comment` followed by a binary-operator expression) must stay after the opening paren and the expression must be joined onto one line (second part of the data file, from psf/black issue 4384)"
+   ],
+   "behaviors_not_in_issue": [
+    "The assignment case `takeoff_effective_friction_coefficient = (  # ... ` with a binary `+` expression and a `* (CD_zero_lift / CL_max)` term, which references issue 4384 and is a separate scenario the issue never mentions",
+    "The exact expected layout for that assignment case, where the comment stays after the opening paren and the body is joined to `friction_coefficient + 0.72 * (CD_zero_lift / CL_max)` on one line; the issue does not say how comments inside a split binary expression should be placed"
+   ],
+   "specified": false,
+   "reason": "The hidden test is one data file with two cases. The first case (the assert with a comment after the opening paren) matches the issue's scenario, and a reasonable fix that keeps the comment from migrating would plausibly produce it. The second case is a separate scenario from issue 4384 that the issue never mentions. Its failing output shows the comment should stay after the opening paren of an assignment RHS and the binary expression should be joined onto one line. The issue does not specify that layout, and a reasonable fix could place the comment differently. Because the test checks behavior the issue does not ask for, it is not specified."
+  }
+ },
+ "5244": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/type_params.py": {
+   "behaviors_checked": [
+    "A magic trailing comma in a def type-parameter list containing *TypeVarTuple and **ParamSpec forces one-per-line explosion",
+    "The same magic trailing comma behavior for a class type-parameter list containing *Ts and **P",
+    "The same magic trailing comma behavior for a type alias statement containing *Ts and **P",
+    "Output layout matches the plain-type-var exploded case (one param per line, trailing comma kept, closing bracket on its own line)"
+   ],
+   "behaviors_not_in_issue": [
+    "Exact formatting of the exploded output beyond the plain-type-var case, which the issue says should be identical"
+   ],
+   "specified": true,
+   "reason": "The issue states that a magic trailing comma should force a type-parameter list containing *TypeVarTuple/**ParamSpec to explode one-per-line, identical to the plain-type-var case, and names def, async def, and type aliases (its first example is a class). The hidden test's new cases (def, class, and type alias with *Ts, **P and a trailing comma) expect exactly that one-per-line layout, which is the same layout the issue already shows as correct for plain type vars. The pre-fix failure shows the collapsed `T, *Ts, **P,` line that the issue describes. The other cases in the data file already passed before the fix, so they are not requirements."
+  }
+ },
+ "5259": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_symmetric_list_concatenation.py": {
+   "behaviors_checked": [
+    "Symmetric splitting of a list concatenation (list + list) wrapped in parentheses, with the operator leading each line",
+    "Use of the --preview flag for the new behavior",
+    "Tuple, dict, and set concatenation/union operators (|, &) receiving the same symmetric split",
+    "Every arithmetic and bitwise binary operator (-, *, /, //, %, @, **, <<, >>, ^) between two collection displays splitting symmetrically",
+    "Comparison operators (==) between collection displays splitting symmetrically",
+    "Mixed operands (list + tuple, list + name) and parenthesized scalars/generator operands being excluded",
+    "Comments attached to operands staying in place in the split output",
+    "Chained concatenations using the normal delimiter split",
+    "Short concatenations staying on one line, and bracket-split cases with magic trailing commas keeping existing formatting"
+   ],
+   "behaviors_not_in_issue": [
+    "Symmetric splitting extended to tuple, dict, and set operands and to |, &, and all other binary operators and comparisons",
+    "Behavior for comprehension operands, generator expression operands, and parenthesized scalar operands",
+    "Exact choice of when the symmetric split applies versus existing right-hand bracket split (e.g. when the RHS alone fits, short vs long operands, magic trailing commas, mixed operand types)",
+    "Comment placement rules for operands inside the symmetric split",
+    "Behavior gated behind a --preview flag"
+   ],
+   "specified": false,
+   "reason": "The issue only describes list-plus-list concatenation in a parenthesized assignment and asks for aligned brackets like call chains. The hidden test is a preview-gated case file that goes much further: it requires the same symmetric split for tuples, dicts, and sets, for every arithmetic, bitwise, and comparison operator between collection displays, and it fixes precise rules for mixed operands, generator and scalar operands, comments, chained concatenations, and when bracket splitting is preferred instead. The issue does not choose among these behaviors, and a reasonable fix could easily differ on them (for example, it could limit the change to lists and `+`, or keep the right-hand bracket split for tuples or sets). So the test checks behavior the issue does not specify."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_symmetric_list_concatenation_line_length.py": {
+   "behaviors_checked": [
+    "Splitting a long list concatenation (`[a, b] + [c, d]`) across lines so that the operands sit on separate lines with the `+` at the start of the continuation line, wrapped in parentheses",
+    "Leaving a short list concatenation (`[first_value] + [second_value]`) on one line when it fits within the line length",
+    "Preview-only behavior enabled via --preview with --line-length=60"
+   ],
+   "behaviors_not_in_issue": [
+    "Wrapping the whole right-hand side in invisible/explicit parentheses and splitting at the `+` operator, one operand per line (delimiter split), rather than the current right-hand split that puts the last bracket on its own line",
+    "Choosing delimiter split over right-hand split specifically when the operands are lists at a 60-character line length",
+    "The exact output layout shown in the expected block (opening paren on its own line, operands indented, closing paren on its own line)",
+    "Use of the --preview flag to gate the new behavior"
+   ],
+   "specified": false,
+   "reason": "The issue is a vague feature request: the reporter says aligned brackets would be more readable and suggests formatting list concatenation \"more like call chains are.\" It does not state that the expression should be wrapped in parentheses, that the `+` operator should lead continuation lines, or that operands should each go on their own line. The hidden test requires exactly that layout (parenthesized, one operand per line, operator at line start) at a 60-character line length, under a --preview flag the issue never mentions. Before the fix, the output is a right-hand split (`[first_value, second_value] + [` ...), which the issue does not say is wrong in this particular case. A reasonable fix could pick a different split strategy and still satisfy the issue, so the exact expected output is not determined by the issue."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_symmetric_list_concatenation_skip_magic.py": {
+   "behaviors_checked": [
+    "Splitting a long `list + list` assignment whose operands are bracketed lists, so that it is wrapped in parentheses and split at the `+` operator, with each operand kept on one line.",
+    "Under --preview and --skip-magic-trailing-comma, a list literal with a trailing comma is not treated as magic, so the expression can be joined and split symmetrically at the operator.",
+    "Choosing between the existing right-hand-split output (opening bracket on the last operand) and the delimiter split at `+` for this expression."
+   ],
+   "behaviors_not_in_issue": [
+    "The --preview flag gating this new formatting behavior.",
+    "The --skip-magic-trailing-comma interaction: ignoring the trailing comma in the first list so the whole expression is re-joined and then split at `+`.",
+    "The exact target output: parenthesized expression, with `+` leading the continuation line and the first operand collapsed onto one line.",
+    "The preference for delimiter (operator) splitting over right-hand split when both operands are bracketed lists."
+   ],
+   "specified": false,
+   "reason": "The issue only asks, vaguely, whether list concatenation across lines could be formatted with aligned brackets like call chains, and says it is probably not a bug. It does not specify any concrete output. The hidden test requires a specific behavior: under the preview style and with --skip-magic-trailing-comma, the magic trailing comma in the first list is ignored, the whole expression is wrapped in parentheses, and it is split at the `+` operator with each list collapsed onto one line. The issue mentions none of the preview gating, the trailing-comma handling, or the operator-split choice. The current output (right-hand split on the last list) differs, and a reasonable fix could produce either form, so the exact expected output is not determined by the issue."
+  }
+ },
+ "5271": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_hug_parens_with_type_ignore.py": {
+   "behaviors_checked": [
+    "Hugging must not join two type:ignore comments onto one line (foo case from the issue)",
+    "Output for foo(...) with two type:ignore comments is exactly `foo(  # type: ignore` / `    [a]  # type: ignore` / `)`",
+    "Nested type:ignore case with `items = [ ( ... ) ]` keeps both type:ignore comments unhugged",
+    "Comments `# a` and `# b` on hugged brackets merge into `func([  # a  # b`",
+    "Stable re-formatting of the second items case without type:ignore comments"
+   ],
+   "behaviors_not_in_issue": [
+    "The exact way the hugged `[a]` line places its trailing `# type: ignore` comment",
+    "Unhugged output for the nested `items = [ ( # type: ignore` case, which the issue never shows",
+    "Merging of ordinary comments `# a` and `# b` from two hugged brackets into one line `func([  # a  # b`",
+    "Choice of which of several valid non-equivalent-preserving outputs is expected for the type:ignore cases"
+   ],
+   "specified": false,
+   "reason": "The issue only describes a crash (AST-inequivalent output) when hugging joins two `type:ignore` comments in the foo example. The hidden test pins exact output for several inputs the issue never shows. The expected `foo(  # type: ignore\\n    [a]  # type: ignore\\n)` is only one of several reasonable AST-preserving outputs (e.g., not hugging at all and keeping the inner comment on `[`). The nested `items = [ ( # type: ignore` case is expected to stay unhugged, a choice the issue does not state. The `func([  # a  # b` case merges ordinary comments from two brackets into one line, a formatting behavior the issue does not mention and that a reasonable fix could handle differently. Since the test checks exact outputs for behaviors beyond the described bug, it is not fully specified."
+  }
+ },
+ "5312": {
+  "tests/test_format.py::test_line_ranges_line_by_line + tests/data/line_ranges_formatted/function_docstring.py": {
+   "behaviors_checked": [
+    "Running black with --line-ranges on a single line (1-1, 2-2, 3-3) of an already-formatted function with a docstring must produce no change to the file.",
+    "Specifically, line range 2-2 (the docstring line) must not insert a blank line between the docstring and the following return statement."
+   ],
+   "behaviors_not_in_issue": [
+    "Lines outside the docstring line (1 and 3) are not discussed in the issue, but they already pass before the fix and the expected result (no change) is the same general principle the issue states."
+   ],
+   "specified": true,
+   "reason": "The issue states the expected behavior directly: running `black --line-ranges 2-2` on a file with a docstring followed by a return statement should leave the file unchanged, and the bug is that black inserts an empty line after the docstring. The hidden test applies that same expectation to every single-line range of an already-formatted file. The only failing assertion (line range 2-2) adds a blank line after the docstring, which is exactly the reported bug, and the expected output is the unchanged source. A reasonable fix that stops line-range formatting from adding blank lines outside the requested lines would pass it. Nothing in the test requires an unstated message, option, or choice between alternative outputs."
+  }
+ },
+ "5329": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_comments7.py": {
+   "behaviors_checked": [
+    "A `# type: ignore` comment after a parenthesized long string inside a dict value is preserved, not dropped (the failure before the fix shows the comment vanishing).",
+    "The output keeps the `# type: ignore` comment on the line with the closing parenthesis, as the issue's expected output shows.",
+    "The long string is split into an implicit concatenation of two parenthesized string lines, with the first line filled up to the line-length limit, matching the issue's expected output.",
+    "Running with --unstable produces the formatted output without an INTERNAL ERROR (equivalence check passes)."
+   ],
+   "behaviors_not_in_issue": [
+    "The other cases in preview_comments7.py (comment migration, call splitting, parametrize wrapping, regression cases for issue 3756) are already passing before the fix and are not changed by the diff."
+   ],
+   "specified": true,
+   "reason": "The issue gives the exact reproducer and the expected output for the dict/long-string/type-ignore case, which is the same output the new test block expects: the string is split into two implicitly concatenated lines and `# type: ignore` stays after the closing parenthesis. The failing diff shows only that the comment is dropped before the fix, which the issue describes directly. The split point follows from Black's existing string-splitting at the line-length limit, so a reasonable fix should produce the same layout. The other new expectations are not new behavior."
+  }
+ },
+ "5383": {
+  "tests/test_black.py::test_fmt_off_reindent_reports_black_not_the_user": {
+   "behaviors_checked": [
+    "Running black on a file with a # fmt: off region after reindentation should not fail with a misleading user-facing parse error (the issue's core bug)",
+    "Exit code 123 on formatting failure",
+    "stderr begins with 'error: INTERNAL ERROR:' when Black's own output fails to parse",
+    "stderr contains 'produced invalid code'",
+    "stderr contains the Black issue tracker URL",
+    "stderr still contains 'cannot parse: <source>:' location after the internal error text"
+   ],
+   "behaviors_not_in_issue": [
+    "Reporting a Black-internal failure as 'INTERNAL ERROR:' rather than 'cannot parse:' for the user's file",
+    "The exact wording 'produced invalid code' in the error message",
+    "Including the GitHub issues URL in the error output",
+    "Ordering of the internal error text before the parse location in stderr",
+    "Exit code 123 for this case"
+   ],
+   "specified": false,
+   "reason": "The issue reports that valid Python with a # fmt: off region fails with \"unindent does not match any outer indentation level\". It asks only that Black format the code. The hidden test checks something different: when Black's own reformatted output fails the second-pass parse, the error must be reported as an \"INTERNAL ERROR:\" with the exact phrase \"produced invalid code\" and the issue tracker URL, with exit code 123 and a specific stderr ordering. None of that error-reporting behavior is mentioned in the issue, and a reasonable fix could choose different wording, exit code, or structure. The test's failure output also shows the pre-fix message is a \"cannot parse\" error, which the issue never discusses as wrong. So the test checks requirements the issue does not give."
+  }
+ },
+ "5405": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_header_bracket_5402.py": {
+   "behaviors_checked": [
+    "Formatting an if/elif/while/for/with header whose opening bracket carries `# fmt: skip` must succeed (no InvalidInput), with the header's closing `):` kept on the line with the comment.",
+    "The output for these headers is the input unchanged, i.e. the fix must keep `)` and `:` together rather than splitting them into a standalone line.",
+    "The same fix covers elif, try/except, async for/async with, and match/case headers, which share the _force_standalone_comment_split code path named in the issue."
+   ],
+   "behaviors_not_in_issue": [
+    "Explicit mention of elif, try/except, async for/with, match and case headers. These are not named in the issue, but they go through the same split logic, so a fix to that logic covers them.",
+    "The exact expected output is not given in the diff. It is inferred to be the input unchanged, which is the natural result of keeping the header on one line."
+   ],
+   "specified": true,
+   "reason": "The issue describes a clear regression: `# fmt: skip` on an opening bracket of a compound header makes `_force_standalone_comment_split` separate `)` from `:`, producing unparseable output, and the expected behavior is to format successfully as 26.5.1 does. The hidden test checks the same mechanism across more header kinds (elif, try/except, async, match/case). These are not named in the issue but follow from fixing the same split. The expected output is the input unchanged, which any fix that keeps the header's `):` on the comment line produces. Nothing in the test requires an unstated message, name, or option."
+  }
+ },
+ "5411": {
+  "tests/test_black.py::BlackTestCase.test_format_file_in_place_diff_without_stdout_buffer": {
+   "behaviors_checked": [
+    "format_file_in_place with WriteBack.DIFF must not require sys.stdout.buffer (the AttributeError the issue describes, surfacing at format_file_in_place)",
+    "the diff output is written to sys.stdout and changed is True",
+    "the diff preserves the file's line endings: CRLF source yields '-x = ( 1 )\\r\\n' and '+x = 1\\r\\n' in the output",
+    "an LF file's diff output contains no '\\r\\n'",
+    "sys.stdout is not closed after writing the diff",
+    "the source file is left unchanged on disk in DIFF mode"
+   ],
+   "behaviors_not_in_issue": [
+    "Diff mode in format_file_in_place is never mentioned; the issue is about reformat_code and string input in Jupyter.",
+    "Preserving CRLF line endings in diff output for CRLF files is not stated anywhere in the issue.",
+    "Requirement that sys.stdout remain open after the diff is written is not stated.",
+    "The exact diff format and headers, including how newlines are emitted, are not specified."
+   ],
+   "specified": false,
+   "reason": "The issue reports an AttributeError ('OutStream' has no 'buffer') when black writes formatted output to a notebook's stdout, via reformat_code and string input. The hidden test instead exercises format_file_in_place with WriteBack.DIFF and a patched StringIO stdout. A fix that avoids .buffer would satisfy the general complaint, but the test also requires specific behavior the issue never mentions: the diff must preserve CRLF line endings for CRLF files and emit no CRLF for LF files, and sys.stdout must remain open. A reasonable fix that normalizes newlines or closes the stream would fail, so the test checks details the issue does not specify."
+  },
+  "tests/test_black.py::BlackTestCase.test_format_stdin_to_stdout_without_buffer": {
+   "behaviors_checked": [
+    "format_stdin_to_stdout must not require sys.stdout.buffer (the reported AttributeError on Jupyter's OutStream), so it works when stdout is a text-only stream such as io.StringIO",
+    "With write_back YES, the reformatted code is written to sys.stdout and the function returns True when the source changed",
+    "With write_back CHECK and NO, nothing is written to stdout and the function returns True when the source changed",
+    "With write_back DIFF and COLOR_DIFF, a diff of the change is written to stdout",
+    "sys.stdout is not closed after formatting"
+   ],
+   "behaviors_not_in_issue": [
+    "Exact return value semantics for CHECK and NO beyond what existing behavior already does",
+    "Exact diff header/format beyond the test's substring checks (the test uses unstyle and assertIn on the changed lines)"
+   ],
+   "specified": true,
+   "reason": "The issue reports that formatting code via reformat_code/format_stdin_to_stdout fails with AttributeError when sys.stdout is a text-only stream without .buffer (Jupyter's OutStream), and expects the reformatted code to be produced. The hidden test checks exactly that: formatting with stdout as io.StringIO must succeed for every write-back mode. The expected outputs (formatted code for YES, empty output for CHECK/NO, a diff for DIFF/COLOR_DIFF, and stdout left open) are the existing behaviour of format_stdin_to_stdout, which a reasonable fix that writes to the text stream when no buffer exists preserves. The test's failure before the fix is the missing-buffer AttributeError the issue describes. Nothing in the test requires an unstated name, message, or interface."
+  },
+  "tests/test_black.py::BlackTestCase.test_reformat_code_without_stdout_buffer": {
+   "behaviors_checked": [
+    "reformat_code on a string with fast=True and write_back=YES, when sys.stdout has no .buffer attribute (as in Jupyter's OutStream), must not raise an error",
+    "The reformatted code ('x = 1\\n') is written to sys.stdout as text",
+    "report.failed is not called when formatting succeeds"
+   ],
+   "behaviors_not_in_issue": [],
+   "specified": true,
+   "reason": "The issue reports that reformat_code on a string fails with \"'OutStream' object has no attribute 'buffer'\" when sys.stdout lacks a buffer attribute, and the expected behavior is that the reformatted code is produced without error. The hidden test simulates this by patching sys.stdout with a StringIO (which also lacks .buffer), calls reformat_code with write_back=YES, and checks that the reformatted text \"x = 1\\n\" appears on sys.stdout and that report.failed is not called. A reasonable fix (writing text to sys.stdout when no buffer exists) produces exactly this. The expected output is fully determined by the existing formatting behavior, and the stdout destination is the existing behavior for string input, so nothing in the test goes beyond the issue."
+  }
+ },
+ "5425": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/tstring_prefix_preview.py": {
+   "behaviors_checked": [
+    "Uppercase T in a t-string prefix is lowercased to t (T\"...\" -> t\"...\")",
+    "RT and rT become Rt and rt (R kept, T lowercased)",
+    "Prefix orderings TR, tR, Tr, tr are normalized to Rt or rt (R moved before t and uppercased when present)"
+   ],
+   "behaviors_not_in_issue": [
+    "Reordering of t-string prefixes so that R comes first (TR -> Rt, tR -> Rt, Tr -> rt)",
+    "Uppercase R being kept while T is lowercased in reversed-order prefixes like TR and tR"
+   ],
+   "specified": false,
+   "reason": "The issue asks only for adding a single .replace(\"T\", \"t\") step, which covers T\"...\" -> t\"..., RT -> Rt, and rT -> rt. The hidden test also expects TR -> Rt, tR -> Rt, Tr -> rt and tr -> rt. Those cases need the prefix reordered so R comes first, which the issue never mentions. A literal single-replace fix would produce tR for TR and Tr for tR, so the test fails on behavior the issue does not describe, and a reasonable fix could get it wrong."
+  }
+ },
+ "5427": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_return_annotation_brackets_string.py": {
+   "behaviors_checked": [
+    "A long string return annotation on a function with parameters (def frobnicate(a) -> \"...\") is split into a parenthesized implicit-concatenated string, matching the no-parameter case",
+    "The no-parameter long string return annotation case still splits as before",
+    "Strings followed by a pragma comment (# type: ignore, # fmt: skip) are not split, which already passed before the fix",
+    "A long string without spaces on a function with parameters splits the parameters instead, which already passed before the fix"
+   ],
+   "behaviors_not_in_issue": [],
+   "specified": true,
+   "reason": "The issue states the bug: a long string return annotation is not split when the function has parameters, while the no-parameter case is already solved. It says the second function should be formatted exactly like the first, so the expected output (the parenthesized, implicitly concatenated string) is determined by the existing no-parameter behavior. The only failing part of the test before the fix is the frobnicate(a) hunk, which is exactly the behavior the issue describes. The pragma and unsplittable-string cases in the test already pass before the fix, so they are not new requirements."
+  }
+ },
+ "5434": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__regression.py": {
+   "behaviors_checked": [
+    "Re-flowing an implicitly concatenated r-string in preview mode no longer raises an internal 'cannot parse' error (e.g. dict(a=r' ' r'') and r-string concatenations with a ' ' or \" \" second string).",
+    "Formatting of the new regression cases added by the PR for psf/black#3855: implicit concatenations of r-strings as keyword argument values, lambda bodies, and conditional-expression branches are wrapped in parentheses with a specific split layout.",
+    "Formatting of a concatenation whose first string already fits on the line: split at the concatenation without adding parentheses, with the second string on its own line.",
+    "Preservation of the existing preview long-string cases in the same file (triple-quoted strings not merged, tuples, .format() calls, comments, f-strings), which already pass before the fix."
+   ],
+   "behaviors_not_in_issue": [
+    "Wrapping the whole implicit concatenation of r-strings in invisible/real parentheses when it is the value of a keyword argument, a lambda body, or a conditional-expression branch (psf/black#3855 behavior).",
+    "The exact line-splitting layout for those r-string concatenations (where the parentheses go, how the strings are broken across lines, and the exact trailing-comma/indent output).",
+    "The rule that a concatenation whose first string already fits is split without parentheses, producing the specific expected output shown in the test."
+   ],
+   "specified": false,
+   "reason": "The issue only reports a crash (\"Cannot parse\") when re-flowing implicitly concatenated r-strings such as dict(a=r' ' r'') under --preview. A fix that stops the crash would pass that part. However, the hidden test's diff adds new cases from psf/black#3855 that the issue never mentions: r-string concatenations as keyword arguments, lambda bodies, and conditional-expression branches must be wrapped in parentheses, and a concatenation whose first string fits must be split without parentheses. The expected outputs in the test are exact layouts (where the parens go, how the strings are broken). A reasonable fix to the crash could produce different but valid layouts for these cases, so the test checks behavior the issue does not specify."
+  }
+ },
+ "5439": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/blank_line_after_stub_method.py": {
+   "behaviors_checked": [
+    "Two blank lines are added between a top-level class whose last method is a stub (`...`) and a following class (the issue's example).",
+    "Two blank lines are added before a decorated class and before a top-level def that follow a class ending in a stub method.",
+    "A class whose body is a stub method followed by a nested sibling class gets one blank line, the same as for non-stub bodies.",
+    "Stub-bodied classes followed by a class or def, with the same blank-line counts as for non-stub bodies, are unchanged when there are already blank lines.",
+    "The test runs with --preview; the fix must work in that mode, which a fix applying to stable mode also satisfies."
+   ],
+   "behaviors_not_in_issue": [
+    "Blank-line handling for a def or decorator following a stub-ending class, which the issue does not mention explicitly.",
+    "Blank-line handling for a nested class following a stub method inside another class."
+   ],
+   "specified": true,
+   "reason": "The issue states the core behavior: blank lines between classes are missing when the preceding class's last method ends with `...`. The hidden test's failing output shows exactly that missing-blank-line bug for the class-to-class case. It also checks the same missing blank lines for a decorator and a top-level def after a stub-ending class, and for a nested sibling class. These follow from the same rule that already applies to non-stub bodies, which a reasonable fix would mirror, so the expected counts are determined by existing Black behavior. The issue does not name the nested or def/decorator variants, but they are the same bug applied consistently, so a competent fix should pass them."
+  }
+ },
+ "5442": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_parenthesize_expressions_with_comments.py": {
+   "behaviors_checked": [
+    "A call whose line exceeds the limit and contains parameter comments is wrapped in parentheses on the right-hand side, matching the no-comment case (the issue's main example).",
+    "The wrapped form puts the call on its own indented line inside the parentheses, with the parameter comments kept in place.",
+    "Lines that already fit within the limit are not wrapped, even when parameter comments are present.",
+    "Consistent handling when the call sits inside a method body (deeper indentation).",
+    "Multiple parameter comments, including a comment before the first argument and a comment after the last argument."
+   ],
+   "behaviors_not_in_issue": [
+    "The --preview flag is required for the change; the issue does not mention preview, but the test supplies that flag itself, so a fix that enables the behavior in preview or by default both pass.",
+    "Blank-line handling around the class definition, which is standard Black formatting already covered by existing behavior."
+   ],
+   "specified": true,
+   "reason": "The issue states the core requirement: a line over the limit containing parameter comments should be wrapped in parentheses the same way the no-comment case is, and it asks Black to be consistent between the two. The hidden test's failing output shows exactly that: the expected output wraps the RHS call in parentheses, while the current output leaves it unwrapped. The other checked cases follow from the same rule. Short lines that already fit stay unwrapped, which is existing behavior. Nested method indentation and multiple comments are the same rule applied to other positions and do not require a different choice. The --preview flag is supplied by the test file itself, so it does not constrain the fix. No exact message, name, or option is required, and the expected layout is the standard Black style that the issue's example already shows."
+  }
+ },
+ "5461": {
+  "tests/test_black.py::BlackTestCase.test_docstring_with_non_newline_line_break": {
+   "behaviors_checked": [
+    "Form feed, vertical tab, NEL, U+2028 and U+2029 inside a docstring line must not be turned into newlines, so the docstring's value is unchanged after formatting.",
+    "Formatting the already-formatted output again leaves it unchanged (idempotency) for these docstrings.",
+    "Real newlines still break the docstring line and get re-indented, as the issue says is unchanged."
+   ],
+   "behaviors_not_in_issue": [
+    "The test does not check an exact formatted output, only that the docstring value is preserved and the output is stable.",
+    "The test does not check U+001C-U+001E, which the issue mentions but the test omits."
+   ],
+   "specified": true,
+   "reason": "The issue states the core requirement: these characters are not line ends for the Python parser, so a fix must keep the docstring's value unchanged. The test checks exactly that, comparing the docstring value before and after formatting for the listed characters and both source shapes, and checks that a second format pass is a no-op. Both follow directly from the issue. The test does not pin an exact output string, so a reasonable fix that preserves the value would pass. The only helper it uses, docstring_value, computes the docstring value, which is the natural meaning of \"value\" in the issue."
+  }
+ },
+ "5464": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_conditional_in_brackets.py": {
+   "behaviors_checked": [
+    "A `# fmt: skip` on a bracketed tuple element that is a ternary (`a + b if c else d,  # fmt: skip`) keeps the line unchanged and the tuple stays a tuple instead of becoming a call",
+    "The same skip-on-ternary behavior in dict values, attribute-access ternaries, arithmetic with irregular spacing preserved on the skipped line, and a generator inside a call inside `return (...)`",
+    "Non-skipped ternary elements and parenthesized operands are left unchanged (input equals output), which is ordinary stable formatting of the rest of the file",
+    "Formatting is stable: the output of the whole data file equals its input"
+   ],
+   "behaviors_not_in_issue": [
+    "Removing or keeping redundant parentheses such as `(e)` or `(\"OFFSET %d\" % offset)` in non-skipped positions beyond what ordinary black behavior already does"
+   ],
+   "specified": true,
+   "reason": "The issue describes the bug precisely: a `# fmt: skip` on a ternary element inside brackets (tuples, dict values, call args, return with a generator) causes black to drop the comma and turn the tuple into a call, or produce invalid output. The expected behavior is that the skipped line stays as written and the tuple stays a tuple. The hidden test's data file is an input that must format to itself, and every case in it (tuple, dict value, attribute ternary, irregular spacing on a skipped line, generator in call inside return) is a variant the issue explicitly lists or that follows from fixing the described skip-handling bug. The remaining lines are unchanged non-skipped code that black already formats idempotently, so a reasonable fix would pass."
+  }
+ },
+ "5471": {
+  "tests/test_black.py::TestFileCollection.test_get_sources_force_exclude_with_parent_dir_path": {
+   "behaviors_checked": [
+    "A file passed as a relative path containing `..` (e.g. `../generated/gen.py` from a subdirectory) is skipped when it matches --force-exclude, the same as the equivalent path without `..`.",
+    "A path containing `..` given as an absolute path (`root/src/../generated/gen.py`) is also skipped when it matches --force-exclude.",
+    "With `-` and --stdin-filename `../generated/gen.py`, the stdin input is excluded by --force-exclude.",
+    "A non-excluded file passed as `../other/ok.py` is still collected and reported with the path as given."
+   ],
+   "behaviors_not_in_issue": [
+    "Changing how non-excluded `..` paths are reported; the expected `../other/ok.py` output matches the current behavior of returning the path as passed, which a reasonable fix leaves unchanged."
+   ],
+   "specified": true,
+   "reason": "The issue states the bug precisely: force-exclude fails to match when the path contains `..` (from a subdirectory), while the same file without `..` or as an absolute path is skipped. It also explicitly covers the stdin case with --stdin-filename `../generated/gen.py`. The test's expectations (excluded `..` paths are skipped, including stdin; a non-excluded `..` path is still collected under its given name) follow from fixing the normalization described in the issue. The only failing assertion before the fix is the first `../generated/gen.py` case, which is the reported bug. No unstated message, name, or interface is required."
+  }
+ },
+ "5492": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_dict_values.py": {
+   "behaviors_checked": [
+    "The class C case from the issue: a long attribute assignment wrapping a call with a dict whose value is a long parenthesized ternary must keep the RHS parentheses and not overflow the 88-column limit (expected output equals the input).",
+    "The Random.func case: the existing output emits a first line `random_service.status.active_states.inactive = make_new_top_level_state_from_dict(` of about 89 columns, exceeding the limit; the expected output wraps the RHS in parentheses, which is the same line-length-violation bug the issue describes.",
+    "Inner dict and parenthesization cases in the data file (dict values wrapped in parens, delimiter-containing values, dict comprehensions) are unchanged by the diff and already passed before the fix."
+   ],
+   "behaviors_not_in_issue": [
+    "Exact layout of the Random.func case (parenthesizing the RHS call and then splitting the dict) is not spelled out by the issue; it is only inferred from the general line-length bug."
+   ],
+   "specified": true,
+   "reason": "The diff adds a class C case whose expected output is unchanged from the input, which is exactly the behavior the issue asks for: keep the RHS parentheses instead of producing an overflowing line. The diff also changes the expected output of the Random.func case. Before the fix, its first line is about 89 columns, which breaks the 88-column limit, the same line-length bug the issue reports. The expected output fixes that by wrapping the RHS in parentheses, which follows from the issue's principle that the limit must be respected. The rest of the data file already passed before the fix and is not part of the change. The one mild concern is that the exact split layout of the Random case is inferred rather than stated, but a reasonable fix for the described bug would produce it, so the test is specified."
+  }
+ },
+ "5498": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_keep_trailers_on_bracket_comment_overflow.py": {
+   "behaviors_checked": [
+    "With a trailing `# type: ignore` comment on a call-argument line, Black must not split the trailing `[0]` subscript onto its own lines (the `)[0]` must stay intact, as in the issue's original-code output).",
+    "The same expression written as a single long line with the `# type: ignore` comment in the middle (second function `four`) must be reformatted to the same output, with `)[0]` kept on one line.",
+    "Output must be stable and idempotent for the expected-output blocks in the test file."
+   ],
+   "behaviors_not_in_issue": [
+    "The test is run with --preview; the issue does not mention preview mode, but a fix that keeps the stable output correct also satisfies the preview-flagged test, so this does not add a requirement."
+   ],
+   "specified": true,
+   "reason": "The issue states the bug precisely: with a `# type: ignore` comment on the line, Black splits the trailing `[0]` subscript of `....getZZZZZZZZZZZZZZZZZ(...)[0]` onto separate lines, while the original code keeps it intact. The hidden test's failure shows exactly this: the actual output splits `)[0]` into `)[\\n 0\\n ]`, while the expected output keeps `)[0]`. A reasonable fix that preserves the trailer when a type-ignore comment is present produces the expected output. The second case in the test (the same expression on one line with the comment in the middle) is the same construct reformatted; its expected output follows from the same rule of not splitting the trailing subscript, so it is determined by the issue's described behavior and not an arbitrary choice."
+  }
+ },
+ "5499": {
+  "tests/test_black.py::TestCaching.test_cache_used_when_writeback_diff_already_cached": {
+   "behaviors_checked": [
+    "With --diff, a file already recorded in the cache is not reformatted or diffed, so no diff hunks (\"@@\") are printed.",
+    "With --diff, a cached unchanged file is reported in the summary as \"1 file would be left unchanged\" (the existing report wording for unchanged files in check/diff mode).",
+    "Exit code is 0 when the cached file needs no change under --diff.",
+    "The same behavior holds when --color is added to --diff (color only affects styling of output, not whether cache is used)."
+   ],
+   "behaviors_not_in_issue": [
+    "No new message wording is introduced; the test relies on the existing 'would be left unchanged' summary that black already prints for unchanged files in check/diff modes.",
+    "The test does not check the cache-file format or the cache location beyond what the existing Cache.read/write API already provides."
+   ],
+   "specified": true,
+   "reason": "The issue asks that --diff use the cache so already-formatted files are skipped. The test writes a cache entry for a file and runs --diff, expecting the file to be treated as unchanged: no diff output, the existing \"would be left unchanged\" summary, and exit code 0. The failure before the fix is exactly that the cache is ignored under --diff and the file is reformatted/diffed. A reasonable fix that enables the cache for --diff and reports cached files as unchanged would satisfy these assertions. The summary wording is existing black output, not a new interface, so the test follows directly from the issue."
+  },
+  "tests/test_black.py::TestCaching.test_cache_written_when_writeback_diff_and_unmodified": {
+   "behaviors_checked": [
+    "Running black with --diff on a file that needs no reformatting must write the cache so the file is recorded as unchanged (cache.is_changed(src) is False afterward).",
+    "The same behavior holds when --color is also passed with --diff (color only changes diff output formatting, not caching)."
+   ],
+   "behaviors_not_in_issue": [
+    "Any specific cache file name, cache format, or new option; the test reuses the existing Cache.read API and existing cache_dir/invokeBlack helpers."
+   ],
+   "specified": true,
+   "reason": "The issue asks that the cache be used when --diff is given, since the cache records which files need no formatting and therefore need no diff. The hidden test runs black --diff on an already-formatted file and checks that the cache then reports the file as unchanged. Before the fix, the cache was not written under --diff, so is_changed returned True. A reasonable fix that enables cache writing for unmodified files under --diff would make it pass. The color variant only adds --color to the same command and follows from the same behavior. The test relies only on existing APIs (black.Cache.read, is_changed), so no unstated interface is required."
+  }
+ },
+ "5515": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__regression.py": {
+   "behaviors_checked": [
+    "Implicit concatenation of two short raw strings inside parentheses is merged into a single string (r\"first \" r\"second\" becomes r\"first second\"), as the issue describes.",
+    "The merged output for the hidden test's line `welcome_to_programming = R\"hello,\" R\" world!\"` is expected to be `r\"hello, world!\"`: the strings are merged, the space is kept, and the uppercase R prefix becomes lowercase r.",
+    "Multi-line (triple-quoted) strings are not merged, which the existing part of the case file already covers and which already passes."
+   ],
+   "behaviors_not_in_issue": [
+    "The prefix of the merged string is lowercased when the inputs use uppercase R. The issue only shows lowercase r inputs and never mentions prefix case, and a reasonable fix could keep R as the uppercase prefix that Black's existing normalization leaves alone."
+   ],
+   "specified": false,
+   "reason": "The issue asks for short raw strings split across lines inside parentheses to merge into one string, and a fix for that would produce the merged content `hello, world!`. The hidden test's diff, however, changes the input `R\"hello,\" R\" world!\"` to expected output `r\"hello, world!\"`, so the merged prefix must be lowercase even though the input prefix is uppercase. The issue never says anything about prefix case, and Black's existing prefix normalization leaves uppercase R alone, so a reasonable fix could output `R\"hello, world!\"` and fail. That makes the exact expected output unspecified."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_raw_string_boundary.py": {
+   "behaviors_checked": [
+    "Merging two short raw string literals on separate lines into one raw string when the result fits (the issue's example, and the 'exact' case in the test)",
+    "Not merging adjacent raw strings when the merged result would exceed the line length (the first case in the test, with --line-length=46 and double-width CJK characters)",
+    "Measuring line width for CJK characters so that the merged line exceeds 46 columns"
+   ],
+   "behaviors_not_in_issue": [
+    "Raw strings must be left as implicit concatenation when the merged line would exceed --line-length, which the issue never mentions",
+    "The specific line-length boundary (46) and the expectation that double-width CJK characters count toward the limit, which the issue does not describe"
+   ],
+   "specified": false,
+   "reason": "The issue asks only that multi-line raw strings be merged into one string, as in its r\"first \" r\"second\" example. The hidden test also checks a line-length boundary the issue never mentions. Its first case needs the merge to be refused because the merged line would exceed --line-length=46, and that only holds if CJK characters are counted as double width. A fix that merges whenever possible, or that counts characters as single width, would fail this case. The exact-fit merge in the second case is specified, but the refusal behavior and width counting are not."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_raw_string_merge.py": {
+   "behaviors_checked": [
+    "Merging two adjacent short raw strings (r\"first \" r\"second\") inside parentheses into one raw string r\"first second\" (the issue's example, which the failure output also shows)",
+    "Merging raw strings whose contents contain backslashes, escaped quotes, newlines, or non-ASCII text (e.g. r\"C:\\first\" r\"\\second\", r\"a\\\"b\" r\"c\", r\"a\\\\\" r\"b\", r\"a\\\nb\" r\"c\", Chinese text)",
+    "Merging byte raw strings (rb\"first\\n\" rb\"second\" -> rb\"first\\nsecond\")",
+    "Not merging raw strings with different quote styles when merging would require escaping (r'contains \"double\"' r\"contains 'single'\")",
+    "Not merging a raw string with a non-raw string (r\"first\\n\" \"second\")",
+    "Not merging raw f-strings (rf\"{value}\" rf\"second\")"
+   ],
+   "behaviors_not_in_issue": [
+    "Merging raw strings that contain backslashes, escaped quotes, or newlines inside the raw content",
+    "Merging byte raw strings (rb prefix)",
+    "Refusing to merge raw strings with different quote styles when the result would need escaping",
+    "Refusing to merge a raw string with a non-raw string of a different prefix",
+    "Leaving raw f-strings (rf prefix) unmerged",
+    "The --unstable/preview gating implied by the test's '# flags: --unstable' header"
+   ],
+   "specified": false,
+   "reason": "The issue only describes the basic case: two adjacent short raw strings inside parentheses should be merged into one. The hidden test goes well beyond that. It also requires merging of raw strings containing backslashes, escaped quotes, embedded newlines and unicode, merging of byte raw strings, and specific refusal rules: no merge when quote styles differ and merging would need escaping, no merge of a raw string with a non-raw string, and no merge of raw f-strings. The issue states none of these edge-case rules, and a reasonable fix could choose differently on several of them (for example, whether r\"a\\\"b\" r\"c\" should merge, or whether rb strings are included). The test also runs under --unstable, which the issue does not mention. These behaviors are therefore not determined by the issue."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_raw_string_width.py": {
+   "behaviors_checked": [
+    "Adjacent short raw strings inside parentheses are merged into one string when the merged result fits within the line length (the 'exact' case, which is the issue's bug).",
+    "Adjacent raw strings are kept split across lines in parentheses when the merged line would be too long, using display width (CJK characters count as two columns).",
+    "The test runs with --unstable, so the merging behavior must apply under that mode."
+   ],
+   "behaviors_not_in_issue": [
+    "East Asian wide-character width counting. The issue does not mention it, but the 'wide' case already passes before the fix, so it is existing width handling that the fix must not break.",
+    "The exact 88-column boundary for the merged 'exact' line. This follows from the existing line-length limit."
+   ],
+   "specified": true,
+   "reason": "The issue asks that multi-line short raw strings be merged into one string, as in the example. The failing part of the hidden test is the 'exact' case, where the merged string fits within the line length, and the fix must merge it. The 'wide' case already passes before the fix, so it only checks that existing width-aware splitting is preserved. A reasonable fix that keeps the existing line-length logic passes both. The --unstable flag only enables the same behavior in unstable mode, so it does not add an unspecified requirement."
+  }
+ },
+ "5521": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__small_line_length.py": {
+   "behaviors_checked": [
+    "Formatting with --line-length=8 of a bracketed list, tuple, and set of strings with trailing comma is exploded one element per line",
+    "Strings that cannot fit within line length 8 are left unwrapped (no invisible parentheses made visible) inside list, tuple, and set literals",
+    "Trailing inline comments stay attached to their string elements when the line length is 8",
+    "Output of the formatter is stable on a second pass for the given input"
+   ],
+   "behaviors_not_in_issue": [
+    "The exact expected layout at line length 8: the strings in the list, tuple and set must stay unparenthesized on their own lines, which the issue never states",
+    "The exact expected layout for the commented list, where '# c' stays on the same line as each string and the long string is not split via implicit concatenation",
+    "Choosing to avoid visible parentheses around atoms that cannot fit, rather than some other stable output the issue leaves open"
+   ],
+   "specified": false,
+   "reason": "The issue only reports that formatting at line length 8 of a parenthesized, comma-separated string call is unstable (INTERNAL ERROR on second pass). It does not say what the stable output should look like. The hidden test pins an exact expected output for different constructs (list, tuple, set, and a commented list) at line length 8: the strings must stay unwrapped with no visible invisible-parentheses. The failure shows the current output wraps these strings in parentheses. Eliminating the instability could be done in several ways (e.g., keeping the parentheses in a stable form, or removing them), and the issue does not choose between them, so a reasonable fix could produce a different stable output and fail the test."
+  }
+ },
+ "5530": {
+  "tests/test_black.py::BlackTestCase.test_force_excluded_stdin_is_echoed_unchanged": {
+   "behaviors_checked": [
+    "Force-excluded stdin content is written to stdout byte for byte for LF input, CRLF input, and a latin-1 coding-declared file with non-UTF-8 bytes.",
+    "With --check, --diff, or both, a force-excluded stdin file produces no stdout output and exit code 0.",
+    "The failing assertion (CRLF input echoed as LF) corresponds to the issue's reported Windows CRLF conversion bug."
+   ],
+   "behaviors_not_in_issue": [
+    "Exit code 0 for excluded stdin input, beyond the issue's implied behavior that it is left alone."
+   ],
+   "specified": true,
+   "reason": "The issue states the expected behavior directly: output must be exactly the input bytes, with no line-ending conversion and no decoding crash for non-UTF-8 content, and with --check or --diff nothing should be printed, the same as an unchanged file. The test's three byte-for-byte echo cases (LF, CRLF, latin-1) and its --check/--diff/--check --diff empty-output cases all follow from that. The exit code 0 check matches the existing behavior for excluded files and is not a new requirement. The only thing a reasonable fix could vary is the mechanism (writing bytes to the binary stdout), which does not affect the outcome the test checks."
+  }
+ },
+ "5558": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__regression.py": {
+   "behaviors_checked": [
+    "A multiline implicit string concatenation used as a function argument default value must not be merged into one line when the merged line would exceed the line length.",
+    "The implicit concatenation keeps its wrapping parentheses and is split with one string literal per line, with the default written as `file_path=(...)`.",
+    "The rest of the regression file (other preview string cases already passing before the fix) is not a requirement of this change."
+   ],
+   "behaviors_not_in_issue": [
+    "Exact placement of the parentheses and per-line string layout in the def default value, beyond the requirement that the result conform to line length."
+   ],
+   "specified": true,
+   "reason": "The issue asks that a long implicit string concatenation in a function default value not be merged past the line length limit. The only failing part of the hidden test is that exact case: the expected output keeps the parentheses and puts each string on its own line. Since the merged form would violate line length, and a valid split of an implicit concatenation in a default value requires the parentheses, a reasonable fix following Black's existing conventions produces this same layout. The added test content is a direct consequence of the issue, so it is specified."
+  }
+ },
+ "5627": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_dict_values.py": {
+   "behaviors_checked": [
+    "Long string dict values in preview mode should not be wrapped in parentheses (first case in the data file, and the matching 'output' section)",
+    "Dict comprehension values that are long should not be wrapped in parentheses (key_name: xx_... for src in sources)",
+    "Multi-line implicit-concatenated f-string/str dict values are wrapped in parens as a whole (the 'url' dict cases)",
+    "Triple-quoted string dict value ({\"a\":\"\"\"...\"\"\"}) is not wrapped",
+    "Nested class Foo dict-of-Timestamp values: wrapped in parens only when the value is a binary expression, and the key/value layout of the Timestamp expressions",
+    "Delimiter-split behaviour for values such as a * b / c and method chains inside dict values; 'Random' class actionTimestamp wrapping"
+   ],
+   "behaviors_not_in_issue": [
+    "Which dict values get wrapped in parentheses versus left alone: the test keeps wrapping some long string values (e.g. the 'foo' and the parenthesized xx: value cases) but not others, with no rule given in the issue",
+    "Whether dict comprehension values should be wrapped; the issue does not mention comprehensions",
+    "Exact placement of the wrap for triple-quoted strings and for implicit concatenation of f-strings in dict values",
+    "Exact layout of binary operator and method chain values inside dicts (the Timestamp + Nano(5) and MyClass chain expectations)",
+    "Whether the feature should be removed or kept in preview; the issue is an open question and does not choose a behavior, so the expected output change cannot be derived from it"
+   ],
+   "specified": false,
+   "reason": "The issue is an open discussion: the author says they dislike `wrap_long_dict_values_in_parens` and asks for thoughts, without deciding what the code should do. The hidden test's expected output changes many formatting decisions the issue never states. It expects long string values in the first case to stay unwrapped, while other long values (for example the 'foo' and parenthesized cases) remain wrapped, with no rule the issue gives. It also covers dict comprehension values, triple-quoted strings, implicit f-string concatenation, and binary and method-chain values inside dicts. None of these are described in the issue, and a reasonable fix could choose differently. The failing assertion is the first hunk, which requires the long string not to be wrapped, but the issue does not say the feature should be disabled or narrowed in that specific way, so the test is not specified."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings.py": {
+   "behaviors_checked": [
+    "Long dict value string that still exceeds the line length even when wrapped in parentheses is left unwrapped (no parens added) in the dict literal `x = {...}` case of preview_long_strings.py",
+    "Other dict values in the same test file that do fit when wrapped remain wrapped in parentheses (unchanged from before the fix)"
+   ],
+   "behaviors_not_in_issue": [
+    "Rule that a dict value should only be parenthesized when the parenthesized form fits within the line length, and that otherwise it should be left as-is",
+    "Whether wrap_long_dict_values_in_parens should be removed, changed, or kept with a narrower condition"
+   ],
+   "specified": false,
+   "reason": "The issue is an open discussion about whether `wrap_long_dict_values_in_parens` is desirable. It gives examples where wrapping adds lines without making the result fit (e.g. the long \"commerce_block_canvas_msg\" string overflowing even inside parens), but it does not decide what the fix should be. The only failing assertion is the one dict value whose parenthesized form still overflows the line; the hidden test expects it left unwrapped while other dict values that do fit stay wrapped. Reproducing that exact boundary requires choosing a specific rule (\"only wrap if the wrapped result fits\") that the issue never states. Other reasonable fixes, such as removing the feature entirely or keeping it unchanged, would not match the expected output. So the test checks a behavior the issue does not specify."
+  }
+ },
+ "5634": {
+  "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_formats_preceding_code_and_preserves_trailing": {
+   "behaviors_checked": [
+    "An unclosed `# fmt: off` keeps the code after it verbatim, so `x =    1   + 2` is not reformatted.",
+    "Code before the `# fmt: off` comment is still formatted, so `def f(  a,  b  ):` becomes `def f(a, b):`.",
+    "Trailing empty lines at the end of the file are preserved when fmt: off is in effect, which is the issue's core complaint.",
+    "The output keeps the trailing blank lines as-is (two extra newlines after the code)."
+   ],
+   "behaviors_not_in_issue": [
+    "The fmt: off is nested inside a function body rather than at module top level as in the issue's example.",
+    "The exact count of preserved trailing blank lines (three newline characters) is checked, though the issue asks for empty lines to be kept."
+   ],
+   "specified": true,
+   "reason": "The issue states that trailing empty lines are removed even though `# fmt: off` is in effect, and that they should not be. The hidden test's failure is exactly that: the expected trailing \"\\n\\n\\n\" is dropped. A reasonable fix that keeps trailing blank lines when fmt: off is unclosed would pass. The test also expects the code before the comment to be formatted, which follows from fmt: off applying only from the comment onward. The main gap is that the test uses a nested unclosed fmt: off inside a function, not the module-level example in the issue. That is a variant of the same behavior, and the fmt: off semantics make the expected output determinable. So the test is judged specified, with moderate confidence."
+  },
+  "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_trailing_blank_lines": {
+   "behaviors_checked": [
+    "Trailing blank lines at end of file are preserved when '# fmt: off' is unclosed (issue's main example: '# fmt: off\\n\\nprint(\"hello\")\\n\\n' must not lose its trailing blank line).",
+    "Code after an unclosed '# fmt: off' through end of file, including trailing comments, is emitted verbatim, so format_file_in_place reports changed=False and the bytes are unchanged.",
+    "The same preservation holds when the fmt: off is nested inside a def/if block, with trailing comments at outer indentation and multiple trailing blank lines.",
+    "The same behavior holds for CRLF line endings as for LF line endings."
+   ],
+   "behaviors_not_in_issue": [
+    "Exact handling of multiple trailing blank lines in nested blocks beyond the general 'keep fmt: off region verbatim' rule.",
+    "Whether the file is reported as unchanged (changed=False) specifically, as opposed to only the output text being correct."
+   ],
+   "specified": true,
+   "reason": "The issue states that trailing empty lines at end of file are trimmed even under '# fmt: off', which is the bug. The correct behavior that follows from fmt: off semantics is that the disabled region is emitted verbatim, so trailing blank lines (and trailing comments) after an unclosed fmt: off must be kept. The test's cases are variations of that same rule: nested blocks, trailing comments, multiple blank lines, and CRLF. Since the output should equal the input, changed=False follows directly. The pre-fix failure (changed=True for every case) is exactly this trimming bug. A reasonable fix that keeps fmt: off regions verbatim to EOF would pass these cases, so no unspecified interface or message is required."
+  }
+ },
+ "5646": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_yield_parentheses.py": {
+   "behaviors_checked": [
+    "Long parenthesized `(yield a, b)` statement is reformatted as `yield (` with the tuple elements inside, rather than splitting `yield a` and `b` onto separate lines.",
+    "Short parenthesized yield statements such as `(yield a, b)`, `((yield a, b))`, and `(yield a, b  # comment)` lose their redundant parentheses and become `yield a, b`.",
+    "Parenthesized yields in assignments (`x = (yield a, b)`, `x = y = (yield a, b)`, `x += (yield a, b)`, `first, second = (yield ...)`) lose their parentheses.",
+    "`(yield a, b,)` is rewritten as an exploded `yield (a, b,)` with one element per line.",
+    "`(yield a, *b)` loses its parentheses.",
+    "Parenthesized yields that are not a plain statement or assignment (`print((yield a, b))`, `x = (yield a, b), c`, `x: int = (yield a, b)`, `return (yield a, b)`, `await (yield a, b)`, and a comment-bearing parenthesized block) are left unchanged.",
+    "The whole behavior is gated behind the `--preview` flag."
+   ],
+   "behaviors_not_in_issue": [
+    "Removing redundant parentheses around yield expressions in general (short statements, assignments, and single-line forms) under a preview flag.",
+    "Handling of the `(yield a, b,)` trailing-comma case, the `*b` starred case, and assignment/augmented-assignment targets.",
+    "Leaving parentheses unchanged in return, print, annotated assignment, await, and comment-bearing cases.",
+    "The preview-feature gating and its test naming."
+   ],
+   "specified": false,
+   "reason": "The issue only asks that a long parenthesized yield of a tuple be split as `yield (` with the elements inside, so the tuple is not misread. The hidden test checks much more. It expects Black to remove redundant parentheses from short parenthesized yield statements and assignments (`(yield a, b)` becomes `yield a, b`, `x = (yield a, b)` becomes `x = yield a, b`), to explode `(yield a, b,)` and `(yield a, *b)` in specific ways, and to leave several other forms unchanged. None of this is in the issue, and the test is gated behind a `--preview` flag the issue never mentions. A reasonable fix that only changes the long-line splitting would fail the first assertion for the short-statement cases, and nothing in the issue selects the paren-removal behavior. So the test is not fully specified by the issue."
+  }
+ },
+ "5660": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_keep_commented_expressions_together.py": {
+   "behaviors_checked": [
+    "Leading standalone comment inside parentheses around a comparison (`(\\n    # comment\\n    1 == 2\\n)`) stays unsplit; this matches the issue and already passes before the fix.",
+    "Comparison in parentheses followed by a trailing standalone comment (`1 == 2` then `# comment`) must not be split into `1` / `== 2`. The failure before the fix shows this case.",
+    "Comparison in an `if (...)` condition with a trailing comment must not be split. The failure before the fix shows this case.",
+    "Comment between operands (`1 ==` / `# comment` / `2`) is expected to keep the form `1 ==` then comment then `2`. The failure before the fix shows this case.",
+    "Long comparison with trailing comment must split as `pathlib.Path(...)` followed by `== \"bar\"` on its own line. This exact split point is checked.",
+    "List with a trailing comment after a comparison element, which the expected output keeps unchanged."
+   ],
+   "behaviors_not_in_issue": [
+    "Comparisons where the comment comes after the expression (trailing comment) inside brackets or after an `if (`.",
+    "Comments between operands of a binary operator (`1 ==` / `# comment` / `2`).",
+    "The exact line-split point chosen for a long comparison with a trailing comment (split before `==` after a call).",
+    "Preview-mode formatting of a comment-trailing comparison in a list literal."
+   ],
+   "specified": false,
+   "reason": "The issue reports only one shape: a standalone comment before a comparison inside parentheses (`(\\n # comment\\n 1 == 2\\n)`), which the test's paren_comparison case covers and which already passes before the fix. The failure before the fix comes from different shapes the issue never mentions: a trailing comment after the comparison (trailing_comment, the if-statement variant), and a comment between operands (comment_between_operands). The expected output for those cases requires keeping the comparison unsplit or choosing a specific split, and a reasonable fix could legitimately produce other output. The long_trailing_comment case also pins an exact split point (before `==`, after the call) that the issue does not choose. These behaviors are not stated in the issue, so the test is not fully specified."
+  }
+ },
+ "5666": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__regression.py": {
+   "behaviors_checked": [
+    "Long implicit string concatenation used as the right operand of == inside an assert should keep its parentheses so it can split across lines instead of being reformatted into an ugly split at the call/comparison",
+    "Parentheses around the concatenation should be removed when the joined result fits on one line (e.g. \"short \" \"string\".format(...) collapses to one line)",
+    "Comparison operators other than == (!=, <=, <, >, >=, in, not in) with a long implicit concatenation operand on the right side of an assert",
+    "Right-hand-side string with .upper() method call inside an assert comparison",
+    "Layout of an assert whose left operand is a call (remove_color_code(output)) combined with a long parenthesized right operand",
+    "Layout of assert with a comparison where the left side is a plain function call and the expected output wraps the whole comparison as `assert (\\n    get_the_current_value()\\n    == ...)`"
+   ],
+   "behaviors_not_in_issue": [
+    "Expected output for the != comparison case, where the test expects the parenthesized string kept and the left call left unsplit",
+    "Exact choice of whether a comparison's left operand is wrapped in parentheses (assert (\\n get_the_current_value()\\n == ...)) versus splitting the call's arguments",
+    "Exact output layout of the .upper() and get_the_current_value() == cases, which depends on design choices of the fix",
+    "Exact output of the final assert with compute_text(...) call and 'hello world {}' concatenation, where the joined string is expected to fit on one line",
+    "Whether a parenthesized implicit concatenation is kept or removed in each of the multiple comparison operators, beyond the single == case described in the issue"
+   ],
+   "specified": false,
+   "reason": "The issue describes only one case: an `assert x == (implicit concatenation).format(...)` that gets reformatted into an ugly split that exceeds line length. The hidden test's new data covers many more cases (!=, <=, get_the_current_value() ==, .upper(), \"short \" \"string\" collapsing, and specific parenthesization layouts such as `assert (\\n    get_the_current_value()\\n    == ...)`). The expected outputs for these depend on design choices of the fix (when to keep parentheses, how to wrap the comparison's left operand, when to collapse short concatenations) that the issue does not specify. A reasonable fix could legitimately produce different layouts for these additional cases, so the test checks behavior beyond what the issue states."
+  }
+ },
+ "5686": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/type_ignore_parenthesized_expression.py": {
+   "behaviors_checked": [
+    "Two `# type: ignore` comments (on the last line inside the parentheses and on the closing parenthesis) must not be joined onto one line, which causes the equivalence INTERNAL ERROR.",
+    "Parenthesized values ending in a bracket ([a], f(a).run, a[0], {a: b}, (a, b)) with a type-ignore on the inner line and the closing paren should be left unchanged, as the issue's expected behavior describes for names and attribute access.",
+    "A nested-parentheses case, `x = ( (\\n f(a)  # type: ignore[arg-type]\\n)  # type: ignore[assignment]\\n)  # type: ignore[misc]`, whose expected output moves `# type: ignore[assignment]` onto its own line inside the parentheses.",
+    "Multi-argument call inside parentheses, `x = (\\n f(\\n a,  # type: ignore[arg-type]\\n )  # type: ignore[call-arg]\\n)  # type: ignore[assignment]`, expected to stay unchanged.",
+    "Cases where a non-type-ignore comment follows the closing paren, e.g. `x = (\\n f(a)  # type: ignore[arg-type]\\n)  # comment` and `x = (\\n f(a)  # comment\\n)  # type: ignore[assignment]`, expected to have the parentheses removed.",
+    "The `get_runner` example whose expected output keeps the call arguments at their original-looking indentation after a paren removal, and the `x = f(a)  # type: ignore[arg-type]  # type: ignore[assignment]` already-formatted line, which must be left unchanged."
+   ],
+   "behaviors_not_in_issue": [
+    "Nested redundant parentheses producing a moved `# type: ignore` onto its own line inside the parentheses (output choice not described by the issue).",
+    "Exact choice of whether to keep or remove parentheses for multi-line call arguments and for tuples/dicts/subscripts when two type-ignores are present; the issue only states the bracket-ending case must stay valid, not the specific output for each variant.",
+    "Exact output formatting for the get_runner example (argument indentation after paren removal), which the issue does not describe.",
+    "Output for the `# comment` plus `# type: ignore` closing-paren variants, which the issue only mentions as already fixed on main without specifying the exact output."
+   ],
+   "specified": false,
+   "reason": "The issue describes a narrow bug: two type-ignore comments get joined onto one line, causing an equivalence failure, and it says the expected result is that both comments remain valid. The hidden test, however, is a large formatter case file with many exact expected outputs. Several of these are not determined by the issue: a nested-parentheses case where `# type: ignore[assignment]` is moved onto its own line, multi-line call and tuple/dict/subscript variants where the expected output chooses between keeping and removing parentheses, and an odd dedented output for the get_runner example. A reasonable fix could legitimately produce different output for these cases, so the test checks behavior beyond what the issue specifies."
+  }
+ },
+ "5703": {
+  "tests/test_format.py::test_line_ranges_line_by_line + tests/data/line_ranges_formatted/fmt_skip_async.py": {
+   "behaviors_checked": [
+    "Formatting with --line-ranges selecting any single line of a file containing top-level async def / async with / async for statements whose headers carry `# fmt: skip` leaves the output identical to the already-formatted input (no blank lines inserted between header and body).",
+    "Cases covered: a decorated `async def` with `# fmt: skip` header, an `async def` with a `...` stub body, `async with ... :  # fmt: skip`, and `async for ... :  # fmt: skip`, all with lines outside the statement selected.",
+    "Idempotence: repeated line-range formatting does not accumulate extra blank lines."
+   ],
+   "behaviors_not_in_issue": [
+    "Exact expected layout of the surrounding file beyond what is already formatted input (the test requires source == expected, which any correct fix preserves).",
+    "Any new message, option, or interface."
+   ],
+   "specified": true,
+   "reason": "The issue states the bug precisely: with `--line-ranges` selecting lines outside an `async` statement whose header has `# fmt: skip`, Black inserts extra blank lines between header and body, and the expected behavior is that unselected such statements remain unchanged and formatting is idempotent. The hidden test checks exactly that for each line individually, across the variants the issue lists explicitly (async def after a decorator, async def with `...` stub body, async with, async for). The failure before the fix shows the extra blank lines the issue describes, and the test passes once that is fixed. No unstated output format or interface is needed."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/line_ranges_fmt_skip_async.py": {
+   "behaviors_checked": [
+    "With --line-ranges, the selected top-level statements (x = 1 and y = 2) are formatted and the unselected lines are left alone.",
+    "Unselected top-level @dec + async def with a '# fmt: skip' header is left unchanged, with no blank lines inserted between header and body.",
+    "Unselected top-level 'async with' and 'async for' with '# fmt: skip' headers are left unchanged, with no blank lines inserted.",
+    "Blank-line handling between top-level statements (two blank lines before the decorator, async with, and async for) matches standard Black behavior."
+   ],
+   "behaviors_not_in_issue": [
+    "Blank-line spacing between the top-level statements in the test is standard Black behavior and is not a new requirement."
+   ],
+   "specified": true,
+   "reason": "The issue states the bug directly: with --line-ranges, unselected top-level async def / async with / async for statements whose headers carry '# fmt: skip' get two extra blank lines between header and body, and the expected behavior is that they stay unchanged and formatting is idempotent. The hidden test exercises exactly those cases (async def with a decorator, async with, async for, each with '# fmt: skip' and outside the selected lines 4 and 18). The failure before the fix shows the extra blank lines inserted after the 'async def fetch', 'async with', and the other headers, which is the behavior the issue describes. The rest of the expected output (formatting x and y, keeping the two blank lines between top-level statements) follows from normal Black behavior and the line-range semantics the issue already assumes. Nothing in the test requires an unstated message, name, or option."
+  }
+ },
+ "5728": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_in_fstring.py": {
+   "behaviors_checked": [
+    "Newline after `# fmt: skip` inside f-string replacement fields is preserved (multiline and single-line openings, including nested and dynamic format specs)",
+    "Following tokens, continuation lines, blank lines, and comments after a `# fmt: skip` line stay intact inside `{...}`",
+    "Standalone `# fmt: skip` lines inside `{...}` keep their newlines, including before `=` debug fields",
+    "`# fmt: skip` before `!r`, `:spec`, and `=}` boundaries keeps the expression and boundary intact",
+    "Trailing statement-level `# fmt: skip` after a closing `}\"` and triple-quoted and implicit-concatenation-like f-strings",
+    "`# fmt: off`/`# fmt: on` around such f-strings and f-strings inside containers and functions",
+    "Output is valid and idempotent (the expected output equals the input, since the data file has no separate output section)"
+   ],
+   "behaviors_not_in_issue": [
+    "Reformatting of code inside the f-string replacement fields beyond preserving the skipped lines (the expected output leaves them unchanged)"
+   ],
+   "specified": true,
+   "reason": "The issue states the expected behavior directly: black must preserve the newlines around `# fmt: skip` inside f-string and t-string replacement fields, keep the skipped expression and following tokens intact, and produce valid, idempotent output. The hidden test's data file has no separate output section, so its expected output is the input itself, meaning every case must round-trip unchanged. The failure before the fix is exactly the joined-line corruption the issue describes (e.g. `a+b  # fmt: skip}` and `# fmt: skip    + c`). Any reasonable fix that keeps the newline after the skip comment and leaves f-string contents alone produces the identity output, so the test does not depend on an unstated choice of message, option, or formatting style."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_in_tstring.py": {
+   "behaviors_checked": [
+    "Multiline t-string replacement fields with a trailing `# fmt: skip` keep the newline after the comment and the following tokens intact (issue's main bug for t-strings).",
+    "Standalone `# fmt: skip` lines inside `{...}` of t-strings keep their newlines, including before `=}` debug markers.",
+    "Skipped expressions with `!r`, `:spec`, nested dynamic format specs, containers inside braces, blank lines, and nested f-strings inside t-strings produce valid output.",
+    "Output is unchanged from input for these cases (the data file has no separate output section, so the expected output equals the input), which is idempotent and valid as the issue requires.",
+    "Target version / minimum-version flag for t-strings (PEP 750), as stated in the issue."
+   ],
+   "behaviors_not_in_issue": [
+    "Specific handling of the `\"\"\"` triple-quoted multi-replacement-field case beyond the general newline preservation the issue describes.",
+    "Behaviour when `# fmt: skip` is followed by a trailing `# fmt: skip` on the closing line of the t-string statement, beyond keeping the statement unchanged."
+   ],
+   "specified": true,
+   "reason": "The issue explicitly covers this scenario: `# fmt: skip` inside multiline f-string and t-string replacement fields (including `=}`, `!r`/`:spec`, dynamic specs, containers, blank lines, CRLF, and PEP 750 t-strings with py314) drops the newline and breaks the code. The expected behavior is to preserve newlines and produce valid, idempotent output. The data file has no `# output` section, so the expected result is that black leaves each input unchanged. That is the natural consequence of preserving the skipped content and newlines, so a reasonable fix that meets the issue passes it. The failure before the fix is the concatenation of the following token onto the comment line, which the issue describes directly."
+  }
+ },
+ "5735": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/standalone_boolean_expressions.py": {
+   "behaviors_checked": [
+    "A standalone `and`/`or` chain longer than the line length is wrapped in parentheses and split one operand per line, with the operator leading each continuation line, as the issue's desired output shows.",
+    "A standalone boolean expression that fits within the line length (`a and b`) is left unchanged.",
+    "A mixed `or`/`and` standalone expression splits at the lowest-priority operator (`or`) first, keeping the `and` subgroup (`a` / `and not b`) on one line, which is the same delimiter-priority splitting Black already applies to other operators and to boolean expressions inside assignments and if statements.",
+    "The same wrapping applies inside a function body, with the extra indentation level and blank-line handling that is already standard Black behavior.",
+    "The test's `--preview --line-length 40` flags are the harness setup for a style change, and the wrapping behavior does not depend on them."
+   ],
+   "behaviors_not_in_issue": [],
+   "specified": true,
+   "reason": "The issue asks that standalone boolean expressions be split and wrapped in parentheses the same way other operators are, with the issue's example showing one operand per line and a leading operator. The hidden test checks exactly that: a long `and` chain and a long `or` chain are wrapped in parens and split one operand per line, a short `a and b` stays on one line, and a mixed `or`/`and` expression is split at the lowest-priority `or` with the `and` subgroup kept together. These follow from Black's existing delimiter-priority splitting applied to standalone expressions, and the issue's \"consistent with other operators\" requirement determines them. The pre-fix failure shows only that the standalone expressions are left unwrapped, which the issue describes. The --preview flag and line length 40 are harness setup and do not add an unstated requirement."
+  }
+ },
+ "5748": {
+  "tests/test_black.py::BlackTestCase.test_code_in_pyproject_toml": {
+   "behaviors_checked": [
+    "A `code` key in the [tool.black] section of pyproject.toml must be rejected rather than used as input.",
+    "Black exits with code 2 when the config contains `code`, matching the click.BadOptionUsage pattern used for `line-ranges`.",
+    "The stderr output contains the exact text 'Cannot use code in the pyproject.toml file.'"
+   ],
+   "behaviors_not_in_issue": [
+    "The exact error message text 'Cannot use code in the pyproject.toml file.'"
+   ],
+   "specified": false,
+   "reason": "The issue establishes that `code` in [tool.black] must be rejected, and suggests following the `line-ranges` pattern, which raises click.BadOptionUsage (exit code 2). However, the test asserts an exact stderr message, \"Cannot use code in the pyproject.toml file.\", which the issue never gives. The issue explicitly leaves the choice open: Black may either report it as an invalid config key or reject it like line-ranges. A reasonable fix that reports an unknown/invalid key would exit with code 2 but print different text, and would fail this assertion. The exact wording is therefore an unspecified detail the test depends on."
+  }
+ },
+ "5785": {
+  "tests/test_black.py::BlackTestCase.test_cli_rejects_malformed_pyproject_toml_without_traceback": {
+   "behaviors_checked": [
+    "Malformed pyproject.toml discovered automatically (in or above cwd, with a [tool.black] section) must produce a clean 'Error reading configuration file:' error instead of a traceback.",
+    "Malformed pyproject.toml without a [tool.black] section (e.g. broken [project] table) must also produce the clean error, since discovery parses the file to find the project root.",
+    "The same malformed file passed via --config must produce the same clean error (already the case per the issue).",
+    "Exit code 1 and no traceback in stderr; the source file is left unmodified.",
+    "Invalid UTF-8 pyproject.toml is treated the same way as malformed TOML, consistent with the --config path."
+   ],
+   "behaviors_not_in_issue": [
+    "Explicit mention of invalid UTF-8 content in pyproject.toml (the issue only talks about malformed TOML, but the --config path already rejects it cleanly and the issue asks for consistency)."
+   ],
+   "specified": true,
+   "reason": "The issue asks that a malformed pyproject.toml found during auto-discovery produce the same clean error as --config, quoting the message 'Error reading configuration file: ...'. The test checks exactly that substring, no traceback, and exit code 1, which matches the ClickException/FileError behavior that --config already produces (the issue's quoted output comes from that path). The explicitly mentioned broken [project] case is covered. The invalid UTF-8 case is not named in the issue, but it is a malformed-file case handled by the same config-parsing path (the decode error is a ValueError caught alongside TOML errors), so a fix that routes auto-discovery through the same handling satisfies it. The remaining assertions follow directly from the issue's requirements."
+  },
+  "tests/test_black.py::BlackTestCase.test_cli_with_explicit_valid_config_ignores_malformed_project_toml": {
+   "behaviors_checked": [
+    "A malformed pyproject.toml found during project-root discovery must not crash with a raw TOMLDecodeError traceback.",
+    "When --config is passed with a valid file, black runs successfully (exit code 0) even though a malformed pyproject.toml sits next to the source file.",
+    "The malformed pyproject.toml case should produce a clean error message, matching the --config error style."
+   ],
+   "behaviors_not_in_issue": [
+    "With an explicit --config, project-root discovery must skip or ignore the malformed pyproject.toml so that the run exits 0.",
+    "Exit code 0 for a run that encounters a malformed pyproject.toml during discovery."
+   ],
+   "specified": false,
+   "reason": "The issue asks that a malformed pyproject.toml found during project-root discovery produce a clean error (the example shows an \"Error: Could not open file 'pyproject.toml': Error reading configuration file: ...\" message). The hidden test instead requires that, when --config is given explicitly, the malformed pyproject.toml is ignored and the command exits 0. The issue never says that an explicit --config should suppress discovery-time parsing of pyproject.toml, and it does not say the outcome should be success rather than an error. A reasonable fix that reports a clean error during discovery would fail this test with a nonzero exit code, so the test checks behavior the issue does not specify."
+  }
+ }
+}

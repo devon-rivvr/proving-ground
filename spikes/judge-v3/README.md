@@ -53,4 +53,24 @@ Tuning stopped there, to avoid fitting the prompt to the dev half.
 
 ## Test results
 
-Pending.
+39 tasks, 52 units, each judge run once.
+
+| Judge | Units agreeing (of 52) | Kappa | Tasks agreeing (of 39) | Unfair tasks let in | Fair tasks kept out |
+| --- | --- | --- | --- | --- | --- |
+| `spec-v2` (rerun) | 38 (73%) | 0.45 | 31 | 4 | 4 |
+| `spec-v3` | 43 (83%) | 0.65 | 35 | 2 | 2 |
+| `spec-v4` | 42 (81%) | 0.60 | 36 | 3 | 0 |
+
+- `spec-v4` minus `spec-v2`, per-task unit agreement: +11.5 points, 95% interval +1.3 to +23.1.
+  The interval lies above zero, so by the rule fixed above `spec-v4` becomes the default judge.
+- `spec-v4` minus `spec-v3`: +2.4 points, 95% interval -4.5 to +10.9.
+  Reading the code adds nothing detectable on this many tasks; the failure before the fix does the work.
+  `spec-v3` is cheaper, since it needs no tool calls, and would be the choice if judging cost ever matters.
+- `spec-v2`'s stored labels scored 41 of 52 against 38 for its rerun: the same prompt varies by a few units from run to run, which is why the comparison uses an interval rather than raw counts.
+- The judge's time per unit was not recorded, though the plan above listed it.
+
+## What changes
+
+- `spec-v4` is the default for new packs (`PROMPT_VERSION`).
+- Existing task files keep the labels they were judged with; each records its `prompt_version`.
+- Reviews still decide: at about 4 units in 5, the judge remains a first pass, now with fewer fair tasks wrongly kept out.

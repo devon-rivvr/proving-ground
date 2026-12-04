@@ -39,6 +39,7 @@ Phase 1: the first task pack and the first experiments.
 - [x] A person's check of the flagged task statement labels ([label check](taskpacks/black/label-check.md)): the headline set is now 9 tasks, and 3 stale issues are flagged
 - [x] A second black pack built at each pull request's merge commit, with test environments pinned to the merge date ([taskpacks/black-at-merge](taskpacks/black-at-merge/README.md)): 79 valid tasks, 36 in the headline set
 - [x] The judge checked on a fresh batch: blind reviewers agreed with it on 111 of 139 units (80%), and every disagreement was settled against the code
+- [x] A better judge ([spike](spikes/judge-v3/README.md)): showing it each test's failure before the fix, and letting it read the code, raised agreement with the reviewed labels on held-out tasks from 73% to 81% of units
 - [ ] e003: Haiku, Sonnet and Opus 5.5, all at medium effort, on the 36 headline tasks of the second pack
 
 ## Usage

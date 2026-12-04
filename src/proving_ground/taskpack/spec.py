@@ -27,7 +27,7 @@ from proving_ground.taskpack.model import Task
 from proving_ground.taskpack.testids import split_test_id
 
 JUDGE_MODEL = "claude-haiku-5-5"
-PROMPT_VERSION = "spec-v2"
+PROMPT_VERSION = "spec-v4"  # measured against spec-v2 in spikes/judge-v3
 MAX_SOURCE_CHARS = 30_000
 PARALLEL_JUDGES = 4
 

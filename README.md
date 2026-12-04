@@ -30,7 +30,9 @@ Phase 0: setup.
 - [x] Repository created
 - [x] Target repository chosen: [psf/black](https://github.com/psf/black)
 - [x] Feasibility check: five of five merged pull requests became valid tasks ([write-up](spikes/black-feasibility/README.md))
-- [ ] Headless agent runs working in Docker, with run limits measured
+- [x] Headless agent runs working in Docker on the subscription ([write-up](spikes/headless-run/README.md))
+- [ ] Task statement check: every FAIL_TO_PASS test must follow from the issue
+- [ ] Run limits measured over a batch, and the behavior at the limit
 
 ## Development
 

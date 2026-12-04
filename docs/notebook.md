@@ -61,6 +61,11 @@ Claude makes small calls itself and lists them here for Devon.
 - **Agents try to download the package they are fixing.**
   In e003's first 162 trials, three agents (Opus once, Haiku twice) ran `pip download black==<version>`, presumably to compare with a release.
   The egress proxy refused all three. On an open network a release newer than the task's commit can contain the fix itself, so blocking everything but the model API is necessary, not just tidy.
+- **A judge unit left out the fixture file its test reads.**
+  A unit showed a test with the data file it was parametrized by, but not a file the test names in a string, as sqlglot's `check_file("simplify")` reads `tests/fixtures/optimizer/simplify.sql`.
+  On sqlglot 17 tasks were affected, and for many the fixture is the whole change, so the judge saw "(no change)"; found while preparing the blind review, before any experiment used the pack.
+  Fixed (`spec.data_files_for`), and the 17 tasks are judged again.
+  On black it affected 3 tasks: in #5568 and #5687 the same file was shown in a sibling unit of the same packet; in #5748 (`tests/data/invalid_code.toml`, two lines) it was never shown. #5748 is labeled not specified because its test pins an error message the issue does not give, which the file does not change. Black's labels stay as they are, by the no-relabeling rule; #5748 ran in e002 only.
 - **The network flag over-matches**: in e003's first 60 trials, all 3 flagged commands only wrote a github.com link into a file ([hand review](../experiments/e003-three-models/results-notes.md)). The flag is kept unchanged until e003 ends, then can match URLs only in commands that fetch.
 
 ### Measurement problems found and fixed

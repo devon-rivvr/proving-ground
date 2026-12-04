@@ -18,7 +18,7 @@ from proving_ground.arena import units
 from proving_ground.arena.experiment import load_experiment
 from proving_ground.config import TARGETS, Target
 from proving_ground.runner import EFFORT_LEVELS, run_trial
-from proving_ground.taskpack import build, report, repro, spec
+from proving_ground.taskpack import blind_review, build, report, repro, spec
 from proving_ground.taskpack.model import (
     Task,
     load_baseline,
@@ -110,6 +110,25 @@ def cmd_review_packets(target: Target, args: argparse.Namespace) -> None:
         if task.status == "valid":
             (args.out / f"{task.number}.md").write_text(spec.review_packet(target, task) + "\n")
     print(args.out)
+
+
+def cmd_review_assign(target: Target, args: argparse.Namespace) -> None:
+    out = args.dir or blind_review.folder(target)
+    for name, assignment in blind_review.assign(target, out).items():
+        units = sum(len(keys) for keys in assignment.values())
+        print(f"assignment-{name}.json: {len(assignment)} tasks, {units} units")
+    print(out)
+
+
+def cmd_review_disagreements(target: Target, args: argparse.Namespace) -> None:
+    out = args.dir or blind_review.folder(target)
+    found = blind_review.disagreements(target, out)
+    print(f"{sum(len(v['units']) for v in found.values())} disagreements in {len(found)} tasks, in {out}")
+
+
+def cmd_review_apply(target: Target, args: argparse.Namespace) -> None:
+    out = args.dir or blind_review.folder(target)
+    print(json.dumps(blind_review.apply(target, out), indent=1))
 
 
 def cmd_summary(target: Target, args: argparse.Namespace) -> None:
@@ -230,6 +249,13 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("review-packets", help="write blind review packets: what the judge sees, without labels")
     p.add_argument("prs", nargs="*", type=int)
     p.add_argument("--out", type=Path, required=True)
+    for name, text in (
+        ("review-assign", "split the unreviewed units between two blind reviewers and write their packets"),
+        ("review-disagreements", "collect the units where a blind reviewer and the judge differ, for two settlers"),
+        ("review-apply", "record the review's decision for every unit, and report the judge's agreement"),
+    ):
+        p = sub.add_parser(name, help=text)
+        p.add_argument("--dir", type=Path, help="the review folder (default: .work/review/<target>)")
     sub.add_parser("summary", help="counts of valid, invalid and specified tasks")
     sub.add_parser("review-sheet", help="write the task statement review sheet")
     p = sub.add_parser("label", help="record a person's review of one test unit")
@@ -274,6 +300,9 @@ def main(argv: list[str] | None = None) -> None:
         "review-sheet": cmd_review_sheet,
         "label": cmd_label,
         "mark-stale": cmd_mark_stale,
+        "review-assign": cmd_review_assign,
+        "review-disagreements": cmd_review_disagreements,
+        "review-apply": cmd_review_apply,
         "carry-reviews": cmd_carry_reviews,
         "arena-freeze": cmd_arena_freeze,
         "arena-run": cmd_arena_run,

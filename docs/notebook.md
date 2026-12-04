@@ -80,3 +80,4 @@ None of these is approved yet.
 
 - Does the Haiku and Sonnet result on black hold on sqlglot, whose issues usually carry the exact SQL in and out?
 - How many sqlglot tasks are fully specified, given that its tests are large methods with many assertions?
+- Does the judge do as well on sqlglot? A sqlglot test method stops at its first failing assertion, so the judge's pre-fix failure shows only that one, though it still sees every added test line. The blind review of the sqlglot labels will show whether this costs agreement.

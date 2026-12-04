@@ -13,6 +13,7 @@ WORK/evidence/<pack>/<task>.json, keyed by the base commit.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -28,6 +29,18 @@ MAX_FAILURE_CHARS = 6_000
 # tests print the expected-against-actual diff to stderr rather than into the assertion.
 REPORTING = "--tb=short -o junit_logging=all"
 DIFF_HEADER = "--- expected\n+++ actual"
+# Noise in a test's captured output: pytest's section headers, and progress lines such as
+# "uuuu [  1%]" that unittest subtests leave behind.
+SECTION_HEADER = re.compile(r"^-+ Captured \w+ -+$")
+PROGRESS = re.compile(r"^[.uFEsxX]{3,}(\s+\[\s*\d+%\])?$|^[.uFEsxX]+\s+\[\s*\d+%\]$")
+
+
+def captured_output(case: ET.Element) -> str:
+    """A test case's stdout and stderr, without pytest's section headers and progress lines."""
+    raw = (case.findtext("system-out") or "") + (case.findtext("system-err") or "")
+    lines = [line for line in raw.splitlines() if not SECTION_HEADER.match(line.strip())]
+    lines = [line for line in lines if not PROGRESS.match(line.strip())]
+    return "\n".join(lines).strip()
 
 
 def failure_messages(junit: Path) -> dict[str, str]:
@@ -41,10 +54,10 @@ def failure_messages(junit: Path) -> dict[str, str]:
             node = case.find("error")
         if node is not None:
             text = node.text or node.get("message") or ""
-            stdout = (case.findtext("system-out") or "") + (case.findtext("system-err") or "")
+            stdout = captured_output(case)
             if DIFF_HEADER in stdout:  # keep the source diff, not the syntax tree diff before it
                 text += "\n\nCaptured output:\n" + stdout[stdout.rindex(DIFF_HEADER) :]
-            elif stdout.strip():
+            elif stdout:
                 text += "\n\nCaptured output:\n" + stdout[-2000:]
             messages[f"{case.get('classname')}::{case.get('name')}"] = text
     return messages

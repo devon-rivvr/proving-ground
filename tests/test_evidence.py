@@ -20,6 +20,17 @@ JUNIT = """<?xml version="1.0" encoding="utf-8"?>
   <failure message="AssertionError: 'Cannot' != 'cannot'">E AssertionError: 'Cannot' != 'cannot'</failure>
 </testcase>
 <testcase classname="tests.test_black" name="test_ok"/>
+<testcase classname="tests.dialects.test_clickhouse.TestClickhouse" name="test_clickhouse">
+  <failure message="AssertionError">E   AssertionError: 'xor(0, 1)' != 'xor(xor(0, 1))'</failure>
+  <system-out>--------------------------------- Captured Log ---------------------------------
+
+--------------------------------- Captured Out ---------------------------------
+uuuuuuuuuuuuuuu [  1%]
+uuuuuuuuuuuuuuuuuuuuuuuu
+--------------------------------- Captured Err ---------------------------------
+
+</system-out>
+</testcase>
 </testsuite></testsuites>
 """
 
@@ -31,11 +42,19 @@ def test_failure_messages_keep_the_source_diff_not_the_tree_diff(tmp_path: Path)
     assert set(messages) == {
         "tests.test_format::test_simple_format[case]",
         "tests.test_black.BlackTestCase::test_message",
+        "tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse",
     }
     formatted = messages["tests.test_format::test_simple_format[case]"]
     assert "+x  =  1" in formatted and "expected tree" not in formatted
     assert "'Cannot' != 'cannot'" in messages["tests.test_black.BlackTestCase::test_message"]
     assert failure_messages(tmp_path / "missing.xml") == {}
+
+
+def test_failure_messages_drop_empty_sections_and_progress_lines(tmp_path: Path) -> None:
+    junit = tmp_path / "junit.xml"
+    junit.write_text(JUNIT)
+    text = failure_messages(junit)["tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse"]
+    assert text == "E   AssertionError: 'xor(0, 1)' != 'xor(xor(0, 1))'"
 
 
 def test_unit_failure_trims_long_output() -> None:

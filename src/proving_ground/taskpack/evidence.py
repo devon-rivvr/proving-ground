@@ -50,6 +50,17 @@ def failure_messages(junit: Path) -> dict[str, str]:
     return messages
 
 
+def collection_error(messages: dict[str, str], test: str) -> str | None:
+    """A test whose module cannot even be imported has no result of its own; pytest reports
+    one collection error for the module (classname empty, name the dotted module)."""
+    module = test.split("::", 1)[0]
+    candidates = [module, *(module.rsplit(".", i)[0] for i in (1, 2) if module.count(".") >= i)]
+    for name in candidates:
+        if f"::{name}" in messages:
+            return "The test module failed to load:\n" + messages[f"::{name}"]
+    return None
+
+
 def cache_path(target: Target, task: Task) -> Path:
     return WORK / "evidence" / target.name / f"{task.number}.json"
 
@@ -74,7 +85,7 @@ def failures_at_base(target: Target, task: Task) -> dict[str, str]:
     for test in task.fail_to_pass:
         if result.outcomes.get(test) == "pass":
             raise RuntimeError(f"#{task.number}: {test} passes on the pre-fix code")
-        failures[test] = messages.get(test, "(no failure text)")
+        failures[test] = messages.get(test) or collection_error(messages, test) or "(no failure text)"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"base_head": task.base_head, "failures": failures}, indent=1) + "\n")
     shutil.rmtree(folder, ignore_errors=True)

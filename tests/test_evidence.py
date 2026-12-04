@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from proving_ground.taskpack.evidence import failure_messages, unit_failure
+from proving_ground.taskpack.evidence import collection_error, failure_messages, unit_failure
 
 JUNIT = """<?xml version="1.0" encoding="utf-8"?>
 <testsuites><testsuite>
@@ -41,3 +41,10 @@ def test_failure_messages_keep_the_source_diff_not_the_tree_diff(tmp_path: Path)
 def test_unit_failure_trims_long_output() -> None:
     text = unit_failure({"a": "x" * 10_000}, ["a", "b"])
     assert text.startswith("## a\n") and text.endswith("[truncated]") and len(text) < 6_100
+
+
+def test_collection_error_stands_in_for_a_module_that_cannot_load() -> None:
+    messages = {"::tests.test_blackd_format": "ModuleNotFoundError: No module named 'blackd.format'"}
+    text = collection_error(messages, "tests.test_blackd_format::test_formats_files_in_place")
+    assert text is not None and "No module named" in text
+    assert collection_error(messages, "tests.test_black::test_x") is None

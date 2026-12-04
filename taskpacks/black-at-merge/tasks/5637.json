@@ -117,7 +117,29 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_black.py::BlackTestCase.test_is_filesystem_root": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::BlackTestCase.test_is_filesystem_root_error_handling": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::BlackTestCase.test_warn_on_reformatting_root": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        }
+      },
+      "summary": "Fresh-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement by checking it against the pre-fix code."
+    }
   },
   "env": "f6d94dfe5529"
 }

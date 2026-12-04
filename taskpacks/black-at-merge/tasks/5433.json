@@ -555,7 +555,167 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_black.py::BlackTestCase.test_multi_file_force_py36": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::BlackTestCase.test_multi_file_force_pyi": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::BlackTestCase.test_single_file_force_py36": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::BlackTestCase.test_single_file_force_pyi": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_cache_broken_file": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_cache_dir_creation_error_disables_cache": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_cache_dir_option": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_cache_dir_option_does_not_write_grammar_cache_to_env": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Calls get_cache_dir(env_cache_dir), but pre-fix get_cache_dir() in src/black/cache.py takes no arguments, and uses the option name --cache-dir, which the issue never gives. Grammar pickles are also cached at import time from the env var, a detail the issue omits.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_cache_dir_option_with_no_cache_does_not_create_directory": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_cache_empty_file": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_cache_file_length": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_cache_file_path_ignores_python_cell_magic_separators": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_cache_multiple_files": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_cache_single_file_already_cached": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_failed_formatting_does_not_get_cached": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_get_cache_dir": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_no_cache_flag_prevents_writes": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_no_cache_when_stdin": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: The test calls get_cache_file(mode, workspace). get_cache_file lives in src/black/cache.py with the pre-fix signature (mode) only, not in the test file, so a fix that does not add this exact second parameter raises TypeError.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_no_cache_when_writeback_diff": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Same as the stdin test: it calls get_cache_file(mode, workspace), but the pre-fix get_cache_file in src/black/cache.py takes only mode. The issue gives no such interface, so a reasonable fix can fail with TypeError.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_no_cache_with_multiple_files": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_read_cache_line_lengths": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_read_cache_no_cachefile": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_relative_cache_dir_from_config_is_relative_to_config": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_write_cache_creates_directory_if_needed": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_write_cache_read_cache": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_write_cache_write_fail": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        }
+      },
+      "summary": "Fresh-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement by checking it against the pre-fix code."
+    }
   },
   "env": "a5c4b77b8d74"
 }

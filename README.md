@@ -37,7 +37,9 @@ Phase 1: the first task pack and the first experiments.
 - [x] [e002-unspecified](experiments/e002-unspecified/): the same arms on the 16 tasks that are not fully specified.
   Both models resolve about 40 points fewer of them than of e001's tasks, and the test-level comparison points the same way ([notes](experiments/e002-unspecified/results-notes.md))
 - [x] A person's check of the flagged task statement labels ([label check](taskpacks/black/label-check.md)): the headline set is now 9 tasks, and 3 stale issues are flagged
-- [ ] A second black pack built at each pull request's merge commit ([spike](spikes/parent-commit/README.md))
+- [x] A second black pack built at each pull request's merge commit, with test environments pinned to the merge date ([taskpacks/black-at-merge](taskpacks/black-at-merge/README.md)): 79 valid tasks, 36 in the headline set
+- [x] The judge checked on a fresh batch: blind reviewers agreed with it on 111 of 139 units (80%), and every disagreement was settled against the code
+- [ ] e003: Haiku, Sonnet and Opus 5.5, all at medium effort, on the 36 headline tasks of the second pack
 
 ## Usage
 

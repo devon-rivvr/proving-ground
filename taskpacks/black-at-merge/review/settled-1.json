@@ -1,0 +1,90 @@
+{
+  "5095": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_prefer_rhs_split_indexed_assignment.py": {
+      "specified": true,
+      "note": "Ran pre-fix black: only the three short-RHS cases differ (they print `] = (10 - 5)` etc.), exactly the issue's bug. The long-RHS and four regression cases already match the expected output, so any fix that leaves other formatting alone passes."
+    }
+  },
+  "5237": {
+    "tests/test_black.py::BlackTestCase.test_for_handled_unexpected_eof_error": {
+      "specified": false,
+      "note": "Pre-fix InvalidInput text comes from lib2to3_parse as 'Cannot parse: L:C...'. The issue only gives the CLI line; a fix can build 'cannot parse: path:L:C' in the report and keep the exception text, which fails this lowercase check."
+    },
+    "tests/test_black.py::BlackTestCase.test_format_file_contents": {
+      "specified": false,
+      "note": "Only change is the InvalidInput string from format_file_contents becoming lowercase 'cannot parse: 1:7'. The issue asks for a CLI line; keeping the library exception text and formatting the CLI line in the report is an equally reasonable fix that fails here."
+    },
+    "tests/test_black.py::test_invalid_input_error_includes_path_location": {
+      "specified": true,
+      "note": "Pre-fix CLI prints 'error: cannot format PATH: Cannot parse: 1:7' then the existing source, caret and ParseError lines. Applying the issue's change gives exactly 'error: cannot parse: PATH:1:7' plus those same lines, which is what the test checks."
+    },
+    "tests/test_blackd.py::BlackDTestCase.test_blackd_request_syntax_error": {
+      "specified": false,
+      "note": "blackd returns str(InvalidInput) as the 400 body (blackd/__init__.py). The issue never mentions blackd or the exception text, so a fix that only changes the CLI report leaves the body starting with 'Cannot parse' and fails."
+    },
+    "tests/test_format.py::test_patma_invalid": {
+      "specified": false,
+      "note": "Requires the exception text 'cannot parse for target version Python 3.10' in lowercase. The issue covers only the CLI line and never the target-version variant; a fix that keeps the exception string and reformats only the CLI output fails."
+    }
+  },
+  "5425": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/tstring_prefix_preview.py": {
+      "specified": true,
+      "note": "Pre-fix normalize_string_prefix already reverses a 2-char prefix whose first char is not r/R (verified: TR prints RT). Adding the issue's .replace('T','t') turns TR into tR then Rt, and Tr into rt, matching every expected line."
+    }
+  },
+  "5433": {
+    "tests/test_black.py::TestCaching.test_cache_dir_option_does_not_write_grammar_cache_to_env": {
+      "specified": false,
+      "note": "Calls get_cache_dir(env_cache_dir), but pre-fix get_cache_dir() in src/black/cache.py takes no arguments, and uses the option name --cache-dir, which the issue never gives. Grammar pickles are also cached at import time from the env var, a detail the issue omits."
+    },
+    "tests/test_black.py::TestCaching.test_no_cache_when_stdin": {
+      "specified": false,
+      "note": "The test calls get_cache_file(mode, workspace). get_cache_file lives in src/black/cache.py with the pre-fix signature (mode) only, not in the test file, so a fix that does not add this exact second parameter raises TypeError."
+    },
+    "tests/test_black.py::TestCaching.test_no_cache_when_writeback_diff": {
+      "specified": false,
+      "note": "Same as the stdin test: it calls get_cache_file(mode, workspace), but the pre-fix get_cache_file in src/black/cache.py takes only mode. The issue gives no such interface, so a reasonable fix can fail with TypeError."
+    }
+  },
+  "5498": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_keep_trailers_on_bracket_comment_overflow.py": {
+      "specified": true,
+      "note": "Ran pre-fix black: both the issue's input and the joined-onto-one-line input produce the identical wrongly split [0] output, because Black rebuilds the same logical line with the comment on the same leaf. Any fix for the issue's case gives the expected output for both."
+    }
+  },
+  "5516": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_list_parentheses.py": {
+      "specified": true,
+      "note": "Ran pre-fix black: the only failing line is (([1, 2],)), which should become ([1, 2],). The outer parens are a redundant top-level wrapper as the issue describes, and pre-fix maybe_make_parens_invisible_in_atom already refuses to strip one-tuple parens."
+    }
+  },
+  "5533": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/skip_magic_trailing_comma.py": {
+      "specified": true,
+      "note": "Only the new a[1,] and a[1,2] lambda-default cases are in the diff; the hug_power_op line is old content that pre-fix black already formats as expected. Pre-fix drops the comma in a[1,] (the issue's stated bug), and the 2-element case already matches with --fast."
+    }
+  },
+  "5544": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__edge_case.py": {
+      "specified": true,
+      "note": "Ran pre-fix black: both call cases already pass; only the list case wraps the f-string in parens. The bug lives in StringParenWrapper's unsplittable-string check, which is context-independent, so fixing the issue's f-string case fixes the list case too."
+    }
+  },
+  "5634": {
+    "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_formats_preceding_code_and_preserves_trailing": {
+      "specified": false,
+      "note": "Pre-fix black scopes a nested fmt: off to its block (verified: a following outer-level 'y =   2' is reformatted). Whether EOF blank lines after a function-body fmt: off are inside the region is a scoping choice the issue's top-level example does not make."
+    },
+    "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_trailing_blank_lines": {
+      "specified": false,
+      "note": "Includes nested fmt: off cases and one where '# outer tail' sits outside the if-block's fmt: off scope, yet the blank lines after it must stay. Pre-fix black block-scopes nested fmt: off, so the issue's top-level example does not decide these."
+    }
+  },
+  "5687": {
+    "tests/test_black.py::test_docstring_with_custom_doctest_option": {
+      "specified": true,
+      "note": "Pre-fix black changes this input only by stripping the space after 'value' in the doctest output, which is exactly the issue's bug. The option directive is an ordinary doctest feature, and the expected output is the unchanged input."
+    }
+  }
+}

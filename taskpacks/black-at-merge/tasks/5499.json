@@ -97,7 +97,23 @@
       "tests/test_black.py::TestCaching.test_cache_used_when_writeback_diff_already_cached",
       "tests/test_black.py::TestCaching.test_cache_written_when_writeback_diff_and_unmodified"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_black.py::TestCaching.test_cache_used_when_writeback_diff_already_cached": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::TestCaching.test_cache_written_when_writeback_diff_and_unmodified": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        }
+      },
+      "summary": "Fresh-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement by checking it against the pre-fix code."
+    }
   },
   "env": "fb57d1c990d3"
 }

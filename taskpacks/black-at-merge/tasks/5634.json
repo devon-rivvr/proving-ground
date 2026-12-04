@@ -51,7 +51,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v2",
     "judged_at": "2026-12-04T14:18:47+00:00",
-    "fully_specified": true,
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_formats_preceding_code_and_preserves_trailing",
@@ -91,7 +91,23 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_formats_preceding_code_and_preserves_trailing": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Pre-fix black scopes a nested fmt: off to its block (verified: a following outer-level 'y =   2' is reformatted). Whether EOF blank lines after a function-body fmt: off are inside the region is a scoping choice the issue's top-level example does not make.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_trailing_blank_lines": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Includes nested fmt: off cases and one where '# outer tail' sits outside the if-block's fmt: off scope, yet the blank lines after it must stay. Pre-fix black block-scopes nested fmt: off, so the issue's top-level example does not decide these.",
+          "at": "2026-12-04T14:39:15+00:00"
+        }
+      },
+      "summary": "Fresh-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement by checking it against the pre-fix code."
+    }
   },
   "env": "f6d94dfe5529"
 }

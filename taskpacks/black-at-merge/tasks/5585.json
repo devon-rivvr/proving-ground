@@ -50,7 +50,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v2",
     "judged_at": "2026-12-04T14:18:31+00:00",
-    "fully_specified": false,
+    "fully_specified": true,
     "units": [
       {
         "key": "tests/test_format.py::test_simple_format + tests/data/cases/fmtonoff_comments_before_fmt_on.py",
@@ -75,7 +75,17 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/fmtonoff_comments_before_fmt_on.py": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: The reindented '# fmt: off' line is unchanged pre-fix output (it matched when I ran it). Every other diff is a comment inside a fmt: off region being reformatted, which the issue's expected behavior ('no reformatting inside # fmt: off block') directly forbids.",
+          "at": "2026-12-04T14:39:15+00:00"
+        }
+      },
+      "summary": "Fresh-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement by checking it against the pre-fix code."
+    }
   },
   "env": "082ebabbe3c9"
 }

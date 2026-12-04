@@ -142,7 +142,35 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__regression.py": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: StringMerger already lowercases the merged prefix (trans.py line 699: get_string_prefix(...).lower()). Removing only the 'does NOT merge raw strings' check made pre-fix Black print r\"hello, world!\" for R\"hello,\" R\" world!\".",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_raw_string_boundary.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: With the raw-string check removed, pre-fix Black merges the CJK pair into a 47-column line at -l 46, and it does the same for non-raw CJK strings. Keeping that pair split needs a display-width rule the issue never asks for and the codebase does not apply.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_raw_string_merge.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_raw_string_width.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        }
+      },
+      "summary": "Fresh-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement by checking it against the pre-fix code."
+    }
   },
   "env": "082ebabbe3c9"
 }

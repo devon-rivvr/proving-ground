@@ -1,0 +1,66 @@
+{
+  "5211": {
+    "tests/test_black.py::BlackTestCase.test_invalid_black_num_workers": {
+      "specified": false,
+      "note": "The issue asks only for a 'Black/Click-style' error naming the variable. Black's own main() reports config errors with err() plus ctx.exit(1) in many places, and click.ClickException also exits 1, so the asserted exit code 2 is one choice among reasonable fixes."
+    }
+  },
+  "5401": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_paired_header.py": {
+      "specified": false,
+      "note": "Pre-fix Black crashes only on the issue's header case. The three inner `a in ( # fmt: skip ... ) # fmt: skip` cases do not crash but move the skip comment to its own line, and that happens even without the header skip, so it is a separate bug the issue never mentions."
+    }
+  },
+  "5431": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_list_parentheses.py": {
+      "specified": true,
+      "note": "Parens around a list display are always redundant, and the codebase precedent (remove_redundant_generator_parentheses in visit_atom) removes such parens in every context. A small visit_atom fix modeled on it, run on the pre-fix workspace, gave the exact expected output."
+    }
+  },
+  "5496": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_subscript_parentheses.py": {
+      "specified": true,
+      "note": "A minimal fix in a new visit_trailer, using the existing maybe_make_parens_invisible_in_atom plus a 1-tuple case the issue requires, gave the exact expected output on the pre-fix workspace. The kept cases and the comment and magic-comma layouts come from existing helpers."
+    }
+  },
+  "5515": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__regression.py": {
+      "specified": true,
+      "note": "StringMerger already lowercases the merged prefix (trans.py line 699: get_string_prefix(...).lower()). Removing only the 'does NOT merge raw strings' check made pre-fix Black print r\"hello, world!\" for R\"hello,\" R\" world!\"."
+    },
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_raw_string_boundary.py": {
+      "specified": false,
+      "note": "With the raw-string check removed, pre-fix Black merges the CJK pair into a 47-column line at -l 46, and it does the same for non-raw CJK strings. Keeping that pair split needs a display-width rule the issue never asks for and the codebase does not apply."
+    }
+  },
+  "5526": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/pep_701.py": {
+      "specified": true,
+      "note": "Normalizing the debug case f\"{'\\xFF'=}\" changes the AST (checked: the Constant \"'\\\\xFF'=\" differs), so Black's safety check forces leaving it alone. The rf case follows from each nested string leaf keeping its own prefix, which the existing per-leaf helper already checks."
+    }
+  },
+  "5542": {
+    "tests/test_black.py::TestCaching.test_interrupted_run_is_not_reported_as_success": {
+      "specified": false,
+      "note": "The test requires 'Aborting...' on stderr, but that string appears nowhere in the pre-fix source or in Click. The only existing message is 'Aborted!' from concurrency.cancel(), and the issue never gives the new text."
+    }
+  },
+  "5585": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/fmtonoff_comments_before_fmt_on.py": {
+      "specified": true,
+      "note": "The reindented '# fmt: off' line is unchanged pre-fix output (it matched when I ran it). Every other diff is a comment inside a fmt: off region being reformatted, which the issue's expected behavior ('no reformatting inside # fmt: off block') directly forbids."
+    }
+  },
+  "5638": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/overlong_commented_rhs.py": {
+      "specified": true,
+      "note": "Pre-fix Black already prints exactly the expected output for this input, stably, with max line 84 under the default 88, and it does not crash in preview or line-length-1 modes. Any fix that does not regress it passes."
+    }
+  },
+  "5748": {
+    "tests/test_black.py::BlackTestCase.test_code_in_pyproject_toml": {
+      "specified": false,
+      "note": "The issue lets Black either report code as an invalid key, which spellcheck_pyproject_toml_keys does with only a warning and no exit, or reject it like line-ranges. The test requires the second option, exit 2 and this exact message."
+    }
+  }
+}

@@ -523,7 +523,125 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_blackd_format.py::test_build_headers": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd_format.py::test_build_headers_defaults": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd_format.py::test_build_headers_pyi": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd_format.py::test_check": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd_format.py::test_check_unchanged": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd_format.py::test_diff": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd_format.py::test_diff_matches_black": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd_format.py::test_directory_is_rejected": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd_format.py::test_formats_files_in_place": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd_format.py::test_imports_only_stdlib": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd_format.py::test_incomplete_response": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd_format.py::test_invalid_arguments": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd_format.py::test_keeps_source_encoding": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd_format.py::test_many_files": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd_format.py::test_options_reach_blackd": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd_format.py::test_skip_source_first_line_reads_encoding_after_it": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd_format.py::test_stdin": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd_format.py::test_syntax_error_does_not_stop_other_files": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd_format.py::test_unreachable_server": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        }
+      },
+      "summary": "Fresh-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement by checking it against the pre-fix code."
+    }
   },
   "env": "b70f878d63bd"
 }

@@ -62,7 +62,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v2",
     "judged_at": "2026-12-04T14:10:22+00:00",
-    "fully_specified": false,
+    "fully_specified": true,
     "units": [
       {
         "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_prefer_rhs_split_indexed_assignment.py",
@@ -91,7 +91,17 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_prefer_rhs_split_indexed_assignment.py": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Ran pre-fix black: only the three short-RHS cases differ (they print `] = (10 - 5)` etc.), exactly the issue's bug. The long-RHS and four regression cases already match the expected output, so any fix that leaves other formatting alone passes.",
+          "at": "2026-12-04T14:39:15+00:00"
+        }
+      },
+      "summary": "Fresh-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement by checking it against the pre-fix code."
+    }
   },
   "env": "663c634383f0"
 }

@@ -48,7 +48,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v2",
     "judged_at": "2026-12-04T14:17:52+00:00",
-    "fully_specified": true,
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/test_black.py::TestCaching.test_interrupted_run_is_not_reported_as_success",
@@ -83,7 +83,17 @@
     "needs_review": [
       "tests/test_black.py::TestCaching.test_interrupted_run_is_not_reported_as_success"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_black.py::TestCaching.test_interrupted_run_is_not_reported_as_success": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: The test requires 'Aborting...' on stderr, but that string appears nowhere in the pre-fix source or in Click. The only existing message is 'Aborted!' from concurrency.cancel(), and the issue never gives the new text.",
+          "at": "2026-12-04T14:39:15+00:00"
+        }
+      },
+      "summary": "Fresh-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement by checking it against the pre-fix code."
+    }
   },
   "env": "082ebabbe3c9"
 }

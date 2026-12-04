@@ -52,7 +52,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v2",
     "judged_at": "2026-12-04T14:13:16+00:00",
-    "fully_specified": false,
+    "fully_specified": true,
     "units": [
       {
         "key": "tests/test_format.py::test_simple_format + tests/data/cases/tstring_prefix_preview.py",
@@ -74,7 +74,17 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/tstring_prefix_preview.py": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Pre-fix normalize_string_prefix already reverses a 2-char prefix whose first char is not r/R (verified: TR prints RT). Adding the issue's .replace('T','t') turns TR into tR then Rt, and Tr into rt, matching every expected line.",
+          "at": "2026-12-04T14:39:15+00:00"
+        }
+      },
+      "summary": "Fresh-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement by checking it against the pre-fix code."
+    }
   },
   "env": "a13f07278f89"
 }

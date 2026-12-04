@@ -1,0 +1,340 @@
+{
+ "4881": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_wrap_comprehension_in.py": {
+   "specified": false,
+   "reason": "Beyond keeping parens around `(x or [])`, the diff requires collapsing `(((yield b)))` to one pair (pre-fix leaves yield parens untouched) and removing parens around dotted names like `(traits.instructions)` while keeping them for `or` expressions; the issue does not determine which iterables keep parens or the yield behavior."
+  }
+ },
+ "5095": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_prefer_rhs_split_indexed_assignment.py": {
+   "specified": true,
+   "reason": "Short RHS after a split subscript target loses its parens as the issue asks; the long-RHS and regression cases keep existing behavior a careful fix must preserve."
+  }
+ },
+ "5170": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/yield_singleton_tuple.py": {
+   "specified": true,
+   "reason": "`yield x,` becomes `yield (x,)` exactly as the issue's desired style shows."
+  }
+ },
+ "5211": {
+  "tests/test_black.py::BlackTestCase.test_invalid_black_num_workers": {
+   "specified": false,
+   "reason": "Asserts exit code 2 (Click usage-error convention); the issue allows a 'Black/Click-style' error and Black's own config errors in main use ctx.exit(1), so a reasonable fix can exit 1 and fail."
+  }
+ },
+ "5241": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/unstable_comment_on_optional_parens.py": {
+   "specified": false,
+   "reason": "The issue only reports instability; the test picks one stable layout (comment stays on the opening paren, body joined) and adds a separate assignment case from another issue, while a fix stabilizing on another layout is equally reasonable."
+  }
+ },
+ "5297": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/type_ignore_attribute_chain.py": {
+   "specified": false,
+   "reason": "Issue only asks that comments be preserved; the exact layout (splitting only at commented attributes, joining `.builder.highlighter`) is one of several reasonable outputs."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/type_ignore_attribute_chain_unstable.py": {
+   "specified": false,
+   "reason": "Same specific layout choice under --unstable; the issue gives no expected layout for the attribute chain."
+  }
+ },
+ "5311": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip10.py": {
+   "specified": true,
+   "reason": "fmt: skip lines with async with/for/def and semicolons must be left unchanged instead of crashing; async for is the same construct class as the issue's examples."
+  }
+ },
+ "5383": {
+  "tests/test_black.py::test_fmt_off_reindent_reports_black_not_the_user": {
+   "specified": false,
+   "reason": "The issue expects Black to format the code, but the test expects a failure with exit 123 and a specific 'INTERNAL ERROR ... produced invalid code' message ordering, which the issue never asks for."
+  }
+ },
+ "5405": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_header_bracket_5402.py": {
+   "specified": true,
+   "reason": "Headers with `# fmt: skip` on the opening bracket must format without error and stay unchanged; except, async, match/case variants are the same bug class."
+  }
+ },
+ "5408": {
+  "tests/test_black.py::BlackTestCase.test_github_output_in_cli": {
+   "specified": false,
+   "reason": "Requires the black CLI itself to write `is_formatted=` to $GITHUB_OUTPUT; the issue asks only that the action return some status, not this mechanism or key name."
+  },
+  "tests/test_black.py::BlackTestCase.test_report_write_github_outputs": {
+   "specified": false,
+   "reason": "Requires a new `Report.write_github_outputs(path)` method and keys `change_count`, `same_count`, `failure_count`, none of which the issue names."
+  }
+ },
+ "5431": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_list_parentheses.py": {
+   "specified": true,
+   "reason": "Parens wrapping a list display are always redundant, so removing them wherever they appear (as the issue's `([])` -> `[]` asks) gives exactly this output; tuple cases keep parens by necessity."
+  }
+ },
+ "5436": {
+  "tests/test_black.py::BlackTestCase.test_disjoint_line_ranges_leave_repeated_middle_line_unchanged": {
+   "specified": true,
+   "reason": "Repeated identical lines outside the requested ranges must not be formatted, which is the bug the issue describes."
+  },
+  "tests/test_black.py::BlackTestCase.test_line_ranges_do_not_format_later_identical_lines": {
+   "specified": true,
+   "reason": "This is the issue's exact example (`--line-ranges=2-3` on five identical lines) with the correct expected result."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/line_ranges_diff_edge_case.py": {
+   "specified": true,
+   "reason": "Same issue example as a data file; only lines 10-11 are formatted."
+  },
+  "tests/test_ranges.py::test_repeated_lines_between_disjoint_ranges_stay_unselected": {
+   "specified": true,
+   "reason": "adjusted_lines already exists with this signature; mapping each range to its own position follows from fixing the diff algorithm."
+  },
+  "tests/test_ranges.py::test_repeated_lines_map_to_their_original_positions": {
+   "specified": true,
+   "reason": "adjusted_lines must map the range to where the formatted lines actually are, which the issue requires."
+  }
+ },
+ "5439": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/blank_line_after_stub_method.py": {
+   "specified": true,
+   "reason": "A class ending in a stub method gets normal blank lines before the next class, def or decorator (2 at top level, 1 nested); the consecutive-stub case keeps existing behavior."
+  }
+ },
+ "5448": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_magic_trailing_comma_trailer_split.py": {
+   "specified": true,
+   "reason": "Split the bracket that holds the magic trailing comma, not a later trailer; the c, d and e cases follow from the same rule."
+  }
+ },
+ "5464": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_conditional_in_brackets.py": {
+   "specified": true,
+   "reason": "The skipped line stays verbatim and the tuple/dict stays intact, giving identity output as the issue expects; the variants are the ones it lists."
+  }
+ },
+ "5473": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_avoid_parens_for_unbreakable_rhs_in_assignments.py": {
+   "specified": true,
+   "reason": "Annotated assignments must behave like unannotated ones: no parens when the atom still cannot fit, parens when it fits after wrapping."
+  }
+ },
+ "5476": {
+  "tests/test_black.py::TestCaching.test_no_cache_when_line_ranges": {
+   "specified": true,
+   "reason": "A --line-ranges run, formatting or checking, must not mark the file as cached, and a later full --check must exit 1, as the issue states."
+  }
+ },
+ "5496": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_subscript_parentheses.py": {
+   "specified": true,
+   "reason": "Removes redundant subscript parens as the issue's examples show; the kept cases (empty tuple, generator, star, walrus, multi-dim) are needed for correctness, and the rest is standard magic-comma/comment handling."
+  }
+ },
+ "5499": {
+  "tests/test_black.py::TestCaching.test_cache_used_when_writeback_diff_already_cached": {
+   "specified": true,
+   "reason": "With --diff, a cached file is skipped and reported unchanged, which is what using the cache for --diff means."
+  },
+  "tests/test_black.py::TestCaching.test_cache_written_when_writeback_diff_and_unmodified": {
+   "specified": true,
+   "reason": "An unchanged file gets written to the cache under --diff, as --check already does; this follows from enabling the cache for --diff."
+  }
+ },
+ "5515": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__regression.py": {
+   "specified": true,
+   "reason": "The only change is `R\"hello,\" R\" world!\"` merging into one raw string; the lowercase prefix comes from the merger's existing prefix handling."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_raw_string_boundary.py": {
+   "specified": false,
+   "reason": "Requires a policy of merging raw strings only when the result fits by display width (CJK case left unmerged in parens); the issue does not ask for this."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_raw_string_merge.py": {
+   "specified": false,
+   "reason": "Expects `rf` strings to stay unmerged while plain raw and `rb` strings merge; a fix that simply allows raw prefixes would merge `rf` too."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_raw_string_width.py": {
+   "specified": false,
+   "reason": "Same width-aware rule: raw strings merge only when the merged result fits by East Asian display width, which the issue never states."
+  }
+ },
+ "5526": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/pep_701.py": {
+   "specified": false,
+   "reason": "Leaves `f\"{'\\xFF'=}\"` debug expressions alone (the issue raises this case but does not decide it) and normalizes non-raw strings nested inside `rf` strings; reasonable fixes can differ on both."
+  }
+ },
+ "5533": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/comments_in_lambda_default.py": {
+   "specified": true,
+   "reason": "No trailing comma may be added after the lambda body, including in the call case; this follows the root cause the issue names. The layout is otherwise unchanged."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/skip_magic_trailing_comma.py": {
+   "specified": true,
+   "reason": "The issue names the one-element subscript `a[1,]` lambda default under --skip-magic-trailing-comma; the multi-element case follows the normal skip-magic-trailing-comma rule."
+  }
+ },
+ "5539": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_comparison_parentheses.py": {
+   "specified": false,
+   "reason": "The issue only notes the inconsistency; the test fixes a detailed policy for which comparison operands lose parens (atoms, calls, await, unary) and which keep redundant ones (binary ops, not, nested comparisons)."
+  }
+ },
+ "5558": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__regression.py": {
+   "specified": true,
+   "reason": "The def-parameter default concatenation must not be merged past the line length; keeping the user's parenthesized split is the natural result."
+  }
+ },
+ "5585": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtonoff_comments_before_fmt_on.py": {
+   "specified": true,
+   "reason": "Code and comments in the fmt: off region stay verbatim, as the issue expects; the reindented `# fmt: off` line matches existing behavior the issue leaves open."
+  }
+ },
+ "5627": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_dict_values.py": {
+   "specified": false,
+   "reason": "The issue is an open-ended discussion; the test encodes one policy (skip parens only when the value still does not fit, wrap implicit concatenations, rewrap expressions) the issue never states."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings.py": {
+   "specified": false,
+   "reason": "Same undetermined policy change for wrap_long_dict_values_in_parens; the issue does not say which long values should lose their parens."
+  }
+ },
+ "5637": {
+  "tests/test_black.py::BlackTestCase.test_is_filesystem_root": {
+   "specified": false,
+   "reason": "Requires a function `black.files.is_filesystem_root`, which the issue never names."
+  },
+  "tests/test_black.py::BlackTestCase.test_is_filesystem_root_error_handling": {
+   "specified": false,
+   "reason": "Requires the unnamed helper `black.files.is_filesystem_root` and a specific error-handling contract (False on OSError/RuntimeError)."
+  },
+  "tests/test_black.py::BlackTestCase.test_warn_on_reformatting_root": {
+   "specified": false,
+   "reason": "Checks the exact warning text 'Warning: formatting the filesystem root can affect files outside your project.', which the issue does not give."
+  }
+ },
+ "5646": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_yield_parentheses.py": {
+   "specified": false,
+   "reason": "Beyond the issue's statement-level example, the test fixes a policy for assignments (`x = yield a, b` without parens but `x: int = (yield a, b)` with them) and other contexts the issue never mentions."
+  }
+ },
+ "5687": {
+  "tests/test_black.py::test_docstring_doctests_remain_executable + tests/data/cases/docstring_doctest_tabs.py": {
+   "specified": false,
+   "reason": "Requires doctests with tabs to keep their meaning after reindenting (tab-expansion columns), a separate scenario from the issue's trailing-whitespace bug."
+  },
+  "tests/test_black.py::test_docstring_doctests_remain_executable + tests/data/cases/docstring_doctest_whitespace.py": {
+   "specified": true,
+   "reason": "Doctests with trailing whitespace in output (and in source lines inside the example) must keep passing after formatting, which is the issue's bug."
+  },
+  "tests/test_black.py::test_docstring_with_custom_doctest_option": {
+   "specified": true,
+   "reason": "Trailing whitespace in the doctest output must survive even with an unknown `# doctest:` option, which follows from preserving doctest output."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_custom_option.py": {
+   "specified": true,
+   "reason": "Identity output: the doctest output's trailing blank is kept, as the issue asks."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_malformed.py": {
+   "specified": false,
+   "reason": "Expects a docstring with a malformed `>>>print` prompt to keep all trailing whitespace, including on the summary line; the issue does not cover malformed doctests."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_tabs.py": {
+   "specified": false,
+   "reason": "Expects docstrings with doctests left fully verbatim (no reindent of tab- or 3-space-indented bodies), a policy the issue does not ask for."
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_whitespace.py": {
+   "specified": false,
+   "reason": "Expects identity output, which keeps the trailing whitespace on non-doctest prose lines like 'Summary.  '; the issue only asks to keep doctest output whitespace."
+  }
+ },
+ "5690": {
+  "tests/test_blackd_format.py::test_build_headers": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  },
+  "tests/test_blackd_format.py::test_build_headers_defaults": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  },
+  "tests/test_blackd_format.py::test_build_headers_pyi": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  },
+  "tests/test_blackd_format.py::test_check": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  },
+  "tests/test_blackd_format.py::test_check_unchanged": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  },
+  "tests/test_blackd_format.py::test_diff": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  },
+  "tests/test_blackd_format.py::test_diff_matches_black": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  },
+  "tests/test_blackd_format.py::test_directory_is_rejected": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  },
+  "tests/test_blackd_format.py::test_formats_files_in_place": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  },
+  "tests/test_blackd_format.py::test_imports_only_stdlib": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  },
+  "tests/test_blackd_format.py::test_incomplete_response": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  },
+  "tests/test_blackd_format.py::test_invalid_arguments": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  },
+  "tests/test_blackd_format.py::test_keeps_source_encoding": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  },
+  "tests/test_blackd_format.py::test_many_files": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  },
+  "tests/test_blackd_format.py::test_options_reach_blackd": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  },
+  "tests/test_blackd_format.py::test_skip_source_first_line_reads_encoding_after_it": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  },
+  "tests/test_blackd_format.py::test_stdin": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  },
+  "tests/test_blackd_format.py::test_syntax_error_does_not_stop_other_files": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  },
+  "tests/test_blackd_format.py::test_unreachable_server": {
+   "specified": false,
+   "reason": "Tests a `blackd_format` module and its interface (parse_args, build_headers, main, diff, exit codes, CLI flags); the issue only floats an informal client script and names none of these."
+  }
+ },
+ "5735": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/standalone_boolean_expressions.py": {
+   "specified": true,
+   "reason": "Long standalone boolean expressions get wrapped in parens and split at and/or, exactly as the issue's desired style shows."
+  }
+ }
+}

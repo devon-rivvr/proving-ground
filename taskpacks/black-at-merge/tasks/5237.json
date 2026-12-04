@@ -168,7 +168,47 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_black.py::BlackTestCase.test_for_handled_unexpected_eof_error": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Pre-fix InvalidInput text comes from lib2to3_parse as 'Cannot parse: L:C...'. The issue only gives the CLI line; a fix can build 'cannot parse: path:L:C' in the report and keep the exception text, which fails this lowercase check.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::BlackTestCase.test_format_file_contents": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Only change is the InvalidInput string from format_file_contents becoming lowercase 'cannot parse: 1:7'. The issue asks for a CLI line; keeping the library exception text and formatting the CLI line in the report is an equally reasonable fix that fails here.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::BlackTestCase.test_lib2to3_parse": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::test_invalid_input_error_includes_path_location": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Pre-fix CLI prints 'error: cannot format PATH: Cannot parse: 1:7' then the existing source, caret and ParseError lines. Applying the issue's change gives exactly 'error: cannot parse: PATH:1:7' plus those same lines, which is what the test checks.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_blackd.py::BlackDTestCase.test_blackd_request_syntax_error": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: blackd returns str(InvalidInput) as the 400 body (blackd/__init__.py). The issue never mentions blackd or the exception text, so a fix that only changes the CLI report leaves the body starting with 'Cannot parse' and fails.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_format.py::test_patma_invalid": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Requires the exception text 'cannot parse for target version Python 3.10' in lowercase. The issue covers only the CLI line and never the target-version variant; a fix that keeps the exception string and reformats only the CLI output fails.",
+          "at": "2026-12-04T14:39:15+00:00"
+        }
+      },
+      "summary": "Fresh-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement by checking it against the pre-fix code."
+    }
   },
   "env": "24a51af10e75"
 }

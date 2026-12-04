@@ -38,6 +38,11 @@
       "jobs": 12,
       "showing_bug": [],
       "verdict": "no_difference"
+    },
+    "stale_issue": {
+      "by": "claude",
+      "note": "Checked by hand: with --preview, pre-fix black already gives the issue's desired yield ( ... ) layout for its example and close variants (existing feature parenthesize_tuple_in_yield). The fix changes only preview, so the stable layout the issue reports is the same before and after.",
+      "at": "2026-12-04T14:43:53+00:00"
     }
   },
   "spec": {
@@ -77,7 +82,17 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_yield_parentheses.py": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        }
+      },
+      "summary": "Fresh-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement by checking it against the pre-fix code."
+    }
   },
   "env": "94fa44ba61c7"
 }

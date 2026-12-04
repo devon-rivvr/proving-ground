@@ -119,7 +119,29 @@
       "tests/test_black.py::BlackTestCase.test_format_stdin_to_stdout_without_buffer",
       "tests/test_black.py::BlackTestCase.test_reformat_code_without_stdout_buffer"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_black.py::BlackTestCase.test_format_file_in_place_diff_without_stdout_buffer": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::BlackTestCase.test_format_stdin_to_stdout_without_buffer": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        },
+        "tests/test_black.py::BlackTestCase.test_reformat_code_without_stdout_buffer": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T14:39:15+00:00"
+        }
+      },
+      "summary": "Fresh-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement by checking it against the pre-fix code."
+    }
   },
   "env": "d31bff5abab5"
 }

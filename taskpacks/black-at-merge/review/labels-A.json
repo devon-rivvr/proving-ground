@@ -1,0 +1,342 @@
+{
+  "5167": {
+    "tests/test_black.py::TestASTSafety.test_mixed_target_versions_with_runtime_no_warning": {
+      "specified": true,
+      "reason": "The issue asks that no version warning appear when the targets include the running Python version alongside higher ones; the test checks exactly that."
+    }
+  },
+  "5175": {
+    "tests/test_black.py::BlackTestCase.test_line_ranges_preserves_unselected_prefix_trailing_whitespace": {
+      "specified": true,
+      "reason": "The issue asks that whitespace outside the selected range not be modified; keeping indentation and trailing spaces of out-of-range comment lines and the trailing whitespace-only line follows from that, though the end-of-file whitespace line is a less obvious corner."
+    },
+    "tests/test_format.py::test_simple_format + tests/data/cases/line_ranges_preserve_outside_prefix.py": {
+      "specified": true,
+      "reason": "This is the issue's own example (shifted one line for the flags comment) with the issue's exact expected output: comment indentation and the three blank lines outside the range are preserved."
+    }
+  },
+  "5189": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/fmtonoff_comment_only_with.py": {
+      "specified": false,
+      "reason": "The issue only asks that Black not crash; the expected output inserts exactly one blank line before '# xxx' (the same input without the match statement formats with no blank line), a detail the issue does not determine."
+    }
+  },
+  "5237": {
+    "tests/test_black.py::BlackTestCase.test_for_handled_unexpected_eof_error": {
+      "specified": false,
+      "reason": "Requires the InvalidInput exception text from lib2to3_parse to start with lowercase 'cannot parse'; the issue only describes the CLI error line, which a fix could build in the report while keeping the exception text."
+    },
+    "tests/test_black.py::BlackTestCase.test_format_file_contents": {
+      "specified": false,
+      "reason": "Requires the library exception message to be lowercased to 'cannot parse: 1:7'; the issue only specifies the CLI report format, not the exception string."
+    },
+    "tests/test_black.py::BlackTestCase.test_lib2to3_parse": {
+      "specified": false,
+      "reason": "Requires new lineno/column attributes on InvalidInput that survive pickling, an interface the issue never mentions."
+    },
+    "tests/test_black.py::test_invalid_input_error_includes_path_location": {
+      "specified": true,
+      "reason": "Checks the CLI line 'error: cannot parse: <path>:1:7' followed by the existing source excerpt and caret lines, which is the format the issue requests applied to the codebase's current multi-line message."
+    },
+    "tests/test_blackd.py::BlackDTestCase.test_blackd_request_syntax_error": {
+      "specified": false,
+      "reason": "Requires blackd's 400 response body to start with lowercase 'cannot parse'; the issue is about the CLI error line and says nothing about blackd or the exception text."
+    },
+    "tests/test_format.py::test_patma_invalid": {
+      "specified": false,
+      "reason": "Requires the exception text 'cannot parse for target version Python 3.10' in lowercase; the issue does not ask to change the exception message or the target-version variant."
+    }
+  },
+  "5238": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_fmt_off_class_blank_lines.py": {
+      "specified": true,
+      "reason": "The issue asks for two blank lines between an import and a class preceded by '# fmt: off'; the test checks exactly that, and a stable-style fix also passes under --preview."
+    }
+  },
+  "5304": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_generator_parentheses.py": {
+      "specified": false,
+      "reason": "Beyond the issue's sole-argument call case, the test requires collapsing doubled parentheses around generators in statements, tuples, lists, dict values, keyword and star arguments and before trailers, and keeping the parentheses when an inline comment is present."
+    }
+  },
+  "5329": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_comments7.py": {
+      "specified": true,
+      "reason": "The added case is the issue's reproducer with the issue's exact expected output under --unstable, keeping the '# type: ignore' comment."
+    }
+  },
+  "5386": {
+    "tests/test_black.py::BlackTestCase.test_find_project_root_no_common_parent": {
+      "specified": false,
+      "reason": "Requires _find_project_root_cached to return (None, None) on an empty intersection; the issue leaves open a fallback root or a user-facing error, and does not name this return value."
+    },
+    "tests/test_black.py::BlackTestCase.test_no_common_parent_warns_and_formats": {
+      "specified": false,
+      "reason": "Requires formatting to proceed with the exact message 'No project root could be identified', suppressed by --quiet and by --config; the issue does not give this message or choose warning-and-continue over an error."
+    }
+  },
+  "5401": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_paired_header.py": {
+      "specified": false,
+      "reason": "The first case is the issue's reproducer, but the others add a separate scenario: a paired skip on an inner parenthesized sub-expression of the header, with comment variants '#  fmt:skip' and '# foobar # fmt:skip', which pre-fix Black mangles differently and a fix for the issue's case could miss."
+    }
+  },
+  "5411": {
+    "tests/test_black.py::BlackTestCase.test_format_file_in_place_diff_without_stdout_buffer": {
+      "specified": false,
+      "reason": "Tests format_file_in_place's diff path, a different code path from the issue's reformat_code, and requires CRLF newline translation in the fallback output, which the issue never mentions."
+    },
+    "tests/test_black.py::BlackTestCase.test_format_stdin_to_stdout_without_buffer": {
+      "specified": true,
+      "reason": "reformat_code goes through format_stdin_to_stdout, so making it write to a stdout without .buffer for every write-back mode, without closing the stream, follows from fixing the issue."
+    },
+    "tests/test_black.py::BlackTestCase.test_reformat_code_without_stdout_buffer": {
+      "specified": true,
+      "reason": "This is the issue's scenario: reformat_code with a stdout lacking .buffer must write the formatted code and not fail."
+    }
+  },
+  "5425": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/tstring_prefix_preview.py": {
+      "specified": true,
+      "reason": "The issue asks to lowercase T in t-string prefixes; with the existing reordering logic in normalize_string_prefix, every expected output follows from adding that replacement."
+    }
+  },
+  "5433": {
+    "tests/test_black.py::BlackTestCase.test_multi_file_force_py36": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to black.Cache.read, a signature the issue does not give."
+    },
+    "tests/test_black.py::BlackTestCase.test_multi_file_force_pyi": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to black.Cache.read, a signature the issue does not give."
+    },
+    "tests/test_black.py::BlackTestCase.test_single_file_force_py36": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to black.Cache.read, a signature the issue does not give."
+    },
+    "tests/test_black.py::BlackTestCase.test_single_file_force_pyi": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to black.Cache.read, a signature the issue does not give."
+    },
+    "tests/test_black.py::TestCaching.test_cache_broken_file": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to get_cache_file and black.Cache.read, a signature the issue does not give."
+    },
+    "tests/test_black.py::TestCaching.test_cache_dir_creation_error_disables_cache": {
+      "specified": false,
+      "reason": "Requires a '--cache-dir' option name and the messages 'Unable to use cache directory' / 'Disabling the cache' with fallback to no caching, none of which the issue gives."
+    },
+    "tests/test_black.py::TestCaching.test_cache_dir_option": {
+      "specified": false,
+      "reason": "Precedence over BLACK_CACHE_DIR is in the issue, but the test requires the option to be named '--cache-dir' and uses new get_cache_dir(path) and get_cache_file(mode, dir) signatures, and the grammar cache moving too."
+    },
+    "tests/test_black.py::TestCaching.test_cache_dir_option_does_not_write_grammar_cache_to_env": {
+      "specified": false,
+      "reason": "Requires the option to be named '--cache-dir' and the grammar pickle cache to follow it, plus a get_cache_dir(path) signature; none of these are given by the issue."
+    },
+    "tests/test_black.py::TestCaching.test_cache_dir_option_with_no_cache_does_not_create_directory": {
+      "specified": false,
+      "reason": "Requires the option to be named '--cache-dir' (the issue gives no name) and its interaction with --no-cache."
+    },
+    "tests/test_black.py::TestCaching.test_cache_empty_file": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to get_cache_file and black.Cache.read, a signature the issue does not give."
+    },
+    "tests/test_black.py::TestCaching.test_cache_file_length": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to get_cache_file, a signature the issue does not give."
+    },
+    "tests/test_black.py::TestCaching.test_cache_file_path_ignores_python_cell_magic_separators": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to get_cache_file, a signature the issue does not give."
+    },
+    "tests/test_black.py::TestCaching.test_cache_multiple_files": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to black.Cache.read, a signature the issue does not give."
+    },
+    "tests/test_black.py::TestCaching.test_cache_single_file_already_cached": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to black.Cache.read, a signature the issue does not give."
+    },
+    "tests/test_black.py::TestCaching.test_failed_formatting_does_not_get_cached": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to black.Cache.read, a signature the issue does not give."
+    },
+    "tests/test_black.py::TestCaching.test_get_cache_dir": {
+      "specified": false,
+      "reason": "Requires get_cache_dir to accept an explicit directory argument, an interface the issue does not specify."
+    },
+    "tests/test_black.py::TestCaching.test_no_cache_flag_prevents_writes": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to black.Cache.read, a signature the issue does not give."
+    },
+    "tests/test_black.py::TestCaching.test_no_cache_when_stdin": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to get_cache_file, a signature the issue does not give."
+    },
+    "tests/test_black.py::TestCaching.test_no_cache_when_writeback_diff": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to get_cache_file, a signature the issue does not give."
+    },
+    "tests/test_black.py::TestCaching.test_no_cache_with_multiple_files": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to black.Cache.read, a signature the issue does not give."
+    },
+    "tests/test_black.py::TestCaching.test_read_cache_line_lengths": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to black.Cache.read, a signature the issue does not give."
+    },
+    "tests/test_black.py::TestCaching.test_read_cache_no_cachefile": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to black.Cache.read, a signature the issue does not give."
+    },
+    "tests/test_black.py::TestCaching.test_relative_cache_dir_from_config_is_relative_to_config": {
+      "specified": false,
+      "reason": "Requires a 'cache-dir' pyproject key resolved relative to the config file's directory, which the issue never mentions."
+    },
+    "tests/test_black.py::TestCaching.test_write_cache_creates_directory_if_needed": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to black.Cache.read, a signature the issue does not give."
+    },
+    "tests/test_black.py::TestCaching.test_write_cache_read_cache": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to black.Cache.read, a signature the issue does not give."
+    },
+    "tests/test_black.py::TestCaching.test_write_cache_write_fail": {
+      "specified": false,
+      "reason": "Requires a new second cache-directory argument to black.Cache.read, a signature the issue does not give."
+    }
+  },
+  "5434": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__regression.py": {
+      "specified": false,
+      "reason": "The issue only reports a crash; the added cases require a particular layout (wrapping the whole r-string concatenation in parentheses for keyword, lambda and ternary cases, but splitting without parentheses when the first string fits), while a fix that simply skips the transform yields a different valid layout."
+    }
+  },
+  "5442": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_parenthesize_expressions_with_comments.py": {
+      "specified": true,
+      "reason": "The issue asks that a call with parameter comments be wrapped in RHS parentheses exactly as the comment-free version would be; every case, including the short one that fits without wrapping, follows from that consistency rule."
+    }
+  },
+  "5461": {
+    "tests/test_black.py::BlackTestCase.test_docstring_with_non_newline_line_break": {
+      "specified": true,
+      "reason": "The issue states that form feed, vertical tab, NEL, U+2028 and U+2029 inside a docstring must not become line breaks and the docstring value must not change; the test checks exactly that plus idempotence."
+    }
+  },
+  "5471": {
+    "tests/test_black.py::TestFileCollection.test_get_sources_force_exclude_with_parent_dir_path": {
+      "specified": true,
+      "reason": "The issue asks that force-exclude match paths containing '..' (for files and --stdin-filename) the same as normalized paths; the test checks that, plus that a non-excluded '..' path is still collected unchanged."
+    }
+  },
+  "5475": {
+    "tests/test_black.py::TestDeFactoAPI.test_subscript_chain_long_line_performance": {
+      "specified": false,
+      "reason": "The issue asks for roughly linear time, but the test asserts an internal metric, fewer than 2n calls to linegen.right_hand_split; a fix that makes each rhs level cheaper (one of the directions the issue suggests) would fail it."
+    }
+  },
+  "5487": {
+    "tests/test_black.py::BlackTestCase.test_ignored_encoding_declaration_stays_ignored": {
+      "specified": false,
+      "reason": "The issue allows either keeping the decoding the same or refusing with an error, and the reporter's own fix refuses only when the decoded text would differ; the test requires keeping exactly enough blank lines (up to two) even for ASCII-only files."
+    },
+    "tests/test_black.py::BlackTestCase.test_ignored_encoding_declaration_stays_ignored_in_file": {
+      "specified": false,
+      "reason": "The issue explicitly allows refusing to format with an error; the test requires the other option, formatting while retaining the leading blank lines, including with a BOM."
+    }
+  },
+  "5492": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_dict_values.py": {
+      "specified": true,
+      "reason": "The issue asks that preview keep the RHS parentheses instead of producing an over-long line; the new case is the issue's input left unchanged, and the updated Random case is the same over-long-line pattern now kept in parentheses."
+    }
+  },
+  "5498": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_keep_trailers_on_bracket_comment_overflow.py": {
+      "specified": true,
+      "reason": "The issue asks that adding '# type: ignore' not change the layout; both cases must produce the same layout Black gives without the comment."
+    }
+  },
+  "5516": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_list_parentheses.py": {
+      "specified": true,
+      "reason": "Removing the redundant outer parentheses of a statement-level tuple while keeping the tuple's own parentheses follows from the issue and from Black's existing invisible-parens handling."
+    },
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_top_level_parentheses.py": {
+      "specified": false,
+      "reason": "The test makes choices the issue does not: it removes parentheses with inline comments (the issue suggests keeping parentheses that have an associated comment) and keeps them around single-line implicit string concatenation."
+    }
+  },
+  "5530": {
+    "tests/test_black.py::BlackTestCase.test_force_excluded_stdin_is_echoed_unchanged": {
+      "specified": true,
+      "reason": "The issue states the expected behavior exactly: force-excluded stdin is echoed byte for byte (LF, CRLF, latin-1) and nothing is printed with --check or --diff, like an unchanged file."
+    }
+  },
+  "5542": {
+    "tests/test_black.py::TestCaching.test_interrupted_run_is_not_reported_as_success": {
+      "specified": false,
+      "reason": "Exit 1 and no 'All done!' follow from the issue, but the test also requires a new 'Aborting...' message on stderr (the codebase prints only 'Aborted!') and that completed files still be written to the cache, neither of which the issue gives."
+    }
+  },
+  "5544": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__edge_case.py": {
+      "specified": true,
+      "reason": "The issue's two examples must be left unchanged apart from normal quote normalization; the added list case is the same unsplittable-string situation in a collection."
+    },
+    "tests/test_trans.py::test_can_be_split": {
+      "specified": false,
+      "reason": "Requires a new public method StringSplitter.can_be_split with specific results, an interface the issue never mentions."
+    }
+  },
+  "5562": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__overloaded_operators.py": {
+      "specified": false,
+      "reason": "The issue only notes that '/=' can have a string right-hand side; the test fixes exact layouts for every augmented and binary operator at line length 20, including mixed '%' chains, method calls and call arguments, none of which the issue determines."
+    }
+  },
+  "5568": {
+    "tests/test_black.py::BlackTestCase.test_python315": {
+      "specified": true,
+      "reason": "The issue asks that 'sum(*x for x in y)' parse and be left unchanged with target py315; the data file adds exactly that line."
+    },
+    "tests/test_black.py::BlackTestCase.test_python315_version_detection": {
+      "specified": true,
+      "reason": "The issue states that the call form should count as the unpacking-in-comprehensions 3.15 feature, and names is_unpacking_comprehension and UNPACKING_IN_COMPREHENSIONS."
+    },
+    "tests/test_format.py::test_simple_format + tests/data/cases/python315.py": {
+      "specified": true,
+      "reason": "The added line 'total = sum(*item for item in items)' must parse and stay unchanged, as the issue requests."
+    }
+  },
+  "5634": {
+    "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_formats_preceding_code_and_preserves_trailing": {
+      "specified": false,
+      "reason": "The issue shows only a top-level unclosed '# fmt: off'; the test puts it inside a function body, where Black scopes fmt: off to the block, and still requires the end-of-file blank lines to be preserved, a scoping choice the issue does not make."
+    },
+    "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_trailing_blank_lines": {
+      "specified": false,
+      "reason": "Beyond the issue's top-level case, it requires preserving trailing blank lines when the unclosed fmt: off is inside nested blocks, including after an outer-level tail comment, which a fix scoped to top-level fmt: off would not do."
+    }
+  },
+  "5638": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/overlong_commented_rhs.py": {
+      "specified": true,
+      "reason": "The issue asks Black not to remove the RHS parentheses when that creates an over-long line; keeping them gives the usual delimiter split, and the inner reformatting is what Black already does to that sub-expression."
+    }
+  },
+  "5666": {
+    "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__regression.py": {
+      "specified": false,
+      "reason": "The issue's case is kept as is, but the test adds cases with choices the issue does not determine: merging short concatenations and removing parentheses when they fit, and a different exploded layout for the '.upper()' operand."
+    }
+  },
+  "5748": {
+    "tests/test_black.py::BlackTestCase.test_code_in_pyproject_toml": {
+      "specified": true,
+      "reason": "The issue recommends rejecting 'code' the same way 'line-ranges' is rejected (BadOptionUsage, exit 2), and following the existing 'Cannot use line-ranges in the pyproject.toml file.' pattern gives exactly the asserted message."
+    }
+  }
+}

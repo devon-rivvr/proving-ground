@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from proving_ground import config, env
-from proving_ground.config import BLACK, BLACK_AT_MERGE
+from proving_ground.config import BLACK, BLACK_AT_MERGE, DOCKER, TARGETS
 from proving_ground.runner import grade
 from proving_ground.taskpack.model import (
     Baseline,
@@ -113,3 +113,11 @@ def test_update_task_keeps_changes_made_since_another_copy_was_loaded(
     assert stored.details["issue_repro"] == {"verdict": "shows_bug"}
     assert stored.spec == {"units": []}
     assert "issue_repro" not in stale_copy.details
+
+
+def test_sqlglot_uses_its_fixed_requirements_and_own_images() -> None:
+    sqlglot = TARGETS["sqlglot"]
+    assert env.requirements(sqlglot, "any-sha") == list(sqlglot.env_requirements)
+    assert env.test_image(sqlglot, "abc") == "pg-sqlglot-test:abc"
+    assert (DOCKER / sqlglot.test_docker / "Dockerfile").exists()
+    assert sqlglot.clone.name == "sqlglot" and sqlglot.base == "merge" and not sqlglot.repro

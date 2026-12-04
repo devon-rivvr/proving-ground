@@ -91,6 +91,8 @@ def cmd_spec(target: Target, args: argparse.Namespace) -> None:
 
 
 def cmd_repro(target: Target, args: argparse.Namespace) -> None:
+    if not target.repro:
+        raise SystemExit(f"repro runs issue examples with black; it does not support {target.name}")
     tasks = [load_task(target, n) for n in args.prs] if args.prs else load_tasks(target)
     for task in tasks:
         if task.status != "valid":

@@ -29,7 +29,9 @@ PYTHON_VERSION = "3.12"  # the images' Python (python:3.12-slim)
 
 
 def requirements(target: Target, sha: str) -> list[str]:
-    """The test environment the commit's pyproject.toml declares."""
+    """The test environment the commit's pyproject.toml declares, or the target's fixed list."""
+    if target.env_requirements:
+        return list(target.env_requirements)
     project = tomllib.loads(sh("git", "show", f"{sha}:pyproject.toml", cwd=target.clone).stdout)
     groups: dict[str, list[Any]] = project.get("dependency-groups", {})
 
@@ -94,11 +96,14 @@ def image_exists(image: str) -> bool:
     return sh("docker", "image", "inspect", image, check=False).returncode == 0
 
 
-def build_image(dockerfile_dir: Path, requirements_file: Path, image: str) -> None:
+def build_image(
+    dockerfile_dir: Path, requirements_file: Path, image: str, build_args: dict[str, str] | None = None
+) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         shutil.copy(dockerfile_dir / "Dockerfile", tmp)
         shutil.copy(requirements_file, Path(tmp) / "requirements.txt")
-        proc = sh("docker", "build", "-q", "-t", image, tmp, check=False)
+        args = [f"--build-arg={k}={v}" for k, v in (build_args or {}).items()]
+        proc = sh("docker", "build", "-q", *args, "-t", image, tmp, check=False)
         if proc.returncode != 0:
             raise RuntimeError(f"building {image} failed:\n{proc.stderr[-3000:]}")
 
@@ -108,6 +113,8 @@ def ensure_images(target: Target, env: str | None, *, rebuild: bool = False) -> 
     requirements_file = target.requirements if env is None else lock_path(target, env)
     if requirements_file is None or not requirements_file.exists():
         raise ValueError(f"no requirements for environment {env!r} of {target.name}")
-    for folder, image in ((DOCKER / "black-test", test_image(target, env)), (DOCKER / "agent", agent_image(env))):
-        if rebuild or not image_exists(image):
-            build_image(folder, requirements_file, image)
+    if rebuild or not image_exists(test_image(target, env)):
+        build_image(DOCKER / target.test_docker, requirements_file, test_image(target, env))
+    if rebuild or not image_exists(agent_image(env)):
+        build_args = {"AGENT_PYTHONPATH": target.agent_pythonpath}
+        build_image(DOCKER / "agent", requirements_file, agent_image(env), build_args)

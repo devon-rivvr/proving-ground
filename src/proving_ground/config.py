@@ -41,6 +41,15 @@ class Target:
     env_groups: tuple[str, ...] = ()
     # The default environment's requirements, for base "main".
     requirements: Path | None = None
+    # A fixed list of test requirements, locked per merge date, for a repository whose
+    # pyproject.toml does not declare its test environment (sqlglot keeps it in setup.py).
+    env_requirements: tuple[str, ...] = ()
+    # The folder under docker/ with the test image's Dockerfile.
+    test_docker: str = "black-test"
+    # Where the package imports from inside the agent's workspace.
+    agent_pythonpath: str = "/work/src"
+    # Whether `proving-ground repro` can run the issue's examples (it knows only black).
+    repro: bool = False
 
     @property
     def clone(self) -> Path:
@@ -73,9 +82,27 @@ BLACK = Target(
     env_extras=("d",),
     env_groups=("tests",),
     requirements=DOCKER / "black-test" / "requirements.txt",
+    repro=True,
 )
 
 # The same pull requests, each built at its own merge commit (see spikes/parent-commit).
 BLACK_AT_MERGE = replace(BLACK, name="black-at-merge", base="merge", requirements=None)
 
-TARGETS = {t.name: t for t in (BLACK, BLACK_AT_MERGE)}
+# tobymao/sqlglot: a SQL parser and transpiler, pure Python. Its tests are unittest
+# classes that pytest runs; the C extension's tests are left out (the extension is
+# optional and not built). pytest and pytest-xdist are the harness's, locked like the rest.
+SQLGLOT = Target(
+    name="sqlglot",
+    repo="tobymao/sqlglot",
+    test_image="pg-sqlglot-test",
+    changelog="CHANGELOG.md",
+    source_prefix="sqlglot/",
+    tests_prefix="tests/",
+    env_excluded=frozenset(),
+    base="merge",
+    env_requirements=("duckdb", "pandas", "python-dateutil", "pytz", "pytest", "pytest-xdist"),
+    test_docker="sqlglot-test",
+    agent_pythonpath="/work",
+)
+
+TARGETS = {t.name: t for t in (BLACK, BLACK_AT_MERGE, SQLGLOT)}

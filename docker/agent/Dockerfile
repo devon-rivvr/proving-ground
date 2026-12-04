@@ -1,4 +1,4 @@
-# Agent image: the Claude Code CLI (unmodified, pinned) plus what black's tests need.
+# Agent image: the Claude Code CLI (unmodified, pinned) plus what the target's tests need.
 # requirements.txt is the same test environment as the test image's. It is installed
 # last, so images for different environments share every layer before it.
 FROM python:3.12-slim
@@ -13,8 +13,10 @@ USER root
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
 USER agent
+# Where the package imports from in the workspace: /work/src for black, /work for sqlglot.
+ARG AGENT_PYTHONPATH=/work/src
 ENV PATH=/home/agent/.local/bin:$PATH \
-    PYTHONPATH=/work/src \
+    PYTHONPATH=${AGENT_PYTHONPATH} \
     DISABLE_AUTOUPDATER=1 \
     PYTHONDONTWRITEBYTECODE=1
 WORKDIR /work

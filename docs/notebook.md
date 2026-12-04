@@ -53,6 +53,8 @@ Claude makes small calls itself and lists them here for Devon.
 - **Claude Code 2.1.336 runs headless sessions at medium effort** for Haiku, Sonnet and Opus 5.5 when no level is given.
 - **Subscription use is small**: 162 trials of Haiku and Sonnet used about 2% of the 7-day window.
 
+- **The network flag over-matches**: in e003's first 60 trials, all 3 flagged commands only wrote a github.com link into a file ([hand review](../experiments/e003-three-models/results-notes.md)). The flag is kept unchanged until e003 ends, then can match URLs only in commands that fetch.
+
 ### Measurement problems found and fixed
 
 - A trial could pass by editing another test to agree with its fix; grading now restores the whole tests folder, and e002 was regraded.

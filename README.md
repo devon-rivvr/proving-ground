@@ -25,14 +25,17 @@ Later phases add a measured factory (an orchestration layer that publishes its d
 
 ## Status
 
-Phase 0: setup.
+Phase 1: the first task pack and the first experiments.
 
 - [x] Repository created
 - [x] Target repository chosen: [psf/black](https://github.com/psf/black)
 - [x] Feasibility check: five of five merged pull requests became valid tasks ([write-up](spikes/black-feasibility/README.md))
 - [x] Headless agent runs working in Docker on the subscription ([write-up](spikes/headless-run/README.md))
-- [ ] Task statement check: every FAIL_TO_PASS test must follow from the issue
-- [ ] Run limits measured over a batch, and the behavior at the limit
+- [x] First task pack: 27 valid tasks from 82 candidate pull requests ([taskpacks/black](taskpacks/black/README.md))
+- [x] Task statement check: every FAIL_TO_PASS test labeled by a model judge, then reviewed; 11 tasks are fully specified
+- [x] [e001-calibration](experiments/e001-calibration/): Haiku 5.5 against Sonnet 5.5 on the 11 fully specified tasks, 3 trials each
+- [ ] [e002-unspecified](experiments/e002-unspecified/): the same arms on the 16 tasks that are not fully specified
+- [ ] A person's check of the borderline task statement labels
 
 ## Usage
 
@@ -53,7 +56,15 @@ uv run proving-ground spec            # label each FAIL_TO_PASS test: specified 
 uv run proving-ground review-sheet    # write taskpacks/black/spec-review.md for people to review
 uv run proving-ground summary
 uv run proving-ground run 5785 --model claude-sonnet-5-5
+
+uv run proving-ground arena-run e001-calibration       # run or resume an experiment, then write results.md
+uv run proving-ground arena-report e001-calibration    # write results.md again from trials.jsonl
+uv run proving-ground arena-regrade e001-calibration   # grade again trials that edited tests outside their task
+uv run proving-ground arena-compare e001-calibration e002-unspecified
 ```
+
+An experiment is a folder under `experiments/`.
+Its design (`experiment.json`) and pre-registration are committed before the first trial, trials are appended to `trials.jsonl`, and `results.md` is generated from that table and never edited.
 
 Agent containers run in one of two network modes.
 `api_only` (the default for `run` and for experiments from e002 on) puts the container on an internal Docker network whose only way out is an allowlist proxy that admits `api.anthropic.com`, so the agent cannot fetch the upstream fix.

@@ -26,6 +26,7 @@ Verdict: No difference can be called: the interval includes zero. With this many
 - Infrastructure failures: 0 of 66 attempts; 0 trials excluded after retries.
 - Network: open (open internet). Trials with a network command flagged for review: 3.
 - Trials that broke tests outside the task: 3.
+- 66 of 66 trials were graded with only the pull request's test files restored. 2 of them edited another test and were graded again with the whole folder reset (`regrade.jsonl`): 0 would change outcome.
 - API key source across attempts: {'none': 66} (must be only `none`: the subscription, never an API key).
 
 ## Secondary metrics, per arm

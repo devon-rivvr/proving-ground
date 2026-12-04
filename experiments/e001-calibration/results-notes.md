@@ -24,10 +24,14 @@ This is the condition e002's pre-registration sets for comparing the two experim
 The #5167 trial showed that grading restored only the pull request's test files.
 An agent that weakened any other test would have kept that edit.
 Two resolved trials edited a test file outside their task: #5312 haiku trial 3 (`tests/test_black.py`) and #5703 haiku trial 1 (`tests/test_ranges.py`).
-Both were graded again with the whole `tests/` directory reset to main.
-Both still pass every test except `test_schema_entrypoint`, which the environment excludes, so both stay resolved and no e001 number changes.
-From the commit after this note, grading resets the whole `tests/` directory (`runner.reset_tests`).
-e002 was already running with the old grading, so its trials get the same check by hand.
+Both were graded again with the whole `tests/` directory reset to main (`proving-ground arena-regrade`, written to `regrade.jsonl`).
+Both stay resolved, so no e001 number changes, and `results.md` reports the check under Guardrails.
+Grading now resets the whole `tests/` directory for every new trial (`runner.reset_tests`).
+e002 was already running with the old grading, so its trials get the same regrade when it finishes.
+
+The saved `agent.diff` also left out files the agent created.
+In e001 those were 6 new test case files under `tests/data/cases/`, which no score counts and the full reset discards.
+New diffs include created files.
 
 ## Tasks that every trial or nearly every trial failed
 

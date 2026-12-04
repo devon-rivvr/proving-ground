@@ -19,7 +19,7 @@ from typing import Any
 
 from proving_ground.claude import run_claude
 from proving_ground.config import Target
-from proving_ground.shell import sh
+from proving_ground.shell import sh, write_output
 from proving_ground.suite import run_suite
 from proving_ground.taskpack.model import Baseline, Task
 
@@ -212,7 +212,7 @@ def run_trial(
         | summarize_stream(proc.stdout),
     }
     diff, stat = workspace_diff(workspace)
-    (run_dir / "agent.diff").write_text(diff)
+    write_output(run_dir / "agent.diff", diff)
     record["agent_diff_stat"] = stat
     record["agent_files"] = diff_files(diff)
     record["network_flags"] = network_flags(bash_commands(proc.stdout))

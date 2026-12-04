@@ -8,16 +8,20 @@ Every task is built on black's main at `ed4f31b8` (see `baseline.json`).
 A candidate is a merged pull request that changes `src/` and `tests/` and closes exactly one issue.
 The issue is the task statement, because the pull request description usually explains the fix.
 
-82 candidates became 27 valid tasks.
+82 candidates became 28 valid tasks.
 
 | Result | Count |
 | --- | --- |
-| Valid | 27 |
-| The pull request no longer reverses on today's main, even with a three-way merge | 50 |
+| Valid | 28 |
+| The pull request no longer reverses on today's main, even with a three-way merge | 49 |
 | Reversing it breaks tests that belong to other pull requests | 4 |
 | None of its tests fail after reversal (notebook tests, which the suite skips without the Jupyter extras) | 1 |
 
-25 valid tasks reversed cleanly and 3 needed a three-way merge; `details.reverse_mode` records which.
+26 valid tasks reversed cleanly and 2 needed a three-way merge; `details.reverse_mode` records which.
+#5513 was first counted as a reversal failure.
+The builder had read the pull request's diff in text mode, which drops the carriage returns of a file with CRLF line endings, so the diff no longer applied.
+With the diff kept byte for byte, #5513 reverses cleanly and is valid, with 4 FAIL_TO_PASS tests.
+It joined the pack after the first-batch review below: the `spec-v2` judge labels its 3 units not specified (its tests pin error messages the issue does not give), and no person has reviewed them yet.
 Most reversal failures are in October 2026, when many pull requests changed the same formatting code.
 
 A test counts as one of the task's FAIL_TO_PASS tests only if it fails after the reversal and the pull request owns it.
@@ -87,14 +91,14 @@ A block that imports black runs as a script; any other block is formatted twice,
 The two trees differ only by the pull request, so any difference comes from the fix.
 It does not say which behavior is right, and it is information for review, not a gate.
 
-On the 27 valid tasks:
+On the 28 valid tasks:
 
 - 16 show the bug.
 - 4 have no Python code block: #5427, #5542, #5637, #5748.
-- 7 show no difference:
+- 8 show no difference:
   - #5271: the issue is stale; the review found this by hand.
   - #5521 and #5660: issues from 2022 and 2018 whose examples format the same before and after the fix; probably stale.
-  - #5259, #5471, #5475, #5785: bugs that a code block cannot show (an example written as a diff, a path and configuration bug, a performance bug, a configuration file bug).
+  - #5259, #5471, #5475, #5513, #5785: bugs that a code block cannot show (an example written as a diff, a path and configuration bug, a performance bug, a bug that needs a long temporary directory, a configuration file bug).
 
 #5521 and #5660 are already in the not fully specified set.
 Whether a task whose issue does not reproduce should leave the pack, or be labeled not specified, is a decision for Devon.

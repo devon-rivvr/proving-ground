@@ -21,7 +21,7 @@ from pathlib import Path
 
 from proving_ground import github
 from proving_ground.config import WORK, Target
-from proving_ground.shell import git_ok, sh
+from proving_ground.shell import git_ok, sh, write_output
 from proving_ground.suite import run_suite
 from proving_ground.taskpack.model import Baseline, Task
 from proving_ground.taskpack.testids import PrTests, is_test_module
@@ -182,7 +182,7 @@ def build_task(target: Target, number: int, baseline: Baseline) -> Task:
     patch = tree.parent / f"pr-{number}.patch"
     try:
         # 1. Agent tree.
-        patch.write_text(sh("git", "diff", f"{sha}^", sha, "--", ".", f":!{target.changelog}", cwd=clone).stdout)
+        write_output(patch, sh("git", "diff", f"{sha}^", sha, "--", ".", f":!{target.changelog}", cwd=clone).stdout)
         # A clean reversal first; if later changes touched the same lines, a three-way
         # reversal. The no-op and oracle checks below hold either kind to the same bar.
         if git_ok("apply", "-R", "--check", str(patch), cwd=tree):

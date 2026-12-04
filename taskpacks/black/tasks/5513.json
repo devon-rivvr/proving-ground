@@ -14,14 +14,109 @@
   "other_files": [
     "src/black/concurrency.py"
   ],
-  "fail_to_pass": [],
-  "status": "invalid",
-  "problems": [
-    "reverse_failed"
+  "fail_to_pass": [
+    "tests.test_concurrency_manager_shutdown::test_is_tempdir_too_long_for_unix_sockets",
+    "tests.test_concurrency_manager_shutdown::test_schedule_formatting_long_tempdir_error",
+    "tests.test_concurrency_manager_shutdown::test_schedule_formatting_manager_failure_error[eoferror]",
+    "tests.test_concurrency_manager_shutdown::test_schedule_formatting_manager_failure_error[oserror]"
   ],
+  "status": "valid",
+  "problems": [],
   "details": {
     "author": "Prateek99-s",
-    "issue_created_at": "2021-04-14T06:38:27Z"
+    "issue_created_at": "2021-04-14T06:38:27Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 3,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.8,
+    "issue_repro": {
+      "checked_at": "2026-12-04T10:59:43+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "flags": [],
+      "jobs": 6,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v2",
+    "judged_at": "2026-12-04T10:59:41+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_concurrency_manager_shutdown.py::test_is_tempdir_too_long_for_unix_sockets",
+        "tests": [
+          "tests.test_concurrency_manager_shutdown::test_is_tempdir_too_long_for_unix_sockets"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "On win32, a very long temp dir (\"/long\" * 50) makes the check return False",
+          "On darwin, a short temp dir (\"/tmp\") returns False",
+          "On darwin, a temp dir of about 93 characters (\"/var/folders/\" + 80 a's) returns True",
+          "On linux, a short temp dir (\"/tmp\") returns False",
+          "On linux, a temp dir of about 85 characters (\"/tmp/\" + 80 a's) returns True",
+          "The helper is named concurrency._is_tempdir_too_long_for_unix_sockets and reads tempfile.gettempdir() and sys.platform at call time"
+        ],
+        "behaviors_not_in_issue": [
+          "The private helper's name, module location, and return type (a boolean) are not mentioned in the issue",
+          "The check is platform-specific: Windows returns False regardless of length, and the test expects Unix-socket length checks on darwin and linux",
+          "The length threshold is not given. The test implies a cutoff between 5 and 85 characters on linux and between 5 and 93 on darwin, but the issue gives no number",
+          "The issue does not say the fix should be a pre-check that detects a long temp dir up front, rather than catching the OSError or falling back to another mechanism"
+        ],
+        "specified": false,
+        "reason": "The issue describes a confusing AF_UNIX path-too-long OSError from multiprocessing when the temp directory is long, and asks for either the diff or a clear error. It does not name a helper function, specify platform-specific behavior, or give a length threshold. The hidden test calls a private function `concurrency._is_tempdir_too_long_for_unix_sockets()` directly and asserts exact True/False results for particular platform and temp-dir combinations. A reasonable fix could handle the problem by catching the error, using a different socket path, or using a different threshold, and would fail this test. The test therefore checks an interface and threshold the issue does not determine."
+      },
+      {
+        "key": "tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_long_tempdir_error",
+        "tests": [
+          "tests.test_concurrency_manager_shutdown::test_schedule_formatting_long_tempdir_error"
+        ],
+        "new_strings": [
+          "AF_UNIX path limit"
+        ],
+        "behaviors_checked": [
+          "With a very long temporary directory, scheduling formatting should fail rather than crash with an unclear OSError (the issue asks for a clear error if the diff cannot be produced).",
+          "The failure should exit with status code 1.",
+          "The error is reported through concurrency.err, with a message containing the substring 'AF_UNIX path limit'.",
+          "The behavior is triggered when sys.platform is 'darwin', with tempfile.gettempdir() returning a very long path."
+        ],
+        "behaviors_not_in_issue": [
+          "The error message must contain the exact phrase 'AF_UNIX path limit'; the issue only asks for 'a clear error' and gives no wording.",
+          "The check is gated on sys.platform == 'darwin', which the issue does not mention.",
+          "The error must be emitted via concurrency.err and must cause SystemExit with code 1; the issue does not specify the reporting mechanism or exit code.",
+          "The test expects the failure to happen up front in schedule_formatting, in a particular place, rather than some other reasonable clear-error mechanism."
+        ],
+        "specified": false,
+        "reason": "The issue reports a confusing AF_UNIX OSError when the temp directory is long and asks either for the diff to work or for a clear error. The test goes further: it requires a specific error message substring (\"AF_UNIX path limit\"), a specific exit code (1), reporting via concurrency.err, and a trigger gated on sys.platform == \"darwin\". None of these exact details appear in the issue, and a reasonable clear-error fix could easily word the message differently, report it differently, or check the path length on all platforms. So the test checks behavior the issue does not determine."
+      },
+      {
+        "key": "tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_manager_failure_error",
+        "tests": [
+          "tests.test_concurrency_manager_shutdown::test_schedule_formatting_manager_failure_error[eoferror]",
+          "tests.test_concurrency_manager_shutdown::test_schedule_formatting_manager_failure_error[oserror]"
+        ],
+        "new_strings": [
+          "Cannot start multiprocessing manager for --diff"
+        ],
+        "behaviors_checked": [
+          "When multiprocessing Manager() raises OSError (AF_UNIX path too long), schedule_formatting must not crash with a traceback; it should report a clear error and exit with code 1.",
+          "When Manager() raises EOFError, the same clear error handling applies and the process exits with code 1.",
+          "The error message printed via concurrency.err contains the exact substring 'Cannot start multiprocessing manager for --diff'."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact error message text 'Cannot start multiprocessing manager for --diff' is not given by the issue.",
+          "Handling of EOFError in addition to OSError is not mentioned in the issue.",
+          "The exact mechanism (monkeypatching concurrency.Manager and concurrency.err) is an internal interface choice not specified by the issue."
+        ],
+        "specified": false,
+        "reason": "The issue asks only that, when the multiprocessing manager cannot be created due to a long temp path, the user should get a clear error instead of a confusing traceback. The hidden test additionally requires an exact message substring, \"Cannot start multiprocessing manager for --diff\", routed through concurrency.err, and exit code 1. The issue does not specify this wording or the routing, and a reasonable fix could phrase the clear error differently and still be correct. The test also requires EOFError to be handled the same way, which the issue never mentions. Those specifics make the test not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  }
 }

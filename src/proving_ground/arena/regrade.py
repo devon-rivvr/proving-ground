@@ -26,6 +26,7 @@ from typing import Any
 from proving_ground.arena.experiment import Experiment, final_rows, load_trials
 from proving_ground.config import TARGETS, Target
 from proving_ground.runner import diff_files, grade
+from proving_ground.shell import decode, read_output
 from proving_ground.taskpack.model import load_baseline, load_task
 
 
@@ -39,7 +40,7 @@ def needs_regrade(target: Target, row: dict[str, Any]) -> list[str]:
     if row["outcome"] not in ("resolved", "agent_failure") or row.get("tests_reset") == "all":
         return []
     run_dir = Path(row["run_dir"])
-    diff = (run_dir / "agent.diff").read_text()
+    diff = decode(read_output(run_dir / "agent.diff"))
     task = load_task(target, row["task"])
     return edited_other_tests(diff_files(diff), task.test_files, target.tests_prefix)
 
@@ -51,9 +52,9 @@ def regrade_trial(target: Target, row: dict[str, Any]) -> dict[str, Any]:
     shutil.rmtree(out, ignore_errors=True)
     tree = out / "workspace"
     shutil.copytree(target.workspace(task.number), tree, symlinks=True)
-    diff = (run_dir / "agent.diff").read_text()
+    diff = read_output(run_dir / "agent.diff")
     if diff:
-        subprocess.run(["git", "apply", "--whitespace=nowarn", "-"], cwd=tree, input=diff, text=True, check=True)
+        subprocess.run(["git", "apply", "--whitespace=nowarn", "-"], cwd=tree, input=diff, check=True)
     result = grade(target, task, load_baseline(target), tree, out)
     shutil.rmtree(tree, ignore_errors=True)
     shutil.rmtree(out / "graded", ignore_errors=True)

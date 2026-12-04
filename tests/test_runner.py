@@ -2,6 +2,7 @@ import subprocess
 from pathlib import Path
 
 from proving_ground.runner import reset_tests, workspace_diff
+from proving_ground.shell import read_output, sh, write_output
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -57,3 +58,28 @@ def test_workspace_diff_includes_new_files_and_replays(tmp_path: Path) -> None:
     subprocess.run(["git", "apply", "-"], cwd=replay, input=diff, text=True, check=True)
     assert (replay / "lib.py").read_text() == "a = 2\n"
     assert (replay / "new_module.py").read_text() == "b = 1\n"
+
+
+def test_workspace_diff_keeps_crlf_line_endings(tmp_path: Path) -> None:
+    """A diff of a CRLF file must keep its carriage returns, or it no longer applies."""
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "crlf.py").write_bytes(b"a = 1\r\nb = 2\r\n")
+    git(work, "init", "-q")
+    git(work, "add", ".")
+    git(work, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "base")
+    (work / "crlf.py").write_bytes(b"a = 1\r\nb = 3\r\n")
+
+    diff, _ = workspace_diff(work)
+    patch = tmp_path / "agent.diff"
+    write_output(patch, diff)
+
+    replay = tmp_path / "replay"
+    git(tmp_path, "clone", "-q", "-c", "core.autocrlf=false", str(work), str(replay))
+    subprocess.run(["git", "apply", "-"], cwd=replay, input=read_output(patch), check=True)
+    assert (replay / "crlf.py").read_bytes() == b"a = 1\r\nb = 3\r\n"
+
+
+def test_sh_keeps_carriage_returns() -> None:
+    assert sh("printf", "a\\r\\nb\\r\\n").stdout == "a\r\nb\r\n"
+    assert sh("cat", input="x\r\n").stdout == "x\r\n"

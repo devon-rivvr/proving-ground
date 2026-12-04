@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from subprocess import TimeoutExpired
 
-from proving_ground.config import Target
 from proving_ground.shell import sh
 
 SUITE_TIMEOUT_SECONDS = 600
@@ -42,14 +41,15 @@ def parse_junit(path: Path) -> dict[str, str]:
     return outcomes
 
 
-def run_suite(target: Target, tree: Path, out: Path) -> SuiteResult:
-    """Run the whole suite on a source tree. A hung suite is killed and reported as timed out."""
+def run_suite(image: str, tree: Path, out: Path) -> SuiteResult:
+    """Run the whole suite on a source tree in a test image (proving_ground.env.test_image).
+    A hung suite is killed and reported as timed out."""
     out.mkdir(parents=True, exist_ok=True)
     junit = out / "junit.xml"
     junit.unlink(missing_ok=True)
     name = f"pg-suite-{uuid.uuid4().hex[:12]}"
     cmd = ["nice", "-n", "10", "docker", "run", "--rm", "--name", name]
-    cmd += ["-v", f"{tree}:/repo", "-v", f"{out}:/out", target.test_image]
+    cmd += ["-v", f"{tree}:/repo", "-v", f"{out}:/out", image]
     start = time.monotonic()
     try:
         sh(*cmd, check=False, timeout=SUITE_TIMEOUT_SECONDS)

@@ -26,7 +26,8 @@ from pathlib import Path
 from typing import Any
 
 from proving_ground.config import Target
-from proving_ground.taskpack.model import Task, load_baseline
+from proving_ground.env import test_image
+from proving_ground.taskpack.model import Task
 
 PROBE = Path(__file__).with_name("black_probe.py")
 FENCE = re.compile(r"^```[ \t]*([\w+-]*)[^\n]*\n(.*?)^```", re.M | re.S)
@@ -91,25 +92,24 @@ def outcome_key(result: dict[str, Any]) -> tuple[Any, ...]:
 
 
 def run_probe(target: Target, task: Task, jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    folder = target.runs().parent / "probe" / f"pr-{task.number}"
+    folder = target.runs() / "probe" / f"pr-{task.number}"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     (folder / "jobs.json").write_text(json.dumps(jobs))
-    main_src = main_tree(target)
+    main_src = main_tree(target, task.base_head)
     cmd = [
         "nice", "-n", "10", "docker", "run", "--rm", "--network", "none", "--memory", "2g", "--pids-limit", "256",
         "-v", f"{target.workspace(task.number)}:/pre:ro", "-v", f"{main_src}:/post:ro",
         "-v", f"{folder}:/probe", "-v", f"{PROBE}:/probe-script/black_probe.py:ro",
-        target.test_image, "python", "/probe-script/black_probe.py",
+        test_image(target, task.env), "python", "/probe-script/black_probe.py",
     ]  # fmt: skip
     subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=1800)
     return json.loads((folder / "results.json").read_text())
 
 
-def main_tree(target: Target) -> Path:
-    """main's source at the baseline head, exported once."""
-    head = load_baseline(target).head
-    tree = target.runs().parent / "probe" / f"main-{head[:12]}"
+def main_tree(target: Target, head: str) -> Path:
+    """The source at the commit the task starts from (main, or the merge commit), exported once."""
+    tree = target.runs() / "probe" / f"main-{head[:12]}"
     if not (tree / "src").exists():
         tree.mkdir(parents=True, exist_ok=True)
         archive = subprocess.run(["git", "archive", head, "src"], cwd=target.clone, capture_output=True, check=True)

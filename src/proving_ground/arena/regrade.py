@@ -27,7 +27,7 @@ from proving_ground.arena.experiment import Experiment, final_rows, load_trials
 from proving_ground.config import TARGETS, Target
 from proving_ground.runner import diff_files, grade
 from proving_ground.shell import decode, read_output
-from proving_ground.taskpack.model import load_baseline, load_task
+from proving_ground.taskpack.model import load_task, load_task_baseline
 
 
 def edited_other_tests(files: list[str], task_test_files: list[str], tests_prefix: str) -> list[str]:
@@ -55,7 +55,7 @@ def regrade_trial(target: Target, row: dict[str, Any]) -> dict[str, Any]:
     diff = read_output(run_dir / "agent.diff")
     if diff:
         subprocess.run(["git", "apply", "--whitespace=nowarn", "-"], cwd=tree, input=diff, check=True)
-    result = grade(target, task, load_baseline(target), tree, out)
+    result = grade(target, task, load_task_baseline(target, task), tree, out)
     shutil.rmtree(tree, ignore_errors=True)
     shutil.rmtree(out / "graded", ignore_errors=True)
     return result

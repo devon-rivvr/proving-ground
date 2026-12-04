@@ -80,11 +80,12 @@ def run_claude(
     mounts: dict[Path, str] | None = None,
     timeout: float = 1800,
     network: str = "open",
+    image: str = AGENT_IMAGE,
 ) -> subprocess.CompletedProcess[str]:
-    """Run `claude -p <claude_args>` in the agent image with the prompt on stdin."""
+    """Run `claude -p <claude_args>` in an agent image with the prompt on stdin."""
     with token_env_file() as env_file:
         cmd = ["nice", "-n", "10", "docker", "run", "--rm", "-i", "--env-file", str(env_file), *network_args(network)]
         for host, container in (mounts or {}).items():
             cmd += ["-v", f"{host}:{container}"]
-        cmd += [AGENT_IMAGE, "claude", "-p", *claude_args]
+        cmd += [image, "claude", "-p", *claude_args]
         return subprocess.run(cmd, check=False, input=prompt, text=True, capture_output=True, timeout=timeout)

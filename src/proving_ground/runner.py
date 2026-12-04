@@ -19,6 +19,7 @@ from typing import Any
 
 from proving_ground.claude import run_claude
 from proving_ground.config import Target
+from proving_ground.env import agent_image, test_image
 from proving_ground.shell import sh, write_output
 from proving_ground.suite import run_suite
 from proving_ground.taskpack.model import Baseline, Task
@@ -145,10 +146,12 @@ def reset_tests(clone: Path, head: str, tests_prefix: str, tree: Path) -> None:
 
 
 def grade(target: Target, task: Task, baseline: Baseline, workspace: Path, run_dir: Path) -> dict[str, Any]:
+    if baseline.head != task.base_head:
+        raise ValueError(f"#{task.number} starts at {task.base_head[:12]}, not at the baseline {baseline.head[:12]}")
     graded = run_dir / "graded"
     shutil.copytree(workspace, graded, ignore=shutil.ignore_patterns(".git"))
     reset_tests(target.clone, baseline.head, target.tests_prefix, graded)
-    result = run_suite(target, graded, run_dir / "grade")
+    result = run_suite(test_image(target, task.env), graded, run_dir / "grade")
     f2p_failed = [t for t in task.fail_to_pass if result.outcomes.get(t) != "pass"]
     p2p = set(baseline.passing) - set(task.fail_to_pass)
     p2p_failed = sorted(t for t in p2p if result.outcomes.get(t) != "pass")
@@ -194,7 +197,7 @@ def run_trial(
     start = time.monotonic()
     try:
         mounts = {workspace: "/work", home: "/home/agent/.claude"}
-        proc = run_claude(args, prompt, mounts=mounts, timeout=timeout, network=network)
+        proc = run_claude(args, prompt, mounts=mounts, timeout=timeout, network=network, image=agent_image(task.env))
     except subprocess.TimeoutExpired as e:  # the CLI hung: no result, an infrastructure failure
         stdout = e.stdout.decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
         proc = subprocess.CompletedProcess(args, returncode=-1, stdout=stdout, stderr="timeout")
@@ -208,6 +211,7 @@ def run_trial(
         "network": network,
         "started_at": stamp,
         "base_head": baseline.head,
+        "env": task.env,
         "agent": {"exit_code": proc.returncode, "wall_seconds": round(time.monotonic() - start, 1)}
         | summarize_stream(proc.stdout),
     }

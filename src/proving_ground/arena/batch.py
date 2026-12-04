@@ -8,8 +8,9 @@ from typing import Any
 
 from proving_ground.arena.experiment import Experiment, append_trial, final_rows, load_trials
 from proving_ground.config import TARGETS
+from proving_ground.env import ensure_images
 from proving_ground.runner import run_trial
-from proving_ground.taskpack.model import load_baseline, load_task
+from proving_ground.taskpack.model import load_task, load_task_baseline
 
 
 class WindowExhaustedError(RuntimeError):
@@ -85,8 +86,10 @@ def wait_for_window(experiment: Experiment, last: dict[str, Any] | None, log: An
 
 def run_experiment(experiment: Experiment, log: Any = print) -> None:
     target = TARGETS[experiment.target]
-    baseline = load_baseline(target)
     tasks = {n: load_task(target, n) for n in experiment.tasks}
+    baselines = {n: load_task_baseline(target, t) for n, t in tasks.items()}
+    for env in sorted({t.env for t in tasks.values()}, key=str):
+        ensure_images(target, env)
     rows = load_trials(experiment)
     last = rows[-1] if rows else None
     for task, arm, trial in experiment.schedule():
@@ -99,7 +102,7 @@ def run_experiment(experiment: Experiment, log: Any = print) -> None:
             record = run_trial(
                 target,
                 tasks[task],
-                baseline,
+                baselines[task],
                 experiment.arm(arm).model,
                 max_turns=experiment.max_turns,
                 timeout=experiment.trial_timeout_seconds,

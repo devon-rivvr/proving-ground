@@ -20,6 +20,7 @@ from typing import Any
 
 from proving_ground.claude import run_claude
 from proving_ground.config import Target
+from proving_ground.env import agent_image
 from proving_ground.shell import git_ok, sh
 from proving_ground.taskpack.model import Task
 from proving_ground.taskpack.testids import split_test_id
@@ -205,7 +206,8 @@ def judge(task: Task, unit: Unit) -> dict[str, Any]:
         "--system-prompt", SYSTEM_PROMPT, "--json-schema", json.dumps(SCHEMA),
         "--output-format", "json",
     ]  # fmt: skip
-    proc = run_claude(args, prompt, timeout=300)
+    # The task's own agent image has the CLI; the black-at-merge pack has no default image.
+    proc = run_claude(args, prompt, timeout=300, image=agent_image(task.env))
     try:
         out = json.loads(proc.stdout)
     except json.JSONDecodeError as e:

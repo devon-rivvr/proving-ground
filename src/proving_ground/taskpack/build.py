@@ -1,4 +1,10 @@
-"""Turn a merged pull request into a task by reversing it on today's main (Change2Task).
+"""Turn a merged pull request into a task by reversing it (Change2Task).
+
+A target with base "main" reverses every pull request on one main commit. A target with
+base "merge" reverses each on its own merge commit, as SWE-bench does: the code is as it
+was when the pull request merged, so later changes cannot conflict with the reversal or
+make the issue stale. Each such task gets its own baseline, run in a test environment
+pinned to the merge date (proving_ground.env).
 
 For each pull request, in a fresh worktree at the baseline commit:
 1. Agent tree: reverse the whole pull request (source, tests and docs), so nothing in the
@@ -19,11 +25,12 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from proving_ground import env as envs
 from proving_ground import github
 from proving_ground.config import WORK, Target
 from proving_ground.shell import git_ok, sh, write_output
 from proving_ground.suite import run_suite
-from proving_ground.taskpack.model import Baseline, Task
+from proving_ground.taskpack.model import Baseline, Task, load_commit_baseline, save_commit_baseline
 from proving_ground.taskpack.testids import PrTests, is_test_module
 
 LEAK_MIN_LINE_LENGTH = 30
@@ -31,7 +38,7 @@ LEAK_MIN_LINE_LENGTH = 30
 
 def make_baseline(target: Target) -> Baseline:
     head = sh("git", "rev-parse", "HEAD", cwd=target.clone).stdout.strip()
-    result = run_suite(target, target.clone, WORK / "out" / target.name / "baseline")
+    result = run_suite(envs.test_image(target, None), target.clone, WORK / "out" / target.name / "baseline")
     if not result.ran:
         raise RuntimeError("the suite did not run on main")
     passing = sorted(t for t, o in result.outcomes.items() if o == "pass" and t not in target.env_excluded)
@@ -143,8 +150,8 @@ def export_workspace(tree: Path, dest: Path) -> None:
        "commit", "-q", "-m", "Task workspace", cwd=dest)  # fmt: skip
 
 
-def new_task(target: Target, number: int, baseline: Baseline) -> Task:
-    pr = github.pull_request(target.repo, number)
+def new_task(target: Target, number: int, baseline: Baseline, pr: dict | None = None) -> Task:
+    pr = pr or github.pull_request(target.repo, number)
     issues = pr["closingIssuesReferences"]
     if len(issues) != 1:
         raise ValueError(f"#{number} closes {len(issues)} issues; a task needs exactly one")
@@ -166,8 +173,44 @@ def new_task(target: Target, number: int, baseline: Baseline) -> Task:
     )
 
 
-def build_task(target: Target, number: int, baseline: Baseline) -> Task:
-    task = new_task(target, number, baseline)
+def baseline_at(target: Target, sha: str, env: str) -> Baseline:
+    """Run the suite at a commit in its environment. Failing tests are recorded, not fatal:
+    they are neither FAIL_TO_PASS nor PASS_TO_PASS."""
+    tree = WORK / "trees" / target.name / f"base-{sha[:12]}"
+    if tree.exists():
+        sh("git", "worktree", "remove", "--force", tree, cwd=target.clone)
+    tree.parent.mkdir(parents=True, exist_ok=True)
+    sh("git", "worktree", "add", "--detach", tree, sha, cwd=target.clone)
+    try:
+        result = run_suite(envs.test_image(target, env), tree, WORK / "out" / target.name / f"base-{sha[:12]}")
+    finally:
+        sh("git", "worktree", "remove", "--force", tree, cwd=target.clone, check=False)
+    if not result.ran:
+        raise RuntimeError(f"the suite did not run at {sha[:12]}")
+    passing = sorted(t for t, o in result.outcomes.items() if o == "pass" and t not in target.env_excluded)
+    failing = sorted(t for t, o in result.outcomes.items() if o == "fail" and t not in target.env_excluded)
+    return Baseline(head=sha, passing=passing, seconds=round(result.seconds, 1), failing=failing, env=env)
+
+
+def build_at_merge(target: Target, number: int) -> Task:
+    """Build the task at the pull request's own merge commit, in its pinned environment."""
+    pr = github.pull_request(target.repo, number)
+    sha, merged_at = pr["mergeCommit"]["oid"], pr["mergedAt"]
+    env = envs.pin(target, sha, merged_at)
+    envs.ensure_images(target, env)
+    baseline = load_commit_baseline(target, sha)
+    if baseline is None or baseline.env != env:  # none yet, or made in an environment since replaced
+        baseline = baseline_at(target, sha, env)
+        save_commit_baseline(target, baseline)
+    task = build_task(target, number, baseline, env, pr=pr)
+    task.details["failing_at_base"] = baseline.failing[:20]
+    return task
+
+
+def build_task(target: Target, number: int, baseline: Baseline, env: str | None = None, pr: dict | None = None) -> Task:
+    task = new_task(target, number, baseline, pr)
+    task.env = env
+    image = envs.test_image(target, env)
     head, sha, clone = baseline.head, task.merge_sha, target.clone
     problems = task.problems
     if not git_ok("merge-base", "--is-ancestor", sha, head, cwd=clone):
@@ -224,7 +267,7 @@ def build_task(target: Target, number: int, baseline: Baseline) -> Task:
         at_head = [p for p in task.test_files if git_ok("cat-file", "-e", f"{head}:{p}", cwd=clone)]
         sh("git", "checkout", head, "--", *at_head, cwd=tree)
         out = WORK / "out" / target.name / f"pr-{number}"
-        noop = run_suite(target, tree, out / "noop")
+        noop = run_suite(image, tree, out / "noop")
         broken = {t for t in baseline.passing if noop.outcomes.get(t) != "pass"}
         task.fail_to_pass = sorted(t for t in broken if pr_tests.linked(t))
         other_broken = sorted(broken - set(task.fail_to_pass))
@@ -241,7 +284,7 @@ def build_task(target: Target, number: int, baseline: Baseline) -> Task:
         if rest:
             sh("git", "checkout", head, "--", *rest, cwd=tree)
         residue = sh("git", "diff", "--name-only", head, "--", ".", f":!{target.changelog}", cwd=tree).stdout.split()
-        oracle = run_suite(target, tree, out / "oracle")
+        oracle = run_suite(image, tree, out / "oracle")
         regressions = sorted(t for t in baseline.passing if oracle.outcomes.get(t) != "pass")
         task.details["oracle_regressions"] = regressions[:20]
         task.details["suite_seconds"] = round(max(noop.seconds, oracle.seconds), 1)

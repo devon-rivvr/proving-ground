@@ -7,6 +7,7 @@ import json
 import sys
 import traceback
 
+from proving_ground import env as envs
 from proving_ground import github
 from proving_ground.arena import batch as arena_batch
 from proving_ground.arena import compare as arena_compare
@@ -16,10 +17,20 @@ from proving_ground.arena.experiment import load_experiment
 from proving_ground.config import TARGETS, Target
 from proving_ground.runner import run_trial
 from proving_ground.taskpack import build, report, repro, spec
-from proving_ground.taskpack.model import Task, load_baseline, load_task, load_tasks, save_baseline, save_task
+from proving_ground.taskpack.model import (
+    Task,
+    load_baseline,
+    load_task,
+    load_task_baseline,
+    load_tasks,
+    save_baseline,
+    save_task,
+)
 
 
 def cmd_baseline(target: Target, args: argparse.Namespace) -> None:
+    if target.base != "main":
+        raise SystemExit(f"{target.name} has a baseline per task, made by `build`")
     baseline = build.make_baseline(target)
     save_baseline(target, baseline)
     print(f"{target.name} main {baseline.head[:8]}: {len(baseline.passing)} passing in {baseline.seconds}s")
@@ -40,11 +51,14 @@ def keep_spec(target: Target, task: Task) -> None:
 
 
 def cmd_build(target: Target, args: argparse.Namespace) -> None:
-    baseline = load_baseline(target)
+    baseline = load_baseline(target) if target.base == "main" else None
     numbers = args.prs or github.candidates(target, args.since)
     for number in numbers:
         try:
-            task = build.build_task(target, number, baseline)
+            if baseline is None:
+                task = build.build_at_merge(target, number)
+            else:
+                task = build.build_task(target, number, baseline)
         except Exception as e:  # one bad pull request must not stop the batch
             print(f"#{number} error: {e}", file=sys.stderr)
             traceback.print_exc(limit=2)
@@ -105,11 +119,21 @@ def cmd_mark_stale(target: Target, args: argparse.Namespace) -> None:
     print(f"#{task.number} marked stale")
 
 
+def cmd_images(target: Target, args: argparse.Namespace) -> None:
+    """Build the test and agent images: the target's default environment, or every pinned one."""
+    envs_needed = sorted({t.env for t in load_tasks(target)} - {None}) if target.base == "merge" else [None]
+    for env in envs_needed:
+        envs.ensure_images(target, env, rebuild=args.rebuild)
+        print(envs.test_image(target, env), envs.agent_image(env))
+
+
 def cmd_run(target: Target, args: argparse.Namespace) -> None:
+    task = load_task(target, args.pr)
+    envs.ensure_images(target, task.env)
     record = run_trial(
         target,
-        load_task(target, args.pr),
-        load_baseline(target),
+        task,
+        load_task_baseline(target, task),
         args.model,
         max_turns=args.max_turns,
         network=args.network,
@@ -147,6 +171,8 @@ def main(argv: list[str] | None = None) -> None:
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("baseline", help="run the suite on main and record the passing tests")
+    p = sub.add_parser("images", help="build the test and agent images the target's tasks need")
+    p.add_argument("--rebuild", action="store_true", help="rebuild images that already exist")
     p = sub.add_parser("candidates", help="list merged pull requests that could become tasks")
     p.add_argument("--since", default="2026-06-01")
     p = sub.add_parser("build", help="build tasks from pull requests (default: all candidates)")
@@ -193,6 +219,7 @@ def main(argv: list[str] | None = None) -> None:
     commands = {
         "baseline": cmd_baseline,
         "candidates": cmd_candidates,
+        "images": cmd_images,
         "build": cmd_build,
         "spec": cmd_spec,
         "repro": cmd_repro,

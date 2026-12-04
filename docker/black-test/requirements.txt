@@ -1,0 +1,11 @@
+# The black pack's environment: black's test dependencies, latest versions at image build.
+# The black-at-merge pack replaces this file with a lock pinned to each task's merge date.
+click>=8.0.0
+mypy-extensions>=0.4.3
+packaging>=22.0
+pathspec>=1.0.0
+platformdirs>=2
+pytokens~=0.4.0
+aiohttp>=3.10
+pytest>=7.4.3
+pytest-xdist>=3.0.2

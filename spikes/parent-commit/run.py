@@ -45,7 +45,7 @@ def baseline_at(sha: str) -> tuple[Baseline, list[str]]:
     tree.parent.mkdir(parents=True, exist_ok=True)
     sh("git", "worktree", "add", "--detach", tree, sha, cwd=BLACK.clone)
     try:
-        result = run_suite(BLACK, tree, WORK / "spike-parent" / "out" / sha[:12])
+        result = run_suite(SPIKE_IMAGE, tree, WORK / "spike-parent" / "out" / sha[:12])
     finally:
         sh("git", "worktree", "remove", "--force", tree, cwd=BLACK.clone, check=False)
     passing = sorted(t for t, o in result.outcomes.items() if o == "pass" and t not in BLACK.env_excluded)

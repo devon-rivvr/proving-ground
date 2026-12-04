@@ -17,7 +17,7 @@ class Task:
     title: str
     merged_at: str
     merge_sha: str
-    base_head: str  # the target's main commit the task is built on
+    base_head: str  # the commit the task starts from: the target's main, or the pull request's merge commit
     issue_number: int
     issue_title: str
     issue_body: str
@@ -28,6 +28,8 @@ class Task:
     problems: list[str] = field(default_factory=list)
     details: dict[str, Any] = field(default_factory=dict)
     spec: dict[str, Any] | None = None  # filled in by the task statement check
+    # The pinned test environment (proving_ground.env), or None for the target's default.
+    env: str | None = None
 
     @property
     def statement(self) -> str:
@@ -38,8 +40,12 @@ class Task:
 @dataclass
 class Baseline:
     head: str
-    passing: list[str]  # tests that pass on main, excluding environment failures
+    passing: list[str]  # tests that pass at head, excluding environment failures
     seconds: float
+    # Tests that fail at head. Main must have none; at a merge commit they are recorded
+    # and are neither FAIL_TO_PASS nor PASS_TO_PASS.
+    failing: list[str] = field(default_factory=list)
+    env: str | None = None  # the environment the suite ran in; None for the target's default
 
 
 def write_json(path: Path, data: Any) -> None:
@@ -69,3 +75,28 @@ def save_baseline(target: Target, baseline: Baseline) -> None:
 
 def load_baseline(target: Target) -> Baseline:
     return Baseline(**json.loads((target.pack / "baseline.json").read_text()))
+
+
+def commit_baseline_path(target: Target, head: str) -> Path:
+    return target.pack / "baselines" / f"{head}.json"
+
+
+def save_commit_baseline(target: Target, baseline: Baseline) -> None:
+    write_json(commit_baseline_path(target, baseline.head), asdict(baseline))
+
+
+def load_commit_baseline(target: Target, head: str) -> Baseline | None:
+    path = commit_baseline_path(target, head)
+    return Baseline(**json.loads(path.read_text())) if path.exists() else None
+
+
+def load_task_baseline(target: Target, task: Task) -> Baseline:
+    """The baseline of the commit the task starts from: its own, or the pack's main."""
+    baseline = load_commit_baseline(target, task.base_head)
+    if baseline is None and (target.pack / "baseline.json").exists():
+        baseline = load_baseline(target)
+    if baseline is None or baseline.head != task.base_head:
+        raise ValueError(f"#{task.number} starts at {task.base_head[:12]}, which has no baseline")
+    if baseline.env != task.env:
+        raise ValueError(f"#{task.number} runs in environment {task.env}, its baseline in {baseline.env}")
+    return baseline

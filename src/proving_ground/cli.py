@@ -86,7 +86,14 @@ def cmd_label(target: Target, args: argparse.Namespace) -> None:
 
 
 def cmd_run(target: Target, args: argparse.Namespace) -> None:
-    record = run_trial(target, load_task(target, args.pr), load_baseline(target), args.model, max_turns=args.max_turns)
+    record = run_trial(
+        target,
+        load_task(target, args.pr),
+        load_baseline(target),
+        args.model,
+        max_turns=args.max_turns,
+        network=args.network,
+    )
     print(json.dumps({k: record[k] for k in ("task", "model", "outcome", "outcome_reason", "grade")}, indent=2))
 
 
@@ -121,6 +128,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("pr", type=int)
     p.add_argument("--model", required=True, help="full model ID, pinned")
     p.add_argument("--max-turns", type=int, default=60)
+    p.add_argument("--network", default="api_only", choices=["open", "api_only"])
 
     sub.add_parser("summary", help="counts of valid, invalid and specified tasks")
     sub.add_parser("review-sheet", help="write the task statement review sheet")

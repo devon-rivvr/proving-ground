@@ -41,6 +41,7 @@ def trial_row(experiment: Experiment, cell: tuple[int, str, int], attempt: int, 
         "trial": trial,
         "attempt": attempt,
         "model": record["model"],
+        "network": record.get("network", "open"),
         "outcome": record["outcome"],
         "outcome_reason": record["outcome_reason"],
         "fail_to_pass": f"{grade.get('fail_to_pass_passed')}/{grade.get('fail_to_pass_total')}",
@@ -99,6 +100,7 @@ def run_experiment(experiment: Experiment, log: Any = print) -> None:
                 experiment.arm(arm).model,
                 max_turns=experiment.max_turns,
                 timeout=experiment.trial_timeout_seconds,
+                network=experiment.network,
             )
             row = trial_row(experiment, (task, arm, trial), attempt, record)
             _, row["five_hour_resets_at"] = window_share(record["agent"].get("rate_limit"), "five_hour")

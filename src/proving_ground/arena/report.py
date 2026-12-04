@@ -100,7 +100,9 @@ def render(experiment: Experiment) -> str:
         f"- Infrastructure failures: {len(infra)} of {len(rows)} attempts; "
         f"{len(excluded)} trials excluded after retries."
         + (f" Reasons: {dict(Counter(r['outcome_reason'] for r in infra))}." if infra else ""),
-        f"- Trials with a network command flagged for review: {len(flagged)}.",
+        f"- Network: {experiment.network}"
+        + (" (only the model API is reachable)." if experiment.network == "api_only" else " (open internet).")
+        + f" Trials with a network command flagged for review: {len(flagged)}.",
         f"- Trials that broke tests outside the task: {len(p2p)}.",
         f"- API key source across attempts: {dict(keys)} (must be only `none`: the subscription, never an API key).",
         "",

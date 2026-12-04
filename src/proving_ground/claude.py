@@ -16,7 +16,15 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from proving_ground.config import AGENT_IMAGE, TOKEN_FILE
+from proving_ground.config import (
+    AGENT_IMAGE,
+    EGRESS_PROXY_IMAGE,
+    EGRESS_PROXY_NAME,
+    INTERNAL_NETWORK,
+    NETWORK_MODES,
+    TOKEN_FILE,
+)
+from proving_ground.shell import sh
 
 
 class ApiKeySetError(RuntimeError):
@@ -39,16 +47,43 @@ def token_env_file() -> Iterator[Path]:
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def ensure_egress_proxy() -> None:
+    """Start the allowlist proxy and the internal network if they are not running."""
+    if sh("docker", "network", "inspect", INTERNAL_NETWORK, check=False).returncode != 0:
+        sh("docker", "network", "create", "--internal", INTERNAL_NETWORK)
+    running = sh("docker", "inspect", "-f", "{{.State.Running}}", EGRESS_PROXY_NAME, check=False)
+    if running.stdout.strip() == "true":
+        return
+    sh("docker", "rm", "-f", EGRESS_PROXY_NAME, check=False)
+    sh("docker", "run", "-d", "--name", EGRESS_PROXY_NAME, "--network", "bridge", EGRESS_PROXY_IMAGE)
+    sh("docker", "network", "connect", INTERNAL_NETWORK, EGRESS_PROXY_NAME)
+
+
+def network_args(mode: str) -> list[str]:
+    if mode not in NETWORK_MODES:
+        raise ValueError(f"unknown network mode {mode!r}")
+    if mode == "open":
+        return []
+    ensure_egress_proxy()
+    proxy = f"http://{EGRESS_PROXY_NAME}:8888"
+    return [
+        "--network", INTERNAL_NETWORK,
+        "-e", f"HTTPS_PROXY={proxy}", "-e", f"HTTP_PROXY={proxy}",
+        "-e", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+    ]  # fmt: skip
+
+
 def run_claude(
     claude_args: list[str],
     prompt: str,
     *,
     mounts: dict[Path, str] | None = None,
     timeout: float = 1800,
+    network: str = "open",
 ) -> subprocess.CompletedProcess[str]:
     """Run `claude -p <claude_args>` in the agent image with the prompt on stdin."""
     with token_env_file() as env_file:
-        cmd = ["nice", "-n", "10", "docker", "run", "--rm", "-i", "--env-file", str(env_file)]
+        cmd = ["nice", "-n", "10", "docker", "run", "--rm", "-i", "--env-file", str(env_file), *network_args(network)]
         for host, container in (mounts or {}).items():
             cmd += ["-v", f"{host}:{container}"]
         cmd += [AGENT_IMAGE, "claude", "-p", *claude_args]

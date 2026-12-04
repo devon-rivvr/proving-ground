@@ -39,6 +39,8 @@ class Experiment:
     max_turns: int = 60
     trial_timeout_seconds: int = 1800
     infra_retries: int = 2
+    # "open" (e001) or "api_only": see config.NETWORK_MODES.
+    network: str = "open"
     # Pause when the 5-hour window passes this share; stop when the 7-day window does.
     five_hour_max: float = 0.6
     seven_day_max: float = 0.25

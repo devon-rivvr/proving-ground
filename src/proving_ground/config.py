@@ -10,6 +10,12 @@ WORK = ROOT / ".work"  # regenerable: clones, workspaces, run output
 PACKS = ROOT / "taskpacks"  # committed: task definitions and baselines
 TOKEN_FILE = Path.home() / ".config" / "proving-ground" / "oauth-token"
 AGENT_IMAGE = "pg-agent"
+# Network mode "api_only": agent containers sit on an internal Docker network whose only
+# way out is an allowlist proxy that admits the model API (docker/egress-proxy).
+EGRESS_PROXY_IMAGE = "pg-egress-proxy"
+EGRESS_PROXY_NAME = "pg-egress-proxy"
+INTERNAL_NETWORK = "pg-internal"
+NETWORK_MODES = ("open", "api_only")
 
 
 @dataclass(frozen=True)

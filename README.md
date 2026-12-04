@@ -45,6 +45,7 @@ uv sync
 git clone https://github.com/psf/black .work/black
 docker build -t pg-black-test docker/black-test
 docker build -t pg-agent docker/agent
+docker build -t pg-egress-proxy docker/egress-proxy   # for network mode api_only
 
 uv run proving-ground baseline        # run the suite on main, record the passing tests
 uv run proving-ground build           # turn every candidate pull request into a task
@@ -53,6 +54,10 @@ uv run proving-ground review-sheet    # write taskpacks/black/spec-review.md for
 uv run proving-ground summary
 uv run proving-ground run 5785 --model claude-sonnet-5-5
 ```
+
+Agent containers run in one of two network modes.
+`api_only` (the default for `run` and for experiments from e002 on) puts the container on an internal Docker network whose only way out is an allowlist proxy that admits `api.anthropic.com`, so the agent cannot fetch the upstream fix.
+`open` gives the container normal internet access; every transcript is still audited for network commands.
 
 Task definitions are committed under `taskpacks/<target>/`.
 Clones, workspaces and run output live under `.work/` and can be rebuilt.

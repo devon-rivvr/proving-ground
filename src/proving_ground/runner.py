@@ -147,6 +147,7 @@ def run_trial(
     *,
     max_turns: int = 60,
     timeout: float = 1800,
+    network: str = "open",
 ) -> dict[str, Any]:
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     run_dir = target.runs() / f"pr-{task.number}-{stamp}"
@@ -167,7 +168,8 @@ def run_trial(
     ]  # fmt: skip
     start = time.monotonic()
     try:
-        proc = run_claude(args, prompt, mounts={workspace: "/work", home: "/home/agent/.claude"}, timeout=timeout)
+        mounts = {workspace: "/work", home: "/home/agent/.claude"}
+        proc = run_claude(args, prompt, mounts=mounts, timeout=timeout, network=network)
     except subprocess.TimeoutExpired as e:  # the CLI hung: no result, an infrastructure failure
         stdout = e.stdout.decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
         proc = subprocess.CompletedProcess(args, returncode=-1, stdout=stdout, stderr="timeout")
@@ -178,6 +180,7 @@ def run_trial(
         "target": target.name,
         "task": task.number,
         "model": model,
+        "network": network,
         "started_at": stamp,
         "base_head": baseline.head,
         "agent": {"exit_code": proc.returncode, "wall_seconds": round(time.monotonic() - start, 1)}

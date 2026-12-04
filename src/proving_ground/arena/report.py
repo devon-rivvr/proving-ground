@@ -72,8 +72,8 @@ def render(experiment: Experiment) -> str:
         "",
         "## Primary metric: resolve rate per arm",
         "",
-        "| Arm | Model | Resolved | Scored trials | Resolve rate (mean of per-task rates) | 95% interval |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "| Arm | Model | Effort | Resolved | Scored trials | Resolve rate (mean of per-task rates) | 95% interval |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for arm in arms:
         values = stats.arm_values(rates, arm)
@@ -81,8 +81,10 @@ def render(experiment: Experiment) -> str:
         scored = sum(rates[t][arm][1] for t in rates)
         mean = statistics.fmean(values) if values else float("nan")
         lo, hi = stats.bootstrap_ci(values, resamples=experiment.bootstrap_resamples, alpha=experiment.alpha, seed=seed)
+        spec = experiment.arm(arm)
         out.append(
-            f"| {arm} | `{experiment.arm(arm).model}` | {resolved} | {scored} | {pct(mean)} | {pct(lo)} to {pct(hi)} |"
+            f"| {arm} | `{spec.model}` | {spec.effort_label} | {resolved} | {scored} "
+            f"| {pct(mean)} | {pct(lo)} to {pct(hi)} |"
         )
 
     planned = stats.mde(len(experiment.tasks), experiment.assumed_sd, alpha=experiment.alpha, power=experiment.power)

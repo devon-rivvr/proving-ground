@@ -57,3 +57,10 @@ These are observations to help with Devon's label check, not changes: the labels
 Every task except #5634 was resolved at least once, and 6 of 11 tasks were resolved in every trial by both models.
 The paired difference is -6 points with an interval from -27 to +12, so no difference can be called.
 Haiku used about twice the turns and five times the output tokens of Sonnet, at about a fifth of the list price.
+
+## Effort level: medium, the CLI default
+
+The design set no effort level, so no trial passed `--effort` to Claude Code 2.1.336.
+Every agent turn ran at `medium`: the session transcripts kept with each run record that level on all 1,555 Haiku and 517 Sonnet model messages.
+A check on 2026-12-04 found that the pinned CLI picks `medium` for Haiku, Sonnet and Opus 5.5 when no level is given, and honors `--effort` for all three.
+From e003 on, each arm states its effort level, and every trial row records the level requested and the levels the transcript reports.

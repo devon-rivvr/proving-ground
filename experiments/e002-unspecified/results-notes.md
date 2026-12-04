@@ -56,3 +56,10 @@ The repro check ran after the batch had started and was not part of either pre-r
 On e002's tasks, those whose issue example shows the bug were resolved in 12 of 36 trials (33%), the others in 14 of 60 (23%).
 #5271, whose example no longer shows the bug, was still resolved in 5 of 6 trials, and #5748, with no example, in 6 of 6.
 With 16 tasks this separates nothing, so the check stays a signal for review, as its docstring says.
+
+## Effort level: medium, the CLI default
+
+The design set no effort level, so no trial passed `--effort` to Claude Code 2.1.336.
+Every agent turn ran at `medium`: the session transcripts kept with each run record that level on all 2,442 Haiku and 977 Sonnet model messages.
+A check on 2026-12-04 found that the pinned CLI picks `medium` for Haiku, Sonnet and Opus 5.5 when no level is given, and honors `--effort` for all three.
+From e003 on, each arm states its effort level, and every trial row records the level requested and the levels the transcript reports.

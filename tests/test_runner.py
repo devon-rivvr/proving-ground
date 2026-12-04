@@ -1,7 +1,8 @@
+import json
 import subprocess
 from pathlib import Path
 
-from proving_ground.runner import reset_tests, workspace_diff
+from proving_ground.runner import reset_tests, transcript_efforts, workspace_diff
 from proving_ground.shell import read_output, sh, write_output
 
 
@@ -83,3 +84,17 @@ def test_workspace_diff_keeps_crlf_line_endings(tmp_path: Path) -> None:
 def test_sh_keeps_carriage_returns() -> None:
     assert sh("printf", "a\\r\\nb\\r\\n").stdout == "a\r\nb\r\n"
     assert sh("cat", input="x\r\n").stdout == "x\r\n"
+
+
+def test_transcript_efforts_reads_assistant_turns(tmp_path: Path) -> None:
+    session = tmp_path / "projects" / "-work"
+    session.mkdir(parents=True)
+    events = [
+        {"type": "user", "effort": "low"},
+        {"type": "assistant", "effort": "high"},
+        {"type": "assistant", "effort": "high"},
+        {"type": "assistant"},
+    ]
+    (session / "s.jsonl").write_text("\n".join(json.dumps(e) for e in events) + "\nnot json\n")
+    assert transcript_efforts(tmp_path) == ["high"]
+    assert transcript_efforts(tmp_path / "missing") == []

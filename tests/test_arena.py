@@ -1,6 +1,8 @@
 import json
 import math
 
+import pytest
+
 from proving_ground.arena import compare, regrade, report, stats
 from proving_ground.arena.batch import window_share
 from proving_ground.arena.experiment import Arm, Experiment, final_rows
@@ -176,3 +178,10 @@ def test_compare_verdict_follows_the_interval() -> None:
     assert "fewer" in compare.verdict("x", "b", "a", -0.5, -0.1)
     assert "more" in compare.verdict("x", "b", "a", 0.1, 0.5)
     assert "no difference" in compare.verdict("x", "b", "a", -0.5, 0.1)
+
+
+def test_arm_effort_is_validated_and_labeled() -> None:
+    assert Arm("opus", "claude-opus-5-5", effort="high").effort_label == "high"
+    assert Arm("haiku", "claude-haiku-5-5").effort_label == "not set (CLI default: medium)"
+    with pytest.raises(ValueError, match="unknown effort"):
+        Arm("opus", "claude-opus-5-5", effort="ultra")

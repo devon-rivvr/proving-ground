@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from proving_ground.config import ROOT
+from proving_ground.runner import EFFORT_LEVELS
 
 EXPERIMENTS = ROOT / "experiments"
 
@@ -25,6 +26,17 @@ EXPERIMENTS = ROOT / "experiments"
 class Arm:
     name: str
     model: str
+    # The --effort level. None passes no flag: the pinned CLI then runs at "medium"
+    # (see runner.EFFORT_LEVELS). e001 and e002 set none.
+    effort: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.effort is not None and self.effort not in EFFORT_LEVELS:
+            raise ValueError(f"arm {self.name}: unknown effort level {self.effort!r}")
+
+    @property
+    def effort_label(self) -> str:
+        return self.effort or "not set (CLI default: medium)"
 
 
 @dataclass

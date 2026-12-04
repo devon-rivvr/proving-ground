@@ -16,7 +16,7 @@ from proving_ground.arena import regrade as arena_regrade
 from proving_ground.arena import report as arena_report
 from proving_ground.arena.experiment import load_experiment
 from proving_ground.config import TARGETS, Target
-from proving_ground.runner import run_trial
+from proving_ground.runner import EFFORT_LEVELS, run_trial
 from proving_ground.taskpack import build, report, repro, spec
 from proving_ground.taskpack.model import (
     Task,
@@ -164,8 +164,10 @@ def cmd_run(target: Target, args: argparse.Namespace) -> None:
         args.model,
         max_turns=args.max_turns,
         network=args.network,
+        effort=args.effort,
     )
-    print(json.dumps({k: record[k] for k in ("task", "model", "outcome", "outcome_reason", "grade")}, indent=2))
+    keys = ("task", "model", "effort", "outcome", "outcome_reason", "grade")
+    print(json.dumps({k: record[k] for k in keys}, indent=2))
 
 
 def cmd_arena_run(target: Target, args: argparse.Namespace) -> None:
@@ -215,6 +217,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--model", required=True, help="full model ID, pinned")
     p.add_argument("--max-turns", type=int, default=60)
     p.add_argument("--network", default="api_only", choices=["open", "api_only"])
+    p.add_argument("--effort", choices=EFFORT_LEVELS, help="the CLI's --effort; unset runs at its default (medium)")
 
     p = sub.add_parser("review-packets", help="write blind review packets: what the judge sees, without labels")
     p.add_argument("prs", nargs="*", type=int)

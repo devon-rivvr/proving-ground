@@ -24,6 +24,10 @@ from proving_ground.shell import sh, write_output
 from proving_ground.suite import run_suite
 from proving_ground.taskpack.model import Baseline, Task
 
+# The CLI's --effort levels. With no flag, Claude Code 2.1.336 runs `claude -p` at "medium" for
+# Haiku, Sonnet and Opus 5.5 (read from session transcripts on 2026-12-04), as e001 and e002 did.
+EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
+
 AGENT_PROMPT = """You are working in a checkout of the {repo} repository at /work.
 Python 3.12 and the test dependencies are installed, and the source is on PYTHONPATH,
 so the package and `pytest` work without installing anything.
@@ -117,6 +121,24 @@ def summarize_stream(stdout: str) -> dict[str, Any]:
     }
 
 
+def transcript_efforts(home: Path) -> list[str]:
+    """The effort levels the session transcript records on the agent's turns.
+
+    The stream does not report the effort level; the transcript Claude Code writes under
+    its home folder does, on every assistant message.
+    """
+    levels: set[str] = set()
+    for path in home.glob("projects/*/*.jsonl"):
+        for line in path.read_text().splitlines():
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if event.get("type") == "assistant" and event.get("effort"):
+                levels.add(event["effort"])
+    return sorted(levels)
+
+
 DIFF_FILE = re.compile(r"^diff --git a/(\S+) b/(\S+)$", re.M)
 
 
@@ -176,7 +198,10 @@ def run_trial(
     max_turns: int = 60,
     timeout: float = 1800,
     network: str = "open",
+    effort: str | None = None,
 ) -> dict[str, Any]:
+    if effort is not None and effort not in EFFORT_LEVELS:
+        raise ValueError(f"unknown effort level {effort!r}")
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     run_dir = target.runs() / f"pr-{task.number}-{stamp}"
     run_dir.mkdir(parents=True)
@@ -194,6 +219,8 @@ def run_trial(
         "--dangerously-skip-permissions",
         "--disallowedTools", "WebFetch,WebSearch",
     ]  # fmt: skip
+    if effort is not None:
+        args += ["--effort", effort]
     start = time.monotonic()
     try:
         mounts = {workspace: "/work", home: "/home/agent/.claude"}
@@ -208,12 +235,14 @@ def run_trial(
         "target": target.name,
         "task": task.number,
         "model": model,
+        "effort": effort,  # as requested; None means the flag was not passed
         "network": network,
         "started_at": stamp,
         "base_head": baseline.head,
         "env": task.env,
         "agent": {"exit_code": proc.returncode, "wall_seconds": round(time.monotonic() - start, 1)}
-        | summarize_stream(proc.stdout),
+        | summarize_stream(proc.stdout)
+        | {"effort_reported": transcript_efforts(home)},
     }
     diff, stat = workspace_diff(workspace)
     write_output(run_dir / "agent.diff", diff)

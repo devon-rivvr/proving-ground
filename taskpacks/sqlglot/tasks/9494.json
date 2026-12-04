@@ -144,7 +144,34 @@
       "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb",
       "tests/dialects/test_duckdb.py::TestDuckDB.test_json_path_bare_keys"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Ran pre-fix: 'it''s' already round-trips unchanged, and the old test pinned that. The issue does not cover keys with quotes and explicitly allows 'the literal left as written'. A fix that keeps that passing behavior fails the new '$.\"it''s\"' expectation.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_duckdb.py::TestDuckDB.test_json_path_bare_keys": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: The issue accepts '$.\"a.b\"' 'or the literal left as written', and DuckDB to_json_path already returns '/' and '[#' paths unchanged. A fix in that style is reasonable and fails every quoted-path expectation, so the test picks one of two allowed outputs.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_duckdb.py::TestDuckDB.test_json_path_numeric_keys": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_duckdb.py::TestDuckDB.test_json_path_wildcard_version": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "c05cd254768a"
 }

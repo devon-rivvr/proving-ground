@@ -112,7 +112,22 @@
       "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
       "tests/dialects/test_spark.py::TestSpark.test_ordered_percentiles"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_spark.py::TestSpark.test_ordered_percentiles": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled for the judge: The issue gives every threshold the test gates on: Spark 3.3.0, Databricks 10.4 for cont and 11.3 for disc. The Spark generator already gates on self.dialect.version, and the default version is sys.maxsize, so version gating follows directly from the issue.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "04a419d5f00d"
 }

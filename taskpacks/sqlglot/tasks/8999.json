@@ -90,7 +90,22 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_schema.py::TestSchema.test_cache_does_not_retain_queries": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/test_schema.py::TestSchema.test_cache_ignores_aliases": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "a0c85dc259e2"
 }

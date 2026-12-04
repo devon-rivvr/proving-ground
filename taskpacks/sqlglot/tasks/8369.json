@@ -94,7 +94,22 @@
       "tests/dialects/test_databricks.py::TestDatabricks.test_databricks",
       "tests/dialects/test_spark.py::TestSpark.test_ddl"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_databricks.py::TestDatabricks.test_databricks": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_spark.py::TestSpark.test_ddl": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "6be81e98469a"
 }

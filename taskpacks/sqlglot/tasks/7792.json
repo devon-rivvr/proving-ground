@@ -98,7 +98,22 @@
       "tests/dialects/test_postgres.py::TestPostgres.test_ddl",
       "tests/dialects/test_snowflake.py::TestSnowflake.test_user_defined_functions"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_postgres.py::TestPostgres.test_ddl": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_snowflake.py::TestSnowflake.test_user_defined_functions": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "e568771c0d4c"
 }

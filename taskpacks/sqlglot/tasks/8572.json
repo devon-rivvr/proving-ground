@@ -87,7 +87,22 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_optimizer.py::TestOptimizer.test_optimize + tests/fixtures/optimizer/optimizer.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: The issue's rule is to simplify only when all earlier branches are proven FALSE. A simulated fix that does exactly that keeps 'WHEN TRUE THEN y' and fails all 8 new cases. Only the extra TRUE -> ELSE rewrite passes.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "a657e99b058a"
 }

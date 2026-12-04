@@ -128,7 +128,28 @@
     "needs_review": [
       "tests/test_parser.py::TestParser.test_parse_intervals"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_postgres.py::TestPostgres.test_single_unit_interval": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_postgres.py::TestPostgres.test_single_unit_iso_interval": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/test_parser.py::TestParser.test_parse_intervals": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "c05cd254768a"
 }

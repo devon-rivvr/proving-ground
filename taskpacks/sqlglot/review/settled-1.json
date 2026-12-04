@@ -1,0 +1,58 @@
+{
+  "7737": {
+    "tests/test_optimizer.py::TestOptimizer.test_validate_columns": {
+      "specified": true,
+      "note": "Ran pre-fix: the Spark struct-field case already passes. Simulated both fixes the issue suggests (re-entrancy guard, excluding the lateral source): each ends in the existing validation error \"Column 'ITEMS' could not be resolved\"."
+    }
+  },
+  "8230": {
+    "tests/dialects/test_mysql.py::TestMySQL.test_column_key_constraint": {
+      "specified": true,
+      "note": "Column-level KEY is MySQL's PRIMARY KEY synonym, and pre-fix sqlglot already canonicalizes synonyms (UNIQUE KEY -> UNIQUE, KEY (id) -> INDEX (id)). Making the index parser's column list optional emits INDEX, which is wrong. Borderline."
+    }
+  },
+  "8463": {
+    "tests/dialects/test_postgres.py::TestPostgres.test_unnest": {
+      "specified": false,
+      "note": "The Spark POSEXPLODE line passes pre-fix, but simulated parser fixes that put idx back in the lateral alias give 'r AS pos, v, idx' or 'r AS idx, v, idx'. A generator-only fix keeps it. Spark is never mentioned."
+    },
+    "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+      "specified": false,
+      "note": "A simulated generator-only fix in lateral_sql passes every Postgres round trip in the issue and test_unnest, but qualify still raises 'Unknown column: idx'. Optimizer resolution is a scenario the issue never raises."
+    }
+  },
+  "8536": {
+    "tests/test_optimizer.py::TestOptimizer.test_canonicalize_internal_names + tests/fixtures/optimizer/canonicalize_internal_names.sql": {
+      "specified": false,
+      "note": "The issue only says Postgres puts USING columns first. The PR's own qualify_columns diff pins DuckDB to the old order, so the behavior is per dialect. Whether the default dialect changes is a choice the issue leaves open."
+    }
+  },
+  "8572": {
+    "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+      "specified": false,
+      "note": "The issue's rule is to simplify only when all earlier branches are proven FALSE. A simulated fix that does exactly that keeps 'WHEN TRUE THEN y' and fails all 8 new cases. Only the extra TRUE -> ELSE rewrite passes."
+    }
+  },
+  "8832": {
+    "tests/dialects/test_snowflake.py::TestSnowflake.test_ddl": {
+      "specified": false,
+      "note": "Simulated the minimal fix (dd -> %d). The inverse map is last-key-wins, so %d maps back to 'dd' and 'mm/dd/yyyy' round-trips unchanged, failing the test. 'DD' appears only if the lowercase keys are dropped."
+    }
+  },
+  "9382": {
+    "tests/dialects/test_clickhouse.py::TestClickhouse.test_sql_security": {
+      "specified": true,
+      "note": "Simulated a fix that tries a string, then _parse_id_var(any_token=True). All 13 statements round-trip as Create/Alter, and \"Alice-Smith\" keeps its double quotes. The judge's claim that it would become single-quoted is wrong."
+    }
+  },
+  "9491": {
+    "tests/dialects/test_duckdb.py::TestDuckDB.test_array_constructor_with_placeholders": {
+      "specified": false,
+      "note": "The issue cites dropping DuckDB's colon placeholder as the fallback. Simulated: that fixes every issue query and passes the existing duckdb, expressions, parser and transpile tests. It fails every assertion here, since [:n] stays a literal."
+    },
+    "tests/dialects/test_duckdb.py::TestDuckDB.test_array_slice_with_placeholders": {
+      "specified": false,
+      "note": "Under the same simulated fix (removing the COLON placeholder in DuckDB, as the issue suggests), COALESCE(:n, 0) fails to parse. Keeping :n as a $n placeholder outside brackets is not asked for."
+    }
+  }
+}

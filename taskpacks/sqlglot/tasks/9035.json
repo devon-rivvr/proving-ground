@@ -98,7 +98,22 @@
     "needs_review": [
       "tests/test_optimizer.py::TestOptimizer.test_optimize_distinct_on_predicates"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_optimizer.py::TestOptimizer.test_optimize_distinct_on_predicates": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "a0c85dc259e2"
 }

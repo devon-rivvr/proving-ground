@@ -48,7 +48,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
     "judged_at": "2026-12-04T21:12:21+00:00",
-    "fully_specified": false,
+    "fully_specified": true,
     "units": [
       {
         "key": "tests/dialects/test_trino.py::TestTrino.test_trino",
@@ -79,7 +79,16 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_trino.py::TestTrino.test_trino": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: The diff adds only the 4- and 9-digit cases, the 4-digit WITH TIME ZONE case and TIME(4). The 3-digit and no-fraction asserts are unchanged and pass pre-fix. Pre-fix Trino already renders TIMESTAMP(4) WITH TIME ZONE and TIME(4), so the digit-count precision fix passes.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "a657e99b058a"
 }

@@ -143,7 +143,34 @@
       "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse",
       "tests/dialects/test_dialect.py::TestDialect.test_preserve_original_names"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_bigquery.py::TestBigQuery.test_bigquery": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_bigquery.py::TestBigQuery.test_json_extract": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_dialect.py::TestDialect.test_preserve_original_names": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "2fe5c38adeef"
 }

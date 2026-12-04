@@ -127,7 +127,28 @@
     "needs_review": [
       "tests/test_lineage.py::TestLineage.test_clickhouse_forward_alias"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_lineage.py::TestLineage.test_clickhouse_forward_alias": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_projection_alias_flags": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "eb18a70b4b7b"
 }

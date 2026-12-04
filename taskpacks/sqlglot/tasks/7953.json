@@ -69,7 +69,16 @@
     "needs_review": [
       "tests/test_executor.py::TestExecutor.test_outer_joins_preserve_unmatched_rows"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_executor.py::TestExecutor.test_outer_joins_preserve_unmatched_rows": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "67c2067690e4"
 }

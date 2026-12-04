@@ -53,7 +53,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
     "judged_at": "2026-12-04T22:31:44+00:00",
-    "fully_specified": true,
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_array_constructor_with_placeholders",
@@ -142,7 +142,28 @@
       "tests/dialects/test_duckdb.py::TestDuckDB.test_array_slice",
       "tests/dialects/test_duckdb.py::TestDuckDB.test_array_slice_with_placeholders"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_duckdb.py::TestDuckDB.test_array_constructor_with_placeholders": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: The issue cites dropping DuckDB's colon placeholder as the fallback. Simulated: that fixes every issue query and passes the existing duckdb, expressions, parser and transpile tests. It fails every assertion here, since [:n] stays a literal.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_duckdb.py::TestDuckDB.test_array_slice": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_duckdb.py::TestDuckDB.test_array_slice_with_placeholders": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Under the same simulated fix (removing the COLON placeholder in DuckDB, as the issue suggests), COALESCE(:n, 0) fails to parse. Keeping :n as a $n placeholder outside brackets is not asked for.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "c05cd254768a"
 }

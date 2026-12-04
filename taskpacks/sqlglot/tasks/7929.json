@@ -46,7 +46,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
     "judged_at": "2026-12-04T20:49:24+00:00",
-    "fully_specified": true,
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/dialects/test_mysql.py::TestMySQL.test_ddl",
@@ -72,7 +72,16 @@
     "needs_review": [
       "tests/dialects/test_mysql.py::TestMySQL.test_ddl"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_mysql.py::TestMySQL.test_ddl": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: The issue only asks that INSERT ... SET parse. Pre-fix exp.Insert has no SET form, so keeping SET on output or rewriting it to (cols) VALUES (...) are both reasonable. The test pins the VALUES rewrite, an output the issue never chooses.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "98455d8f0cfe"
 }

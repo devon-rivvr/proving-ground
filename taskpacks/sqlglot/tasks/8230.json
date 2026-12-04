@@ -46,7 +46,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
     "judged_at": "2026-12-04T20:56:40+00:00",
-    "fully_specified": false,
+    "fully_specified": true,
     "units": [
       {
         "key": "tests/dialects/test_mysql.py::TestMySQL.test_column_key_constraint",
@@ -75,7 +75,16 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_mysql.py::TestMySQL.test_column_key_constraint": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Column-level KEY is MySQL's PRIMARY KEY synonym, and pre-fix sqlglot already canonicalizes synonyms (UNIQUE KEY -> UNIQUE, KEY (id) -> INDEX (id)). Making the index parser's column list optional emits INDEX, which is wrong. Borderline.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "08f571bc2ca1"
 }

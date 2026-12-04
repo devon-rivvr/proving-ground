@@ -151,7 +151,34 @@
     "needs_review": [
       "tests/dialects/test_oracle.py::TestOracle.test_alternative_quoting"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_oracle.py::TestOracle.test_alternative_quoting": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_oracle.py::TestOracle.test_national_alternative_quoting": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/test_anonymize.py::TestAnonymize.test_quotes_preserved": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/test_parser.py::TestParser.test_text_match_excludes_delimited_tokens": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "fbb984668e7c"
 }

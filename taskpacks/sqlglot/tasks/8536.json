@@ -95,7 +95,22 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_optimizer.py::TestOptimizer.test_canonicalize_internal_names + tests/fixtures/optimizer/canonicalize_internal_names.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: The issue only says Postgres puts USING columns first. The PR's own qualify_columns diff pins DuckDB to the old order, so the behavior is per dialect. Whether the default dialect changes is a choice the issue leaves open.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "a657e99b058a"
 }

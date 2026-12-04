@@ -78,7 +78,16 @@
     "needs_review": [
       "tests/dialects/test_sqlite.py::TestSQLite.test_group_concat_distinct_separator"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_sqlite.py::TestSQLite.test_group_concat_distinct_separator": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "62114677be27"
 }

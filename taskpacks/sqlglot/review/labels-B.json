@@ -1,0 +1,514 @@
+{
+ "7717": {
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_table_functions": {
+   "specified": true,
+   "reason": "All three assertions are round-trips of ClickHouse file(...) table function queries, exactly the round-trip the issue asks for."
+  }
+ },
+ "7737": {
+  "tests/test_optimizer.py::TestOptimizer.test_validate_columns": {
+   "specified": true,
+   "reason": "The new raise case uses the issue's repro and the existing unresolved-column validation message, which a simple cycle guard produces; the Spark struct-field case already passes before the fix and only guards against regressions."
+  }
+ },
+ "7776": {
+  "tests/dialects/test_presto.py::TestPresto.test_cast": {
+   "specified": false,
+   "reason": "The issue asks for TO_TIMESTAMP in Snowflake, but the test expects CAST(... AS TIMESTAMPTZ) for Snowflake and also adds Spark, Databricks and BigQuery outputs the issue never mentions."
+  }
+ },
+ "7783": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_staged_files": {
+   "specified": true,
+   "reason": "The added round-trip of a stage with only PATTERN => is exactly the issue's expected behavior."
+  }
+ },
+ "7792": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_ddl": {
+   "specified": true,
+   "reason": "CALLED ON NULL INPUT is a sibling of RETURNS NULL ON NULL INPUT in the base property parser, so a natural fix also makes the Postgres statement a Create, and the output follows the existing property placement convention; borderline because Postgres is not named."
+  },
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_user_defined_functions": {
+   "specified": true,
+   "reason": "Round-trips a Snowflake function with CALLED ON NULL INPUT and asserts it parses to Create, which the issue states directly."
+  }
+ },
+ "7929": {
+  "tests/dialects/test_mysql.py::TestMySQL.test_ddl": {
+   "specified": false,
+   "reason": "The test requires INSERT ... SET to be rewritten as (cols) VALUES (...) rather than round-tripped as SET, an output form the issue does not choose, and adds a DEFAULT and AS alias case."
+  }
+ },
+ "7968": {
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse": {
+   "specified": false,
+   "reason": "The issue expects MODIFY COLUMN c Int64, but the test expects ALTER COLUMN c TYPE Nullable(Int64), which contradicts the issue's stated output."
+  }
+ },
+ "8063": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+   "specified": false,
+   "reason": "The changed assertions require generation to switch from JSON_EXTRACT_PATH/JSON_EXTRACT_PATH_TEXT calls to arrow operator syntax, an output change the parsing-focused issue never asks for."
+  }
+ },
+ "8118": {
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_joins + tests/fixtures/optimizer/optimize_joins.sql": {
+   "specified": false,
+   "reason": "Besides the ANTI case, the new fixtures require that inner and SEMI joins with an OR condition are no longer rewritten, a separate bug the issue never raises (it calls inner and SEMI joins sound), so the issue's suggested ANTI-only fix fails them."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_tpcds + tests/fixtures/optimizer/tpc-ds/tpc-ds.sql": {
+   "specified": false,
+   "reason": "The changed TPC-DS join order comes from no longer extracting predicates out of OR conditions on inner joins, which the ANTI-focused issue does not ask for."
+  }
+ },
+ "8156": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+   "specified": false,
+   "reason": "The test requires a new expression class JSONBContainsTopKey for the ? operator and a default-dialect output of x ? y, a class name and design the issue does not give (it suggests mapping the function to ArrayContainsAll instead)."
+  }
+ },
+ "8230": {
+  "tests/dialects/test_mysql.py::TestMySQL.test_column_key_constraint": {
+   "specified": true,
+   "reason": "Column-level KEY is the MySQL synonym for PRIMARY KEY, so reusing the existing primary key column constraint is the natural fix and it outputs PRIMARY KEY; borderline because the output form is not stated."
+  }
+ },
+ "8269": {
+  "tests/test_optimizer.py::TestOptimizer.test_traverse_union_invalid_operand": {
+   "specified": false,
+   "reason": "The issue says to raise OptimizeError, but the test matches the exact message 'Cannot build a scope for set operation operand', which the issue does not give."
+  }
+ },
+ "8288": {
+  "tests/dialects/test_hive.py::TestHive.test_hive": {
+   "specified": true,
+   "reason": "The changed assertions round-trip the Hive-compat GROUP BY ... GROUPING SETS form without the comma in Hive, which is the behavior the issue asks to preserve."
+  },
+  "tests/dialects/test_spark.py::TestSpark.test_grouping_sets_as_group_by_element": {
+   "specified": false,
+   "reason": "The test checks an AST arg named grouping_sets_as_group_by_element with specific True/False values, a ParseError for a mixed form, and Trino UnsupportedError behavior, none of which the issue names."
+  }
+ },
+ "8300": {
+  "tests/dialects/test_spark.py::TestSpark.test_ddl": {
+   "specified": true,
+   "reason": "Uses the issue's exact CREATE TABLE and expects the unnamed UNIQUE dropped while the table stays for Spark, Spark2, Databricks, Hive and Materialize, as the issue states."
+  },
+  "tests/test_transforms.py::TestTransforms.test_remove_unique_constraints": {
+   "specified": true,
+   "reason": "All cases, including several unnamed UNIQUE constraints and MySQL UNIQUE KEY/INDEX which parse to the same UniqueColumnConstraint under Schema, follow from popping the constraint itself instead of the Schema."
+  }
+ },
+ "8346": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_datediff": {
+   "specified": true,
+   "reason": "Checks the corrected 86400000000000.0 nanosecond multiplier, the exact fix the issue describes."
+  }
+ },
+ "8403": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_timestamps_with_time_zone_precision": {
+   "specified": true,
+   "reason": "Expects TIMESTAMP_LTZ with any precision to become plain TIMESTAMPTZ in DuckDB, matching TIMESTAMP_TZ, which is exactly the issue's expected output."
+  }
+ },
+ "8463": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_unnest": {
+   "specified": true,
+   "reason": "The new assertions round-trip LATERAL UNNEST ... WITH ORDINALITY with the ordinality alias kept; the Spark POSEXPLODE output already holds before the fix and DuckDB shares the Postgres form."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+   "specified": false,
+   "reason": "The fixture requires qualify to resolve r.idx through the lateral source, which currently raises Unknown column: idx; the issue only reports the generated SQL dropping the alias, so a generator-only fix would fail."
+  }
+ },
+ "8464": {
+  "tests/dialects/test_athena.py::TestAthena.test_func_builder": {
+   "specified": false,
+   "reason": "Beyond the CONCAT_WS line the issue covers, it checks CONCAT without casts, DATE_FORMAT building TimeToStr and cast deduplication for Athena, all of which fail before the fix and are not mentioned in the issue."
+  },
+  "tests/dialects/test_athena.py::TestAthena.test_max_nodes": {
+   "specified": false,
+   "reason": "Checks that the Athena parser accepts max_nodes and raises ParseError, which is unrelated to CONCAT_WS and not mentioned in the issue."
+  },
+  "tests/dialects/test_athena.py::TestAthena.test_qualify": {
+   "specified": false,
+   "reason": "Checks that qualify lowercases quoted identifiers for Athena, a normalization behavior the CONCAT_WS issue never mentions."
+  },
+  "tests/test_anonymize.py::TestAnonymize.test_athena_known_function_kept": {
+   "specified": false,
+   "reason": "Checks that the anonymizer keeps LISTAGG as a known Athena function, which has nothing to do with the CONCAT_WS issue."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_annotate_funcs + tests/fixtures/optimizer/annotate_functions.sql": {
+   "specified": false,
+   "reason": "The new fixture cases require Athena type annotation of LENGTH, STRPOS, FLOOR and CEIL, which the CONCAT_WS issue does not mention."
+  }
+ },
+ "8512": {
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_bigquery": {
+   "specified": true,
+   "reason": "BigQuery FROM_HEX written to ClickHouse as UNHEX is an exact example from the issue."
+  },
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_json_extract": {
+   "specified": true,
+   "reason": "ClickHouse JSONExtractString read into BigQuery as JSON_EXTRACT_SCALAR(j, '$.a') is listed in the issue's expected table."
+  },
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse": {
+   "specified": true,
+   "reason": "isNaN and arrayReverse written to BigQuery as IS_NAN and ARRAY_REVERSE, and isInfinite as IS_INF, are all stated as expected outputs in the issue while ClickHouse round-trips keep the original names."
+  },
+  "tests/dialects/test_dialect.py::TestDialect.test_preserve_original_names": {
+   "specified": true,
+   "reason": "Reusing the preserved name only when writing the dialect that read it, the fix the issue describes, gives exactly these outputs across ClickHouse, BigQuery and Drill."
+  }
+ },
+ "8523": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_concat_ws": {
+   "specified": false,
+   "reason": "The test requires a specific DuckDB shape, CONCAT_WS(sep, ARRAY_TO_STRING(CAST(... AS TEXT[]) or LIST_CONCAT(...), sep)), which differs from the issue's suggested ARRAY_TO_STRING(arr, ',') and covers mixed array and scalar cases the issue does not discuss."
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_concat_ws_typed": {
+   "specified": false,
+   "reason": "Requires type-driven LIST_CONCAT and TEXT[] cast output for typed columns, a design the issue does not describe."
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_concat_ws_unknown_types": {
+   "specified": false,
+   "reason": "Requires a warning and UnsupportedError with the message 'CONCAT_WS with unknown argument types', which the issue never mentions."
+  }
+ },
+ "8536": {
+  "tests/test_optimizer.py::TestOptimizer.test_canonicalize_internal_names + tests/fixtures/optimizer/canonicalize_internal_names.sql": {
+   "specified": false,
+   "reason": "Requires the default dialect to put USING columns first in star expansion; the issue only notes that Postgres does this and does not say which dialects should change."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+   "specified": false,
+   "reason": "Encodes per-dialect ordering rules the issue does not give: DuckDB keeps the old order, Spark SEMI joins put USING columns first, MySQL orders multiple USING columns by the left table, and comma joins keep position."
+  }
+ },
+ "8574": {
+  "tests/dialects/test_oracle.py::TestOracle.test_recursive_cte": {
+   "specified": false,
+   "reason": "Beyond parsing the issue's query, it asserts AST arg names (a separate with_.args['cycle'] node with kind, to and default) that the issue does not specify and the existing single search arg does not provide."
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_recursive_cte": {
+   "specified": true,
+   "reason": "Round-trips SEARCH followed by CYCLE and CYCLE ... TO ... DEFAULT, the same clauses the issue asks to parse, in the shared base parser that Postgres already uses for CYCLE ... USING; borderline because Postgres is not named."
+  }
+ },
+ "8596": {
+  "tests/dialects/test_teradata.py::TestTeradata.test_window_aggregate_default_frame": {
+   "specified": true,
+   "reason": "Follows the issue's stated approach: add ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING for ordered aggregate windows, leave ranking, navigation, FIRST_VALUE and unordered windows alone, and omit that default frame when writing Teradata."
+  }
+ },
+ "8629": {
+  "tests/dialects/test_athena.py::TestAthena.test_athena": {
+   "specified": true,
+   "reason": "Round-trips SELECT '\\' and LIKE ... ESCAPE '\\' in Athena, the exact literals the issue says fail to tokenize."
+  }
+ },
+ "8686": {
+  "tests/dialects/test_mysql.py::TestMySQL.test_xor_precedence": {
+   "specified": true,
+   "reason": "The AST shapes follow from placing MySQL XOR between AND and OR as the linked precedence docs require, and the MySQL and Snowflake outputs are existing generation of the corrected tree."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+   "specified": true,
+   "reason": "The new simplify results are what the existing simplifier gives once XOR binds looser than AND and tighter than OR, the fix the issue asks for."
+  }
+ },
+ "8733": {
+  "tests/dialects/test_oracle.py::TestOracle.test_nonreserved_keywords_as_identifiers": {
+   "specified": true,
+   "reason": "The issue states these words can be used as column names and implicit aliases, which covers alias, WHERE, GROUP BY, ORDER BY and name uses; GROUP BY SAMPLE needs more than the issue's token-list fix, but that is difficulty, not an unstated requirement."
+  }
+ },
+ "8760": {
+  "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins + tests/fixtures/optimizer/eliminate_joins.sql": {
+   "specified": false,
+   "reason": "Beyond keeping the LIMIT 1 cross join, the fixtures require keeping joins on set-returning UNNEST subqueries (a separate bug) and still removing a LEFT JOIN on a LIMIT 1 subquery, which the issue's suggested removal of _is_limit_1 would break."
+  }
+ },
+ "8793": {
+  "tests/dialects/test_dialect.py::TestDialect.test_cast": {
+   "specified": true,
+   "reason": "The issue itself says the CAST(a AS DATETIME) to SQLite expectation in test_dialect.py changes to DATETIME(a)."
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_cast": {
+   "specified": true,
+   "reason": "DATETIME, TIMESTAMP and TIMESTAMPNTZ casts to DATETIME(x) and TIME to TIME(x) are exactly the mapping the issue gives."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_canonicalize + tests/fixtures/optimizer/canonicalize.sql": {
+   "specified": true,
+   "reason": "Uses the issue's exact query and schema and expects DATETIME('2014-09-01'), the issue's stated output."
+  }
+ },
+ "8817": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_date_trunc_preserves_date": {
+   "specified": true,
+   "reason": "Every case wraps DATE_TRUNC/TRUNC on a known DATE in CAST(... AS DATE) for DuckDB and leaves unknown types alone, which is the issue's stated expected form and scope."
+  },
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_timestamps": {
+   "specified": false,
+   "reason": "The changed assertion also requires casting DATE_TRUNC on a TIMESTAMP to TIMESTAMP in DuckDB, which the DATE-only issue does not ask for and a fix limited to DATE inputs would not produce."
+  }
+ },
+ "8843": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_subquery_modifier_conflicts": {
+   "specified": false,
+   "reason": "Covers MySQL-sourced nested set operations with conflicting ORDER BY/LIMIT/OFFSET and CTE cases, with exact SELECT * FROM (...) wrapping, none of which the issue describes."
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_subquery_modifiers": {
+   "specified": false,
+   "reason": "The issue gives no expected output; the test fixes one specific form that flattens the inner parentheses and adds unrelated rewrites such as OFFSET and LIMIT ALL becoming LIMIT -1."
+  }
+ },
+ "8859": {
+  "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins_casted_key": {
+   "specified": true,
+   "reason": "Runs the issue's query with CAST and TRY_CAST and with DISTINCT and GROUP BY, all named in the issue, and checks that row counts are preserved."
+  }
+ },
+ "8879": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb": {
+   "specified": true,
+   "reason": "Round-trips the issue's SELECT arr[1E...] in DuckDB, which the issue says should parse and generate without a ValueError."
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+   "specified": true,
+   "reason": "Round-trips the issue's SELECT arr[1E...] in Postgres, the exact repro from the issue."
+  },
+  "tests/test_expressions.py::TestExprs.test_is_int": {
+   "specified": true,
+   "reason": "is_int returning False instead of raising follows directly from handling the ValueError the issue names, and the malformed 0.1.2 literal raises the same ValueError."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_annotate_types": {
+   "specified": true,
+   "reason": "The issue states the huge-exponent literal should be annotated as DOUBLE."
+  }
+ },
+ "8919": {
+  "tests/dialects/test_spark.py::TestSpark.test_create_table_options": {
+   "specified": false,
+   "reason": "The issue leaves open whether OPTIONS is kept or normalized to TBLPROPERTIES; the test requires keeping OPTIONS via a new exp.OptionsProperty class, separator-less key/value forms, and an UnsupportedError for Hive, none of which the issue settles."
+  }
+ },
+ "8938": {
+  "tests/dialects/test_redshift.py::TestRedshift.test_identity": {
+   "specified": true,
+   "reason": "Dropping DISTKEY, SORTKEY and DISTSTYLE for non-Redshift targets while keeping them for Redshift is exactly the issue's proposed UNSUPPORTED-by-default change."
+  }
+ },
+ "8969": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_regexp_replace_omitted_replacement": {
+   "specified": true,
+   "reason": "Expects an empty-string replacement before the 'g' flag when the Oracle replacement is omitted, as the issue states, with explicit NULL and given replacements unchanged."
+  }
+ },
+ "8990": {
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_uncorrelated_in_nulls": {
+   "specified": true,
+   "reason": "It only compares DuckDB results of original and optimized queries in the projected, negated, IS NULL, COALESCE and = FALSE contexts the issue names; = ANY goes through the same rewrite, so any fix that keeps IN's NULL semantics passes."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql": {
+   "specified": false,
+   "reason": "The issue offers two fixes (preserve NULL or skip); the fixtures lock in skipping for projected and negated cases, plus exact outputs that still unnest parenthesized conjuncts and IN under OR in WHERE, choices the issue does not make."
+  }
+ },
+ "8991": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_array_all": {
+   "specified": false,
+   "reason": "Requires ARRAY_ALL to be written for DuckDB as a specific LIST_REDUCE(LIST_TRANSFORM(...), ..., TRUE) expression, a form the issue does not give."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_correlated_all": {
+   "specified": false,
+   "reason": "Asserts that no exp.All remains after optimization, which rules out the issue's allowed option of not unnesting ALL, and covers every comparison operator and negation."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql": {
+   "specified": false,
+   "reason": "Locks in exact rewrites such as (_u_0.c IS NULL OR ARRAY_ALL(...)) and a non-array form when the correlated key equals the compared column, which the issue does not specify."
+  }
+ },
+ "9035": {
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_distinct_on_predicates": {
+   "specified": true,
+   "reason": "Compares DuckDB results before and after optimization for WHERE, CTE, OR and JOIN ON predicates on non-DISTINCT ON columns, exactly the pushdown bug the issue describes; any correct fix passes."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql": {
+   "specified": true,
+   "reason": "Each new DISTINCT ON fixture uses a predicate on a non-key column and expects it not to be pushed, as the issue requires, while plain DISTINCT keeps its existing pushdown."
+  }
+ },
+ "9070": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_date_interval_timestamp": {
+   "specified": false,
+   "reason": "Requires folding to CAST('2024-01-02' AS TIMESTAMP), not the issue's example '2024-01-02 00:00:00', and also requires folding hour intervals and nested sums that are not folded today, choices the issue does not make."
+  }
+ },
+ "9139": {
+  "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries + tests/fixtures/optimizer/merge_subqueries.sql": {
+   "specified": false,
+   "reason": "Beyond wrapping under IN and BETWEEN, the fixtures fix exact position-sensitive output: equality (currently on the safe-unwrapped list) must be wrapped, while IN list elements and DuckDB's list operand must not, details the issue does not settle."
+  }
+ },
+ "9147": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_group_concat_distinct_separator": {
+   "specified": true,
+   "reason": "Dropping the redundant ',' for DISTINCT GROUP_CONCAT from Postgres, DuckDB and MySQL input, including with argument ORDER BY, is exactly what the issue asks for."
+  }
+ },
+ "9174": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_round": {
+   "specified": false,
+   "reason": "Requires specific DuckDB forms: literal negatives folded to 0 and non-literal precision written as CAST(x AS DOUBLE) with CASE WHEN n < 0 THEN 0 ELSE n END, a shape the issue does not give."
+  }
+ },
+ "9175": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+   "specified": false,
+   "reason": "Requires the specific DuckDB form NULLIF(UNICODE(x), -1); the issue only says empty strings should give NULL, and other forms such as a CASE on the empty string are equally valid."
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_unicode": {
+   "specified": false,
+   "reason": "Every case checks the exact NULLIF(UNICODE(arg), -1) DuckDB output, one of several valid ways to map an empty string to NULL that the issue does not choose."
+  }
+ },
+ "9177": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake": {
+   "specified": false,
+   "reason": "Changes Snowflake RANDOM to DuckDB output to a specific INT128 two-draw expression, a dialect and exact form the SQLite issue does not mention."
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_random": {
+   "specified": false,
+   "reason": "Requires an exact INT128-based DuckDB expression and AST args named lower and upper on RANDOM, none of which the issue specifies."
+  },
+  "tests/dialects/test_teradata.py::TestTeradata.test_teradata": {
+   "specified": false,
+   "reason": "Adds a Teradata RANDOM(l, u) to DuckDB output in an exact INT128 form, a dialect and shape the SQLite issue never mentions."
+  }
+ },
+ "9245": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_absolute_value_operator": {
+   "specified": false,
+   "reason": "Precedence of @ relative to & (ABS(-3) & 3) and typed literals are not stated, and the DuckDB handling the issue points to as the model gives ABS(-3 & 3) and fails on the empty and DECIMAL cases."
+  }
+ },
+ "9285": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_parenthesized_set_operands": {
+   "specified": true,
+   "reason": "Both cases, including a parenthesized ORDER BY/LIMIT operand, follow from the issue's expected SELECT * FROM (...) wrapping for any parenthesized query operand."
+  }
+ },
+ "9287": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_datediff": {
+   "specified": false,
+   "reason": "Requires the JULIANDAY(x, 'start of day') form instead of the issue's suggested JULIANDAY(DATE(x)), and requires the default-dialect DATEDIFF(a, b, 'day') to keep the old truncating form, a dialect split the issue does not describe."
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_datediff_day_boundary": {
+   "specified": true,
+   "reason": "Executes the issue's DuckDB example on SQLite and checks the day-boundary results 1 and -1 from the issue's table; any correct form passes."
+  }
+ },
+ "9295": {
+  "tests/dialects/test_oracle.py::TestOracle.test_oracle": {
+   "specified": false,
+   "reason": "Requires Oracle to round-trip SELECT TOP(5), x as a function call, a shape the issue says its fix does not cover and needs a dialect split; the issue's retreat patch would still parse it as a TOP clause."
+  },
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_top_identifier": {
+   "specified": false,
+   "reason": "Beyond the three shapes the issue expects to round-trip, it requires TOP(x) and TOP(5), x to parse as function calls in Snowflake, which the issue explicitly leaves out of its proposed fix."
+  }
+ },
+ "9315": {
+  "tests/test_parser.py::TestParser.test_top_with_comma": {
+   "specified": false,
+   "reason": "The issue expects SELECT top, x FROM t to round-trip on tsql, teradata and redshift, but the test requires a ParseError for it and for TOP 1, x."
+  }
+ },
+ "9319": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb": {
+   "specified": true,
+   "reason": "Checks the issue's CAST fraction case for PERCENTILE_CONT and PERCENTILE_DISC with only the function's own closing parenthesis removed."
+  }
+ },
+ "9328": {
+  "tests/test_lineage.py::TestLineage.test_clickhouse_forward_alias": {
+   "specified": true,
+   "reason": "Lineage through a forward-referenced ClickHouse alias (visible) follows directly from supporting forward alias references, and treating the self-reference to val as the source column matches existing alias-expansion behavior; borderline."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_projection_alias_flags": {
+   "specified": false,
+   "reason": "Patches dialect flags named SUPPORTS_FORWARD_ALIAS_REFS and PREFER_PROJECTION_ALIASES_IN_DOT_PATHS and checks dot-path alias preference, names and behaviors the issue never gives."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+   "specified": false,
+   "reason": "The fixtures fix exact expansion details the issue does not discuss: alias chains with self-references, GROUP BY ordinal rewriting, and output-name handling for parenthesized references."
+  }
+ },
+ "9379": {
+  "tests/dialects/test_doris.py::TestDoris.test_array_constructor": {
+   "specified": true,
+   "reason": "All the expected Doris outputs are what the generator already writes in warn mode, so dropping the MySQL diagnostic for value constructors as the issue asks gives them, and MySQL still rejects arrays."
+  }
+ },
+ "9400": {
+  "tests/dialects/test_dialect.py::TestDialect.test_filter": {
+   "specified": true,
+   "reason": "The Doris output lowers FILTER to IF(...) inside SUM and COUNT, with COUNT(*) as COUNT(IF(p, 1, NULL)), exactly the form the issue gives; DISTINCT follows the same existing no_filter_sql pattern used for T-SQL."
+  },
+  "tests/dialects/test_doris.py::TestDoris.test_aggregate_filter": {
+   "specified": false,
+   "reason": "Requires an UnsupportedError whose message matches 'FILTER' for a specific set of excluded forms (ARRAY_AGG, t.*, row DISTINCT, ordered, windowed, multi-arg DISTINCT); the issue mentions exclusions only as properties of an optional patch and gives no message."
+  }
+ },
+ "9447": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_current_datetime": {
+   "specified": false,
+   "reason": "Beyond the issue's three cases, it requires offset zones like +05:30 and UTC+05:30 to become 'GMT+05:30' and a column zone to be wrapped in a REGEXP_REPLACE, which the issue does not mention (it suggests passing a column zone through unchanged)."
+  }
+ },
+ "9449": {
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_week": {
+   "specified": false,
+   "reason": "The Monday-week outputs match the issue's patch, but WEEK(SATURDAY) and plain WEEK must be emulated with exact + INTERVAL day shifts, where the issue only suggests warning for non-Monday start days."
+  }
+ },
+ "9485": {
+  "tests/test_optimizer.py::TestOptimizer.test_simplify_date_interval_without_types": {
+   "specified": false,
+   "reason": "Requires leaving MySQL MICROSECOND additions unfolded and typing DATE - INTERVAL 24 HOUR as TIMESTAMP even though the folded value is a plain date, cases the issue does not cover and its suggested datetime-based fix would get wrong."
+  }
+ },
+ "9491": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_array_constructor_with_placeholders": {
+   "specified": false,
+   "reason": "Requires :name placeholders inside DuckDB list constructors to keep working next to slices, while the issue argues DuckDB has no :name parameters, so a fix that drops them would fail these cases."
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_array_slice": {
+   "specified": true,
+   "reason": "Round-trips the issue's slice examples and natural variants (quoted, qualified, stepped, $ and ? parameters), all of which follow from treating ':' in a subscript as a slice."
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_array_slice_with_placeholders": {
+   "specified": false,
+   "reason": "Requires COALESCE(:n, 0) to stay a placeholder written as $n, which conflicts with the issue's point that DuckDB has no :name parameters and is not asked for."
+  }
+ },
+ "9494": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb": {
+   "specified": false,
+   "reason": "Changes 'it''s' to be rewritten as '$.\"it''s\"'; the issue allows either quoting bare keys or leaving the literal as written and does not cover keys with quotes."
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_json_path_bare_keys": {
+   "specified": false,
+   "reason": "Picks the quoted-path option among the two the issue allows and adds unmentioned specifics: escaping embedded double quotes, '*', JSON_KEYS, Postgres function output and '' becoming '$'."
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_json_path_numeric_keys": {
+   "specified": false,
+   "reason": "Requires numeric-looking keys such as '+0' to stay as written in DuckDB and Postgres (today '+0' becomes '$.\"+0\"'), a case the issue never mentions."
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_json_path_wildcard_version": {
+   "specified": false,
+   "reason": "Requires the bare '*' key to be treated differently by DuckDB version (2.0.0 wildcard, 2.0.1 literal key), a versioned behavior the issue does not mention."
+  }
+ }
+}

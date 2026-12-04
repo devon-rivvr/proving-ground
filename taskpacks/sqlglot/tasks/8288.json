@@ -109,7 +109,22 @@
     "needs_review": [
       "tests/dialects/test_hive.py::TestHive.test_hive"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_hive.py::TestHive.test_hive": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_spark.py::TestSpark.test_grouping_sets_as_group_by_element": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "08f571bc2ca1"
 }

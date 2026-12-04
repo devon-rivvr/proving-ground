@@ -91,7 +91,16 @@
     "needs_review": [
       "tests/dialects/test_teradata.py::TestTeradata.test_window_aggregate_default_frame"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_teradata.py::TestTeradata.test_window_aggregate_default_frame": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "fbb984668e7c"
 }

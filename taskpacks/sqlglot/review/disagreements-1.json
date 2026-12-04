@@ -1,0 +1,158 @@
+{
+ "7737": {
+  "image": "pg-sqlglot-test:380f287da5c8",
+  "packet": "/Users/devonpoe/Github/proving-ground/.work/review/sqlglot/packets/7737.md",
+  "units": {
+   "tests/test_optimizer.py::TestOptimizer.test_validate_columns": {
+    "judge": {
+     "reason": "The hidden test's diff adds two checks beyond the issue's stated bug. The first is a Spark case, `SELECT name FROM my_table LATERAL VIEW EXPLODE(items) ci AS ci`, which must resolve the unqualified struct field `name` to `ci`.`name`. The issue never mentions this disambiguation. Its suggested fix of excluding the lateral source from disambiguation would leave `name` unresolved and fail this expectation, so a reasonable fix could get it wrong. The second is the snowflake case, which requires an OptimizeError with the exact message \"Column 'ITEMS' could not be resolved\". The issue asks only that the recursion stop and does not say to raise an error or which message to use. The core no-recursion behavior is specified, but the test also asserts these unstated outcomes, so it is not specified.",
+     "specified": false
+    },
+    "reviewer": {
+     "reason": "The new raise case uses the issue's repro and the existing unresolved-column validation message, which a simple cycle guard produces; the Spark struct-field case already passes before the fix and only guards against regressions.",
+     "specified": true
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-7737"
+ },
+ "8230": {
+  "image": "pg-sqlglot-test:08f571bc2ca1",
+  "packet": "/Users/devonpoe/Github/proving-ground/.work/review/sqlglot/packets/8230.md",
+  "units": {
+   "tests/dialects/test_mysql.py::TestMySQL.test_column_key_constraint": {
+    "judge": {
+     "reason": "The issue reports that `CREATE TABLE t1(id INT KEY AUTO_INCREMENT)` fails to parse with 'Expecting ('. The failure before the fix comes from the MySQL \"KEY\" constraint parser (`_parse_index_constraint`) being used for a column-level KEY that has no parenthesized column list. Making it parse is clearly implied. However, the test also fixes the exact output: bare column KEY must be regenerated as `PRIMARY KEY`, including `AUTO_INCREMENT KEY` -> `AUTO_INCREMENT PRIMARY KEY`. The issue does not say whether KEY should be normalized to PRIMARY KEY or kept as KEY. MySQL docs treat column-level KEY as a synonym for PRIMARY KEY, so normalization is plausible, but a reasonable fix could instead preserve the KEY text (for example, as an index-style constraint), and the issue does not choose between these. The test's exact expected strings therefore depend on an unstated choice.",
+     "specified": false
+    },
+    "reviewer": {
+     "reason": "Column-level KEY is the MySQL synonym for PRIMARY KEY, so reusing the existing primary key column constraint is the natural fix and it outputs PRIMARY KEY; borderline because the output form is not stated.",
+     "specified": true
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-8230"
+ },
+ "8463": {
+  "image": "pg-sqlglot-test:4c9ed7a84835",
+  "packet": "/Users/devonpoe/Github/proving-ground/.work/review/sqlglot/packets/8463.md",
+  "units": {
+   "tests/dialects/test_postgres.py::TestPostgres.test_unnest": {
+    "judge": {
+     "reason": "The issue is only about the Postgres round trip: LATERAL UNNEST ... WITH ORDINALITY AS r(v, idx) losing the idx alias column. The Postgres identity assertions follow from that fix and are specified. The validate_all block, however, also asserts Spark output \"SELECT r.v, r.idx FROM t LATERAL VIEW POSEXPLODE(t.a) r AS idx, v\". The issue never mentions Spark, and that exact form (POSEXPLODE, ordinality column first, no index adjustment) is a design choice. The existing code in dialect.py's explode_to_unnest_sql does a 0-based shift and subquery rewrite for Spark, so a reasonable fix could produce a different Spark string. The test therefore checks cross-dialect output the issue does not determine.",
+     "specified": false
+    },
+    "reviewer": {
+     "reason": "The new assertions round-trip LATERAL UNNEST ... WITH ORDINALITY with the ordinality alias kept; the Spark POSEXPLODE output already holds before the fix and DuckDB shares the Postgres form.",
+     "specified": true
+    }
+   },
+   "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+    "judge": {
+     "reason": "The issue reports that a Postgres query with LATERAL UNNEST ... WITH ORDINALITY AS r(v, idx) loses the `idx` column alias, so `r.idx` no longer resolves. The added hidden test checks exactly this case: the query should qualify without error and keep `r(v, idx)` with `r.v AS v, r.idx AS idx`. The pre-fix failure (\"Unknown column: idx\") is the bug the issue describes. The expected output follows from the existing qualification conventions (`t AS t`, `r.col AS col`), so a reasonable fix that preserves the alias list produces it. The diff touches only this one added case.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "The fixture requires qualify to resolve r.idx through the lateral source, which currently raises Unknown column: idx; the issue only reports the generated SQL dropping the alias, so a generator-only fix would fail.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-8463"
+ },
+ "8536": {
+  "image": "pg-sqlglot-test:a657e99b058a",
+  "packet": "/Users/devonpoe/Github/proving-ground/.work/review/sqlglot/packets/8536.md",
+  "units": {
+   "tests/test_optimizer.py::TestOptimizer.test_canonicalize_internal_names + tests/fixtures/optimizer/canonicalize_internal_names.sql": {
+    "judge": {
+     "reason": "The hidden test's only changed expectation is the column order for `SELECT * FROM x JOIN y USING (b)`: the coalesced `b` comes first, then `a` from x, then `c` from y. The issue covers this. Its main point is that star expansion must follow the FROM/JOIN source order rather than the current kind-based order. It also explicitly notes that for USING/NATURAL joins, the engine puts the USING column first and sqlglot does not. The test uses the default dialect rather than Postgres, which is a small mismatch. However, the USING-first ordering is a single, dialect-independent behavior that the issue states as the desired outcome, so a reasonable fix would produce the expected order. The failure output shows exactly this ordering difference, with nothing else in the diff.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "Requires the default dialect to put USING columns first in star expansion; the issue only notes that Postgres does this and does not say which dialects should change.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-8536"
+ },
+ "8572": {
+  "image": "pg-sqlglot-test:a657e99b058a",
+  "packet": "/Users/devonpoe/Github/proving-ground/.work/review/sqlglot/packets/8572.md",
+  "units": {
+   "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+    "judge": {
+     "reason": "The issue states the bug: a later TRUE condition must not remove earlier, undecided conditions. The fixture's main failing case is the issue's example, and the expected output SELECT CASE WHEN a > 1 THEN b ELSE 2 END follows directly from keeping the earlier condition. The fixed output then follows the simplifier's existing handling, where an always-true branch becomes the value of the default. The other fixtures (FALSE/NULL branch removal, simple CASE rewriting, constant folding in WHEN) rely on behavior already in the code. The one slightly open point is folding a WHEN TRUE into ELSE rather than keeping it, but that is the natural sound simplification and is consistent with the existing always-true handling, so I judge it implied.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "The fixture requires the TRUE branch to become ELSE and later branches to be dropped (plus NULL/FALSE branch pruning and simple-CASE rewrites); the issue does not choose this output over just keeping the earlier branches.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-8572"
+ },
+ "8832": {
+  "image": "pg-sqlglot-test:ad571b7185e8",
+  "packet": "/Users/devonpoe/Github/proving-ground/.work/review/sqlglot/packets/8832.md",
+  "units": {
+   "tests/dialects/test_snowflake.py::TestSnowflake.test_ddl": {
+    "judge": {
+     "reason": "The diff adds one expectation: the Snowflake identity output for 'mm/dd/yyyy' inside TO_TIMESTAMP_TZ should become 'mm/DD/yyyy'. The failure output confirms the direction: the expected value is 'mm/DD/yyyy' and the current output is 'mm/dd/yyyy'. The issue says lowercase elements must convert like their upper-case forms (lowercase 'dd' currently maps to a different directive than 'DD'). Since 'DD' round-trips as 'DD' in Snowflake, making 'dd' normalise to 'DD' follows from the requested fix. The issue does not spell out the Snowflake-to-Snowflake case explicitly, so this is a modest inference rather than a stated requirement, which is why I'm not fully certain. I judge it specified.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "The changed assertion requires a Snowflake round trip to rewrite 'mm/dd/yyyy' as 'mm/DD/yyyy', a side effect of the chosen inverse mapping; the issue is about converting to DuckDB and says nothing about Snowflake regeneration casing.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-8832"
+ },
+ "9382": {
+  "image": "pg-sqlglot-test:eb18a70b4b7b",
+  "packet": "/Users/devonpoe/Github/proving-ground/.work/review/sqlglot/packets/9382.md",
+  "units": {
+   "tests/dialects/test_clickhouse.py::TestClickhouse.test_sql_security": {
+    "judge": {
+     "reason": "The issue clearly specifies the core bug: DEFINER = default and DEFINER = alice (ClickHouse's bare user form, with no host) must parse into exp.Create with the definer and SQL SECURITY properties instead of raising a TypeError or falling back to Command, and must round-trip. Those parts are covered. However, the hidden test's validate_identity demands an exact round-trip for a double-quoted hyphenated user, DEFINER=\"Alice-Smith\", which keeps its double quotes. The current ClickHouse _parse_definer only accepts a string literal (_parse_string), and the generator would emit it as a single-quoted string. Preserving double-quote identifier style is not described in the issue, and a reasonable fix could emit 'Alice-Smith' instead and be correct. The issue only shows bare names and never mentions quoted or hyphenated user names, so the test checks a behavior the issue does not specify.",
+     "specified": false
+    },
+    "reviewer": {
+     "reason": "The issue asks that DEFINER = default and DEFINER = <user> views parse into exp.Create and round-trip; a quoted user name is just an identifier, the DEFINER= spacing matches the existing generator, and the other statements already parse as Create/Alter.",
+     "specified": true
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-9382"
+ },
+ "9491": {
+  "image": "pg-sqlglot-test:c05cd254768a",
+  "packet": "/Users/devonpoe/Github/proving-ground/.work/review/sqlglot/packets/9491.md",
+  "units": {
+   "tests/dialects/test_duckdb.py::TestDuckDB.test_array_constructor_with_placeholders": {
+    "judge": {
+     "reason": "The issue requires that `arr[:n]` (omitted start, identifier end) be preserved as a slice rather than parsed as a DuckDB named placeholder, and that slices with expression ends parse. The failing assertion (`[2][3]` vs `[2][:n]`) is the chained slice case, which the issue covers. The remaining assertions check array-constructor and READ_PARQUET placeholders, which already work before the fix and are not changed by a reasonable fix. Nothing in the test requires an unstated name, message, or interface.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "Requires :name placeholders inside DuckDB list constructors to keep working next to slices, while the issue argues DuckDB has no :name parameters, so a fix that drops them would fail these cases.",
+     "specified": false
+    }
+   },
+   "tests/dialects/test_duckdb.py::TestDuckDB.test_array_slice_with_placeholders": {
+    "judge": {
+     "reason": "The issue explicitly states that `arr[:n]` must be preserved as a slice and that DuckDB has no `:name` parameters, while the issue's note that `SELECT :n` is a parser error suggests `:n` outside brackets is not a DuckDB parameter. The test's first expectation, `COALESCE(:n, 0)` becoming `COALESCE($n, 0)`, is existing behavior that the fix should not change. The second expectation, `arr[:n]` round-tripping, is exactly what the issue asks for. The replace_placeholders check then follows from that: the slice's `n` is a column rather than a placeholder, so it is not replaced. The current parser (`PLACEHOLDER_PARSERS` for COLON in parser.py) turns `:n` inside brackets into a Placeholder, which is the bug the failure shows (`arr[$n]`). A reasonable fix that makes the bracket slice parse before placeholder parsing would produce the expected output without choosing among alternatives the issue leaves open.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "Requires COALESCE(:n, 0) to stay a placeholder written as $n, which conflicts with the issue's point that DuckDB has no :name parameters and is not asked for.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-9491"
+ }
+}

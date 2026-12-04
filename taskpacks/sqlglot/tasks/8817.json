@@ -106,7 +106,22 @@
     "needs_review": [
       "tests/dialects/test_snowflake.py::TestSnowflake.test_date_trunc_preserves_date"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_snowflake.py::TestSnowflake.test_date_trunc_preserves_date": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_snowflake.py::TestSnowflake.test_timestamps": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "568cffacfe94"
 }

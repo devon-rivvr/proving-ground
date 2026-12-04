@@ -192,7 +192,46 @@
     "needs_review": [
       "tests/dialects/test_postgres.py::TestPostgres.test_postgres"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: The new DATE_PART('iso' || 'dow', CURRENT_DATE) assert crashes pre-fix: _parse_date_part reads the unit with _parse_type, which is a separate parser bug the issue never mentions. The 'minute' assert also needs lowercasing, since the parser stores Var(MINUTE).",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_redshift.py::TestRedshift.test_date_part_column": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_redshift.py::TestRedshift.test_identity": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Pre-fix Redshift parses DATE_PART(year, col) as Extract with Var(YEAR). The issue says only that DATE_PART round-trips, so DATE_PART(year, ...), 'YEAR' and 'year' are all valid. The test pins lowercase quoted 'year'.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_redshift.py::TestRedshift.test_quoted_date_part": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_redshift.py::TestRedshift.test_redshift": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_annotate_types + tests/fixtures/optimizer/annotate_types.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "04a419d5f00d"
 }

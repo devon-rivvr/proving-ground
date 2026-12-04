@@ -89,7 +89,22 @@
       "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb",
       "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "08f571bc2ca1"
 }

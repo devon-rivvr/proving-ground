@@ -99,7 +99,22 @@
       "tests/dialects/test_spark.py::TestSpark.test_ddl",
       "tests/test_transforms.py::TestTransforms.test_remove_unique_constraints"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_spark.py::TestSpark.test_ddl": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/test_transforms.py::TestTransforms.test_remove_unique_constraints": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "08f571bc2ca1"
 }

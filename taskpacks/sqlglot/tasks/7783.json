@@ -72,7 +72,16 @@
     "needs_review": [
       "tests/dialects/test_snowflake.py::TestSnowflake.test_staged_files"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_snowflake.py::TestSnowflake.test_staged_files": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "e568771c0d4c"
 }

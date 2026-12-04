@@ -164,7 +164,40 @@
     "needs_review": [
       "tests/dialects/test_athena.py::TestAthena.test_func_builder"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_athena.py::TestAthena.test_func_builder": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Ran pre-fix: CONCAT adds casts, DATE_FORMAT builds Anonymous rather than TimeToStr, and exp.cast gives CAST(CAST(x AS VARCHAR) AS VARCHAR). All three fail. The issue covers only CONCAT_WS, and its one-line CONCAT_WS_COALESCE fix leaves them failing.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_athena.py::TestAthena.test_max_nodes": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_athena.py::TestAthena.test_qualify": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/test_anonymize.py::TestAnonymize.test_athena_known_function_kept": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_annotate_funcs + tests/fixtures/optimizer/annotate_functions.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "4c9ed7a84835"
 }

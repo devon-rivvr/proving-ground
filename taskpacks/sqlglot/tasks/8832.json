@@ -110,7 +110,22 @@
     "needs_review": [
       "tests/dialects/test_snowflake.py::TestSnowflake.test_ddl"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_snowflake.py::TestSnowflake.test_ddl": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Simulated the minimal fix (dd -> %d). The inverse map is last-key-wins, so %d maps back to 'dd' and 'mm/dd/yyyy' round-trips unchanged, failing the test. 'DD' appears only if the lowercase keys are dropped.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_snowflake.py::TestSnowflake.test_time_format_case": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "ad571b7185e8"
 }

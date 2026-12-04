@@ -146,7 +146,28 @@
       "tests/dialects/test_oracle.py::TestOracle.test_insert_partition",
       "tests/dialects/test_oracle.py::TestOracle.test_partition_selection"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_oracle.py::TestOracle.test_flashback": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_oracle.py::TestOracle.test_insert_partition": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/dialects/test_oracle.py::TestOracle.test_partition_selection": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "fbb984668e7c"
 }

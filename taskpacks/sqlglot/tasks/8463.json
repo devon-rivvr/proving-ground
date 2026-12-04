@@ -97,7 +97,22 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_postgres.py::TestPostgres.test_unnest": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the judge: The Spark POSEXPLODE line passes pre-fix, but simulated parser fixes that put idx back in the lateral alias give 'r AS pos, v, idx' or 'r AS idx, v, idx'. A generator-only fix keeps it. Spark is never mentioned.",
+          "at": "2026-12-04T23:03:43+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: A simulated generator-only fix in lateral_sql passes every Postgres round trip in the issue and test_unnest, but qualify still raises 'Unknown column: idx'. Optimizer resolution is a scenario the issue never raises.",
+          "at": "2026-12-04T23:03:43+00:00"
+        }
+      }
+    }
   },
   "env": "4c9ed7a84835"
 }

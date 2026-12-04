@@ -1,0 +1,158 @@
+{
+ "7929": {
+  "image": "pg-sqlglot-test:98455d8f0cfe",
+  "packet": "/Users/devonpoe/Github/proving-ground/.work/review/sqlglot/packets/7929.md",
+  "units": {
+   "tests/dialects/test_mysql.py::TestMySQL.test_ddl": {
+    "judge": {
+     "reason": "The issue asks that MySQL's INSERT ... SET form parse, per the documented grammar (SET assignment_list, optional AS row_alias, ON DUPLICATE KEY UPDATE). The hidden test's only new assertions are the two added by the PR. Both check that the SET form is accepted and rendered as the standard column-list/VALUES INSERT. The parser's existing Insert representation (a Schema of columns plus a Values expression) and the MySQL generator's existing output already produce that form, so a fix that maps SET assignments onto that representation yields exactly the expected strings. The row-alias and ON DUPLICATE KEY UPDATE parts are already supported by the existing grammar, as other assertions in the same test show. The main residual ambiguity is the choice of output form, but the codebase's canonical INSERT representation settles it, so I judge the test specified.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "The test requires INSERT ... SET to be rewritten as (cols) VALUES (...) rather than round-tripped as SET, an output form the issue does not choose, and adds a DEFAULT and AS alias case.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-7929"
+ },
+ "8464": {
+  "image": "pg-sqlglot-test:4c9ed7a84835",
+  "packet": "/Users/devonpoe/Github/proving-ground/.work/review/sqlglot/packets/8464.md",
+  "units": {
+   "tests/dialects/test_athena.py::TestAthena.test_func_builder": {
+    "judge": {
+     "reason": "The failing assertion is the CONCAT_WS one. The generated SQL comes from the Trino generator, which uses the Trino dialect's CONCAT_WS_COALESCE=True, so the CASE wrapper appears whenever the expression's coalesce arg is unset. Athena's parser builds ConcatWs with coalesce=Athena.CONCAT_WS_COALESCE (False today). Setting CONCAT_WS_COALESCE=True on Athena, as the issue proposes, makes the expression carry coalesce=True and removes the CASE and casts, yielding CONCAT_WS('-', a, b). That is exactly the first assertion's expectation, and the issue explicitly describes the outcome. The CONCAT and DATE_FORMAT and CAST assertions cover existing behavior that the issue's fix does not alter. The test is therefore specified by the issue.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "Beyond the CONCAT_WS line the issue covers, it checks CONCAT without casts, DATE_FORMAT building TimeToStr and cast deduplication for Athena, all of which fail before the fix and are not mentioned in the issue.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-8464"
+ },
+ "8538": {
+  "image": "pg-sqlglot-test:a657e99b058a",
+  "packet": "/Users/devonpoe/Github/proving-ground/.work/review/sqlglot/packets/8538.md",
+  "units": {
+   "tests/dialects/test_trino.py::TestTrino.test_trino": {
+    "judge": {
+     "reason": "The issue says literal precision is lost and that Trino defaults to TIMESTAMP(3), so storing the literal's fractional precision and emitting it for Trino is clearly implied, and the 4- and 9-digit cases follow from that. However, the hidden test also pins exact outputs that the issue does not determine. A 3-digit literal (TIME '01:02:03.456') must produce no precision, and a literal with no fractional seconds must produce no precision. A reasonable fix that always stores the fractional digit count would emit TIME(3) or TIMESTAMP(0) and fail these expectations. The issue never says when precision should be omitted or how digit counts map to output, so the test checks behavior the issue leaves open.",
+     "specified": false
+    },
+    "reviewer": {
+     "reason": "The issue says the parsed CAST must store the literal's precision instead of a bare TIMESTAMP, and also names time literals; deriving the precision from the fractional digits gives TIMESTAMP(4), TIMESTAMP(9), TIMESTAMP(4) WITH TIME ZONE and TIME(4), which the generator already renders this way.",
+     "specified": true
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-8538"
+ },
+ "8733": {
+  "image": "pg-sqlglot-test:a716a041fef4",
+  "packet": "/Users/devonpoe/Github/proving-ground/.work/review/sqlglot/packets/8733.md",
+  "units": {
+   "tests/dialects/test_oracle.py::TestOracle.test_nonreserved_keywords_as_identifiers": {
+    "judge": {
+     "reason": "The issue clearly specifies the core behavior: SAMPLE, TABLESAMPLE, QUALIFY and MATCH_RECOGNIZE should work as column names and implicit (no-AS) aliases in Oracle. The test's column/alias checks follow from that. However, the test also requires these keywords to work as CTE names (`WITH SAMPLE AS (...)`) and as bare table names (`FROM SAMPLE`). The issue never mentions CTE or table names. It even suggests leaving TABLE_ALIAS_TOKENS untouched, which is the mechanism that governs table and CTE name parsing, so a reasonable fix following the issue's approach could fail these checks. That makes the test check a scenario the issue does not specify. The FETCH FIRST identity assertion also goes beyond the issue, which explicitly excludes FETCH.",
+     "specified": false
+    },
+    "reviewer": {
+     "reason": "The issue states these words can be used as column names and implicit aliases, which covers alias, WHERE, GROUP BY, ORDER BY and name uses; GROUP BY SAMPLE needs more than the issue's token-list fix, but that is difficulty, not an unstated requirement.",
+     "specified": true
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-8733"
+ },
+ "9288": {
+  "image": "pg-sqlglot-test:04a419d5f00d",
+  "packet": "/Users/devonpoe/Github/proving-ground/.work/review/sqlglot/packets/9288.md",
+  "units": {
+   "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+    "judge": {
+     "reason": "The issue states the bug directly: Postgres DATE_PART is written back as EXTRACT, producing invalid SQL (`EXTRACT(CAST(... ) FROM ...)`) and changing the result type from double precision to numeric. The hidden test's changed expectations are exactly that DATE_PART should be written back as DATE_PART on postgres (and redshift, which the issue says should round-trip as DATE_PART), and that the cast case produces valid output. The failing assertion (`DATE_PART(CAST('isodow' AS VARCHAR(6)), CURRENT_DATE)` expected vs `EXTRACT(...)` produced) is the bug the issue describes. The issue's suggested mechanism is only one option; the test checks output strings that follow from the stated behavior, so a reasonable fix can satisfy them. EXTRACT inputs remain EXTRACT, which is unchanged behavior.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "The issue asks only that DATE_PART be written back as DATE_PART; the test pins the unit spelling as a lowercase quoted string ('minute', also for Redshift output) and non-literal units such as 'iso' || 'dow', details the issue leaves open.",
+     "specified": false
+    }
+   },
+   "tests/dialects/test_redshift.py::TestRedshift.test_identity": {
+    "judge": {
+     "reason": "The issue states that Redshift's DATE_PART, documented as DOUBLE PRECISION, should now round-trip as DATE_PART rather than being rewritten to EXTRACT. The hidden test changes exactly one expectation: DATE_PART(year, \"somecol\") must output DATE_PART('year', \"somecol\"). The current failure is the EXTRACT rewrite, which is the bug the issue describes. The quoted 'year' form matches how the issue itself writes DATE_PART calls and how the existing Postgres DATE_PART tests show it. A reasonable fix that keeps DATE_PART as the output name would be expected to produce this string, so the test is specified.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "Expects Redshift DATE_PART(year, \"somecol\") to regenerate as DATE_PART('year', \"somecol\") with a quoted lowercase unit; the issue says Redshift DATE_PART round-trips but gives no output form, and a literal round trip would keep year unquoted.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-9288"
+ },
+ "9320": {
+  "image": "pg-sqlglot-test:04a419d5f00d",
+  "packet": "/Users/devonpoe/Github/proving-ground/.work/review/sqlglot/packets/9320.md",
+  "units": {
+   "tests/dialects/test_spark.py::TestSpark.test_ordered_percentiles": {
+    "judge": {
+     "reason": "The issue asks that exact PERCENTILE_CONT/DISC WITHIN GROUP be preserved on Databricks and Spark 3+ instead of being rewritten to PERCENTILE_APPROX, which drops the sort direction. The test's version gates match the issue's documented thresholds: Spark 3.3.0 for the WITHIN GROUP form, Databricks Runtime 10.4 for percentile_cont and 11.3 for percentile_disc. Spark 2 and older versions keep the existing fallback, which the issue says is correct for Spark 2. The version= dialect syntax already exists in the codebase (used in test_dialect.py), and the default dialect version is the latest, so the default Databricks expectation follows as well. The fallback string PERCENTILE_APPROX(x, 0.25) is the existing rewrite output. The test is specified by the issue.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "Requires version gating by dialect version (Spark 3.2 and Databricks 10.3 fall back, Databricks 10.4 keeps only PERCENTILE_CONT); the issue cites the versions as background but only asks to stop the rewrite for Spark 3+ and Databricks, so a fix without gating is reasonable and would fail.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-9320"
+ },
+ "9494": {
+  "image": "pg-sqlglot-test:c05cd254768a",
+  "packet": "/Users/devonpoe/Github/proving-ground/.work/review/sqlglot/packets/9494.md",
+  "units": {
+   "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb": {
+    "judge": {
+     "reason": "The issue states the rule: keys that DuckDB would treat as plain keys must not be parsed as JSONPath, and the expected output is the double-quoted JSONPath key form (`'$.\"a.b\"'`). It explicitly cites `'a b'` \u2192 `'$.\"a b\"'` as already correct, so keys that need quoting are wrapped in double quotes. The `it's` case falls in the same class, and the SQL single-quote escaping inside the literal is standard. The pre-fix output already matches the new expectation, so the change is consistent with the issue's rule. The issue's \"or the literal left as written\" option is a minor ambiguity, but the quoted form is the one the issue presents as the expected output and as the existing convention for keys with special characters.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "Changes 'it''s' to be rewritten as '$.\"it''s\"'; the issue allows either quoting bare keys or leaving the literal as written and does not cover keys with quotes.",
+     "specified": false
+    }
+   },
+   "tests/dialects/test_duckdb.py::TestDuckDB.test_json_path_bare_keys": {
+    "judge": {
+     "reason": "The issue states the core rule: DuckDB treats a string without a '$' or '/' prefix as a single key, so SQLGlot should not parse '.' or '[' as JSONPath syntax, and expects '$.\"a.b\"' and '$.\"[0]\"'. The hidden test's main assertions follow from that rule across all the listed functions, and the Postgres side is already described. The current code (duckdb.py to_json_path) only special-cases '/' and '[#' and otherwise hands the string to parse_json_path, which is exactly the behavior the issue reports, so the fix is clearly scoped. Two edge expectations are not spelled out: how embedded quotes are escaped and how an empty path is handled. These are minor and follow from existing JSONPath key quoting and existing behavior, so the test is judged specified overall.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "Picks the quoted-path option among the two the issue allows and adds unmentioned specifics: escaping embedded double quotes, '*', JSON_KEYS, Postgres function output and '' becoming '$'.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-9494"
+ },
+ "9504": {
+  "image": "pg-sqlglot-test:c05cd254768a",
+  "packet": "/Users/devonpoe/Github/proving-ground/.work/review/sqlglot/packets/9504.md",
+  "units": {
+   "tests/test_lineage.py::TestLineage.test_parenthesized_query": {
+    "judge": {
+     "reason": "The hidden test checks the same behavior the issue describes: a parenthesized root query should give the same lineage as its unparenthesized form, with the leaves being the source tables (t.a, and u.b for the UNION branch). The failure, a Placeholder leaf where a Table is expected, is the bug the issue reports. The one case not named in the issue is the scalar subquery in ORDER BY. Its expected result (only t.a) is still fixed by the issue's \"same lineage as unparenthesized\" requirement, since the unparenthesized query already yields only t.a. The issue also says the ORDER BY form was checked with the patch. The test's per-leaf Table assertion is consistent with the issue's expectation that the leaf is the table t.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "Includes a parenthesized query whose outer ORDER BY holds a scalar subquery, a case the issue never raises; the issue's own proposed fix (subquery_scopes or derived_table_scopes) follows the ORDER BY subquery and returns u.b, failing it.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-9504"
+ }
+}

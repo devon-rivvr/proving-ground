@@ -192,10 +192,30 @@ def baseline_at(target: Target, sha: str, env: str) -> Baseline:
     return Baseline(head=sha, passing=passing, seconds=round(result.seconds, 1), failing=failing, env=env)
 
 
+def commit_on_main(target: Target, number: int, sha: str) -> str:
+    """The commit on the clone's main history that merged the pull request.
+
+    Usually GitHub's merge commit. When main was rewritten after the merge, that commit is
+    no longer on main, and main carries a copy of the fix whose subject ends in "(#number)";
+    the task is built on the copy, so it sits in the history the repository actually has.
+    """
+    if git_ok("merge-base", "--is-ancestor", sha, "HEAD", cwd=target.clone):
+        return sha
+    log = sh("git", "log", "--format=%H", "--fixed-strings", f"--grep=(#{number})", "HEAD", cwd=target.clone)
+    copies = log.stdout.split()
+    if len(copies) != 1:
+        raise ValueError(f"#{number}: merge commit {sha[:12]} is not on main, and main has {len(copies)} copies")
+    return copies[0]
+
+
 def build_at_merge(target: Target, number: int) -> Task:
     """Build the task at the pull request's own merge commit, in its pinned environment."""
     pr = github.pull_request(target.repo, number)
-    sha, merged_at = pr["mergeCommit"]["oid"], pr["mergedAt"]
+    github_sha = pr["mergeCommit"]["oid"]
+    sha = commit_on_main(target, number, github_sha)
+    if sha != github_sha:
+        pr = pr | {"mergeCommit": {"oid": sha}}
+    merged_at = pr["mergedAt"]
     env = envs.pin(target, sha, merged_at)
     envs.ensure_images(target, env)
     baseline = load_commit_baseline(target, sha)
@@ -204,6 +224,8 @@ def build_at_merge(target: Target, number: int) -> Task:
         save_commit_baseline(target, baseline)
     task = build_task(target, number, baseline, env, pr=pr)
     task.details["failing_at_base"] = baseline.failing[:20]
+    if sha != github_sha:
+        task.details["github_merge_commit"] = github_sha  # not on main: see commit_on_main
     return task
 
 

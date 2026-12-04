@@ -33,6 +33,7 @@ Claude makes small calls itself and lists them here for Devon.
 - **2026-12-04**: sqlglot becomes the second target, in addition to black, not instead.
 - **2026-12-04** (Claude): build a seeded random sample of 120 of sqlglot's 308 candidates first, to keep review manageable; the rest can be added later.
 - **2026-12-04** (Claude): flag #5544 and #5646 of black-at-merge as stale after a hand check, extending Devon's stale-issue rule.
+- **2026-12-04** (Claude): when a sqlglot pull request's merge commit is no longer on main (history was rewritten for 3 of the 120 sampled), build the task at main's copy of that commit, found by the `(#N)` in its subject; the task records GitHub's commit as `details.github_merge_commit`.
 
 ## Findings
 

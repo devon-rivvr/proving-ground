@@ -1,4 +1,10 @@
-from proving_ground.taskpack.build import added_lines, changed_lines_by_file, drop_lines, leaked_lines
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from proving_ground.config import SQLGLOT, Target
+from proving_ground.taskpack.build import added_lines, changed_lines_by_file, commit_on_main, drop_lines, leaked_lines
 
 
 def test_added_lines_skips_file_headers() -> None:
@@ -47,3 +53,30 @@ def test_no_leak_when_the_pull_request_moved_a_line() -> None:
     changes = {"src/x.py": ([LONG], [LONG])}
     head = {"src/x.py": f"a\n{LONG}\n"}
     assert leaked_lines(changes, head, {"src/x.py": f"{LONG}\na\n"}) == []
+
+
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def commit(cwd: Path, message: str, content: str = "") -> str:
+    (cwd / "f.txt").write_text(message + content)
+    git(cwd, "add", "f.txt")
+    git(cwd, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", message)
+    return git(cwd, "rev-parse", "HEAD")
+
+
+def test_commit_on_main_finds_the_copy_of_a_rewritten_merge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    git(tmp_path, "init", "-q", "-b", "main")
+    commit(tmp_path, "start")
+    git(tmp_path, "checkout", "-q", "-b", "gone")
+    off_main = commit(tmp_path, "fix: the bug (#7)", "as merged")  # GitHub's merge commit, later dropped from main
+    git(tmp_path, "checkout", "-q", "main")
+    on_main = commit(tmp_path, "fix: the bug (#7)", "as rewritten")  # main's copy of the fix
+    assert on_main != off_main
+    kept = commit(tmp_path, "other (#8)")
+    monkeypatch.setattr(Target, "clone", property(lambda self: tmp_path))
+    assert commit_on_main(SQLGLOT, 7, off_main) == on_main
+    assert commit_on_main(SQLGLOT, 8, kept) == kept
+    with pytest.raises(ValueError, match="0 copies"):
+        commit_on_main(SQLGLOT, 9, off_main)

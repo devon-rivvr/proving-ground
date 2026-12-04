@@ -7,7 +7,6 @@ New entries are added as they happen, and nothing important is kept only outside
 ## Running now
 
 - **e003-three-models** ([pre-registration](../experiments/e003-three-models/preregistration.md)), started 2026-12-04: Haiku, Sonnet and Opus 5.5 at medium effort, 3 trials each on the 36 headline tasks of the black-at-merge pack, 324 trials.
-- **sqlglot pack**: 116 valid tasks, judged by `spec-v4` (47 fully specified before review) and checked by the repro probe; the blind review of its 199 units is starting.
 
 ## Decisions
 
@@ -51,6 +50,12 @@ Claude makes small calls itself and lists them here for Devon.
 - **What makes an issue specified.**
   The units judged not specified fall into five patterns: an exact message, name or exit code the issue never gives; scenarios the issue never mentions; one of several valid outputs; a new interface the issue does not name; and an example that no longer shows the bug.
   The well specified issues have a concrete before and after example, exact wording for anything user-visible, a stated scope, and say where any approach is fine.
+- **The sqlglot pack is ready: 116 valid tasks, 49 in the headline set** ([pack](../taskpacks/sqlglot/README.md)).
+  120 of 308 candidates were built, and 116 are valid, a higher share than black's because the build first had to learn sqlglot's fixture files.
+  Its issues are better reproducible than black's: the repro probe shows the bug for 105 of 116, and a hand check of the other 11 found only 1 stale issue (black: 5 of 79).
+- **On sqlglot the judge agrees with the blind review on 91% of units** (181 of 199, kappa 0.82), against 80% (kappa 0.56) for `spec-v2` on black-at-merge.
+  The difference mixes the better judge with an easier repository, so it is not a clean comparison.
+  Its remaining errors in both directions: it lets in tasks whose issue proposes a fix that fails the hidden test, and keeps out tasks over assertions outside the diff or over claims about the code that a run disproves.
 - **Claude Code 2.1.336 runs headless sessions at medium effort** for Haiku, Sonnet and Opus 5.5 when no level is given.
 - **Subscription use is small**: 162 trials of Haiku and Sonnet used about 2% of the 7-day window.
 
@@ -94,5 +99,5 @@ None of these is approved yet.
 ## Open questions
 
 - Does the Haiku and Sonnet result on black hold on sqlglot, whose issues usually carry the exact SQL in and out?
-- How many sqlglot tasks are fully specified, given that its tests are large methods with many assertions?
-- Does the judge do as well on sqlglot? A sqlglot test method stops at its first failing assertion, so the judge's pre-fix failure shows only that one, though it still sees every added test line. The blind review of the sqlglot labels will show whether this costs agreement.
+- Answered 2026-12-04: how many sqlglot tasks are fully specified? 49 of 116 (42%), close to black-at-merge's 36 of 79 (46%).
+- Answered 2026-12-04: does the judge do as well on sqlglot, where its pre-fix failure shows only a test's first failing assertion? Better: 91% agreement with the review.

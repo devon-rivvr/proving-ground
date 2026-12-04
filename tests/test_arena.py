@@ -145,7 +145,31 @@ def test_grading_line_reports_old_grading_and_regrade_flips(monkeypatch) -> None
     monkeypatch.setattr(regrade, "load_regrade", lambda _: checked)
     line = report.grading_line(e, old)
     assert "2 of them edited another test" in line
-    assert "1 would change outcome: #2 b t2." in line
+    assert "1 changed outcome: #2 b t2." in line
+
+
+def test_regrade_apply_scores_the_strict_outcome() -> None:
+    settled = {
+        (1, "a", 1): {"outcome": "resolved", "pass_to_pass_failed": [], "fail_to_pass_failed": []},
+        (2, "a", 1): {"outcome": "agent_failure", "pass_to_pass_failed": ["t"], "fail_to_pass_failed": []},
+        (3, "a", 1): {"outcome": "resolved"},
+    }
+    checked = [
+        {"task": 1, "arm": "a", "trial": 1, "strict_resolved": False, "strict_suite_ran": True,
+         "strict_fail_to_pass_failed": [], "strict_pass_to_pass_failed": ["p"]},
+        {"task": 2, "arm": "a", "trial": 1, "strict_resolved": True, "strict_suite_ran": True,
+         "strict_fail_to_pass_failed": [], "strict_pass_to_pass_failed": []},
+        {"task": 3, "arm": "a", "trial": 1, "strict_resolved": False, "strict_suite_ran": False,
+         "strict_fail_to_pass_failed": None, "strict_pass_to_pass_failed": None},
+    ]  # fmt: skip
+    out = regrade.apply(settled, checked)
+    assert out[(1, "a", 1)]["outcome"] == "agent_failure"
+    assert out[(1, "a", 1)]["recorded_outcome"] == "resolved"
+    assert out[(1, "a", 1)]["pass_to_pass_failed"] == ["p"]
+    assert out[(2, "a", 1)]["outcome"] == "resolved"
+    assert out[(3, "a", 1)] == settled[(3, "a", 1)]
+    assert settled[(1, "a", 1)]["outcome"] == "resolved"
+    assert regrade.apply(settled, None) == settled
 
 
 def test_compare_verdict_follows_the_interval() -> None:

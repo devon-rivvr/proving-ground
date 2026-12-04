@@ -34,7 +34,8 @@ Phase 1: the first task pack and the first experiments.
 - [x] First task pack: 27 valid tasks from 82 candidate pull requests ([taskpacks/black](taskpacks/black/README.md))
 - [x] Task statement check: every FAIL_TO_PASS test labeled by a model judge, then reviewed; 11 tasks are fully specified
 - [x] [e001-calibration](experiments/e001-calibration/): Haiku 5.5 against Sonnet 5.5 on the 11 fully specified tasks, 3 trials each
-- [ ] [e002-unspecified](experiments/e002-unspecified/): the same arms on the 16 tasks that are not fully specified
+- [x] [e002-unspecified](experiments/e002-unspecified/): the same arms on the 16 tasks that are not fully specified.
+  Both models resolve about 40 points fewer of them than of e001's tasks, and the test-level comparison points the same way ([notes](experiments/e002-unspecified/results-notes.md))
 - [ ] A person's check of the borderline task statement labels
 
 ## Usage

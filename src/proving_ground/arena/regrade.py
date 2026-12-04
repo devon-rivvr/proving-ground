@@ -4,7 +4,11 @@ Until commit 3c6a292 grading restored only the pull request's test files, so an 
 that edited another test kept that edit. This finds the settled trials graded that way
 whose diff touches a test file outside their task, grades each again from its saved diff
 with the current grading, and writes the outcome to regrade.jsonl next to trials.jsonl.
-The report counts the trials whose outcome would change.
+
+The pre-registered metric counts a trial as resolved only when every test that passes on
+main still passes, and main's tests are the ones before the agent's edits. The regrade
+is that definition applied correctly, so the reports score these trials with the strict
+outcome (scored_rows). trials.jsonl is append-only and keeps the outcome first recorded.
 
 A diff saved before new files were included in it leaves out files the agent created.
 Grading discards everything under the tests folder anyway, so the regrade is exact
@@ -90,3 +94,25 @@ def load_regrade(experiment: Experiment) -> list[dict[str, Any]] | None:
 
 def changed(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [r for r in rows if r["strict_resolved"] != (r["outcome"] == "resolved")]
+
+
+def apply(settled: dict[tuple[int, str, int], dict[str, Any]], checked: list[dict[str, Any]] | None) -> dict:
+    """The settled rows with each regraded trial's strict outcome and test results.
+    The outcome first recorded stays under recorded_outcome."""
+    out = dict(settled)
+    for r in checked or []:
+        cell = (r["task"], r["arm"], r["trial"])
+        if cell not in out or not r["strict_suite_ran"]:
+            continue
+        out[cell] = out[cell] | {
+            "outcome": "resolved" if r["strict_resolved"] else "agent_failure",
+            "recorded_outcome": out[cell]["outcome"],
+            "fail_to_pass_failed": r["strict_fail_to_pass_failed"],
+            "pass_to_pass_failed": r["strict_pass_to_pass_failed"],
+        }
+    return out
+
+
+def scored_rows(experiment: Experiment) -> dict[tuple[int, str, int], dict[str, Any]]:
+    """The row that settles each cell, with the regrade applied: what every report scores."""
+    return apply(final_rows(experiment, load_trials(experiment)), load_regrade(experiment))

@@ -15,7 +15,7 @@ from proving_ground.arena import report as arena_report
 from proving_ground.arena.experiment import load_experiment
 from proving_ground.config import TARGETS, Target
 from proving_ground.runner import run_trial
-from proving_ground.taskpack import build, report, spec
+from proving_ground.taskpack import build, report, repro, spec
 from proving_ground.taskpack.model import Task, load_baseline, load_task, load_tasks, save_baseline, save_task
 
 
@@ -68,6 +68,17 @@ def cmd_spec(target: Target, args: argparse.Namespace) -> None:
         flagged = [u["key"] for u in task.spec["units"] if not u["specified"]]
         verdict = "fully specified" if task.spec["fully_specified"] else f"not specified: {flagged}"
         print(f"#{task.number} {verdict}")
+
+
+def cmd_repro(target: Target, args: argparse.Namespace) -> None:
+    tasks = [load_task(target, n) for n in args.prs] if args.prs else load_tasks(target)
+    for task in tasks:
+        if task.status != "valid":
+            continue
+        result = repro.check_issue(target, task)
+        task.details["issue_repro"] = result
+        save_task(target, task)
+        print(f"#{task.number} {result['verdict']} ({result['snippets']} snippets, flags {result['flags']})")
 
 
 def cmd_summary(target: Target, args: argparse.Namespace) -> None:
@@ -137,6 +148,8 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("spec", help="check that each FAIL_TO_PASS test is specified by the issue")
     p.add_argument("prs", nargs="*", type=int)
     p.add_argument("--force", action="store_true", help="judge again even if already judged")
+    p = sub.add_parser("repro", help="check that the issue's example still shows the bug on the task's code")
+    p.add_argument("prs", nargs="*", type=int)
     p = sub.add_parser("run", help="run one agent trial on one task and grade it")
     p.add_argument("pr", type=int)
     p.add_argument("--model", required=True, help="full model ID, pinned")
@@ -171,6 +184,7 @@ def main(argv: list[str] | None = None) -> None:
         "candidates": cmd_candidates,
         "build": cmd_build,
         "spec": cmd_spec,
+        "repro": cmd_repro,
         "run": cmd_run,
         "summary": cmd_summary,
         "review-sheet": cmd_review_sheet,

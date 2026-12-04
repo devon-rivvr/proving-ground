@@ -12,6 +12,7 @@ import ast
 import difflib
 import json
 import re
+import textwrap
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -24,7 +25,7 @@ from proving_ground.env import agent_image
 from proving_ground.shell import git_ok, sh
 from proving_ground.taskpack import evidence
 from proving_ground.taskpack.model import Task
-from proving_ground.taskpack.testids import split_test_id
+from proving_ground.taskpack.testids import is_test_module, split_test_id, string_literals
 
 JUDGE_MODEL = "claude-haiku-5-5"
 PROMPT_VERSION = "spec-v4"  # measured against spec-v2 in spikes/judge-v3
@@ -133,15 +134,21 @@ def function_source(module_text: str, class_name: str | None, func: str) -> str 
     return "\n".join(module_text.splitlines()[start - 1 : node.end_lineno])
 
 
-def data_file_for(param: str | None, test_files: list[str]) -> str | None:
-    """The data file a parametrized test reads, matched by file stem."""
-    if not param:
-        return None
-    for path in test_files:
-        stem = Path(path).stem
-        if param == stem or param.startswith(stem + "-"):
-            return path
-    return None
+def data_files_for(param: str | None, test_files: list[str], code: str) -> list[str]:
+    """The data files the pull request touched that a test reads: the file a parametrized
+    test takes its case from (test_x[case]), matched by file stem, or else the files the
+    test function names in a string, as sqlglot's check_file("simplify") reads
+    tests/fixtures/optimizer/simplify.sql. The same rule links tests to a pull request
+    (testids.PrTests)."""
+    data = [p for p in test_files if not is_test_module(p)]
+    if param:
+        return [p for p in data if param == Path(p).stem or param.startswith(Path(p).stem + "-")][:1]
+    try:
+        literals = string_literals(ast.parse(textwrap.dedent(code)))
+    except SyntaxError:
+        return []
+    stems = {Path(text).stem for text in literals if text}
+    return [p for p in data if Path(p).stem in stems]
 
 
 def show(clone: Path, rev: str, path: str) -> str | None:
@@ -220,15 +227,15 @@ def units_for(target: Target, task: Task) -> list[Unit]:
                 break
         if module_path is None or module_text is None:
             raise ValueError(f"cannot find the module for {test_id}")
-        data = data_file_for(param, task.test_files)
-        key = f"{module_path}::{class_name + '.' if class_name else ''}{func}" + (f" + {data}" if data else "")
+        code = function_source(module_text, class_name, func) or f"# source of {func} not found"
+        data_files = data_files_for(param, task.test_files, code)
+        key = f"{module_path}::{class_name + '.' if class_name else ''}{func}" + "".join(f" + {d}" for d in data_files)
         if key not in units:
-            code = function_source(module_text, class_name, func) or f"# source of {func} not found"
             source = f"# {module_path}\n{code}"
             before_module = read_or_empty(target.workspace(task.number) / module_path)
             change = unified(function_source(before_module, class_name, func) or "", code, f"{module_path}::{func}")
             new_strings = strings_not_in_issue(change, task.statement, corpus)
-            if data:
+            for data in data_files:
                 data_text = show(target.clone, task.base_head, data) or ""
                 source += f"\n\n# Data file: {data}\n{data_text}"
                 change += unified(read_or_empty(target.workspace(task.number) / data), data_text, data)

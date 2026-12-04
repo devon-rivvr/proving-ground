@@ -1,4 +1,4 @@
-from proving_ground.taskpack.spec import data_file_for, function_source, strings_not_in_issue
+from proving_ground.taskpack.spec import data_files_for, function_source, strings_not_in_issue
 
 MODULE = """
 import pytest
@@ -34,12 +34,30 @@ def test_function_source_finds_methods_and_reports_missing() -> None:
     assert function_source(MODULE, "NoSuchClass", "test_method") is None
 
 
-def test_data_file_for_matches_stem_exactly_or_with_params() -> None:
+def test_data_files_for_matches_stem_exactly_or_with_params() -> None:
     files = ["tests/test_black.py", "tests/data/cases/doctest_tabs.py"]
-    assert data_file_for("doctest_tabs", files) == "tests/data/cases/doctest_tabs.py"
-    assert data_file_for("doctest_tabs-18-False", files) == "tests/data/cases/doctest_tabs.py"
-    assert data_file_for("doctest_tabs_more", files) is None
-    assert data_file_for(None, files) is None
+    assert data_files_for("doctest_tabs", files, "") == ["tests/data/cases/doctest_tabs.py"]
+    assert data_files_for("doctest_tabs-18-False", files, "") == ["tests/data/cases/doctest_tabs.py"]
+    assert data_files_for("doctest_tabs_more", files, "") == []
+    assert data_files_for(None, files, "def test_x():\n    assert True\n") == []
+
+
+def test_data_files_for_reads_fixture_names_in_the_test_function() -> None:
+    files = [
+        "tests/test_optimizer.py",
+        "tests/fixtures/optimizer/simplify.sql",
+        "tests/fixtures/optimizer/tpc-ds/tpc-ds.sql",
+        "tests/fixtures/optimizer/optimizer.sql",
+    ]
+    code = """    def test_simplify(self):
+        self.check_file("simplify", simplify, schema=self.schema)
+        self.check_file("tpc-ds/tpc-ds", optimize)
+"""
+    assert data_files_for(None, files, code) == [
+        "tests/fixtures/optimizer/simplify.sql",
+        "tests/fixtures/optimizer/tpc-ds/tpc-ds.sql",
+    ]
+    assert data_files_for(None, files, "    def test_x(self):\n        x(\n") == []
 
 
 def test_strings_not_in_issue_flags_new_messages_only() -> None:

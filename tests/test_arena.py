@@ -1,7 +1,7 @@
 import json
 import math
 
-from proving_ground.arena import regrade, report, stats
+from proving_ground.arena import compare, regrade, report, stats
 from proving_ground.arena.batch import window_share
 from proving_ground.arena.experiment import Arm, Experiment, final_rows
 from proving_ground.arena.regrade import edited_other_tests
@@ -146,3 +146,9 @@ def test_grading_line_reports_old_grading_and_regrade_flips(monkeypatch) -> None
     line = report.grading_line(e, old)
     assert "2 of them edited another test" in line
     assert "1 would change outcome: #2 b t2." in line
+
+
+def test_compare_verdict_follows_the_interval() -> None:
+    assert "fewer" in compare.verdict("x", "b", "a", -0.5, -0.1)
+    assert "more" in compare.verdict("x", "b", "a", 0.1, 0.5)
+    assert "no difference" in compare.verdict("x", "b", "a", -0.5, 0.1)

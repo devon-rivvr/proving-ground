@@ -1,4 +1,11 @@
-from proving_ground.taskpack.repro import issue_flags, outcome_key, snippets, variants
+from proving_ground.taskpack.repro import (
+    issue_dialects,
+    issue_flags,
+    outcome_key,
+    snippets,
+    sqlglot_blocks,
+    variants,
+)
 
 
 def test_snippets_keep_python_input_and_skip_commands_tracebacks_and_diffs() -> None:
@@ -51,3 +58,34 @@ def test_outcome_key_ignores_positions_in_errors_only() -> None:
     assert outcome_key({"exit": 0, "out": "x = 1\n", "error": ""}) != outcome_key(
         {"exit": 0, "out": "x=1\n", "error": ""}
     )
+
+
+DIALECTS = ["bigquery", "clickhouse", "duckdb", "postgres", "spark", "spark2", "tsql"]
+
+
+def test_sqlglot_blocks_sort_python_sessions_from_sql() -> None:
+    body = (
+        '```python\r\nsqlglot.parse_one("SELECT 1", dialect="clickhouse").sql()\r\n```\r\n'
+        "Returns this:\n```sql\nSELECT file AS _t0\n```\n"
+        "```\nSELECT a FROM b\n```\n"
+        "```python\n>>> import sqlglot\n>>> sqlglot.transpile(\n...     'x')\n['x']\n```\n"
+        "```python\nTraceback (most recent call last):\n```\n"
+        "```python\nnot python at all (\n```\n"
+    )
+    assert sqlglot_blocks(body) == [
+        ("script", 'sqlglot.parse_one("SELECT 1", dialect="clickhouse").sql()\n'),
+        ("sql", "SELECT file AS _t0\n"),
+        ("sql", "SELECT a FROM b\n"),
+        ("script", "import sqlglot\nsqlglot.transpile(\n    'x')\n"),
+    ]
+
+
+def test_issue_dialects_skip_the_template_examples_and_read_aliases() -> None:
+    text = (
+        '- Make sure you specify the "read" dialect eg. `parse_one(sql, read="spark")` Clickhouse\n'
+        '- Make sure you specify the "write" dialect eg. `ast.sql(dialect="duckdb")` ClickHouse\n'
+        "Same on PostgreSQL and SQL Server, but not Spark2."
+    )
+    assert issue_dialects(text, DIALECTS) == ["clickhouse", "postgres", "tsql", "spark2"]
+    assert issue_dialects("spark-submit runs it", DIALECTS) == []
+    assert issue_dialects("see sqlglot/generators/bigquery.py and duckdb.parse, in DuckDB.", DIALECTS) == ["duckdb"]

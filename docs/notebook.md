@@ -33,6 +33,7 @@ Claude makes small calls itself and lists them here for Devon.
 - **2026-12-04**: sqlglot becomes the second target, in addition to black, not instead.
 - **2026-12-04** (Claude): build a seeded random sample of 120 of sqlglot's 308 candidates first, to keep review manageable; the rest can be added later.
 - **2026-12-04** (Claude): flag #5544 and #5646 of black-at-merge as stale after a hand check, extending Devon's stale-issue rule.
+- **2026-12-04** (Claude): build a repro probe for sqlglot (backlog idea 6), so its headline set leaves out stale issues as black's does. A Python block runs as an interactive session; a SQL block is parsed, written and optimized in each dialect the issue names; the pre-fix tree is compared with the merge commit. On the first three tasks it shows the bug for #7717 and #7737 and no difference for #7702, whose example optimizes the same on both trees; no-difference cases get a hand check, as on black.
 - **2026-12-04** (Claude): when a sqlglot pull request's merge commit is no longer on main (history was rewritten for 3 of the 120 sampled), build the task at main's copy of that commit, found by the `(#N)` in its subject; the task records GitHub's commit as `details.github_merge_commit`.
 
 ## Findings
@@ -73,8 +74,7 @@ None of these is approved yet.
 3. **Repeat e003's most interesting comparison on sqlglot**, to see whether it holds on a second repository.
 4. **Effort**: Opus at medium against Opus at high.
 5. **Judge cost**: `spec-v3` did as well as `spec-v4` without reading the code; use it if judging cost matters, and record the judge's time per unit next time.
-6. **A repro probe for sqlglot**, so stale issues are found there too.
-7. **The rest of sqlglot**: 188 candidates beyond the first sample.
+6. **The rest of sqlglot**: 188 candidates beyond the first sample.
 
 ## Open questions
 

@@ -120,4 +120,4 @@ def test_sqlglot_uses_its_fixed_requirements_and_own_images() -> None:
     assert env.requirements(sqlglot, "any-sha") == list(sqlglot.env_requirements)
     assert env.test_image(sqlglot, "abc") == "pg-sqlglot-test:abc"
     assert (DOCKER / sqlglot.test_docker / "Dockerfile").exists()
-    assert sqlglot.clone.name == "sqlglot" and sqlglot.base == "merge" and not sqlglot.repro
+    assert sqlglot.clone.name == "sqlglot" and sqlglot.base == "merge" and sqlglot.probe == "sqlglot"

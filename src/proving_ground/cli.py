@@ -91,15 +91,16 @@ def cmd_spec(target: Target, args: argparse.Namespace) -> None:
 
 
 def cmd_repro(target: Target, args: argparse.Namespace) -> None:
-    if not target.repro:
-        raise SystemExit(f"repro runs issue examples with black; it does not support {target.name}")
+    if not target.probe:
+        raise SystemExit(f"repro has no probe for {target.name}")
     tasks = [load_task(target, n) for n in args.prs] if args.prs else load_tasks(target)
     for task in tasks:
         if task.status != "valid":
             continue
         result = repro.check_issue(target, task)
         update_task(target, task.number, lambda t, r=result: t.details.__setitem__("issue_repro", r))
-        print(f"#{task.number} {result['verdict']} ({result['snippets']} snippets, flags {result['flags']})")
+        options = result.get("flags", result.get("dialects"))
+        print(f"#{task.number} {result['verdict']} ({result['snippets']} snippets, {options})")
 
 
 def cmd_review_packets(target: Target, args: argparse.Namespace) -> None:

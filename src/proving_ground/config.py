@@ -48,8 +48,8 @@ class Target:
     test_docker: str = "black-test"
     # Where the package imports from inside the agent's workspace.
     agent_pythonpath: str = "/work/src"
-    # Whether `proving-ground repro` can run the issue's examples (it knows only black).
-    repro: bool = False
+    # Which probe `proving-ground repro` runs the issue's examples with ("" for none).
+    probe: str = ""
 
     @property
     def clone(self) -> Path:
@@ -82,7 +82,7 @@ BLACK = Target(
     env_extras=("d",),
     env_groups=("tests",),
     requirements=DOCKER / "black-test" / "requirements.txt",
-    repro=True,
+    probe="black",
 )
 
 # The same pull requests, each built at its own merge commit (see spikes/parent-commit).
@@ -103,6 +103,7 @@ SQLGLOT = Target(
     env_requirements=("duckdb", "pandas", "python-dateutil", "pytz", "pytest", "pytest-xdist"),
     test_docker="sqlglot-test",
     agent_pythonpath="/work",
+    probe="sqlglot",
 )
 
 TARGETS = {t.name: t for t in (BLACK, BLACK_AT_MERGE, SQLGLOT)}

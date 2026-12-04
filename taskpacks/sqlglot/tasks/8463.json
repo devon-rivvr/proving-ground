@@ -52,7 +52,7 @@
   "spec": {
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
-    "judged_at": "2026-12-04T21:05:28+00:00",
+    "judged_at": "2026-12-04T22:38:05+00:00",
     "fully_specified": false,
     "units": [
       {
@@ -66,33 +66,34 @@
           "SELECT r.v, r.idx FROM t CROSS JOIN LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v, idx)",
           "SELECT r.v, r.idx FROM t LATERAL VIEW POSEXPLODE(t.a) r AS idx, v"
         ],
-        "specified": false,
         "behaviors_checked": [
-          "Postgres round-trip of LATERAL UNNEST ... WITH ORDINALITY AS r(v, idx) keeps the idx column (the issue's bug, specified)",
-          "Postgres/DuckDB identity output for CROSS JOIN LATERAL and multi-argument LATERAL UNNEST with ordinality (follows from the same fix)",
-          "Spark output of LATERAL UNNEST WITH ORDINALITY as LATERAL VIEW POSEXPLODE(t.a) r AS idx, v (new cross-dialect behavior, not in the issue)"
+          "Postgres round-trip of LATERAL UNNEST ... WITH ORDINALITY AS r(v, idx) keeps the idx alias column (identity assertions)",
+          "Postgres identity for CROSS JOIN LATERAL UNNEST with ordinality and for LATERAL UNNEST with a bare alias or multi-array column list",
+          "validate_all write to duckdb preserving r(v, idx)",
+          "validate_all write to spark producing LATERAL VIEW POSEXPLODE(t.a) r AS idx, v"
         ],
         "behaviors_not_in_issue": [
-          "Spark generation: rewriting an UNNEST WITH ORDINALITY into `LATERAL VIEW POSEXPLODE(...) r AS idx, v`, with the column order and no 0-based index adjustment",
-          "The exact Spark expected string"
+          "Spark output form for a postgres LATERAL UNNEST WITH ORDINALITY: POSEXPLODE with the ordinality column first (idx, v) and no index shift, as in the explode_to_unnest_sql path in sqlglot/dialects/dialect.py",
+          "Exact duckdb output text for the ordinality alias, though duckdb preservation follows from the round-trip fix"
         ],
-        "reason": "The issue is about Postgres round-trip dropping the WITH ORDINALITY alias column under LATERAL UNNEST, which the identity assertions in the hidden test cover. However, the test's validate_all also asserts a Spark output, `SELECT r.v, r.idx FROM t LATERAL VIEW POSEXPLODE(t.a) r AS idx, v`. The issue never mentions Spark or any conversion from UNNEST WITH ORDINALITY to LATERAL VIEW POSEXPLODE. The existing code only converts the other direction (Spark POSEXPLODE to UNNEST in explode_to_unnest_sql). A reasonable fix could produce a different Spark output, such as keeping the UNNEST form or using a CROSS JOIN LATERAL subquery, so this expectation is not determined by the issue."
+        "specified": false,
+        "reason": "The issue is only about the Postgres round trip: LATERAL UNNEST ... WITH ORDINALITY AS r(v, idx) losing the idx alias column. The Postgres identity assertions follow from that fix and are specified. The validate_all block, however, also asserts Spark output \"SELECT r.v, r.idx FROM t LATERAL VIEW POSEXPLODE(t.a) r AS idx, v\". The issue never mentions Spark, and that exact form (POSEXPLODE, ordinality column first, no index adjustment) is a design choice. The existing code in dialect.py's explode_to_unnest_sql does a 0-based shift and subquery rewrite for Spark, so a reasonable fix could produce a different Spark string. The test therefore checks cross-dialect output the issue does not determine."
       },
       {
-        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns",
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
         "tests": [
           "tests.test_optimizer.TestOptimizer::test_qualify_columns"
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "LATERAL UNNEST ... WITH ORDINALITY AS r(v, idx) must keep the second alias column (idx) so that r.idx resolves, both in round-trip generation and in qualify_columns, which is the failure 'Unknown column: idx' shown before the fix.",
-          "Parser path _parse_lateral (sqlglot/parser.py ~4603-4658) moves the Unnest alias onto the Lateral node, which is where the column list gets lost."
+          "Postgres `FROM t, LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v, idx)` must keep the column alias list (v, idx) so that `r.idx` resolves during qualify_columns, instead of raising 'Unknown column: idx'.",
+          "The qualified output qualifies `r.v` and `r.idx` as `r.v AS v, r.idx AS idx` and keeps `LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v, idx)` in the output, with `t` aliased as `t AS t`, which is the existing qualification style."
         ],
         "behaviors_not_in_issue": [
-          "The other assertions in the hidden test (VALUES set operations, recursive CTE qualification, Trino quoted aliases, BigQuery UNPIVOT, and so on) are not described by the issue, but they either already pass before the fix or come after the first failure. The shown failure is at the check_file fixture call, so they are not what the fix is judged on."
+          "The other assertions in the test_qualify_columns function (BigQuery, DuckDB, recursive CTE, UNPIVOT, etc.) are unchanged by this diff and already pass before the fix, so they are not requirements here."
         ],
         "specified": true,
-        "reason": "The failing assertion is the qualify_columns fixture check, which fails with 'Unknown column: idx'. This is the same bug the issue reports: a LATERAL UNNEST WITH ORDINALITY alias drops its second column, so r.idx cannot be resolved. A reasonable fix that keeps the alias column list through parsing and generation would make the fixture resolve r.idx, and the expected qualified output follows from existing qualification behavior. The rest of the test's assertions either already pass before the fix or come after the first failure, so they are not the requirement this task is judged on."
+        "reason": "The issue reports that a Postgres query with LATERAL UNNEST ... WITH ORDINALITY AS r(v, idx) loses the `idx` column alias, so `r.idx` no longer resolves. The added hidden test checks exactly this case: the query should qualify without error and keep `r(v, idx)` with `r.v AS v, r.idx AS idx`. The pre-fix failure (\"Unknown column: idx\") is the bug the issue describes. The expected output follows from the existing qualification conventions (`t AS t`, `r.col AS col`), so a reasonable fix that preserves the alias list produces it. The diff touches only this one added case."
       }
     ],
     "needs_review": [],

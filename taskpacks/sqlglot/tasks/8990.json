@@ -47,8 +47,8 @@
   "spec": {
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
-    "judged_at": "2026-12-04T21:42:13+00:00",
-    "fully_specified": true,
+    "judged_at": "2026-12-04T22:39:28+00:00",
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_uncorrelated_in_nulls",
@@ -61,33 +61,39 @@
           " WHERE y.b IS NULL"
         ],
         "behaviors_checked": [
-          "Uncorrelated `x IN (SELECT ...)` must keep its NULL results when the predicate is projected, negated, combined with AND/OR, or used with IS NULL, COALESCE, = FALSE, GROUP BY/HAVING, or ORDER BY.",
-          "The optimized query must return the same rows as the original query when run in DuckDB, across subqueries that are unfiltered, filtered to non-NULL or NULL values, or empty.",
-          "Results are compared as multisets, and in order only when ORDER BY is present."
+          "Uncorrelated `x IN (SELECT ...)` must return NULL (not FALSE) when the left side is NULL or when there is no match and the subquery yields a NULL, as DuckDB does. The issue states this expectation explicitly.",
+          "The optimized query must return the same rows as the original when the IN predicate is projected, negated, combined with AND/OR, used with IS NULL, COALESCE, = FALSE, in GROUP BY/HAVING, or in ORDER BY. This follows from the issue's requirement that the rewrite preserve IN's NULL semantics, or skip the unnesting when it can't.",
+          "Empty subqueries and subqueries filtered with IS NULL / IS NOT NULL / WHERE FALSE, which are variations of the same NULL semantics.",
+          "The `= ANY (SELECT ...)` form, which has the same semantics as IN and falls under the same correctness requirement."
         ],
         "behaviors_not_in_issue": [
-          "The `x = ANY (SELECT ...)` form is tested alongside IN. The issue only names IN, but ANY with `=` is the same predicate, so a fix that preserves IN's NULL semantics should cover it too.",
-          "Contexts such as HAVING, ORDER BY, and `= FALSE` are not named in the issue. They are ordinary ways to observe NULL vs FALSE, and the issue's general requirement (keep IN's NULL results, or skip the unnesting) covers them."
+          "Exact generated SQL text is not checked; the test compares only DuckDB execution results.",
+          "ORDER BY row order is compared exactly, but the ORDER BY keys include x.a, and only x.a is projected, so the output order is deterministic for any correct plan."
         ],
-        "reason": "The issue states the requirement: the rewrite must not turn IN's NULL results into FALSE. It also allows either fix, keeping the semantics or skipping the unnesting. The hidden test checks result equality against DuckDB for the original and optimized SQL, which is exactly that requirement. The test does not fix a particular output shape, message, or name, so any semantically correct fix passes it. The only extra surface is the `= ANY` variant, which has the same semantics as IN, and the many projection and predicate contexts, which are simply ways to observe NULL vs FALSE. The failure output (rows like (1, False) where the original gives (1, None)) is the bug the issue describes. So the test is specified.",
-        "specified": true
+        "specified": true,
+        "reason": "The test is a differential check: it runs the original SQL and the optimized SQL in DuckDB and requires the same rows. The issue specifies the correct behavior, which is that IN must keep its NULL results, and it offers the fix options of preserving that or skipping the unnesting. Any correct fix passes, and the test doesn't check the SQL text. The `= ANY` variant has the same semantics as IN, so it falls under the same requirement. The failure before the fix (IN producing FALSE where DuckDB gives NULL) is exactly the issue's bug. Nothing here needs a new name, message, or option that the issue doesn't give."
       },
       {
-        "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries",
+        "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql",
         "tests": [
           "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "An uncorrelated `x IN (SELECT ...)` in a projection must not be rewritten into a LEFT JOIN plus `NOT _u_0.b IS NULL`, since that turns IN's NULL result into FALSE.",
-          "The same IN rewrite still applies to a top-level WHERE conjunct, e.g. `WHERE x.a IN (SELECT y.a ...)`, which keeps the existing LEFT JOIN output.",
-          "Existing IN-in-ON-clause and NOT IN cases keep their current expected output."
+          "Projected IN and ANY over an uncorrelated subquery must not be unnested (the NULL result must be preserved).",
+          "Negated ANY in WHERE must not be unnested.",
+          "Equality around a different ANY comparison (x.a > ANY(...)) = FALSE must not be treated as membership.",
+          "A parenthesized IN or ANY conjunct in a top-level WHERE is unnested, with the parentheses kept in the output: `WHERE x.a > 1 AND ((NOT _u_0.b IS NULL))`.",
+          "IN under an OR in WHERE is unnested, giving `WHERE x.a = 1 OR NOT _u_0.b IS NULL`.",
+          "The same unnesting applies to the new cases in JOIN ON clauses."
         ],
         "behaviors_not_in_issue": [
-          "Exact handling of IN inside OR, HAVING, or other clauses beyond the top-level WHERE conjunct example, if the fixture contains cases for them."
+          "Unnesting a parenthesized IN conjunct and keeping the double parentheses in the output form.",
+          "Unnesting IN under an OR inside WHERE. The issue only says NULL and FALSE are equivalent in a top-level WHERE conjunct, and offers skipping the unnesting otherwise as the alternative.",
+          "Exact output shape of the rewritten IN/ANY over OR and parenthesized forms (GROUP BY placement, NOT ... IS NULL form, parenthesization)."
         ],
-        "specified": true,
-        "reason": "The failing assertion is the projected `x.a IN (SELECT y.b FROM y) AS r`, which the current code unnests and the fixed code must leave alone. The issue describes exactly this bug and explicitly allows skipping the unnesting outside contexts where NULL and FALSE are equivalent. The WHERE-conjunct case and the existing ON-clause and NOT IN fixtures already pass and are consistent with that rule. The fixture file is not shown in full, so unseen cases in other clauses (OR, HAVING) carry some residual risk."
+        "specified": false,
+        "reason": "The issue requires that projected or negated IN/ANY keep their NULL results, which the new fixture cases check and a reasonable fix can satisfy. But the same fixture also requires that IN/ANY under a parenthesized WHERE conjunct and under an OR in WHERE be unnested, with exact output such as `((NOT _u_0.b IS NULL))` and `x.a = 1 OR NOT _u_0.b IS NULL`. The issue offers two options: keep NULL semantics by restricting the rewrite to places where NULL and FALSE are equivalent (the example given is a top-level WHERE conjunct), or skip unnesting otherwise. A fix that takes the conservative route and skips OR and parenthesized conjuncts would fail these assertions, and a fix that unnests them would still have to match the exact output form, which the issue does not specify. The test therefore goes beyond the issue."
       }
     ],
     "needs_review": [

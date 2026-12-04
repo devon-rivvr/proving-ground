@@ -45,25 +45,27 @@
   "spec": {
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
-    "judged_at": "2026-12-04T21:50:22+00:00",
-    "fully_specified": true,
+    "judged_at": "2026-12-04T22:40:33+00:00",
+    "fully_specified": false,
     "units": [
       {
-        "key": "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries",
+        "key": "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries + tests/fixtures/optimizer/merge_subqueries.sql",
         "tests": [
           "tests.test_optimizer.TestOptimizer::test_merge_subqueries"
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "Inlined boolean/comparison projection under an IN predicate must be wrapped in parentheses so precedence is preserved (issue example: `x > 1 IN (FALSE)` must become `(x > 1) IN (FALSE)`).",
-          "Same parenthesization for BETWEEN and other non-Binary predicates such as IS NULL and AND, which the issue explicitly names.",
-          "The failing assertion matches the issue: the output `SELECT x.a = 1 IN (FALSE) AS d` lacks the parentheses that the expected `SELECT (x.a = 1) IN (FALSE) AS d` has."
+          "Wrapping a comparison, IS NULL, AND, or equality projection in parentheses when it is inlined into an IN or BETWEEN (the issue's bug), including as a BETWEEN bound.",
+          "Not wrapping an equality projection inside AND (existing behavior, already passing).",
+          "Not wrapping a projection used as an element of an IN list (e.g. TRUE IN (c, FALSE)).",
+          "Not wrapping a list-slice projection used as the container operand of DuckDB's IN (1 IN [x.a, x.b][1:1])."
         ],
         "behaviors_not_in_issue": [
-          "Exact formatting of other fixture cases in the data file beyond the parenthesization the issue describes (not inspected directly)."
+          "Explicit expectation that IN list elements are left unwrapped; the issue only talks about the operator-precedence problem and does not say list elements must stay unparenthesized.",
+          "Expectation that DuckDB's IN container operand (a list slice) stays unwrapped; the issue does not mention this dialect-specific case."
         ],
-        "specified": true,
-        "reason": "The issue states the bug precisely: when merge_subqueries inlines a comparison, IS NULL, AND or BETWEEN projection into an outer IN or BETWEEN, the replacement is not wrapped in parentheses, so precedence changes and results invert. The failure shows the same thing: the pre-fix output `x.a = 1 IN (FALSE)` is missing the parentheses that the expected `(x.a = 1) IN (FALSE)` has. Any reasonable fix that wraps the inlined expression in parentheses when the parent is a Predicate such as In or Between produces the expected output. The expected parenthesized form follows directly from the issue's explanation that exp.In and exp.Between are not handled like Binary parents. I did not inspect the fixture file, so I am relying on the failure output and the issue text for the other cases."
+        "specified": false,
+        "reason": "The issue clearly specifies the core bug: projections inlined as operands of IN and BETWEEN need parentheses. The added fixture cases for comparisons, IS NULL, AND and equality under IN/BETWEEN follow from that. However, the test also pins that IN list elements (`TRUE IN (c, FALSE)` must stay `TRUE IN (x.a > 1, FALSE)`) and the DuckDB IN container operand (`1 IN [x.a, x.b][1:1]`) are not wrapped. The code treats exp.In like any other parent, so a natural fix that adds In/Between to the wrapping check would parenthesize list elements and fail these cases. The issue does not choose between wrapping and not wrapping list elements, so a reasonable fix could legitimately differ on them. Those expectations are not specified by the issue."
       }
     ],
     "needs_review": [],

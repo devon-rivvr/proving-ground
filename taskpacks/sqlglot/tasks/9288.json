@@ -60,7 +60,7 @@
   "spec": {
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
-    "judged_at": "2026-12-04T22:08:58+00:00",
+    "judged_at": "2026-12-04T22:40:56+00:00",
     "fully_specified": false,
     "units": [
       {
@@ -76,17 +76,16 @@
           "SELECT DATE_PART(CAST('isodow' AS VARCHAR(6)), CURRENT_DATE)"
         ],
         "behaviors_checked": [
-          "Postgres DATE_PART('isodow'::varchar(6), current_date) round-trips as DATE_PART(CAST(...), CURRENT_DATE) instead of EXTRACT(...)",
-          "Postgres DATE_PART('isoyear', ts) and DATE_PART('iso' || 'dow', CURRENT_DATE) round-trip as DATE_PART",
-          "Postgres and Redshift DATE_PART('minute' / 'month', ...) write back as DATE_PART rather than EXTRACT",
-          "EXTRACT(... FROM ...) in Postgres remains EXTRACT (existing identity tests unchanged)"
+          "Postgres DATE_PART(...) input must round-trip as DATE_PART rather than being rewritten to EXTRACT(... FROM ...), including with a cast on the first argument (DATE_PART(CAST('isodow' AS VARCHAR(6)), CURRENT_DATE)), a column argument (DATE_PART('isoyear', ts)), and a concatenated argument ('iso' || 'dow').",
+          "Postgres DATE_PART used in validate_all with postgres and redshift writes now expects DATE_PART('minute', ...) and DATE_PART('month', ...) instead of EXTRACT, while snowflake DATE_PART(MINUTE, ...) output is unchanged.",
+          "EXTRACT(QUARTER FROM ...) on Postgres continues to round-trip as EXTRACT, so the EXTRACT and DATE_PART forms stay distinct."
         ],
         "behaviors_not_in_issue": [
-          "Exact generated form of a CAST first argument inside DATE_PART is a direct consequence of the round-trip and not a new choice",
-          "Snowflake DATE_PART output is unchanged by the diff"
+          "No new exact message, class name, or option is required by the test; the expected strings are plain SQL output.",
+          "The test does not require a specific mechanism such as a return_type argument on exp.Extract; any fix that makes Postgres DATE_PART output as DATE_PART satisfies it."
         ],
         "specified": true,
-        "reason": "The issue states the bug directly: PostgreSQL's DATE_PART is parsed into exp.Extract and written back as EXTRACT, which PostgreSQL rejects for the CAST case and which changes the result type. The suggested fix says the PostgreSQL generator should write DATE_PART for the double-precision case, and the issue says Redshift's DATE_PART now round-trips as DATE_PART. The test diff changes exactly these round-trip expectations: Postgres and Redshift DATE_PART outputs become DATE_PART, and EXTRACT-based identity tests stay as they are. A reasonable fix that keeps DATE_PART as DATE_PART on postgres/redshift would produce these outputs, so the expectations follow from the issue's described behavior. The remaining assertions in the truncated test were not in the diff and already passed before the fix."
+        "reason": "The issue states the bug directly: Postgres DATE_PART is written back as EXTRACT, producing invalid SQL (`EXTRACT(CAST(... ) FROM ...)`) and changing the result type from double precision to numeric. The hidden test's changed expectations are exactly that DATE_PART should be written back as DATE_PART on postgres (and redshift, which the issue says should round-trip as DATE_PART), and that the cast case produces valid output. The failing assertion (`DATE_PART(CAST('isodow' AS VARCHAR(6)), CURRENT_DATE)` expected vs `EXTRACT(...)` produced) is the bug the issue describes. The issue's suggested mechanism is only one option; the test checks output strings that follow from the stated behavior, so a reasonable fix can satisfy them. EXTRACT inputs remain EXTRACT, which is unchanged behavior."
       },
       {
         "key": "tests/dialects/test_redshift.py::TestRedshift.test_date_part_column",
@@ -98,17 +97,16 @@
           "SELECT PGDATE_PART(part, CURRENT_DATE) FROM (SELECT 'year' AS part) AS t"
         ],
         "behaviors_checked": [
-          "Redshift reading a postgres DATE_PART call whose first argument is a column (`part`), not a string literal, and writing it back to postgres unchanged",
-          "The output function name PGDATE_PART for that non-literal case",
-          "Redshift and postgres round-trip of DATE_PART with a literal part, which the issue describes"
+          "Redshift parses a postgres DATE_PART(part, CURRENT_DATE) and writes it back as DATE_PART in the postgres dialect (round trip)",
+          "Redshift generates the name PGDATE_PART for a DATE_PART whose first argument is a column rather than a literal",
+          "Redshift DATE_PART with a non-literal part is not rewritten to EXTRACT(PART FROM ...)"
         ],
         "behaviors_not_in_issue": [
-          "Non-literal date part handling: the issue only covers DATE_PART('year', d) and DATE_PART('isodow'::varchar(6), ...) with literal parts.",
-          "The PGDATE_PART function name for Redshift output, which appears nowhere in the issue.",
-          "Expectation that Redshift writes DATE_PART(part, CURRENT_DATE) as PGDATE_PART rather than EXTRACT, which the issue does not describe."
+          "The Redshift output spelling PGDATE_PART for DATE_PART with a column argument; the name appears nowhere in the issue or the repository (grep finds no PGDATE_PART)",
+          "Redshift treating a column first argument differently from a literal part"
         ],
         "specified": false,
-        "reason": "The hidden test expects Redshift to read `DATE_PART(part, CURRENT_DATE)` with a column as the part argument and write it as `PGDATE_PART(part, CURRENT_DATE)`. The failure before the fix is that the current code emits `EXTRACT(PART FROM CURRENT_DATE)`. The issue covers postgres DATE_PART/EXTRACT typing and the DATE_PART round-trip with literal parts, but it never mentions a non-literal date part, the PGDATE_PART name, or any Redshift output that uses that name. A reasonable fix could keep the EXTRACT path, use a different function name, or handle the column case differently, so the exact expected output is not determined by the issue."
+        "reason": "The issue asks that Postgres DATE_PART stop being rewritten as EXTRACT (keeping DATE_PART and its DOUBLE type) and that Redshift's DATE_PART round-trip as DATE_PART. The hidden test, however, requires Redshift to emit the name PGDATE_PART when the part argument is a column (e.g. DATE_PART(part, CURRENT_DATE)). That spelling does not appear anywhere in the issue or the repository, and the issue says nothing about treating non-literal parts differently. A reasonable fix that emits DATE_PART, or some other form, would fail this assertion. The current failure (EXTRACT(PART FROM CURRENT_DATE)) is the existing behavior, and the expected PGDATE_PART output is an unstated choice of name and form."
       },
       {
         "key": "tests/dialects/test_redshift.py::TestRedshift.test_identity",
@@ -117,15 +115,14 @@
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "Redshift DATE_PART(year, col) must no longer be rewritten as EXTRACT and should round-trip as DATE_PART, as the issue states.",
-          "The exact output form of the unit argument: the test expects the bare unit 'year' to be emitted as a quoted string literal, DATE_PART('year', \"somecol\").",
-          "Searched the Redshift dialect, parser and generator for existing DATE_PART handling that would fix the quoted-literal output; none found."
+          "Redshift DATE_PART(year, \"somecol\") must round-trip as DATE_PART('year', \"somecol\") instead of being rewritten to EXTRACT(YEAR FROM ...)",
+          "The parsed first argument stays an exp.Var (the .this.assert_is(exp.Var) check), which is existing parser behavior and not changed by the issue"
         ],
         "behaviors_not_in_issue": [
-          "The quoting of the unit argument as a string literal in Redshift DATE_PART output is not stated in the issue. A fix that keeps the bare unit would fail this assertion."
+          "The exact quoting of the unit as a string literal 'year' in the output; the issue does not spell out this form for Redshift, though it follows from the issue's example of DATE_PART('year', ...) style output"
         ],
-        "specified": false,
-        "reason": "The issue says Redshift DATE_PART should now round-trip as DATE_PART, so the function name is specified. The test also requires the unit argument to be emitted as a quoted string literal ('year'). The issue does not say this, and a reasonable fix that keeps the bare unit (DATE_PART(year, \"somecol\")) would fail the assertion, so the test is not fully specified."
+        "specified": true,
+        "reason": "The issue states that Redshift's DATE_PART, documented as DOUBLE PRECISION, should now round-trip as DATE_PART rather than being rewritten to EXTRACT. The hidden test changes exactly one expectation: DATE_PART(year, \"somecol\") must output DATE_PART('year', \"somecol\"). The current failure is the EXTRACT rewrite, which is the bug the issue describes. The quoted 'year' form matches how the issue itself writes DATE_PART calls and how the existing Postgres DATE_PART tests show it. A reasonable fix that keeps DATE_PART as the output name would be expected to produce this string, so the test is specified."
       },
       {
         "key": "tests/dialects/test_redshift.py::TestRedshift.test_quoted_date_part",
@@ -139,17 +136,17 @@
           "SELECT PGDATE_PART(year, CURRENT_DATE) FROM (SELECT 'day' AS year) AS t"
         ],
         "behaviors_checked": [
-          "Redshift output of a double-quoted \"date_part\" call with a cast argument should be PGDATE_PART(...)",
-          "Redshift output of a double-quoted \"date_part\" call with a bare column argument should be PGDATE_PART(...) and keep the subquery intact",
-          "Issue behavior: Postgres DATE_PART vs EXTRACT typing and rewriting, and Redshift DATE_PART round-tripping as DATE_PART"
+          "Redshift DATE_PART unquoted calls round-tripping as DATE_PART (issue's Redshift note)",
+          "Quoted \"date_part\" identifier in Redshift parsed as a different function and written back as PGDATE_PART",
+          "Quoted \"date_part\" with a column argument named year, output PGDATE_PART"
         ],
         "behaviors_not_in_issue": [
-          "Quoted identifier \"date_part\" is treated as a non-Extract function in Redshift",
-          "The PGDATE_PART output name, which does not appear anywhere in the repository",
-          "Redshift's unquoted DATE_PART is written as PGDATE_PART rather than DATE_PART, which conflicts with the issue's claim that Redshift DATE_PART round-trips as DATE_PART"
+          "Quoted \"date_part\" identifiers in Redshift are not a different function from DATE_PART",
+          "The PGDATE_PART output name does not appear anywhere in the issue or the repository",
+          "Casting the first argument to VARCHAR(MAX) in the quoted case is not described in the issue"
         ],
         "specified": false,
-        "reason": "The issue is about PostgreSQL's DATE_PART being rewritten as EXTRACT and typed INT, and says Redshift's DATE_PART should now round-trip as DATE_PART. The hidden test instead expects a quoted \"date_part\" identifier in Redshift to produce PGDATE_PART(...), a function name that does not exist anywhere in the repository. The issue never mentions quoted identifiers or PGDATE_PART, so a reasonable fix following the issue would output DATE_PART or EXTRACT, not PGDATE_PART. The expected output is therefore an unspecified naming and quoting choice, so the test is not specified by the issue."
+        "reason": "The issue is about Postgres DATE_PART/EXTRACT typing and round-tripping, plus a Redshift DATE_PART round-trip. The hidden test instead checks that a double-quoted \"date_part\" identifier in Redshift is emitted as a new function name, PGDATE_PART, with a CAST to VARCHAR(MAX). Nothing in the issue mentions quoted identifiers, PGDATE_PART, or VARCHAR(MAX). The repository has no PGDATE_PART string, and the failure shows the current output is EXTRACT, so the expected output requires a specific new naming choice that a reasonable fix could make differently. The test is therefore not specified by the issue."
       },
       {
         "key": "tests/dialects/test_redshift.py::TestRedshift.test_redshift",
@@ -161,36 +158,35 @@
           "SELECT DATE_PART('month', CAST('20220502' AS DATE))"
         ],
         "behaviors_checked": [
-          "Postgres generator writes DATE_PART (not EXTRACT) for DATE_PART inputs, as the issue asks",
-          "Redshift DATE_PART round-trips as DATE_PART, as the issue asks",
-          "Unit formatting in the emitted DATE_PART call: the test expects a lowercase quoted string literal ('minute', 'month')",
-          "Snowflake output stays unchanged (DATE_PART(MINUTE, ...))"
+          "Postgres generator writes DATE_PART (not EXTRACT) for the double-precision DATE_PART case, as the issue describes",
+          "Redshift DATE_PART(minute, ...) transpiled to postgres and redshift now emits DATE_PART",
+          "Exact unit formatting in the emitted DATE_PART call: quoted, lowercase string literal 'minute' / 'month'"
         ],
         "behaviors_not_in_issue": [
-          "The exact unit representation in the emitted DATE_PART call: lowercase, single-quoted string literal rather than a bare or differently cased unit",
-          "Redshift DATE_PART output using a quoted unit string"
+          "The exact form of the unit argument in the emitted DATE_PART call: lowercase, single-quoted string literal (e.g. 'minute' rather than MINUTE or 'MINUTE')",
+          "Redshift output using the same quoted lowercase unit form as postgres"
         ],
         "specified": false,
-        "reason": "The issue specifies the direction of the fix: Postgres and Redshift DATE_PART should be written back as DATE_PART rather than EXTRACT. The failing assertion, however, also requires the unit to be a lowercase single-quoted string literal ('minute', 'month'). The issue does not state this. A reasonable fix could emit the unit in another valid form, such as a bare keyword like MINUTE (as Snowflake does) or the original casing, and would still satisfy the issue. The exact unit formatting is therefore a detail the issue does not determine."
+        "reason": "The issue clearly requires that DATE_PART no longer be rewritten as EXTRACT for PostgreSQL, and that DATE_PART round-trips as DATE_PART. The test's changed expectations for those cases (postgres and redshift writing DATE_PART) follow from that. However, the failure shows the test also pins the exact unit rendering: the unit is emitted as a lowercase, single-quoted string literal ('minute', 'month'). The issue never states this format. It only says the generator should write DATE_PART(...). A reasonable fix could emit the unit uppercase ('MINUTE'), unquoted, or in another form, and still satisfy the issue. So the test checks an output detail the issue does not choose, and it is not fully specified."
       },
       {
-        "key": "tests/test_optimizer.py::TestOptimizer.test_annotate_types",
+        "key": "tests/test_optimizer.py::TestOptimizer.test_annotate_types + tests/fixtures/optimizer/annotate_types.sql",
         "tests": [
           "tests.test_optimizer.TestOptimizer::test_annotate_types"
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "Postgres EXTRACT is typed DECIMAL (numeric), which the issue states explicitly and which is the first failing assertion ('INT' != 'DECIMAL').",
-          "Postgres DATE_PART is typed DOUBLE (double precision) and written back as DATE_PART rather than EXTRACT, which the issue states.",
-          "The large-exponent literal check (MAX_EMAX) is unchanged by the PR, so it is not a requirement of this task.",
-          "Existing annotate_types fixture entries (EXTRACT(date/time/day from x)) and BIGINT_EXTRACT_DATE_PARTS behaviour in annotate_types.py."
+          "Postgres EXTRACT with TIMESTAMP is typed DECIMAL (numeric), per issue",
+          "Postgres DATE_PART is typed DOUBLE, per issue",
+          "Redshift DATE_PART is typed DOUBLE, per issue",
+          "Redshift EXTRACT typing (INT, DOUBLE for TIMESTAMPTZ, UNKNOWN for column) consistent with issue's note that Redshift's EXTRACT type depends on input",
+          "Postgres version=13 EXTRACT typed DOUBLE"
         ],
         "behaviors_not_in_issue": [
-          "Exact type of EXTRACT/DATE_PART in dialects other than PostgreSQL and Redshift, which the issue does not spell out.",
-          "Whether BIGINT-returning date parts (e.g. epoch-style) in Postgres should stay BIGINT or become DECIMAL; the issue does not say."
+          "Postgres version-dependent typing of EXTRACT: for version 13 it must be DOUBLE, but the issue only describes PostgreSQL 16.2 and never mentions version-gated behavior"
         ],
-        "specified": true,
-        "reason": "The failing assertion is a Postgres EXTRACT expected to be typed DECIMAL, and the issue explicitly states that PostgreSQL's EXTRACT returns numeric and DATE_PART returns double precision, so a fix that types them accordingly passes this case. The hidden fixture file is not visible, so there is some residual risk that it also pins down types for other dialects or BIGINT date parts that the issue leaves open. The MAX_EMAX assertion is pre-existing and not changed by the PR. Overall the failing behavior is covered by the issue."
+        "specified": false,
+        "reason": "Most of the new fixture lines follow from the issue: Postgres EXTRACT is DECIMAL, Postgres and Redshift DATE_PART are DOUBLE, and Redshift EXTRACT keeps its input-dependent typing. The failing assertion (INT vs DECIMAL) is also one the issue specifies. However, the fixture adds a `# dialect: postgres, version=13` case expecting EXTRACT to be DOUBLE. The issue only documents PostgreSQL 16.2 and says nothing about version-dependent EXTRACT typing. A reasonable fix that types Postgres EXTRACT as DECIMAL regardless of version would fail that line, so the test checks behavior the issue does not specify."
       }
     ],
     "needs_review": [

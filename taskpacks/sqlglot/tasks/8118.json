@@ -50,43 +50,46 @@
   "spec": {
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
-    "judged_at": "2026-12-04T20:54:46+00:00",
+    "judged_at": "2026-12-04T22:37:52+00:00",
     "fully_specified": false,
     "units": [
       {
-        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_joins",
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_joins + tests/fixtures/optimizer/optimize_joins.sql",
         "tests": [
           "tests.test_optimizer.TestOptimizer::test_optimize_joins"
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "A bare ANTI JOIN whose ON clause references a cross-joined table must not have that conjunct extracted into a join, so the query keeps CROSS JOIN ... ANTI JOIN ... ON with the original predicate.",
-          "The failing case, 'SELECT * FROM x CROSS JOIN y ANTI JOIN z ON x.a = z.a AND y.a = x.a', must come out unchanged, which follows from declining extraction for ANTI joins.",
-          "SEMI and inner JOIN rewrites keep working, as the issue's negative controls state."
+          "A bare ANTI JOIN whose ON clause has a conjunct referencing the cross-joined table must not have that conjunct lifted out (the ANTI case in the new fixture, which the issue describes).",
+          "A LEFT ANTI JOIN and LEFT SEMI JOIN are left unchanged (already true before the fix, per the existing fixtures).",
+          "OR conditions on a plain JOIN (`CROSS JOIN y JOIN z ON x.a = z.a OR y.a = x.a`) must be left unchanged.",
+          "OR conditions on a SEMI JOIN (`CROSS JOIN y SEMI JOIN z ON x.a = z.a OR y.a = x.a`) must be left unchanged."
         ],
         "behaviors_not_in_issue": [
-          "Exact output format for other fixture cases beyond the ANTI case, which the issue does not describe but which follow from the existing generator."
+          "Plain JOIN with an OR condition must not be rewritten. The issue never says this; it only says OR degrades an ANTI join to ON TRUE.",
+          "SEMI JOIN with an OR condition must not be rewritten. The issue calls SEMI a negative control and never mentions OR for SEMI.",
+          "The current code rewrites the plain-JOIN OR case (it replaces the y-predicate with TRUE inside the OR and moves it to join y), so the test needs a change beyond the ANTI fix the issue proposes. The issue's suggested fix (skip dep when dep.kind == 'ANTI') leaves the plain JOIN and SEMI OR rewrites in place, so the test's OR expectations would fail for a reasonable fix that follows the issue."
         ],
-        "specified": true,
-        "reason": "The issue describes the bug: optimize_joins extracts a conjunct from a bare ANTI JOIN's ON clause, which changes semantics. The suggested fix is to skip extraction when the dependent join's kind is ANTI. The failure before the fix shows the optimizer rewriting 'CROSS JOIN y ANTI JOIN z ON ... AND y.a = x.a' into 'JOIN y ON y.a = x.a ... AND TRUE', while the expected output keeps the original query. Declining the rewrite for ANTI joins gives exactly that unchanged output. The issue states the fix direction clearly and says SEMI and INNER behavior should stay the same, so a reasonable fix matches the expectation."
+        "specified": false,
+        "reason": "The issue clearly specifies the ANTI JOIN case: a conjunct referencing the cross-joined table must not be lifted out of a bare ANTI JOIN's ON clause. The fixture's ANTI-with-AND case follows from that. However, the same fixture also requires that OR conditions on plain JOIN and SEMI JOIN be left unchanged. The issue never says OR is unsafe for those join kinds; it only reports OR as a symptom of the ANTI case, and it treats SEMI and inner JOIN as sound negative controls. The suggested fix only skips ANTI deps, so a reasonable fix following the issue would still rewrite the plain-JOIN and SEMI OR cases and fail these expectations. Those expectations therefore depend on a behavior the issue does not specify."
       },
       {
-        "key": "tests/test_optimizer.py::TestOptimizer.test_tpcds",
+        "key": "tests/test_optimizer.py::TestOptimizer.test_tpcds + tests/fixtures/optimizer/tpc-ds/tpc-ds.sql",
         "tests": [
           "tests.test_optimizer.TestOptimizer::test_tpcds"
         ],
         "new_strings": [],
-        "specified": false,
         "behaviors_checked": [
-          "Whether the TPC-DS fixture query contains any ANTI JOIN that the issue's bug would affect (it contains none; grep for 'ANTI JOIN' in tests/fixtures/optimizer/tpc-ds/tpc-ds.sql returns 0 matches)",
-          "Whether the failure diff (cross join / join ordering of customer_demographics, household_demographics and date_dim) is the ANTI-join extraction the issue describes",
-          "Whether the reorder code in sqlglot/optimizer/optimize_joins.py (_is_reorderable, cross-join extraction loop) is the only place the issue's fix would touch"
+          "Bare ANTI JOIN cross-join extraction should be declined so the optimizer does not move a conjunct out of the anti join (the issue's bug)",
+          "Join ordering of the TPC-DS query 'store_sales ... CROSS JOIN household_demographics' in the optimized output (the only change in the hidden test diff)"
         ],
         "behaviors_not_in_issue": [
-          "Changes to the join ordering of a TPC-DS query that contains no ANTI join",
-          "Exact join placement of date_dim, household_demographics and customer_demographics in the optimizer output for the TPC-DS fixture"
+          "Join ordering of the TPC-DS query: CROSS JOIN target changed from household_demographics to customer_demographics, and date_dim moved ahead of household_demographics/customer_demographics",
+          "The TPC-DS query in question contains no ANTI join, so the issue's ANTI-join fix does not affect its output",
+          "Any general change to how optimize_joins orders or reorders non-ANTI joins"
         ],
-        "reason": "The hidden test is a whole-file golden comparison of optimize() output on the TPC-DS fixture. The failure shows the join order of CROSS JOIN/JOIN clauses changing (customer_demographics vs household_demographics, and date_dim placement) for a query that contains no ANTI JOIN at all. The issue only asks that a bare ANTI JOIN's ON conjuncts not be extracted into an inner-join filter; a reasonable fix that declines extraction for ANTI dependents would leave a non-ANTI query's join ordering unchanged. So the expected output depends on join-reordering changes the issue never describes, and a competent fix could produce different output for this query. The test is therefore not specified by the issue."
+        "specified": false,
+        "reason": "The hidden test is the TPC-DS fixture comparison. The only change the original PR made to the test is to the expected optimized output of one TPC-DS query (the \"store_sales CROSS JOIN household_demographics\" query). That diff changes the join order: the cross-joined table becomes customer_demographics, and date_dim is moved up to sit before household_demographics. That query has no ANTI join, so the issue's described fix (skip cross-join extraction when the dependent join is ANTI) would not change its output, and the test would still fail on the join-order difference shown in the failure. The issue says nothing about join ordering, the choice of which table becomes the cross-join target, or any general reordering change. A reasonable fix for the ANTI bug could not be expected to reproduce this specific reordering, so the test checks behavior the issue does not specify."
       }
     ],
     "needs_review": [],

@@ -44,26 +44,27 @@
   "spec": {
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
-    "judged_at": "2026-12-04T21:26:11+00:00",
+    "judged_at": "2026-12-04T22:39:11+00:00",
     "fully_specified": false,
     "units": [
       {
-        "key": "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins",
+        "key": "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins + tests/fixtures/optimizer/eliminate_joins.sql",
         "tests": [
           "tests.test_optimizer.TestOptimizer::test_eliminate_joins"
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "The fixture case that eliminates a CROSS JOIN on a derived table with LIMIT 1 (current fixture lines 274-286) is the behavior the issue says is wrong, so the hidden fixture should change it to keep the join.",
-          "The failing hidden case expects a CROSS JOIN on `SELECT UNNEST(ARRAY(1, 1)) AS b` to be eliminated, and the code before the fix keeps it.",
-          "Whether the fix must recognise an UNNEST of a literal array as a provably non-empty single-row source, compared with the issue's suggested fixes (remove _is_limit_1, or require a proven non-empty child such as an ungrouped aggregate, a VALUES row, or a table with a known non-empty constraint)."
+          "eliminate_joins must not drop a CROSS JOIN whose LIMIT 1 child may return zero rows (issue's bug; the 'Cross join on derived table with LIMIT 1' fixture case)",
+          "a CROSS JOIN on an empty-able child (FROM-less WHERE FALSE, HAVING FALSE, grouped, QUALIFY, OFFSET) is kept, and an aggregate with WHERE FALSE is still eliminated, as the issue's 'all rows are filtered out' principle suggests",
+          "LEFT JOIN on a filtered LIMIT 1 subquery is still eliminated (existing left-join uniqueness behaviour)",
+          "CROSS JOIN on FROM-less SELECT with UNNEST(ARRAY(1, 1)) must be kept (the failing assertion: the current code drops this join, the fixture expects it kept)"
         ],
         "behaviors_not_in_issue": [
-          "Eliminating a CROSS JOIN whose derived table is `SELECT UNNEST(ARRAY(1, 1))` (a literal-array UNNEST proven non-empty). The issue never mentions UNNEST or literal arrays.",
-          "The exact set of non-empty-proof forms the fix must recognise. The issue gives examples only (ungrouped aggregate, VALUES row, known non-empty table) and does not say which of them, or UNNEST, the fix must handle."
+          "A FROM-less SELECT with a set-returning function (UNNEST) returns multiple rows, so it must not be treated as a single output row; the issue never mentions set-returning functions and only discusses LIMIT 1 / empty children",
+          "Fixture cases for UNNEST in a CROSS JOIN and in an aggregate with a set-returning column, and LEFT JOIN with UNNEST, which the issue does not describe"
         ],
         "specified": false,
-        "reason": "The hidden test is a fixture check. The failure shows the expected output drops a CROSS JOIN on `SELECT UNNEST(ARRAY(1, 1)) AS b`, but the code before the fix keeps that join. Making the expected output pass therefore requires a new rule that proves an UNNEST of a literal array is non-empty and eliminates the join on that basis. The issue only says LIMIT 1 must not be treated as proof of a single row, and it suggests either removing `_is_limit_1` or requiring a proven non-empty child with examples such as a VALUES row. Neither suggestion produces this UNNEST elimination. A reasonable fix that removes `_is_limit_1` would keep the join and fail the test, so the test checks behavior the issue does not specify."
+        "reason": "The hidden test's failing assertion is the 'Cross join on set-returning subquery' case: `SELECT x.a FROM x CROSS JOIN (SELECT UNNEST(ARRAY(1, 1)) AS b) AS y`. The fixture expects the join kept, but the current code (`_has_single_output_row`, which treats any FROM-less select as one row) eliminates it. That is a multi-row cardinality bug from set-returning functions, a separate scenario the issue never mentions. The issue is about LIMIT 1 and empty children, and a reasonable fix to it (removing `_is_limit_1`) would not necessarily change the UNNEST behaviour. The test therefore checks behaviour the issue does not ask for. The LIMIT 1 and empty-filtered-child cases are specified by the issue, but the UNNEST expectations are not."
       }
     ],
     "needs_review": [],

@@ -50,26 +50,26 @@
   "spec": {
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
-    "judged_at": "2026-12-04T22:28:03+00:00",
+    "judged_at": "2026-12-04T22:41:12+00:00",
     "fully_specified": true,
     "units": [
       {
-        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns",
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
         "tests": [
           "tests.test_optimizer.TestOptimizer::test_qualify_columns"
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "Subquery inside UNNEST(...) in a projection gets a scope and its columns are qualified (e.g. SELECT UNNEST((SELECT ARRAY_AGG(b) FROM y WHERE b = a)) AS v FROM x ORDER BY v should become ...ARRAY_AGG(y.b) AS _col_0 FROM y AS y WHERE y.b = x.a...)",
-          "Correlated outer column reference (a -> x.a) inside that subquery is qualified, and the ORDER BY alias v is preserved",
-          "The issue's expected behavior for UNNEST-wrapped subqueries across dialects (postgres, duckdb, spark EXPLODE/UNNEST) being qualified and visible to traverse_scope"
+          "Subquery inside BigQuery `x IN UNNEST((SELECT ...))` gets a scope and its columns are qualified (issue's first example, the WHERE case).",
+          "Subquery inside a projection `UNNEST((SELECT ARRAY_AGG(b) FROM y WHERE b = a))` in DuckDB gets a scope, and the correlated column `a` is qualified to `x.a` (issue explicitly names `SELECT UNNEST((SELECT ARRAY_AGG(b) FROM u)) FROM t` for postgres/duckdb as affected).",
+          "Existing qualification output for the subquery (`_col_0` alias, table aliasing, ORDER BY alias) follows from existing qualify behavior once the subquery is scoped."
         ],
         "behaviors_not_in_issue": [
-          "Exact formatting of the qualified output (aliases like _col_0, quoting) is not new; it follows the existing qualification of subqueries in other positions",
-          "The other qualify_columns fixture cases that already pass before the fix"
+          "Specific `_col_0` alias naming and output formatting for the unaliased aggregate inside the subquery, which are existing qualify conventions rather than new behavior.",
+          "The ORDER BY v reference to the UNNEST projection alias, which is existing alias-expansion behavior."
         ],
         "specified": true,
-        "reason": "The failing assertion comes from a qualify_columns fixture case, SELECT UNNEST((SELECT ARRAY_AGG(b) FROM y WHERE b = a)) AS v FROM x ORDER BY v. Before the fix the subquery under UNNEST is left unqualified; the expected output qualifies it as ARRAY_AGG(y.b) AS _col_0 FROM y AS y WHERE y.b = x.a. The issue explicitly reports this exact situation: a subquery wrapped in UNNEST in a projection (postgres, duckdb) or EXPLODE (spark) leaves its columns unqualified and the subquery missing from traverse_scope. The fix the issue asks for, giving that subquery a scope and qualifying it like any other subquery, produces the expected output, and the output format follows from existing subquery qualification behavior. The test's other assertions for the IN UNNEST bigquery case also match the issue. Nothing in the failure depends on an unstated name, message or option."
+        "reason": "The issue states the bug precisely: subqueries nested inside UNNEST(...) are skipped by scope traversal and qualification. It gives the BigQuery `IN UNNEST((SELECT ...))` case, and it explicitly names the projection form `SELECT UNNEST((SELECT ARRAY_AGG(b) FROM u)) FROM t` for postgres/duckdb as also broken, with the expected behavior being that the subquery gets a scope and is qualified like any other subquery. The hidden test's added cases are exactly these scenarios. The correlated variant (`WHERE b = a` qualifying to `x.a`) is the ordinary consequence of scoping the subquery, and the output formatting (`_col_0`, aliasing) follows existing qualify conventions. A competent fix that makes the subquery under UNNEST be traversed as a scope would produce the expected output."
       },
       {
         "key": "tests/test_optimizer.py::TestOptimizer.test_scope",
@@ -80,13 +80,12 @@
           "SELECT a FROM x WHERE a IN UNNEST((SELECT ARRAY_AGG(b) FROM y))"
         ],
         "behaviors_checked": [
-          "traverse_scope on a bigquery query `SELECT a FROM x WHERE a IN UNNEST((SELECT ARRAY_AGG(b) FROM y))` must yield a scope for the inner subquery under IN UNNEST, reporting its tables as [y] and the outer query as [x], in that order (inner scope first)."
+          "traverse_scope yields a scope for a subquery passed to UNNEST in an IN predicate (a IN UNNEST((SELECT ...))) in BigQuery",
+          "Scope order is inner subquery first, then outer query, matching existing behavior for the ARRAY_LENGTH((SELECT ...)) case in the issue"
         ],
-        "behaviors_not_in_issue": [
-          "The exact ordering of the returned scopes (inner before outer) is not spelled out by the issue, but it is the existing traversal order for subqueries used elsewhere in the same test, so a reasonable fix produces it."
-        ],
+        "behaviors_not_in_issue": [],
         "specified": true,
-        "reason": "The issue states the bug directly: a subquery passed to UNNEST inside `x IN UNNEST((SELECT ...))` gets no scope in traverse_scope, and the expected behavior is that it does get a scope, just like the same subquery in a function-argument position. The hidden test's added assertion checks exactly that case, and the failure before the fix (only the outer scope [['x']] is returned) matches the issue's \"Actual\" output. The expected scope ordering [['y'], ['x']] follows from the existing traversal, which yields subquery scopes before their enclosing query, as the rest of test_scope already relies on. No new names, messages, or options are required."
+        "reason": "The issue states that the subquery under IN UNNEST should get a scope, and gives the expected traverse_scope output for the equivalent ARRAY_LENGTH case as ['u', 't'], which is inner-first. The hidden test's new assertion, [['y'], ['x']], follows the same ordering. The failure before the fix ([['x']]) is the missing scope the issue describes. No new names, messages, or options are needed."
       }
     ],
     "needs_review": [

@@ -47,26 +47,24 @@
   "spec": {
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
-    "judged_at": "2026-12-04T21:46:41+00:00",
+    "judged_at": "2026-12-04T22:40:03+00:00",
     "fully_specified": true,
     "units": [
       {
-        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize",
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize + tests/fixtures/optimizer/optimizer.sql",
         "tests": [
           "tests.test_optimizer.TestOptimizer::test_optimize"
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "POSITIONAL JOIN must not get an ON TRUE clause added by optimize_joins normalize()",
-          "POSITIONAL JOIN should not be reordered by reorder_joins (_is_reorderable)",
-          "Pretty-printed output format of the fixture (existing behavior that already passes)"
+          "optimize() on a DuckDB `POSITIONAL JOIN` must not attach `ON TRUE` to the join (the failure shows the extra `ON TRUE` line), and the query otherwise keeps its POSITIONAL JOIN form with the same column qualification and pretty-printing used by the other fixture cases."
         ],
         "behaviors_not_in_issue": [
-          "Any new API, message, or option name",
-          "Other join kinds beyond POSITIONAL JOIN"
+          "The exact pretty-printed layout of the output, which is existing generator behavior shared with the other fixtures and not something the fix changes.",
+          "Reordering of POSITIONAL JOIN, which the issue also describes but this fixture case does not exercise (it has only one join)."
         ],
         "specified": true,
-        "reason": "The hidden test is a fixture comparison via check_file, which uses assertEqual(expected, actual). The failure shows the fixture expects `POSITIONAL JOIN \"y\" AS \"y\"` with no ON clause, while the current code appends `ON TRUE`. The issue explicitly says normalize() wrongly adds ON TRUE to POSITIONAL JOIN, and that POSITIONAL JOIN takes no ON clause, so removing that behavior is what the issue asks for. The issue also states that POSITIONAL JOIN should not be reordered, which a fix to _is_reorderable would address. The rest of the output format already passes before the fix. A competent fix following the issue yields the expected output, so the test is specified."
+        "reason": "The issue names the bug directly: `normalize()` in optimize_joins unconditionally adds `ON TRUE` to POSITIONAL JOIN, which DuckDB rejects. The hidden test's only failing line is that extra `ON TRUE`, so the fix is to skip POSITIONAL joins in that step, the same way PASTE, nearest, CROSS and USING are already skipped. The rest of the expected output (column aliases, quoting, `POSITIONAL JOIN \"y\" AS \"y\"` placement) is existing behavior that already matches, so a reasonable fix produces exactly the expected string."
       },
       {
         "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_positional_joins",
@@ -75,16 +73,16 @@
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "optimize_joins must not add ON TRUE to POSITIONAL JOIN (issue bug 1)",
-          "reorder_joins must not reorder POSITIONAL JOIN ahead of other joins (issue bug 2)",
-          "PASTE (clickhouse) joins already handled and unchanged, as the issue notes"
+          "optimize_joins must not attach `ON TRUE` to a POSITIONAL JOIN (DuckDB), as the issue's root cause describes for normalize().",
+          "reorder_joins/_is_reorderable must not treat a POSITIONAL JOIN as reorderable, so it stays in place relative to inner joins, as the issue's second bug describes.",
+          "The ClickHouse PASTE JOIN cases should stay unchanged under both rules. The issue already says PASTE is skipped by normalize() and treated as non-reorderable, so these cases follow from the existing code.",
+          "Both rules leave the query unchanged for the three SQL shapes in the test: a bare positional join, a positional join followed by a join with an ON clause, and an inner join with a filter followed by a positional join."
         ],
         "behaviors_not_in_issue": [
-          "Exact output format beyond the input being returned unchanged",
-          "Behavior for dialects other than duckdb POSITIONAL and clickhouse PASTE"
+          "No new names, messages, or options are needed. The test only asserts that the AST is unchanged after each rule runs."
         ],
         "specified": true,
-        "reason": "The hidden test asserts that both optimize_joins and reorder_joins return a POSITIONAL JOIN query (duckdb) and a PASTE JOIN query (clickhouse) unchanged. The issue explicitly identifies both failures: normalize() wrongly attaches ON TRUE to POSITIONAL joins, and _is_reorderable() wrongly allows POSITIONAL joins to be reordered. The failing assertion (an extra on=Boolean(True) on the POSITIONAL join) is the first described bug. The PASTE cases mirror existing handling the issue cites as the model to follow, so they already pass. The expected result, returning the input unchanged, is the only natural correct behavior and follows from the issue."
+        "reason": "The hidden test asserts that optimize_joins and reorder_joins return the input AST unchanged for DuckDB POSITIONAL JOIN and ClickHouse PASTE JOIN. The failure before the fix is the `on=Boolean(this=True)` that normalize() adds to the POSITIONAL join, which is exactly the first bug in the issue. The issue also states that POSITIONAL joins are wrongly reorderable, which is what the third and second shapes exercise. The PASTE cases already match the existing skip logic for PASTE. A reasonable fix that excludes POSITIONAL alongside PASTE in normalize() and marks it non-reorderable in _is_reorderable() would pass every subtest, and nothing in the test requires a choice the issue leaves open."
       }
     ],
     "needs_review": [],

@@ -49,25 +49,28 @@
   "spec": {
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
-    "judged_at": "2026-12-04T21:47:35+00:00",
-    "fully_specified": true,
+    "judged_at": "2026-12-04T22:40:17+00:00",
+    "fully_specified": false,
     "units": [
       {
-        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns",
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
         "tests": [
           "tests.test_optimizer.TestOptimizer::test_qualify_columns"
         ],
         "new_strings": [],
+        "specified": false,
         "behaviors_checked": [
-          "A SEMI JOIN alias `s` whose RHS is a table or subquery must resolve `s.k` in the ON clause to the joined source's column, not to a struct field of an outer column named `s`.",
-          "The same must hold for ANTI JOIN, and the WHERE-clause reference `s.k = 20` must also stay on the `s` source.",
-          "The failing assertion is in the qualify_columns fixture check. The buggy output rewrites `s.k` to `t.s.k`, and the fix should leave it as `s.k`, which matches the issue's expected behavior."
+          "SEMI/ANTI JOIN alias in its own ON clause resolves to the joined table's column instead of a struct field lookup (stated in the issue)",
+          "Scalar-typed outer column with a matching SEMI/ANTI alias no longer produces a Binder Error (stated in the issue)",
+          "Visibility of a SEMI/ANTI JOIN alias in later join ON clauses and in the SELECT list (new fixture cases in the diff, including the failing 'Consecutive SEMI and ANTI JOIN' case)",
+          "Struct fallback when the SEMI/ANTI alias has no matching column (new fixture cases in the diff)"
         ],
         "behaviors_not_in_issue": [
-          "The other assertions in test_qualify_columns (BigQuery USING, lateral joins, recursive CTEs, UNPIVOT, and so on) already pass before the fix and are not part of this change."
+          "Whether a SEMI/ANTI JOIN RHS alias remains visible to subsequent joins' ON clauses; the failing assertion requires `s.k` in a later ANTI JOIN ON to become `t.s.k`",
+          "Whether unqualified-alias references in the SELECT list (e.g. `u.k` for an ANTI JOIN alias) resolve to a struct field of the left table",
+          "The exact expected SQL for the multi-join fixture cases, which depends on the scoping choice above"
         ],
-        "specified": true,
-        "reason": "The hidden test's only failing check is a qualify_columns fixture where a SEMI/ANTI JOIN alias `s` shares a name with an outer column `s`. Before the fix, `s.k` is rewritten to `t.s.k`, which is the struct-field bug the issue describes. The expected output keeps `s.k` as a reference to the joined source, and the issue states that this rewrite is wrong and should be fixed. A reasonable fix that stops treating SEMI/ANTI RHS sources as struct-access candidates yields that output. The expected SQL form is the ordinary qualified form already used throughout the optimizer, so nothing in it depends on an unstated choice."
+        "reason": "The issue clearly specifies the core bug: in the ON clause of a SEMI/ANTI JOIN, `alias.col` matching the RHS alias should refer to the joined table's column, not a struct field of an outer column. That part is specified. However, the hidden test's new fixture cases go further. The failing assertion (the \"Consecutive SEMI and ANTI JOIN aliases\" case) requires that a SEMI JOIN alias `s` is NOT visible in a later ANTI JOIN's ON clause, so `s.k` there must become `t.s.k`. The issue never says how SEMI/ANTI aliases scope across later joins or in the SELECT list. A reasonable fix could keep the alias visible across the query, or scope it differently, and would then fail this exact expected SQL. Because the failing expectation depends on an unstated scoping choice, the test is not fully specified by the issue."
       },
       {
         "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_semi_anti_join_alias_shadowing_column",
@@ -82,16 +85,15 @@
           "WITH s AS (SELECT * FROM t2) "
         ],
         "behaviors_checked": [
-          "SEMI and ANTI join where the RHS alias shadows an outer column name must not turn `alias.col` into a struct field lookup on the outer column",
-          "Rewritten SQL from qualify and optimize returns the same rows as the original query when executed in DuckDB",
-          "Nested struct access on the joined alias (s.payload.k, s.payload.nested.k) keeps the joined table as the qualifier",
-          "The same behavior holds for a plain table, a subquery, and a CTE as the RHS source"
+          "SEMI and ANTI JOIN whose RHS alias (table, subquery, or CTE) matches an outer column name must resolve `alias.col` to the joined source, not to a struct field of the outer column, for both `qualify` and `optimize`.",
+          "Nested struct access on the joined alias (`s.payload.k`, `s.payload.nested.k`) must resolve to the joined table's struct column and return correct rows.",
+          "Result correctness is checked by executing the transformed SQL in DuckDB; the test does not check exact output formatting."
         ],
         "behaviors_not_in_issue": [
-          "Exact qualified SQL text: the test checks only DuckDB execution results, not the generated string"
+          "Exact generated SQL text is not asserted; only the executed row results are compared."
         ],
         "specified": true,
-        "reason": "The issue describes exactly the failing behavior: in a SEMI/ANTI JOIN, `s.k` where `s` is the RHS alias is wrongly rewritten to `t1.s.k` (a struct field of the outer column), producing wrong rows or a binder error. The hidden test checks that the qualified and optimized SQL returns the same rows as the original query in DuckDB, which is the correct semantics the issue implies. The variations (STRUCT vs VARCHAR outer column, table vs subquery vs CTE RHS, nested struct paths on the joined alias) are all the same root bug, and a correct fix that resolves the alias to the joined source handles them. The test checks result rows rather than exact SQL strings, so a reasonable fix is not penalised for different output text."
+        "reason": "The issue describes the bug exactly: in a SEMI/ANTI JOIN, `s.k` where `s` is the RHS alias is rewritten to a struct lookup on the outer column `t1.s`, producing wrong rows (STRUCT case) or a Binder Error (scalar case). The hidden test checks that the transformed SQL returns the same rows as the untransformed query, which is the correct behavior the issue asks for. The extra cases (subquery alias, CTE alias, nested `payload.k` and `payload.nested.k`) are the same bug under the same rule: the alias refers to the joined source, so a reasonable fix that resolves the alias to the joined source gets them right. The test asserts only row results, not exact SQL text, so any correct fix passes."
       },
       {
         "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_semi_anti_join_column_aliases",
@@ -106,17 +108,16 @@
           "t2 AS s(v)"
         ],
         "behaviors_checked": [
-          "SEMI and ANTI JOIN whose RHS alias (s) matches an outer struct column (s) must not be rewritten into a struct field lookup on the outer table, so the qualified/optimized SQL returns the same rows as the original query in DuckDB.",
-          "The same correct-results requirement for qualify and optimize on the SEMI/ANTI case, with the RHS as a CTE (the issue's scalar example already shows the subquery being turned into a CTE, so this is the same root cause).",
-          "The test checks only executed row results, not exact SQL text, so any fix that preserves semantics passes.",
-          "Alias column list syntax `t2 AS s(v)` is valid DuckDB SQL whose semantics the fix must preserve; it is not a new behavior the issue leaves open."
+          "SEMI and ANTI JOIN results after qualify/optimize must match unoptimized DuckDB results when the RHS alias (s) matches an outer struct column name (t1.s), so s.v in ON must not be rewritten to t1.s.v.",
+          "The same behavior with the RHS being a CTE reference aliased with a column list (cte AS s(v)), which is the same bug class as the issue's subquery-alias example.",
+          "Expected row sets for SEMI and ANTI follow directly from SQL semantics and the data, and the issue states the wrong-rows symptom this test catches."
         ],
         "behaviors_not_in_issue": [
-          "Exact generated SQL text is not asserted; only query results are compared.",
-          "No new function, message, or option name is required by the test."
+          "Exact output SQL text is not asserted; the test only compares executed result rows, so any correct rewrite passes.",
+          "Column-alias syntax AS s(v) is an existing DuckDB feature the test uses, not a new requirement on sqlglot."
         ],
         "specified": true,
-        "reason": "The issue describes the exact bug the test exercises: for SEMI/ANTI joins, an RHS alias matching an outer column named the same way gets rewritten to a struct field lookup (`t1.s.k`), returning wrong rows or a binder error. The test checks that the transformed SQL, run in DuckDB, returns the same rows as the original query for SEMI and ANTI joins. The CTE variant is the same root cause, since the issue's own scalar example already turns the RHS into a CTE. The `s(v)` column-alias form is valid SQL whose semantics any correct fix preserves. The test compares result rows rather than exact SQL text, so no exact name, message or format is needed. A reasonable fix that makes the rewrite respect SEMI/ANTI RHS sources would pass."
+        "reason": "The issue reports that qualify_columns rewrites alias.col in a SEMI/ANTI JOIN ON clause into a struct field lookup on an outer column that shares the alias name, producing wrong rows. The hidden test checks exactly that: after qualify and optimize, the DuckDB results must equal the correct SEMI/ANTI results. The expected values come from the data and SQL semantics, and the failure output (wrong rows for SEMI and ANTI) matches the issue's symptom. The CTE variant is the same bug class as the issue's second example. The test compares result rows rather than exact SQL text, so any correct fix passes. Nothing requires a new name, message or option."
       }
     ],
     "needs_review": [

@@ -50,7 +50,7 @@
   "spec": {
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
-    "judged_at": "2026-12-04T21:26:59+00:00",
+    "judged_at": "2026-12-04T22:39:18+00:00",
     "fully_specified": true,
     "units": [
       {
@@ -60,13 +60,14 @@
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "CAST(a AS DATETIME) generates DATETIME(a) in the sqlite dialect, mirroring the existing CAST(x AS DATE) -> DATE(x) rewrite in SQLiteGenerator.cast_sql"
+          "CAST(a AS DATETIME) generates DATETIME(a) in the sqlite dialect, mirroring the existing CAST(x AS DATE) -> DATE(x) rule",
+          "The other test_cast expectations (TEXT, BINARY, VARBINARY, TIMESTAMP, DOUBLE, etc.) are unchanged by the diff and already pass before the fix"
         ],
         "behaviors_not_in_issue": [
-          "No other behavior is checked by the diff. The rest of test_cast is unchanged and already passes before the fix."
+          "No new exact message, name, or option is required by the hidden test; the only changed expectation is the sqlite output for DATETIME"
         ],
         "specified": true,
-        "reason": "The diff changes one expectation: the sqlite output for CAST(a AS DATETIME) goes from CAST(a AS DATETIME) to DATETIME(a). The issue asks for exactly this: CAST(x AS DATETIME) should render as DATETIME(x), mirroring the existing DATE(x) case in SQLiteGenerator.cast_sql. The issue also names the same-shape change for TIMESTAMP and TIME. The expected string is fully determined by the issue's stated form, so a reasonable fix produces it. The failure before the fix (CAST(a AS DATETIME) != DATETIME(a)) is the behavior the issue describes."
+        "reason": "The diff changes one expectation: CAST(a AS DATETIME) in sqlite should become DATETIME(a) instead of CAST(a AS DATETIME). The issue states this directly: it asks that DATETIME/TIMESTAMP/TIME casts in the sqlite generator be rendered as DATETIME(x) / TIME(x), \"mirroring the existing DATE(x) case in SQLiteGenerator.cast_sql\", and gives the expected output DATETIME('2014-09-01'). The failure before the fix ('CAST(a AS DATETIME)' != 'DATETIME(a)') is exactly the behavior the issue asks to change. The rest of test_cast is unchanged by the diff and was already passing, so it adds no requirement. A competent fix following the issue's stated pattern produces DATETIME(a).</reason>\n"
       },
       {
         "key": "tests/dialects/test_sqlite.py::TestSQLite.test_cast",
@@ -75,34 +76,32 @@
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "CAST(x AS DATETIME) in sqlite generates DATETIME(x)",
-          "CAST(x AS TIMESTAMP) generates DATETIME(x)",
-          "CAST(x AS TIMESTAMPNTZ) generates DATETIME(x)",
-          "CAST(x AS TIME) generates TIME(x)",
-          "the same mapping for a string literal, a column, and NULL"
+          "CAST(x AS DATETIME) in SQLite output becomes DATETIME(x)",
+          "CAST(x AS TIMESTAMP) in SQLite output becomes DATETIME(x)",
+          "CAST(x AS TIMESTAMPNTZ) in SQLite output becomes DATETIME(x)",
+          "CAST(x AS TIME) in SQLite output becomes TIME(x)",
+          "Literal string, column, and NULL arguments are handled the same way (wrapped in the function)"
         ],
-        "behaviors_not_in_issue": [
-          "Exact output for NULL or column arguments beyond the same function-style wrapping",
-          "Parser support for TIMESTAMPNTZ (already tokenized in the repo)"
-        ],
+        "behaviors_not_in_issue": [],
         "specified": true,
-        "reason": "The issue asks for CAST to DATETIME/TIMESTAMP/TIME in SQLite to render as DATETIME(x)/TIME(x), mirroring the existing DATE(x) branch in SQLiteGenerator.cast_sql. The issue's notes explicitly list TIMESTAMPNTZ alongside DATETIME and TIMESTAMP. The test checks exactly that mapping for string, column, and NULL inputs. The current code only handles DATE in cast_sql (sqlglot/generators/sqlite.py:275), and the failure shows the DATETIME case is emitted as CAST, so the fix is what the issue describes. TIMESTAMPNTZ is already a tokenizer token, so the read side parses without a new feature. A reasonable fix that follows the issue's described behavior passes this test."
+        "reason": "The issue asks for DATETIME/TIMESTAMP/TIME casts to be rendered as DATETIME(x)/TIME(x) in the SQLite generator, mirroring the existing DATE(x) case. Its notes explicitly list TIMESTAMP and TIMESTAMPNTZ alongside DATETIME, so the hidden test's mappings (DATETIME, TIMESTAMP, TIMESTAMPNTZ \u2192 DATETIME; TIME \u2192 TIME) follow from the issue. The value cases (string literal, column, NULL) are just ordinary function-wrapping, which any fix of this kind handles the same way. The failing assertion (CAST(... AS DATETIME) emitted verbatim instead of DATETIME(...)) is exactly the behavior the issue describes, so nothing in the test depends on an unstated message, name, or option."
       },
       {
-        "key": "tests/test_optimizer.py::TestOptimizer.test_canonicalize",
+        "key": "tests/test_optimizer.py::TestOptimizer.test_canonicalize + tests/fixtures/optimizer/canonicalize.sql",
         "tests": [
           "tests.test_optimizer.TestOptimizer::test_canonicalize"
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "SQLite generator renders CAST(x AS DATETIME) as DATETIME(x) in the canonicalize output (the check_file expectation that fails before the fix)",
-          "Default-dialect DATEDIFF canonicalization output, CAST(a AS DATETIME) for untyped args, which the current code already handles via the node.type None guard in _coerce_datediff_args"
+          "In the sqlite dialect, a CAST to DATETIME of a string literal, produced by canonicalize when comparing with a DATETIME column, must be generated as DATETIME('2014-09-01') rather than CAST('2014-09-01' AS DATETIME).",
+          "The output shape for the sqlite case (COUNT(*) with a WHERE on a DATETIME column against a string literal) follows the existing canonicalize flow with the new sqlite cast rendering."
         ],
         "behaviors_not_in_issue": [
-          "Exact handling of TIMESTAMP/TIMESTAMPNTZ beyond what the issue lists, if the data file covers it (the issue does mention mapping them to DATETIME(x))"
+          "The DateDiff assertion in test_canonicalize is an existing check that already passes before the fix, so it is not a new requirement.",
+          "Other canonicalize fixture entries are unchanged by the diff and already pass."
         ],
         "specified": true,
-        "reason": "The failing assertion expects the SQLite output DATETIME('2014-09-01') for a CAST to DATETIME. The issue states this exact expected form, mirroring the existing DATE(x) rewrite in the SQLite generator's cast_sql, and gives TIME(x) for TIME. A reasonable fix that adds this mapping produces the expected output. The DATEDIFF assertion checks default-dialect output, and the current _coerce_datediff_args already guards against untyped args, so it is not a new requirement. The issue is specific enough for the test's checked behavior."
+        "reason": "The diff adds one fixture case: sqlite, schema with users.last_access DATETIME, and the expected output `> DATETIME('2014-09-01')`. The issue states this exact expectation (\"Expected: `DATETIME('2014-09-01')` ... mirroring the existing `DATE(x)` case in `SQLiteGenerator.cast_sql`\") and says DATETIME casts should render as DATETIME(x). The failure before the fix is exactly the rendering difference the issue describes (`CAST('2014-09-01' AS DATETIME)` instead of `DATETIME('2014-09-01')`). The other parts of the test are unchanged and already pass, so the only new requirement is the one the issue specifies."
       }
     ],
     "needs_review": [],

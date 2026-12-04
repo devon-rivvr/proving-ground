@@ -49,7 +49,7 @@
   "spec": {
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
-    "judged_at": "2026-12-04T20:52:40+00:00",
+    "judged_at": "2026-12-04T22:37:34+00:00",
     "fully_specified": false,
     "units": [
       {
@@ -63,33 +63,36 @@
           "SELECT x.id, (SELECT MAX(y.id) FROM y) AS max_id FROM x"
         ],
         "behaviors_checked": [
-          "Negated correlated predicate inside EXISTS / NOT EXISTS must not collapse to TRUE/FALSE (issue's expected behavior: correct semantics preserved)",
-          "The hidden test requires ExecuteError for EXISTS with NOT(y.id = x.id), NOT EXISTS with the same, and an uncorrelated scalar subquery in SELECT list"
+          "Queries with a negated correlated predicate inside EXISTS / NOT EXISTS must not silently return wrong results (the issue's bug).",
+          "The hidden test expects ExecuteError to be raised for three unsupported subquery shapes, including EXISTS with NOT (y.id = x.id) and an uncorrelated scalar MAX subquery.",
+          "The issue's proposed correction (normalize the negated comparison, aggregate the key, join on TRUE, evaluate with ARRAY_ANY) would make the first two queries execute with correct results rather than raise an error."
         ],
         "behaviors_not_in_issue": [
-          "Raising ExecuteError for unsupported subqueries: the issue never asks for the executor to reject these queries",
-          "Rejecting uncorrelated scalar subqueries in the projection list (`SELECT x.id, (SELECT MAX(y.id) FROM y) AS max_id FROM x`), which the issue does not mention at all"
+          "Raising ExecuteError for unsupported correlated subqueries as the required outcome.",
+          "Rejecting the scalar subquery SELECT MAX(y.id) FROM y as unsupported.",
+          "Any specific exception type or unsupported-subquery policy for the executor."
         ],
         "specified": false,
-        "reason": "The issue asks that decorrelation preserve the polarity of negated correlated predicates, so the query should return the correct rows (IDs 1, 2, 3). The proposed correction even describes a working decorrelation path (aggregate plus ARRAY_ANY). The hidden test does the opposite: it requires ExecuteError for the EXISTS and NOT EXISTS queries with NOT(y.id = x.id). A competent fix that computes the correct result would fail this test. The test also requires ExecuteError for an uncorrelated scalar subquery in the SELECT list, which the issue never mentions. Whether the executor should raise or support these shapes is a choice the issue does not make, so the test is not specified by the issue."
+        "reason": "The issue asks that decorrelation preserve the truth value of negated correlated predicates, and its proposed fix produces correct results for the EXISTS and NOT EXISTS cases. The hidden test instead requires execute() to raise ExecuteError for those same queries, and it also requires an error for an uncorrelated scalar subquery that the issue never mentions. Nothing in the issue says the executor should reject these queries rather than compute them, so a reasonable fix that returns correct rows would fail this test. The expected error behavior is not specified by the issue."
       },
       {
-        "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries",
+        "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql",
         "tests": [
           "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
         ],
         "new_strings": [],
         "behaviors_checked": [
-          "Fixture expects `NOT EXISTS(SELECT 1 FROM y WHERE NOT (y.id = x.id))` to remain un-decorrelated, rather than the buggy LEFT JOIN with `NOT (TRUE)`.",
-          "Issue requires that decorrelation preserve polarity and truth value of the negated correlated predicate (the wrong-result bug).",
-          "Issue's proposed fix normalizes the negated comparison and unnests via aggregate + ARRAY_ANY, which would produce a different plan than the one the fixture pins."
+          "Correlated EXISTS with a negated equality (NOT (y.id = x.id)) must not be unnested; the query is expected unchanged.",
+          "Correlated NOT EXISTS with a negated equality must not be unnested; the query is expected unchanged.",
+          "Positive equality with a NOT operand (y.flag = (NOT x.flag)) is still unnested with the existing LEFT JOIN form.",
+          "Decorrelation must preserve polarity and truth value of correlated predicates (issue's expected behavior)."
         ],
         "behaviors_not_in_issue": [
-          "Leaving a negated-correlation EXISTS subquery un-unnested (no decorrelation) as the exact expected output.",
-          "The exact SQL shape of the rewritten query for the negated correlation case."
+          "That a negated correlated predicate must be left un-unnested. The issue's proposed correction instead normalizes NOT (a = b) to a <> b and unnests it via an aggregate joined on TRUE with ARRAY_ANY, which would produce different SQL than the fixture expects.",
+          "The exact output text for the negated EXISTS and NOT EXISTS cases (the fixture compares exact SQL strings)."
         ],
         "specified": false,
-        "reason": "The hidden test is a fixture comparison. The failure shows the expected output is the original query left intact: `SELECT x.id FROM x WHERE NOT EXISTS(SELECT 1 FROM y WHERE NOT (y.id = x.id))`, while the buggy output is a LEFT JOIN with `NOT (TRUE)`. The issue requires correct semantics but does not say whether the fix should bail out and keep the subquery or unnest it. Its proposed correction unnests via an aggregate and ARRAY_ANY, which would not yield the pinned un-decorrelated SQL. A reasonable fix that preserves semantics could produce a different exact string, so the test pins a choice the issue does not make."
+        "reason": "The issue requires that decorrelation preserve polarity, so the wrong output (NOT (TRUE)) must go away. But the hidden fixture goes further: for the negated EXISTS and NOT EXISTS cases it expects the query to be left completely un-unnested, with exact output text. The issue does not say that. Its proposed correction unnests such queries (complement the comparison, aggregate the key, join on TRUE, and use ARRAY_ANY), which would yield different SQL than the fixture. A correct fix that preserves semantics but unnests differently would fail the exact-string comparison. The positive-equality NOT-operand case is consistent with existing behavior and would pass. The negated-case expectations therefore rely on an unstated choice between several reasonable outputs, so the test is not fully specified."
       }
     ],
     "needs_review": [],

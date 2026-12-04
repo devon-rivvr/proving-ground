@@ -7,7 +7,7 @@ New entries are added as they happen, and nothing important is kept only outside
 ## Running now
 
 - **e003-three-models** ([pre-registration](../experiments/e003-three-models/preregistration.md)), started 2026-12-04: Haiku, Sonnet and Opus 5.5 at medium effort, 3 trials each on the 36 headline tasks of the black-at-merge pack, 324 trials.
-- **sqlglot pack**: building the seeded sample of 120 candidates ([candidates](../taskpacks/sqlglot/candidates.json)).
+- **sqlglot pack**: building the seeded sample of 120 candidates ([candidates](../taskpacks/sqlglot/candidates.json)); restarted 2026-12-04 after the harness fixes below, with 30 valid tasks kept and 90 candidates to build or rebuild.
 
 ## Decisions
 
@@ -53,6 +53,10 @@ Claude makes small calls itself and lists them here for Devon.
 - **Claude Code 2.1.336 runs headless sessions at medium effort** for Haiku, Sonnet and Opus 5.5 when no level is given.
 - **Subscription use is small**: 162 trials of Haiku and Sonnet used about 2% of the 7-day window.
 
+- **Two harness faults made good sqlglot tasks look invalid** (found after 43 of 120 builds, 12 of them invalid).
+  sqlglot's optimizer tests read their cases from fixture files (`tests/fixtures/optimizer/simplify.sql`), and many fixes add cases there only; the build linked a broken test to the pull request only through test modules the pull request changed, so these tests counted as "other tests broken" and the task had no FAIL_TO_PASS test.
+  Separately, the suite ran one worker per core, and the executor's TPC-H and TPC-DS tests ran the Docker VM out of memory, so crashed workers looked like failing tests, in two baselines too.
+  Fixed: a test also links through a fixture file named in its function, in any module; the suite runs four workers; images carry a hash of their recipe and an outdated one is rebuilt; the 13 affected candidates and both baselines are rebuilt.
 - **The network flag over-matches**: in e003's first 60 trials, all 3 flagged commands only wrote a github.com link into a file ([hand review](../experiments/e003-three-models/results-notes.md)). The flag is kept unchanged until e003 ends, then can match URLs only in commands that fetch.
 
 ### Measurement problems found and fixed

@@ -25,6 +25,8 @@ Later phases add a measured factory (an orchestration layer that publishes its d
 
 ## Status
 
+The [lab notebook](docs/notebook.md) records every decision, finding and idea as it happens.
+
 Phase 1: the first task pack and the first experiments.
 
 - [x] Repository created

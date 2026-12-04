@@ -1,0 +1,81 @@
+# Lab notebook
+
+The running record of this project: decisions, findings, ideas and what is running.
+Details live in the linked write-ups; this page says what happened and why.
+New entries are added as they happen, and nothing important is kept only outside the repository.
+
+## Running now
+
+- **e003-three-models** ([pre-registration](../experiments/e003-three-models/preregistration.md)), started 2026-12-04: Haiku, Sonnet and Opus 5.5 at medium effort, 3 trials each on the 36 headline tasks of the black-at-merge pack, 324 trials.
+- **sqlglot pack**: building the seeded sample of 120 candidates ([candidates](../taskpacks/sqlglot/candidates.json)).
+
+## Decisions
+
+Decisions are Devon's unless marked as Claude's.
+Claude makes small calls itself and lists them here for Devon.
+
+### Standing rules
+
+- Experiments are pre-registered: the design, the analysis and the decision rule are committed before the first trial.
+- No task label changes after outcomes are seen unless Devon decides it; an experiment is analyzed with the labels it ran with (`labels.json`).
+- Agent runs use the unmodified `claude -p` CLI on a subscription token, never an API key.
+- Commits use the GitHub noreply address.
+- Effort level is stated for every model run.
+
+### Log
+
+- **2026-12-03**: psf/black is the first target repository; tobymao/sqlglot is the second if more tasks are needed.
+- **2026-12-04**: Task statement rule: a judge labels each FAIL_TO_PASS test as specified by the issue or not, people review the labels, and tasks with an unspecified test stay in the pack but are reported apart from the headline set.
+- **2026-12-04**: Devon accepted every recommendation of the [label check](../taskpacks/black/label-check.md), including a separate `stale_issue` flag.
+- **2026-12-04**: Build a second black pack with each task at its pull request's merge commit; keep the first pack frozen, because e001 and e002 ran on it.
+- **2026-12-04**: e003 compares Haiku, Sonnet and Opus 5.5, all at medium effort (the CLI's default, as in e001 and e002); approved and started.
+- **2026-12-04** (Claude, by a rule fixed in advance): `spec-v4` replaces `spec-v2` as the default judge ([spike](../spikes/judge-v3/README.md)).
+- **2026-12-04**: sqlglot becomes the second target, in addition to black, not instead.
+- **2026-12-04** (Claude): build a seeded random sample of 120 of sqlglot's 308 candidates first, to keep review manageable; the rest can be added later.
+- **2026-12-04** (Claude): flag #5544 and #5646 of black-at-merge as stale after a hand check, extending Devon's stale-issue rule.
+
+## Findings
+
+- **Building at the merge commit works.**
+  The same 82 black pull requests give 79 valid tasks at their own merge commits, against 28 on today's main ([pack](../taskpacks/black-at-merge/README.md)).
+- **Unclear issues cost about 40 points** (e002, black).
+  Within the same trials, tests the issue specifies pass about 75 to 83% of the time, and tests it does not specify about 30% ([notes](../experiments/e002-unspecified/results-notes.md)).
+  This is a correlation on one repository; a causal test is in the ideas below.
+- **Haiku and Sonnet 5.5 could not be told apart** on black so far (e001: 73% and 67% on 11 tasks; e002: 27% each on 16 tasks), with intervals about 30 points wide.
+  e003 has the power to see a 21-point difference.
+- **The task statement judge is right about 4 units in 5**, and wrong in both directions.
+  Showing it each test's failure before the fix, and letting it read the code, raised held-out agreement from 73% to 81% ([spike](../spikes/judge-v3/README.md)).
+- **What makes an issue specified.**
+  The units judged not specified fall into five patterns: an exact message, name or exit code the issue never gives; scenarios the issue never mentions; one of several valid outputs; a new interface the issue does not name; and an example that no longer shows the bug.
+  The well specified issues have a concrete before and after example, exact wording for anything user-visible, a stated scope, and say where any approach is fine.
+- **Claude Code 2.1.336 runs headless sessions at medium effort** for Haiku, Sonnet and Opus 5.5 when no level is given.
+- **Subscription use is small**: 162 trials of Haiku and Sonnet used about 2% of the 7-day window.
+
+### Measurement problems found and fixed
+
+- A trial could pass by editing another test to agree with its fix; grading now restores the whole tests folder, and e002 was regraded.
+- Diffs read in text mode lost CRLF line endings, which wrongly excluded a task.
+- Old black test suites crash under today's pytest; environments are now pinned to each merge date.
+- Relabeling after an experiment silently changed its unit tables; each experiment now keeps a label snapshot.
+- One settlement of a review disagreement rested on a false claim about the pre-fix code; rerunning the hidden tests caught it.
+
+## Ideas and candidate experiments
+
+None of these is approved yet.
+
+1. **Rewrite the issue.**
+   Take not fully specified tasks, add only the missing details to the issue (an exact message, the extra cases) without hinting at the fix, and rerun the same models.
+   It would show whether better written issues cause better agent results, which would carry over to how tickets for agents are written.
+   Devon called the underlying finding one to use in the future.
+2. **The project's own context file.**
+   sqlglot ships `CLAUDE.md` and `AGENTS.md`: compare agents with and without them on the same tasks.
+3. **Repeat e003's most interesting comparison on sqlglot**, to see whether it holds on a second repository.
+4. **Effort**: Opus at medium against Opus at high.
+5. **Judge cost**: `spec-v3` did as well as `spec-v4` without reading the code; use it if judging cost matters, and record the judge's time per unit next time.
+6. **A repro probe for sqlglot**, so stale issues are found there too.
+7. **The rest of sqlglot**: 188 candidates beyond the first sample.
+
+## Open questions
+
+- Does the Haiku and Sonnet result on black hold on sqlglot, whose issues usually carry the exact SQL in and out?
+- How many sqlglot tasks are fully specified, given that its tests are large methods with many assertions?

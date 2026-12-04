@@ -41,14 +41,17 @@ def parse_junit(path: Path) -> dict[str, str]:
     return outcomes
 
 
-def run_suite(image: str, tree: Path, out: Path) -> SuiteResult:
+def run_suite(image: str, tree: Path, out: Path, *, pytest_addopts: str | None = None) -> SuiteResult:
     """Run the whole suite on a source tree in a test image (proving_ground.env.test_image).
-    A hung suite is killed and reported as timed out."""
+    A hung suite is killed and reported as timed out. `pytest_addopts` adds pytest options
+    that change only what is reported, never which tests run or how."""
     out.mkdir(parents=True, exist_ok=True)
     junit = out / "junit.xml"
     junit.unlink(missing_ok=True)
     name = f"pg-suite-{uuid.uuid4().hex[:12]}"
     cmd = ["nice", "-n", "10", "docker", "run", "--rm", "--name", name]
+    if pytest_addopts:
+        cmd += ["-e", f"PYTEST_ADDOPTS={pytest_addopts}"]
     cmd += ["-v", f"{tree}:/repo", "-v", f"{out}:/out", image]
     start = time.monotonic()
     try:

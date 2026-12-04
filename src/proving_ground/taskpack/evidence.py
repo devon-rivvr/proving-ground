@@ -1,0 +1,93 @@
+"""Why each FAIL_TO_PASS test fails on the code before the fix.
+
+The task statement judge holds a test against the issue. But a test often checks more
+than the fix changes: a formatter data file can hold dozens of cases, most of which
+already pass before the fix. The failure output on the pre-fix code shows what the fix
+must actually change, and that is what the issue has to specify.
+
+The failures come from the grader's own path: the pre-fix workspace with the tests folder
+restored from the task's base commit, run in the task's test image. They are cached in
+WORK/evidence/<pack>/<task>.json, keyed by the base commit.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+from proving_ground.config import WORK, Target
+from proving_ground.env import test_image
+from proving_ground.runner import reset_tests
+from proving_ground.suite import run_suite
+from proving_ground.taskpack.model import Task
+
+MAX_FAILURE_CHARS = 6_000
+# Short tracebacks, and each test's captured output in the JUnit file: black's format
+# tests print the expected-against-actual diff to stderr rather than into the assertion.
+REPORTING = "--tb=short -o junit_logging=all"
+DIFF_HEADER = "--- expected\n+++ actual"
+
+
+def failure_messages(junit: Path) -> dict[str, str]:
+    """Map each failing or erroring test id (classname::name) to its failure text."""
+    messages: dict[str, str] = {}
+    if not junit.exists():
+        return messages
+    for case in ET.parse(junit).getroot().iter("testcase"):
+        node = case.find("failure")
+        if node is None:
+            node = case.find("error")
+        if node is not None:
+            text = node.text or node.get("message") or ""
+            stdout = (case.findtext("system-out") or "") + (case.findtext("system-err") or "")
+            if DIFF_HEADER in stdout:  # keep the source diff, not the syntax tree diff before it
+                text += "\n\nCaptured output:\n" + stdout[stdout.rindex(DIFF_HEADER) :]
+            elif stdout.strip():
+                text += "\n\nCaptured output:\n" + stdout[-2000:]
+            messages[f"{case.get('classname')}::{case.get('name')}"] = text
+    return messages
+
+
+def cache_path(target: Target, task: Task) -> Path:
+    return WORK / "evidence" / target.name / f"{task.number}.json"
+
+
+def failures_at_base(target: Target, task: Task) -> dict[str, str]:
+    """Each FAIL_TO_PASS test's failure text on the pre-fix code, with the hidden tests in place."""
+    path = cache_path(target, task)
+    if path.exists():
+        cached = json.loads(path.read_text())
+        if cached["base_head"] == task.base_head:
+            return cached["failures"]
+    folder = target.runs() / "evidence" / str(task.number)
+    shutil.rmtree(folder, ignore_errors=True)
+    tree = folder / "tree"
+    shutil.copytree(target.workspace(task.number), tree, ignore=shutil.ignore_patterns(".git"))
+    reset_tests(target.clone, task.base_head, target.tests_prefix, tree)
+    result = run_suite(test_image(target, task.env), tree, folder / "out", pytest_addopts=REPORTING)
+    if not result.ran:
+        raise RuntimeError(f"#{task.number}: the suite did not run on the pre-fix code")
+    messages = failure_messages(folder / "out" / "junit.xml")
+    failures = {}
+    for test in task.fail_to_pass:
+        if result.outcomes.get(test) == "pass":
+            raise RuntimeError(f"#{task.number}: {test} passes on the pre-fix code")
+        failures[test] = messages.get(test, "(no failure text)")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"base_head": task.base_head, "failures": failures}, indent=1) + "\n")
+    shutil.rmtree(folder, ignore_errors=True)
+    return failures
+
+
+def unit_failure(failures: dict[str, str], tests: list[str]) -> str:
+    """The failure text for a unit's tests, each test once, trimmed to a readable size."""
+    parts = []
+    for test in tests:
+        text = failures.get(test, "(no failure text)")
+        parts.append(f"## {test}\n{text}")
+    joined = "\n\n".join(parts)
+    if len(joined) > MAX_FAILURE_CHARS:
+        joined = joined[:MAX_FAILURE_CHARS] + "\n[truncated]"
+    return joined

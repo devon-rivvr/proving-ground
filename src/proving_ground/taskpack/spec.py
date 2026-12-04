@@ -22,6 +22,7 @@ from proving_ground.claude import run_claude
 from proving_ground.config import TARGETS, Target
 from proving_ground.env import agent_image
 from proving_ground.shell import git_ok, sh
+from proving_ground.taskpack import evidence
 from proving_ground.taskpack.model import Task
 from proving_ground.taskpack.testids import split_test_id
 
@@ -56,6 +57,22 @@ You also get the change the original pull request made to this test: a diff from
 was before the fix to the test as it is now. Content outside that diff existed before the fix and \
 already passed, so it is not a requirement of this task. Judge only the behavior the diff adds or \
 changes."""
+
+# spec-v3 adds the test's failure on the code before the fix (proving_ground.taskpack.evidence).
+# On the first two packs the judge's most common error was objecting to parts of a test that
+# already pass before the fix; the failure shows which parts the fix must change.
+FAILURE_GUIDANCE = """
+
+You also get the test's failure on the code before the fix, run with the hidden test in place. It \
+shows what the fix must change: for a formatter test, the lines where the output before the fix \
+differs from the expected output; for other tests, the assertion or error that fails. Parts of the \
+test that already pass before the fix are not requirements of this task, even if the issue never \
+mentions them. Judge whether the issue specifies the changes the failure shows. If the failure turns \
+on an exact message, name, signature, exit code or value that the issue does not give and a \
+reasonable fix could choose differently, the test is not specified. A test stops at its first failed \
+assertion, so judge any later assertions from the test code and the diff."""
+
+SYSTEM_PROMPTS = {"spec-v2": SYSTEM_PROMPT, "spec-v3": SYSTEM_PROMPT + FAILURE_GUIDANCE}
 
 SCHEMA = {
     "type": "object",
@@ -203,15 +220,19 @@ def units_for(target: Target, task: Task) -> list[Unit]:
     return list(units.values())
 
 
-def judge(task: Task, unit: Unit) -> dict[str, Any]:
+def judge(task: Task, unit: Unit, version: str = PROMPT_VERSION, failure: str | None = None) -> dict[str, Any]:
     prompt = (
         f"<issue>\n{task.statement}\n</issue>\n\n"
         f'<hidden_test ids="{", ".join(unit.tests)}">\n{unit.source}\n</hidden_test>\n\n'
         f"<change_made_by_the_pull_request>\n{unit.change}\n</change_made_by_the_pull_request>"
     )
+    if version == "spec-v3":
+        if failure is None:
+            raise ValueError("spec-v3 needs the test's failure before the fix")
+        prompt += f"\n\n<failure_before_fix>\n{failure}\n</failure_before_fix>"
     args = [
         "--model", JUDGE_MODEL, "--tools", "", "--no-session-persistence",
-        "--system-prompt", SYSTEM_PROMPT, "--json-schema", json.dumps(SCHEMA),
+        "--system-prompt", SYSTEM_PROMPTS[version], "--json-schema", json.dumps(SCHEMA),
         "--output-format", "json",
     ]  # fmt: skip
     # The task's own agent image has the CLI; the black-at-merge pack has no default image.
@@ -226,13 +247,27 @@ def judge(task: Task, unit: Unit) -> dict[str, Any]:
     return label
 
 
-def check_task(target: Target, task: Task) -> dict[str, Any]:
+def judge_units(target: Target, task: Task, version: str = PROMPT_VERSION) -> list[tuple[Unit, dict[str, Any]]]:
+    """Every unit of the task with the judge's label, under one prompt version."""
     units = units_for(target, task)
+    failures = evidence.failures_at_base(target, task) if version == "spec-v3" else {}
+
+    def one(unit: Unit) -> dict[str, Any]:
+        failure = evidence.unit_failure(failures, unit.tests) if version == "spec-v3" else None
+        return judge(task, unit, version, failure)
+
     with ThreadPoolExecutor(PARALLEL_JUDGES) as pool:
-        labels = list(pool.map(lambda u: judge(task, u), units))
+        labels = list(pool.map(one, units))
+    return list(zip(units, labels, strict=True))
+
+
+def check_task(target: Target, task: Task, version: str = PROMPT_VERSION) -> dict[str, Any]:
+    judged = judge_units(target, task, version)
+    units = [u for u, _ in judged]
+    labels = [label for _, label in judged]
     return {
         "judge_model": JUDGE_MODEL,
-        "prompt_version": PROMPT_VERSION,
+        "prompt_version": version,
         "judged_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "fully_specified": all(label["specified"] for label in labels),
         "units": [

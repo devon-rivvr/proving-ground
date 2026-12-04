@@ -191,3 +191,22 @@ def test_interval_label_follows_alpha() -> None:
     assert stats.interval_label(0.05) == "95%"
     assert stats.interval_label(0.025) == "97.5%"
     assert "97.5% interval" in compare.verdict("x", "b", "a", -0.5, 0.1, alpha=0.025)
+
+
+def test_effort_line_flags_trials_off_their_arm_level() -> None:
+    exp = experiment(arms=[Arm("a", "m-a", effort="medium"), Arm("b", "m-b", effort="medium")])
+    rows = [
+        {"task": 1, "arm": "a", "trial": 1, "effort": "medium", "effort_reported": ["medium"]},
+        {"task": 1, "arm": "b", "trial": 1, "effort": "medium", "effort_reported": ["high", "medium"]},
+    ]
+    line = report.effort_line(exp, rows)
+    assert line is not None and "1 of 2" in line and "#1 b t1" in line
+    assert report.effort_line(experiment(), rows) is None
+
+
+def test_window_line_reports_first_last_and_peak() -> None:
+    rows = [{"seven_day_share": 0.02, "five_hour_share": 0.1}, {"seven_day_share": 0.05, "five_hour_share": 0.3}]
+    assert report.window_line(rows) == (
+        "Subscription use: the 7-day window stood at 2% after the first attempt and 5% after the last; "
+        "the 5-hour window peaked at 30%."
+    )

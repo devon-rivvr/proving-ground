@@ -37,6 +37,7 @@ Verdict: No difference can be called: the interval includes zero. With this many
 | sonnet-5-5 | 10 | 21 s | 42 s | $2.95 | 1950 |
 
 The list-price estimate is computed by Claude Code. It is not billed: runs use the subscription.
+Subscription use: the 7-day window stood at 0% after the first attempt and 1% after the last; the 5-hour window peaked at 6%.
 
 ## Per test unit, by task statement label
 

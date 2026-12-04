@@ -41,6 +41,34 @@ def grading_line(experiment: Experiment, settled: list[dict[str, Any]]) -> str:
     )
 
 
+def effort_line(experiment: Experiment, rows: list[dict[str, Any]]) -> str | None:
+    """Each trial must run at its arm's effort level, as its session transcript reports it."""
+    if not any(a.effort for a in experiment.arms):
+        return None  # e001 and e002 set no level; their notes record what the transcripts show
+    off = [
+        r
+        for r in rows
+        if r.get("effort") != experiment.arm(r["arm"]).effort or r.get("effort_reported") != [r.get("effort")]
+    ]
+    levels = ", ".join(f"{a.name} {a.effort_label}" for a in experiment.arms)
+    line = f"- Effort: {levels}. Attempts whose transcript reports any other level: {len(off)} of {len(rows)}."
+    if off:
+        line += " " + ", ".join(f"#{r['task']} {r['arm']} t{r['trial']} {r.get('effort_reported')}" for r in off)
+    return line
+
+
+def window_line(rows: list[dict[str, Any]]) -> str:
+    """How much of the subscription's usage windows the run used, as the trials reported it."""
+    seven = [r["seven_day_share"] for r in rows if r.get("seven_day_share") is not None]
+    five = [r["five_hour_share"] for r in rows if r.get("five_hour_share") is not None]
+    if not seven:
+        return "Subscription use: not reported."
+    return (
+        f"Subscription use: the 7-day window stood at {seven[0]:.0%} after the first attempt "
+        f"and {seven[-1]:.0%} after the last; the 5-hour window peaked at {max(five, default=0):.0%}."
+    )
+
+
 def verdict(diff: float, ci: tuple[float, float], planned_mde: float, base: str, other: str) -> str:
     if ci[0] > 0 or ci[1] < 0:
         better = other if diff > 0 else base
@@ -128,6 +156,7 @@ def render(experiment: Experiment) -> str:
         f"- Trials that broke tests outside the task: {len(p2p)}.",
         grading_line(experiment, settled),
         f"- API key source across attempts: {dict(keys)} (must be only `none`: the subscription, never an API key).",
+        *filter(None, [effort_line(experiment, rows)]),
         "",
         "## Secondary metrics, per arm",
         "",
@@ -154,6 +183,7 @@ def render(experiment: Experiment) -> str:
     out += [
         "",
         "The list-price estimate is computed by Claude Code. It is not billed: runs use the subscription.",
+        window_line(rows),
         "",
         "## Per test unit, by task statement label",
         "",

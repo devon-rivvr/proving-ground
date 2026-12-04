@@ -1,0 +1,60 @@
+{
+  "target": "black",
+  "number": 5787,
+  "title": "Preserve parenthesized string operands before comparisons",
+  "merged_at": "2026-12-03T23:51:50Z",
+  "merge_sha": "c702d582c74e54f49b8faccc3beabbddbeb76813",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 3210,
+  "issue_title": "string_processing: Worse formatting of assert",
+  "issue_body": "```\r\ndef foo():\r\n    assert (\r\n        b\"RuntimeError: zasnvkdifnb2rnf cannot be abcdefgh with a \"\r\n        b\"bjbkjdf dfsdf of asdfasdfs\"\r\n    ) in proc.stderr\r\n```\r\n\r\nbecomes:\r\n```\r\ndef foo():\r\n    assert (\r\n        b\"RuntimeError: zasnvkdifnb2rnf cannot be abcdefgh with a \"\r\n        b\"bjbkjdf dfsdf of asdfasdfs\"\r\n        in proc.stderr\r\n    )\r\n```\r\n\r\nThis is a line longer and less readable, since the string is less separated from the contains\r\n\r\nhttps://black.vercel.app/?version=stable&state=_Td6WFoAAATm1rRGAgAhARYAAAB0L-Wj4AECALFdAD2IimZxl1N_WlbvK5V9KEd0suDTtKdXyW-KHSefTu8JiSPn-h71oSxgS8o3NQhlLDndZ3W58ds9CuIxGCnJCC4fqdLnmGL2XsQHoW6F2rU_c4ZzdT3xFe1NLC67qd2RYZ8KC38punDTElNhtQrq7GqaXmidISMsc9SFO3gOc5iR8LnLc6CyFcXNd9S7to0Quy0lmBi8ReYWcXb_ysIT0o-dIWqyZbgpr7vRvY3xz5hLvAAAAACZpmADssByiQABzQGDAgAAvD0rr7HEZ_sCAAAAAARZWg==",
+  "test_files": [
+    "tests/data/cases/preview_long_strings__comparison_operand.py"
+  ],
+  "other_files": [
+    "src/black/trans.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_long_strings__comparison_operand]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "JasonOA888",
+    "issue_created_at": "2022-08-05T04:44:58Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.4
+  },
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v1",
+    "judged_at": "2026-12-04T04:49:48+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__comparison_operand.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_long_strings__comparison_operand]"
+        ],
+        "behaviors_checked": [
+          "Parenthesized implicit string concatenation used as the left operand of `in` inside an assert keeps its parentheses and is not split into the operator line (check_member case, described by the issue).",
+          "Parenthesized implicit string concatenation used as the left operand of `not in` inside an assert keeps its parentheses (check_nonmember case; same shape as the issue, but not explicitly described).",
+          "Short implicit concatenation `(\"not \" \"found\") in message` inside an assert is merged into a single string `\"not found\"` and the redundant parentheses are removed (check_short case).",
+          "The test runs with the `--unstable` / preview string-processing feature flags, which the issue does not mention."
+        ],
+        "behaviors_not_in_issue": [
+          "Merging implicit string concatenation into one string and removing redundant parentheses when the expression fits on one line (check_short), which the issue never mentions.",
+          "Running the check under preview/unstable mode (the test's flags), which the issue does not specify.",
+          "Exact handling of the `not in` operator case, beyond the `in` case described in the issue."
+        ],
+        "specified": false,
+        "reason": "The issue describes only one behavior: the `in` comparison with a parenthesized multi-line implicit string concatenation should not be formatted with the `in proc.stderr` pushed onto a line after the string, i.e. the parenthesized form should be kept. The hidden test also checks behaviors the issue never mentions: `assert (\"not \" \"found\") in message` must collapse to `assert \"not found\" in message` (merging implicit concatenation and dropping redundant parentheses when it fits), and the `not in` variant is checked. The test is also tied to the unstable/preview string-processing mode, which the issue doesn't mention. A reasonable fix that preserves the parentheses for the long case could still fail the short-case expectation, so the test is not fully specified by the issue."
+      }
+    ],
+    "review": null
+  }
+}

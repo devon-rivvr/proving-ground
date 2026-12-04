@@ -1,0 +1,61 @@
+{
+  "target": "black",
+  "number": 5395,
+  "title": "Keep a trailing comment on optional parentheses that contain own-line comments",
+  "merged_at": "2026-09-22T23:50:17Z",
+  "merge_sha": "2b96e280653fd79f593c942191d8614ca6ce39e6",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 3741,
+  "issue_title": "Black moves same-block trailing comment inside expression wrapped with parentheses ",
+  "issue_body": "**Describe the bug**\r\n\r\n`black` formats the following code improperly handling `# Trailing same-block`.\r\n```py\r\nx = 1\r\n# Leading comment\r\ndel (\r\n    # First inner own-line\r\n    x  # Trailing comment same-line\r\n    # Trailing comment own-line last inner\r\n)  # Trailing same-block\r\n# Trailing own-line\r\n```\r\n\r\n**Result**\r\n\r\n```diff\r\n@@ -4,5 +4,6 @@ del (\r\n     # First inner own-line\r\n     x  # Trailing comment same-line\r\n     # Trailing comment own-line last inner\r\n-)  # Trailing same-block\r\n-# Trailing own-line\r\n\\ No newline at end of file\r\n+    # Trailing same-block\r\n+)\r\n+# Trailing own-line\r\n```\r\n\r\n**Environment**\r\n\r\n```\r\nblack, 23.3.0 (compiled: yes)\r\nPython (CPython) 3.11.3\r\n```\r\nMacOS 13.3.1",
+  "test_files": [
+    "tests/data/cases/trailing_comment_after_optional_parens.py"
+  ],
+  "other_files": [
+    "src/black/lines.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[trailing_comment_after_optional_parens]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "ekanshul",
+    "issue_created_at": "2023-06-21T12:37:36Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.5
+  },
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v1",
+    "judged_at": "2026-12-04T04:47:23+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/trailing_comment_after_optional_parens.py",
+        "tests": [
+          "tests.test_format::test_simple_format[trailing_comment_after_optional_parens]"
+        ],
+        "behaviors_checked": [
+          "Trailing same-block comment after a closing parenthesis of a `del (...)` statement with own-line comments inside is kept after the closing paren (the issue's example).",
+          "Own-line comments inside parentheses, with a trailing comment after the closing paren, are preserved in `value = (...)`, `return (...)`, `assert (...)`, and `for ... in (...)` statements.",
+          "`assert foo(...), (message)  # trailing` is reformatted to `assert foo(...), message  # trailing`, dropping redundant parentheses.",
+          "Redundant optional parentheses around a single name with no own-line comments are removed, and the trailing comment moves along: `del (x)  # trailing` becomes `del x  # trailing`.",
+          "Own-line comments inside a call's parentheses in an assert are preserved."
+        ],
+        "behaviors_not_in_issue": [
+          "Formatting of `return (...)`, `assert (...)`, `for ... in (...)`, and `value = (...)` with trailing comments after the closing paren.",
+          "Removal of redundant parentheses in `assert foo(...), (message)` and `del (x)` with a trailing comment.",
+          "Exact expected output for the many additional scenarios in the data file beyond the issue's single `del` example."
+        ],
+        "specified": false,
+        "reason": "The issue covers only the `del (...)` case where a same-block trailing comment after the closing paren is moved inside the parentheses. The hidden test data file is a much broader regression suite. It also checks `value = (...)`, `return (...)`, `assert (...)`, `for ... in (...)` with trailing comments, redundant-paren removal in `assert ..., (message)` and `del (x)`, and exact output for each. The issue does not say that these other statement forms or the paren-removal cases must keep or change their output. A reasonable fix could get some of these exact outputs wrong, so the test is not fully specified by the issue."
+      }
+    ],
+    "review": null
+  }
+}

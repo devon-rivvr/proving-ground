@@ -1,0 +1,31 @@
+{
+  "target": "black",
+  "number": 5515,
+  "title": "Merge short raw strings in unstable string processing",
+  "merged_at": "2026-10-22T16:48:11Z",
+  "merge_sha": "71ddff88a662a2968ce5e7d21c9572a3acac683d",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 3664,
+  "issue_title": "Multi-line raw strings do not get merged properly into a single string",
+  "issue_body": "**Describe the bug**\r\n\r\nMulti-line short raw strings do not get merged properly into a single string.\r\n\r\n**To Reproduce**\r\n\r\nFor example, take this code:\r\n\r\n```python\r\nx = (\r\n    r\"first \" \r\n    r\"second\"\r\n)\r\n```\r\n\r\nThe resulting string is:\r\n\r\n```python\r\nx = r\"first \" r\"second\"\r\n```\r\n\r\n**Expected behavior**\r\n\r\n```python\r\nx = r\"first second\"\r\n```\r\n\r\n**Environment**\r\n\r\nhttps://black.vercel.app/?version=main&state=_Td6WFoAAATm1rRGAgAhARYAAAB0L-Wj4ACQAF1dAD2IimZxl1N_WmyLkeQzBfBJMV91W5jeUe06WkTDihVj4KUEKa79-4PB3sEz-rcdIUChABkCTo2w2We1D-dqHIrXDPOHiAKmtwGah8PifJ6yJSVMT7irKiLOAEJeAAAAAADlbOEowsEVtAABeZEBAAAAEeGiu7HEZ_sCAAAAAARZWg==",
+  "test_files": [
+    "tests/data/cases/preview_long_strings__regression.py",
+    "tests/data/cases/preview_raw_string_boundary.py",
+    "tests/data/cases/preview_raw_string_merge.py",
+    "tests/data/cases/preview_raw_string_width.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/trans.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "sergioperezcheco",
+    "issue_created_at": "2023-04-27T19:08:21Z"
+  },
+  "spec": null
+}

@@ -1,0 +1,27 @@
+{
+  "target": "black",
+  "number": 5311,
+  "title": "keep async keyword with fmt: skip one-line compound statements",
+  "merged_at": "2026-08-19T13:00:19Z",
+  "merge_sha": "28aa20c5595e15ea6e5f687bf347d3f829316db8",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 5307,
+  "issue_title": "Crash on `async def`/`with` and a semicolon on the same line",
+  "issue_body": "<!--\nPlease make sure that the bug is not already fixed either in newer versions or the\ncurrent development version. To confirm this, you have three options:\n\n1. Update Black's version if a newer release exists: `pip install -U black`\n2. Install the latest `main` branch directly:\n   `pip install \"black @ git+https://github.com/psf/black.git\"`\n3. Or run _Black_ from source on your machine:\n   - create a new virtualenv (make sure it's the same Python version);\n   - clone this repository;\n   - run `pip install -e .[d]`;\n   - run `pip install --group tests`\n   - make sure it's sane by running `python -m pytest -n auto`; and\n   - run `black` like you did last time.\n-->\n\n**Describe the bug**\n\n<!-- A clear and concise description of what the bug is. -->\n\nBlack crashes on code such as:\n```py\nasync with give_me_async_context(): print(\"a\");  # fmt: skip\nasync def give_me_async_context(): print(\"a\");  # fmt: skip\n```\n\nFound via #5303, which was closed for not clearly solving a valid issue.\n\n**Environment**\n\n<!-- Please complete the following information: -->\n\n- Black's version: main\n- OS and Python version: Windows 11, Python 3.12.4\n\n**Additional context**\n\n<!-- Add any other context about the problem here. -->\n\n@Dharshika-11 feel free to request #5303 to be reopened if you're going to clearly target this issue. The issue you were previously targeting wasn't valid, leading to the PR having an unclear scope.",
+  "test_files": [
+    "tests/data/cases/fmtskip10.py"
+  ],
+  "other_files": [
+    "src/black/comments.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "sahvx655-wq",
+    "issue_created_at": "2026-08-12T23:44:15Z"
+  },
+  "spec": null
+}

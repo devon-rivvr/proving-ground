@@ -1,0 +1,27 @@
+{
+  "target": "black",
+  "number": 5476,
+  "title": "Fix check passing after a line ranges run",
+  "merged_at": "2026-10-05T17:32:32Z",
+  "merge_sha": "97fb59f06a076fa34c68b2922b4d3da583adfa90",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 5474,
+  "issue_title": "Check passes on unformatted file after running with line ranges",
+  "issue_body": "**Describe the bug**\n\nWhen black runs with `--line-ranges` it still writes the file into the cache as if the whole file was formatted and the next normal run trusts that cache entry and skips the file\n\nSo `black --check` exits 0 on a file that still needs formatting and a plain `black` run doesnt format the rest of the file either\n\nIt also happens with `black --check --line-ranges` which never writes to the file at all\n\nLooks like the cause is the cache write at the end of `reformat_one` in `src/black/__init__.py` which doesnt check `lines` and the cache key doesnt include the line ranges\n\n**To Reproduce**\n\nTake this file\n\n```python\nx  =  1\ny  =  2\n```\n\nAnd run\n\n```sh\n$ black --line-ranges 1-1 file.py\n$ black -v --check file.py\n```\n\nThe second command says\n\n> file.py wasn't modified on disk since last run.\n> 1 file would be left unchanged.\n\nand exits 0 but line 2 is still `y  =  2`\n\nWith `--no-cache` the same check says `would reformat file.py` and exits 1\n\nSame thing with a ranged check on a file where only line 1 is formatted\n\n```sh\n$ black --check --line-ranges 1-1 file.py\n$ black file.py\n```\n\nThe second run prints `1 file left unchanged.` and line 2 never gets formatted\n\n**Expected behavior**\n\nA `--line-ranges` run shouldnt mark the file as formatted in the cache\n\nA later full `black --check` should exit 1 and a full `black` run should format the whole file just like with `--no-cache`\n\n**Environment**\n\n- Black's version: 26.5.1 and main (994ef7e)\n- OS and Python version: Linux (WSL2) with Python 3.12 and Windows 11 with Python 3.13\n\n**Additional context**\n\nThis only shows up when the ranged run and the full run share the same cache like local dev or pre-commit or a CI job that keeps the black cache around\n\nEditors that pipe code through stdin dont touch the cache so they arent affected\n\nI have a fix ready that skips the cache write when line ranges are used plus a regression test and Im happy to open a PR\n",
+  "test_files": [
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "src/black/__init__.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "jiteshgulati",
+    "issue_created_at": "2026-10-03T07:28:28Z"
+  },
+  "spec": null
+}

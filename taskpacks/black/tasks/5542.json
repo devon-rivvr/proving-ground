@@ -1,0 +1,70 @@
+{
+  "target": "black",
+  "number": 5542,
+  "title": "Don't report success when a multi-file run is interrupted",
+  "merged_at": "2026-10-20T23:15:06Z",
+  "merge_sha": "287d570966edf07035498948206b37dfd35b51e3",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 5541,
+  "issue_title": "black --check exits 0 and prints All done when a multi file run is interrupted",
+  "issue_body": "**Describe the bug**\n\nif black is formatting more than one file and the run gets interrupted with ctrl+c or SIGTERM it prints Aborted! but then still prints All done and exits 0\n\nso black --check passes even though some files never got checked. only the files that finished before the signal end up in the report and the cancelled ones are just dropped\n\n**To Reproduce**\n\nmake a folder with a bunch of already formatted files and one that isnt\n\n```sh\nmkdir demo && cd demo && git init -q\npython - <<'EOF'\nfrom pathlib import Path\nsrc = \"\".join(f\"def f_{i}(a, b):\\n    return a + b * {i}\\n\\n\\n\" for i in range(3000)).rstrip() + \"\\n\"\nfor i in range(1, 400):\n    Path(f\"a_{i:03}.py\").write_text(src)\nPath(\"zz_unformatted.py\").write_text(\"x  =  1\\n\")\nEOF\n```\n\nrun it normally and it fails like it should\n\n```\n$ black --check .\nwould reformat /path/to/demo/zz_unformatted.py\n\nOh no! \ud83d\udca5 \ud83d\udc94 \ud83d\udca5\n1 file would be reformatted, 399 files would be left unchanged.\n$ echo $?\n1\n```\n\nrun it again and hit ctrl+c a few seconds in\n\n```\n$ black --check .\nAborted!\nAll done! \u2728 \ud83c\udf70 \u2728\n19 files would be left unchanged.\n$ echo $?\n0\n```\n\n`kill -TERM <pid of black>` does the same thing. it also means something like `black --check . && git push` keeps going after ctrl+c because black exited 0\n\nwith a single file it works fine, ctrl+c gives Aborted! and exit 1\n\n**Expected behavior**\n\nan interrupted run shouldnt look like a success. it should exit non zero like the single file case does and not print All done\n\n**Environment**\n\n- Black's version: 26.10.1 (compiled: yes) and current main (11cff13)\n- OS and Python version: Linux (WSL2) with Python 3.11 and 3.14\n\n**Additional context**\n\nlooks like the cancelled tasks in `schedule_formatting` in `src/black/concurrency.py` get collected but never counted anywhere and the function returns normally, so `main()` builds the exit code only from the files that finished. I could reproduce it back to 22.1.0\n\ndepending on timing a worker can get killed in the middle of a file and then you get 123 instead, but most of my runs ended with 0\n\nI have a fix with a test on my fork (raise after the cleanup so it exits 1 like the single file path) and can open a PR if that sounds ok\n",
+  "test_files": [
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "src/black/concurrency.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[check-process-pool]",
+    "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[check-thread-pool]",
+    "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[diff-process-pool]",
+    "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[diff-thread-pool]",
+    "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[format-process-pool]",
+    "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[format-thread-pool]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "jiteshgulati",
+    "issue_created_at": "2026-10-14T10:38:21Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.6
+  },
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v1",
+    "judged_at": "2026-12-04T04:48:15+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_black.py::TestCaching.test_interrupted_run_is_not_reported_as_success",
+        "tests": [
+          "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[check-process-pool]",
+          "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[check-thread-pool]",
+          "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[diff-process-pool]",
+          "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[diff-thread-pool]",
+          "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[format-process-pool]",
+          "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[format-thread-pool]"
+        ],
+        "behaviors_checked": [
+          "A multi-file run interrupted by SIGINT (Ctrl+C) exits with code 1, not 0, matching the single-file behavior the issue describes.",
+          "The output includes 'Aborting...' and 'Aborted!' on stderr, which the issue reports as already printed.",
+          "The output does not include 'All done!' when the run was interrupted.",
+          "Files still pending at interruption are not reformatted (pending.py keeps its content), so an unfinished run does not modify unprocessed files.",
+          "The cache records files that finished (clean.py is not marked changed) and does not record unfinished files (pending.py is marked changed), which is existing caching behavior for completed versus cancelled files.",
+          "The test runs under both process and thread pools and under format, check and diff modes, and must pass in each."
+        ],
+        "behaviors_not_in_issue": [
+          "The test's custom InterruptingExecutor mock, which injects SIGINT after the first submit, is a test mechanism rather than a behavior the issue asks for; it is not a user-facing requirement."
+        ],
+        "specified": true,
+        "reason": "The issue asks that an interrupted multi-file run not look like success: it should exit non-zero (as the single-file path does, exit 1), and not print \"All done\". The test's exit code 1, \"Aborted!\" and absent \"All done!\" checks follow from that. The \"Aborting...\" message and the existing Ctrl+C behavior are already present in the codebase. The file-state assertions (unfinished files left unformatted, finished files cached and unfinished ones not) describe existing cache and interruption behavior that a reasonable fix leaves intact. The mocked executor is only a mechanism for simulating Ctrl+C and does not add a requirement beyond the issue."
+      }
+    ],
+    "review": null
+  }
+}

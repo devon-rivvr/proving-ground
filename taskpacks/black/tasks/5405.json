@@ -1,0 +1,27 @@
+{
+  "target": "black",
+  "number": 5405,
+  "title": "Fix unparseable output for `# fmt: skip` on compound header bracket (#5402)",
+  "merged_at": "2026-09-22T03:14:41Z",
+  "merge_sha": "6aaae16d2fbb9bc321a7f52ca1882e63fe6f6e3a",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 5402,
+  "issue_title": "`# fmt: skip` on an opening bracket alone makes `if`, `while`, `for` and `with` headers fail to parse",
+  "issue_body": "**Describe the bug**\n\nOn `main`, a `# fmt: skip` on the opening line alone of a parenthesized `if`, `while`, `for` or `with` header raises `InvalidInput`. Released 26.5.1 formats the same input fine, so this is an unreleased regression.\n\n**To Reproduce**\n\n```python\nimport black\n\nsrc = \"if (  # fmt: skip\\n    cond\\n):\\n    pass\\n\"\ncompile(src, \"<input>\", \"exec\")  # succeeds\nblack.format_file_contents(src, fast=False, mode=black.Mode())\n```\n\n```text\nInvalidInput: cannot parse: 3:1\n    )\n    ^\nParseError: bad input\n```\n\n`while (`, `for i in (` and `with (` behave the same. `def`, `class` and a plain call are unaffected on `main`.\n\n**Expected behavior**\n\nFormat successfully, as 26.5.1 does.\n\n**Environment**\n\nBlack `main` at `20622e12`; Ubuntu, CPython 3.12.3; default `Mode()`, `fast=False`.\n\n**Additional context**\n\n`git bisect` across the 105 commits in `26.5.1..20622e12` points at 7e8ef6bc (#5144). Its parent `650983f7` formats the input; 7e8ef6bc raises. `_force_standalone_comment_split` splits at the standalone-comment boundary, separating `)` from the `:` that has to stay on that line.\n\nThe behaviour is inverted across the release boundary: on 26.5.1 these four succeed while `def`, `class` and call forms raise `ASTSafetyError`. #5161 fixed those, and this appeared.\n\n#5397 and #5401 are the paired-directive form of the same split; #5401 does not address this one.\n\nClaude Opus 5 assisted with the bisect and reproduction.\n",
+  "test_files": [
+    "tests/data/cases/fmtskip_header_bracket_5402.py"
+  ],
+  "other_files": [
+    "src/black/linegen.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "katariyaVivek",
+    "issue_created_at": "2026-09-13T20:27:12Z"
+  },
+  "spec": null
+}

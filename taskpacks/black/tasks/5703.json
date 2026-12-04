@@ -1,0 +1,80 @@
+{
+  "target": "black",
+  "number": 5703,
+  "title": "Fix --line-ranges inserting blank lines in async statements with # fmt: skip headers",
+  "merged_at": "2026-11-17T21:59:17Z",
+  "merge_sha": "c0e143e75443afd3be50c3b63ed2ee2fd108f509",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 5702,
+  "issue_title": "--line-ranges inserts blank lines into top-level async statements with # fmt: skip headers",
+  "issue_body": "**Describe the bug**\n\nWhen a top-level `async def`, `async with`, or `async for` statement has `# fmt: skip` on its header and Black is run with `--line-ranges` selecting lines outside that statement's body, Black inserts two blank lines between the header and the body.\n\nIf the selected range lies before the `async` statement (for example, a preceding statement or a decorator on the `async def`), running `black --line-ranges=...` repeatedly inserts two additional blank lines on every invocation.\n\n**To Reproduce**\n\nFor example, take this code:\n\n```python\nx=1+2\nasync def fetch(x):  # fmt: skip\n    return x + 1\n```\n\nAnd run it with these arguments twice:\n\n```sh\n$ black --line-ranges=1-1 repro.py\n$ black --line-ranges=1-1 repro.py\n```\n\nAfter the first run:\n\n```python\nx = 1 + 2\nasync def fetch(x):  # fmt: skip\n\n\n    return x + 1\n```\n\nAfter the second run:\n\n```python\nx = 1 + 2\nasync def fetch(x):  # fmt: skip\n\n\n\n\n    return x + 1\n```\n\nThe same extra blank lines are also inserted when formatting lines *after* the `async` statement (for example another function later in the file), on `async def` with a `...` stub body, on `@dec\\nasync def ...:  # fmt: skip`, on `async with ...:  # fmt: skip`, and on `async for ...:  # fmt: skip`.\n\n**Expected behavior**\n\nUnselected `async` statements whose headers use `# fmt: skip` should remain unchanged without inserting blank lines between the header and body, and formatting should be idempotent.\n\n**Root cause**\n\nIn `src/black/ranges.py`, `_TopLevelStatementsVisitor.visit_suite` checks `semantic_parent.prev_sibling.type == ASYNC` to climb from `funcdef` / `with_stmt` / `for_stmt` up to its enclosing `async_funcdef` / `async_stmt`.\n\nWhen the header carries `# fmt: skip`, `normalize_fmt_off` has already folded `ASYNC` and the header tokens into a preceding `STANDALONE_COMMENT` leaf, so `semantic_parent.prev_sibling` is `STANDALONE_COMMENT` rather than `ASYNC`. As a result, `visit_suite` stays on `funcdef` / `with_stmt` / `for_stmt` (which now contains only `suite`, starting with `NEWLINE`) and converts it into a second `STANDALONE_COMMENT` whose text begins with `\\n`.\n\n**Environment**\n\n- Black's version: `main` (`0aa7ce6926f097d06e348edf89937d3f770b37f1`)\n- OS and Python version: Windows 11 / Python 3.13.15\n",
+  "test_files": [
+    "tests/data/cases/line_ranges_fmt_skip_async.py",
+    "tests/data/line_ranges_formatted/fmt_skip_async.py"
+  ],
+  "other_files": [
+    "src/black/ranges.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_line_ranges_line_by_line[fmt_skip_async]",
+    "tests.test_format::test_simple_format[line_ranges_fmt_skip_async]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "Cyber-Marty",
+    "issue_created_at": "2026-11-17T08:38:10Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.5
+  },
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v1",
+    "judged_at": "2026-12-04T04:49:11+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_line_ranges_line_by_line + tests/data/line_ranges_formatted/fmt_skip_async.py",
+        "tests": [
+          "tests.test_format::test_line_ranges_line_by_line[fmt_skip_async]"
+        ],
+        "behaviors_checked": [
+          "Selecting any single line via --line-ranges on already-formatted source leaves it unchanged (no output change).",
+          "Top-level async def with # fmt: skip header, with and without a decorator, does not gain blank lines between header and body.",
+          "Async def with a `...` stub body and # fmt: skip header does not gain blank lines.",
+          "Top-level async with and async for statements with # fmt: skip headers do not gain blank lines.",
+          "Formatting is idempotent for these cases (no accumulating blank lines)."
+        ],
+        "behaviors_not_in_issue": [
+          "Expected output for unselected lines beyond the issue's stated expectation that the source stays unchanged.",
+          "Behavior of the x = 1 / y = 2 surrounding statements beyond normal formatting of already-formatted code."
+        ],
+        "specified": true,
+        "reason": "The issue explicitly describes the bug: with --line-ranges selecting lines outside a top-level async def/with/for whose header has # fmt: skip, Black inserts blank lines between header and body. It explicitly names the decorator case, the stub-body `...` case, async with, and async for, and states the expected behavior: unselected async statements with fmt: skip headers should remain unchanged and formatting should be idempotent. The hidden test checks exactly that: an already-formatted file, formatted line by line, must produce no change. A competent fix addressing the described root cause (the prev_sibling check failing when ASYNC is folded into a STANDALONE_COMMENT) would satisfy it. Nothing in the test requires an unstated message, option, or alternative output."
+      },
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/line_ranges_fmt_skip_async.py",
+        "tests": [
+          "tests.test_format::test_simple_format[line_ranges_fmt_skip_async]"
+        ],
+        "behaviors_checked": [
+          "With --line-ranges selecting only lines outside an async def/async with/async for statement, the unselected async statement with a '# fmt: skip' header is left unchanged (no blank lines inserted between header and body).",
+          "The decorated async def (@dec + async def ... # fmt: skip) is left unchanged when unselected.",
+          "Selected top-level statements (x=1 and y=2) are formatted normally under line ranges.",
+          "Output matches the expected file exactly, so formatting is idempotent for these statements."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact flag/NOTE comment handling beyond what existing line-range tests already cover.",
+          "Any specific handling of the selected lines beyond normal formatting of x = 1 and y = 2."
+        ],
+        "specified": true,
+        "reason": "The issue explicitly states that unselected async statements with '# fmt: skip' headers (async def, async with, async for, including decorated async def) should remain unchanged without inserted blank lines, and that formatting should be idempotent. The hidden test checks exactly that: with --line-ranges selecting only the lines for x = 1 and y = 2 (lines 4 and 18 of the data file, counting the flag comment lines), the async statements must be emitted verbatim. Selected lines are simply formatted normally, which any reasonable fix does. Nothing in the test requires an unstated message, name, or interface."
+      }
+    ],
+    "review": null
+  }
+}

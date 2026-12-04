@@ -1,0 +1,27 @@
+{
+  "target": "black",
+  "number": 5383,
+  "title": "Report Black's own parse failure as an internal error",
+  "merged_at": "2026-10-01T14:47:27Z",
+  "merge_sha": "f65a19b46a356e613d5f8642839f26d47c0dbc8d",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 3505,
+  "issue_title": "\"unindent does not match any outer indentation level\" for valid Python syntax",
+  "issue_body": "<!--\r\nPlease make sure that the bug is not already fixed either in newer versions or the\r\ncurrent development version. To confirm this, you have three options:\r\n\r\n1. Update Black's version if a newer release exists: `pip install -U black`\r\n2. Use the online formatter at <https://black.vercel.app/?version=main>, which will use\r\n   the latest main branch.\r\n3. Or run _Black_ on your machine:\r\n   - create a new virtualenv (make sure it's the same Python version);\r\n   - clone this repository;\r\n   - run `pip install -e .[d]`;\r\n   - run `pip install -r test_requirements.txt`\r\n   - make sure it's sane by running `python -m pytest`; and\r\n   - run `black` like you did last time.\r\n-->\r\n\r\n**Describe the bug**\r\n\r\nCode that is valid python syntax gives:\r\n```\r\nerror: cannot format bug_with_black_autoformatter.py: unindent does not match any outer indentation level (<tokenize>, line 4)\r\n\r\nOh no! \ud83d\udca5 \ud83d\udc94 \ud83d\udca5\r\n1 file failed to reformat.\r\n```\r\n\r\n<!-- A clear and concise description of what the bug is. -->\r\n\r\n**To Reproduce**\r\nhttps://black.vercel.app/?version=main%3E&state=_Td6WFoAAATm1rRGAgAhARYAAAB0L-Wj4ADuAJRdAD2IimZxl1N_Wlws4TMyioAEHvymg6UIHhjuL4u9Oa7M3Bizxl0vPANAhEBiT8-fRu9Q-bJ6pLVlHCH7DrJ7_UM9vSx0SQl3h6nFpHrpQiw1sj4eJ1EnO4Zc179ROMi5VwkyyjB3T76GG6vJhnG6OGpwtvAsUsCFar9Bk1lcDEyDx7_El_LaKcZSGqI8A2N9PWVpU_gAd0hX5nTcl1AAAbAB7wEAAEHVIWuxxGf7AgAAAAAEWVo=\r\n\r\n```python\r\nif __name__ == \"__main__\":\r\n  foo = 3\r\n  # fmt: off\r\n  bar = [\r\n    0, 0, 0, 0, 0, 0]\r\n  # fmt: on\r\n  baz = 4\r\n  print(foo, bar, baz)\r\n```\r\n\r\n<!--\r\nMinimal steps to reproduce the behavior with source code and Black's configuration.\r\n-->\r\n\r\nrun it with `$ black bug_with_black_autoformatter.py`\r\n\r\nThe resulting error is:\r\n\r\n```\r\n$ black bug_with_black_autoformatter.py\r\nerror: cannot format bug_with_black_autoformatter.py: unindent does not match any outer indentation level (<tokenize>, line 4)\r\n\r\nOh no! \ud83d\udca5 \ud83d\udc94 \ud83d\udca5\r\n1 file failed to reformat.\r\n```\r\n\r\nNote that it is valid python code:\r\n\r\n```\r\n$ python bug_with_black_autoformatter.py\r\n3 [0, 0, 0, 0, 0, 0] 4\r\n```\r\n\r\n\r\n**Expected behavior**\r\n\r\nBlack auto-formats the code.\r\n\r\n**Environment**\r\n\r\nReproduced in https://black.vercel.app/\r\n",
+  "test_files": [
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "src/black/__init__.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "ArockiaRajamanickam",
+    "issue_created_at": "2023-01-19T02:35:18Z"
+  },
+  "spec": null
+}

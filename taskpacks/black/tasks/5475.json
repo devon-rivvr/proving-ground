@@ -1,0 +1,58 @@
+{
+  "target": "black",
+  "number": 5475,
+  "title": "Avoid quadratic runtime in right_hand_split_with_omits on long lines (#5270) ",
+  "merged_at": "2026-10-06T18:04:33Z",
+  "merge_sha": "27c6fd024f97408bd0ab8e01c5dd72c0b927035e",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 5270,
+  "issue_title": "Quadratic formatting time for chains of subscripts (7s for one 160-subscript line; attribute/call chains stay linear)",
+  "issue_body": "**Describe the bug**\n\nA single line consisting of a chain of subscripts takes quadratic time to format. 160 subscripts on one line takes ~7 s; 300 takes ~23 s. The equivalent chain of attributes or calls, same length, takes ~0.02\u20130.07 s.\n\nThe cause is that a run of subscript trailers has no delimiter for `delimiter_split` to use, so the line is taken apart one bracket at a time by recursive right-hand splits, and each level rebuilds lines holding all the remaining leaves.\n\n**To Reproduce**\n\n```python\n# gen.py\nn = 160\nprint(\"x = a\" + \"\".join(f\"[{i}]\" for i in range(n)))\n```\n\n```sh\n$ python gen.py > file.py\n$ time black file.py\n```\n\nMeasured with `black.format_str` on `main` (`c7801d9e2`), default mode:\n\n| n   | `a[0][1]\u2026`  | `a[\"k0\"][\"k1\"]\u2026` | `a.b0.b1\u2026` | `a.m0().m1()\u2026` | `a.b0[0].b1[1]\u2026` |\n| --- | ----------- | ---------------- | ---------- | -------------- | ---------------- |\n| 40  | 0.033 s     | 0.188 s          | 0.007 s    | 0.015 s        | 0.021 s          |\n| 80  | 1.142 s     | 0.993 s          | 0.013 s    | 0.032 s        | 0.044 s          |\n| 160 | **7.098 s** | **4.213 s**      | 0.024 s    | 0.068 s        | 0.079 s          |\n\nOnly *consecutive* subscripts are affected \u2014 interleaving an attribute (`a.b0[0].b1[1]\u2026`) brings it back to linear.\n\n**Expected behavior**\n\nRoughly linear, like every other trailer chain of the same length.\n\n**Why it is the split search, not the parser**\n\nWith `--line-length 100000`, so the line never needs splitting, `n=160` drops from 7.098 s to **0.020 s**.\n\n**Where the time goes**\n\nInstrumented call counts for `n=60`:\n\n| shape           | `right_hand_split` | `_first_right_hand_split` | `bracket_split_build_line` | `delimiter_split` |\n| --------------- | ------------------ | ------------------------- | -------------------------- | ----------------- |\n| `a[0][1]\u2026`      | **734**            | **780**                   | **2340**                   | **0**             |\n| `a.m0().m1()\u2026`  | 2                  | 2                         | 6                          | 2                 |\n| `a.b0.b1\u2026`      | 4                  | 6                         | 6                          | 2                 |\n\nAttribute and call chains carry `DOT_PRIORITY` delimiters, so `delimiter_split` takes the whole chain apart in one pass. A pure subscript chain has no delimiter at all, so `rhs` recurses: each level peels one `[\u2026]` off the tail and calls `bracket_split_build_line` three times, each of which appends every remaining leaf to a fresh `Line` (`Line.append` \u2192 `BracketTracker.mark`). That is O(n) levels \u00d7 O(n) leaves.\n\n`cProfile` at `n=100` (7.3 s total, 12.8 M calls) agrees:\n\n```\n   ncalls  tottime  cumtime  function\n   491702    1.261    2.189  brackets.py:71(mark)\n   587522    1.062    3.680  lines.py:59(Line.append)\n     7860    0.615    5.739  linegen.py:1294(bracket_split_build_line)\n     2620    0.438    0.737  brackets.py:394(get_leaves_inside_matching_brackets)\n     2620    0.189    6.150  linegen.py:981(_first_right_hand_split)\n```\n\n`Line.append` calls grow 47.9 K \u2192 587.5 K \u2192 2.35 M for n = 50 \u2192 100 \u2192 200.\n\n**Not the same as #3627**\n\n#3627 is long *nested* dicts. This is flat subscript chaining, it reproduces from a one-line generator, and the attribute/call contrast localises it to the missing delimiter. They may share the recursive-RHS cost, but this one has a much smaller repro.\n\n**Environment**\n\n- Black `main` at `c7801d9e2`, source install, macOS, CPython 3.13.6.\n- Times are `black.format_str(src, mode=black.Mode())`, single run each, no cache involved.\n\nI have not proposed a patch: making `rhs` stop rebuilding whole lines per level, or giving consecutive subscript trailers a delimiter priority so `delimiter_split` handles them, both look like they could move the stable style, and I would rather hear which direction you want before touching it.\n",
+  "test_files": [
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "src/black/linegen.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_black.TestDeFactoAPI::test_subscript_chain_long_line_performance"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "Prateek99-s",
+    "issue_created_at": "2026-07-29T06:05:49Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.9
+  },
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v1",
+    "judged_at": "2026-12-04T04:47:54+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_black.py::TestDeFactoAPI.test_subscript_chain_long_line_performance",
+        "tests": [
+          "tests.test_black.TestDeFactoAPI::test_subscript_chain_long_line_performance"
+        ],
+        "behaviors_checked": [
+          "Formatting a single long line of consecutive subscripts (e.g. a[0][1]...[99]) must complete in roughly linear time rather than quadratic time.",
+          "The hidden test asserts that black.linegen.right_hand_split is called fewer than 2*n times (n=100) while formatting that line, i.e. a bound of 200 calls on the internal recursive split function."
+        ],
+        "behaviors_not_in_issue": [
+          "A specific upper bound of 2*n (200) on the number of calls to right_hand_split for the n=100 subscript chain. The issue only asks for 'roughly linear' time and reports timings, not call counts for a fixed bound.",
+          "The mechanism the test comment names: 'prefix pruning' of unreachable RHS omit candidates. The issue explicitly leaves open whether to fix rhs recursion or add delimiter priorities for subscripts, and does not require any particular internal call pattern.",
+          "Dependence on the patched symbol black.linegen.right_hand_split being the function invoked by the formatter's split logic, which is an internal implementation detail not described by the issue."
+        ],
+        "specified": false,
+        "reason": "The issue clearly describes the bug: formatting a long consecutive-subscript line is quadratic (7s at n=160) while attribute/call chains are linear, and the expected behavior is \"roughly linear.\" The hidden test, however, does not check timing; it checks that the internal function right_hand_split is called fewer than 2*n = 200 times for n=100. The issue never gives a call-count target or ties the requirement to that internal function. A reasonable linear fix (for example one that changes how rhs recurses or adds a delimiter priority, both of which the issue says it is undecided between) could plausibly make a few more than 2n calls and fail this assertion, so the test pins down an unstated implementation-specific bound."
+      }
+    ],
+    "review": null
+  }
+}

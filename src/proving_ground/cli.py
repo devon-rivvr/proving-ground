@@ -1,0 +1,130 @@
+"""Command line: proving-ground <command> ..."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import traceback
+
+from proving_ground import github
+from proving_ground.config import TARGETS, Target
+from proving_ground.runner import run_trial
+from proving_ground.taskpack import build, report, spec
+from proving_ground.taskpack.model import Task, load_baseline, load_task, load_tasks, save_baseline, save_task
+
+
+def cmd_baseline(target: Target, args: argparse.Namespace) -> None:
+    baseline = build.make_baseline(target)
+    save_baseline(target, baseline)
+    print(f"{target.name} main {baseline.head[:8]}: {len(baseline.passing)} passing in {baseline.seconds}s")
+
+
+def cmd_candidates(target: Target, args: argparse.Namespace) -> None:
+    print(" ".join(str(n) for n in github.candidates(target, args.since)))
+
+
+def keep_spec(target: Target, task: Task) -> None:
+    """Carry judge labels and reviews over a rebuild when the tests and statement are unchanged."""
+    path = target.pack / "tasks" / f"{task.number}.json"
+    if not path.exists():
+        return
+    old = load_task(target, task.number)
+    if old.spec and old.fail_to_pass == task.fail_to_pass and old.statement == task.statement:
+        task.spec = old.spec
+
+
+def cmd_build(target: Target, args: argparse.Namespace) -> None:
+    baseline = load_baseline(target)
+    numbers = args.prs or github.candidates(target, args.since)
+    for number in numbers:
+        try:
+            task = build.build_task(target, number, baseline)
+        except Exception as e:  # one bad pull request must not stop the batch
+            print(f"#{number} error: {e}", file=sys.stderr)
+            traceback.print_exc(limit=2)
+            continue
+        keep_spec(target, task)
+        save_task(target, task)
+        print(f"#{number} {task.status}: f2p={len(task.fail_to_pass)} problems={','.join(task.problems) or '-'}")
+
+
+def cmd_spec(target: Target, args: argparse.Namespace) -> None:
+    tasks = [load_task(target, n) for n in args.prs] if args.prs else load_tasks(target)
+    for task in tasks:
+        if task.status != "valid" or (task.spec and not args.force):
+            continue
+        try:
+            task.spec = spec.check_task(target, task)
+        except Exception as e:
+            print(f"#{task.number} error: {e}", file=sys.stderr)
+            continue
+        save_task(target, task)
+        flagged = [u["key"] for u in task.spec["units"] if not u["specified"]]
+        verdict = "fully specified" if task.spec["fully_specified"] else f"not specified: {flagged}"
+        print(f"#{task.number} {verdict}")
+
+
+def cmd_summary(target: Target, args: argparse.Namespace) -> None:
+    print(report.summary(load_tasks(target)))
+
+
+def cmd_review_sheet(target: Target, args: argparse.Namespace) -> None:
+    path = target.pack / "spec-review.md"
+    path.write_text(report.review_sheet(target, load_tasks(target)) + "\n")
+    print(path)
+
+
+def cmd_label(target: Target, args: argparse.Namespace) -> None:
+    task = load_task(target, args.pr)
+    report.set_review(task, args.unit, args.specified == "yes", args.by, args.note)
+    save_task(target, task)
+    print(f"#{task.number} fully specified: {task.spec['fully_specified']}")  # type: ignore[index]
+
+
+def cmd_run(target: Target, args: argparse.Namespace) -> None:
+    record = run_trial(target, load_task(target, args.pr), load_baseline(target), args.model, args.max_turns)
+    print(json.dumps({k: record[k] for k in ("task", "model", "grade")}, indent=2))
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="proving-ground")
+    parser.add_argument("--target", default="black", choices=sorted(TARGETS))
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("baseline", help="run the suite on main and record the passing tests")
+    p = sub.add_parser("candidates", help="list merged pull requests that could become tasks")
+    p.add_argument("--since", default="2026-06-01")
+    p = sub.add_parser("build", help="build tasks from pull requests (default: all candidates)")
+    p.add_argument("prs", nargs="*", type=int)
+    p.add_argument("--since", default="2026-06-01")
+    p = sub.add_parser("spec", help="check that each FAIL_TO_PASS test is specified by the issue")
+    p.add_argument("prs", nargs="*", type=int)
+    p.add_argument("--force", action="store_true", help="judge again even if already judged")
+    p = sub.add_parser("run", help="run one agent trial on one task and grade it")
+    p.add_argument("pr", type=int)
+    p.add_argument("--model", required=True, help="full model ID, pinned")
+    p.add_argument("--max-turns", type=int, default=60)
+
+    sub.add_parser("summary", help="counts of valid, invalid and specified tasks")
+    sub.add_parser("review-sheet", help="write the task statement review sheet")
+    p = sub.add_parser("label", help="record a person's review of one test unit")
+    p.add_argument("pr", type=int)
+    p.add_argument("unit", help="the unit key, as the review sheet shows it")
+    p.add_argument("specified", choices=["yes", "no"])
+    p.add_argument("--by", required=True)
+    p.add_argument("--note", required=True)
+
+    args = parser.parse_args(argv)
+    target = TARGETS[args.target]
+    commands = {
+        "baseline": cmd_baseline,
+        "candidates": cmd_candidates,
+        "build": cmd_build,
+        "spec": cmd_spec,
+        "run": cmd_run,
+        "summary": cmd_summary,
+        "review-sheet": cmd_review_sheet,
+        "label": cmd_label,
+    }
+    commands[args.command](target, args)

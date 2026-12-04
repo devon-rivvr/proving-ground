@@ -1,0 +1,27 @@
+{
+  "target": "black",
+  "number": 5487,
+  "title": "Keep an ignored encoding declaration off the first two lines",
+  "merged_at": "2026-10-06T17:02:09Z",
+  "merge_sha": "b801776af42c29333afa644f92023eda5c9c8e39",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 5486,
+  "issue_title": "Removing leading blank lines can move a coding cookie onto line 1 and change how the file is decoded",
+  "issue_body": "**Describe the bug**\n\nIf a file starts with blank lines and has a coding cookie on line 3 or later then python ignores that cookie and reads the file as utf-8. Black removes the leading blank lines so the cookie ends up on line 1 where python does read it. The file is still written back as utf-8 though so any non ascii text gets decoded differently the next time it runs\n\nThe AST safety check doesnt catch it because it compares the decoded text and there the cookie is just a comment. Black exits 0 and says the file was reformatted\n\n**To Reproduce**\n\nFor example, take this code (saved as utf-8)\n\n```python\n\n\n# -*- coding: latin-1 -*-\nx = \"\u00e9\"\nprint(repr(x), len(x))\n```\n\nAnd run it with these arguments\n\n```sh\n$ python file.py\n'\u00e9' 1\n$ black file.py\nreformatted file.py\n$ echo $?\n0\n$ python file.py\n'\u00c3\u00a9' 2\n```\n\nSame thing with a vim modeline like `# vim: set fileencoding=cp1252 :` and with `# coding: ascii` the file stops importing at all (SyntaxError: encoding problem: ascii). It also happens through stdin with `--stdin-filename`, with `--fast`, with `--line-ranges` and through blackd\n\n**Expected behavior**\n\nBlack shouldnt change what the file means. It should either keep the file decoding the same way or refuse to format it with an error like it does when the AST check fails\n\n**Environment**\n\n- Black's version: main (a7c2368)\n- OS and Python version: Linux (WSL2) Python 3.14.4 and also checked on 3.13\n\n**Additional context**\n\nThe blank lines get removed by `EmptyLineTracker` (no empty lines before the first line in the file) and the encoding used to write the file comes from `decode_bytes` which only looks at the first two lines of the original. Nothing checks that the output still decodes back to the same text\n\nIf the file is plain ascii nothing actually changes so those cases are fine. It only breaks when there is non ascii text or when the file has a utf-8 BOM\n\nHappy to open a PR for this. I have a fix that refuses to format only when the output wouldnt decode back to the same text plus tests for it\n",
+  "test_files": [
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "src/black/__init__.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "jiteshgulati",
+    "issue_created_at": "2026-10-05T09:33:40Z"
+  },
+  "spec": null
+}

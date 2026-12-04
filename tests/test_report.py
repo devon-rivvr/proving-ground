@@ -1,0 +1,43 @@
+import pytest
+
+from proving_ground.taskpack.model import Task
+from proving_ground.taskpack.report import fully_specified, set_review, summary
+
+
+def make_task(number: int, labels: dict[str, bool] | None, status: str = "valid") -> Task:
+    task = Task(
+        target="black", number=number, title="t", merged_at="", merge_sha="", base_head="",
+        issue_number=1, issue_title="i", issue_body="b", test_files=[], other_files=[], status=status,
+    )  # fmt: skip
+    if labels is not None:
+        units = [
+            {"key": k, "tests": [k], "specified": v, "behaviors_not_in_issue": [], "reason": ""}
+            for k, v in labels.items()
+        ]
+        task.spec = {"units": units, "fully_specified": all(labels.values()), "review": None}
+    return task
+
+
+def test_review_override_wins_over_judge() -> None:
+    task = make_task(1, {"a": True, "b": False})
+    assert fully_specified(task) is False
+    set_review(task, "b", True, by="devon", note="the issue implies it")
+    assert fully_specified(task) is True
+    assert task.spec is not None and task.spec["fully_specified"] is True
+
+
+def test_review_rejects_unknown_unit_and_unjudged_task() -> None:
+    with pytest.raises(ValueError, match="no unit"):
+        set_review(make_task(1, {"a": True}), "zzz", True, by="devon", note="")
+    with pytest.raises(ValueError, match="not been judged"):
+        set_review(make_task(2, None), "a", True, by="devon", note="")
+
+
+def test_summary_counts() -> None:
+    tasks = [make_task(1, {"a": True}), make_task(2, {"a": False}), make_task(3, None), make_task(4, None, "invalid")]
+    tasks[3].problems = ["reverse_failed"]
+    text = summary(tasks)
+    assert "valid tasks: 3" in text
+    assert "invalid, by problem: reverse_failed 1" in text
+    assert "fully specified (headline set): 1" in text
+    assert "judged: 2 of 3" in text

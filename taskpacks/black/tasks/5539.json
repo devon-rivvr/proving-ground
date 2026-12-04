@@ -1,0 +1,31 @@
+{
+  "target": "black",
+  "number": 5539,
+  "title": "Remove redundant parentheses around operands in comparison expressions (#2581)",
+  "merged_at": "2026-10-22T23:07:52Z",
+  "merge_sha": "f33c3e3c66263d4a3a0e14c722da2a4dcbd455d4",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 2581,
+  "issue_title": "Removal of redundant parenthesis causes surprising formatting",
+  "issue_body": "Using Black 21.9b0\r\n\r\n**Describe the style change**\r\n\r\nThis code is successfully formatted and accepted by Black:\r\n```python\r\nassert name.rfc4514_string(\r\n    {NameOID.COMMON_NAME: \"CommonName\", NameOID.EMAIL_ADDRESS: \"E\"}\r\n) == (\"CommonName=Santa Claus,E=santa@northpole.fi\")\r\n#    ^                                             ^\r\n```\r\n\r\nThe parenthesis on the last line are redundant and can be removed. I wouldn't expect the formatting to be changed by Black.\r\n\r\n**However, with this input:**\r\n\r\n```python\r\nassert name.rfc4514_string(\r\n    {NameOID.COMMON_NAME: \"CommonName\", NameOID.EMAIL_ADDRESS: \"E\"}\r\n) == \"CommonName=Santa Claus,E=santa@northpole.fi\"\r\n```\r\n\r\n**The result is**\r\n```python\r\nassert (\r\n    name.rfc4514_string(\r\n        {NameOID.COMMON_NAME: \"CommonName\", NameOID.EMAIL_ADDRESS: \"E\"}\r\n    )\r\n    == \"CommonName=Santa Claus,E=santa@northpole.fi\"\r\n)\r\n```\r\n",
+  "test_files": [
+    "tests/data/cases/preview_redundant_comparison_parentheses.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/linegen.py",
+    "src/black/mode.py",
+    "src/black/resources/black.schema.json",
+    "src/black/trans.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "Prateek99-s",
+    "issue_created_at": "2021-10-31T17:30:41Z"
+  },
+  "spec": null
+}

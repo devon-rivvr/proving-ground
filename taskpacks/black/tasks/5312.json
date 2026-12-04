@@ -1,0 +1,56 @@
+{
+  "target": "black",
+  "number": 5312,
+  "title": "Fix --line-ranges inserting a blank line after a docstring",
+  "merged_at": "2026-08-19T00:56:53Z",
+  "merge_sha": "3224f36a0fcad002d3aa32f61ab21e14598aded9",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 5285,
+  "issue_title": "Empty new line added after docstring when using `--line-ranges`",
+  "issue_body": "**Describe the bug**\n\n<!-- A clear and concise description of what the bug is. -->\n\nBased on the discussion in [this issue](https://github.com/psf/black/issues/2370), Black has no opinion on whether a blank line should or should not exist after a docstring. Both are permitted. However, Black will add an empty new line after a docstring when using `--line-ranges` when the lines are within the lines containing the docstring.\n\n**To Reproduce**\n\nFor example, take this code in \"example.py\":\n\n```python\ndef function():\n    \"\"\"This is a docstring.\"\"\"\n    return \"Hi There!\"\n```\n\nAnd run it with these arguments:\n\n```sh\n$ black --line-ranges 2-2 example.py\n```\n\n\"example.py\" is changed to:\n\n```python\ndef function():\n    \"\"\"This is a docstring.\"\"\"\n\n    return \"Hi There!\"\n```\n\n**Expected behavior**\n\nI expect no change to the original file.\n\n**Environment**\n\n<!-- Please complete the following information: -->\n\n- Black's version: black, 26.5.2.dev73+gc7801d9e2\n- OS and Python version: MacOS/Python 3.14.6\n\n**Additional context**\n\nThis unexpected behavior was introduced in version 26.1.0 (and earlier in preview mode, but I didn't check when that occured).\n\nI notice this error because the [VS Code Black Formatter Extension](https://marketplace.visualstudio.com/items?itemName=ms-python.black-formatter) often used the `--line-ranges` option. I notice it a lot when pasting text into a docstring because I have configured VS Code to format-on-paste.",
+  "test_files": [
+    "tests/data/line_ranges_formatted/function_docstring.py"
+  ],
+  "other_files": [
+    "src/black/lines.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_line_ranges_line_by_line[function_docstring]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "aryansk",
+    "issue_created_at": "2026-07-31T18:02:47Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.5
+  },
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v1",
+    "judged_at": "2026-12-04T04:47:17+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_line_ranges_line_by_line + tests/data/line_ranges_formatted/function_docstring.py",
+        "tests": [
+          "tests.test_format::test_line_ranges_line_by_line[function_docstring]"
+        ],
+        "behaviors_checked": [
+          "Running --line-ranges on a single line (2-2) of an already-formatted function with a docstring must not insert a blank line after the docstring, so the file stays unchanged.",
+          "The hidden test applies the same check to every single-line range (1-1, 2-2, 3-3) of an already-formatted file; formatting a range of already-formatted code should leave the file unchanged."
+        ],
+        "behaviors_not_in_issue": [
+          "Behavior for line ranges on other already-formatted inputs beyond the issue's example; the data file is the issue's example itself, so no extra scenarios are introduced."
+        ],
+        "specified": true,
+        "reason": "The issue states the expected behavior explicitly: running `black --line-ranges 2-2` on an already-formatted function with a docstring should produce no change. The hidden test's data file is exactly that example, and it checks every single-line range of that already-formatted file (lines 1 through 3) against an unchanged expected output. Any reasonable fix that stops line-range formatting from inserting a blank line after the docstring satisfies this. Nothing about exact messages, interfaces, or alternative outputs is required, since the expected output is the unchanged source."
+      }
+    ],
+    "review": null
+  }
+}

@@ -1,5 +1,7 @@
 # Spike: can psf/black's merged pull requests become tasks?
 
+> This spike is kept as a record. Its code now lives in the `proving_ground` package; see the main README for how to run it.
+
 Question: can a merged black pull request be reversed on today's code into a task that an agent can work on, with tests that decide pass or fail?
 
 Answer: yes.

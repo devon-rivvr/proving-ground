@@ -1,0 +1,31 @@
+{
+  "target": "black",
+  "number": 5516,
+  "title": "Remove parentheses around simple top-level expressions (#4231)",
+  "merged_at": "2026-10-22T17:44:43Z",
+  "merge_sha": "6112e64586f2cd0bc09c8ed5ee67ea4b7eb866e6",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 4231,
+  "issue_title": "Remove parentheses around simple top-level expressions",
+  "issue_body": "```\r\n% cat parens.py \r\n(x)\r\n(1)\r\n(yield 42)\r\n([])\r\n({})\r\n(a + b)\r\n% black --unstable --diff parens.py\r\nAll done! \u2728 \ud83c\udf70 \u2728\r\n1 file would be left unchanged.\r\n```\r\nI think all of these parentheses should be removed.\r\n\r\nWe should keep parentheses around a top-level expression (ast.Expr) only if:\r\n- There is a comment associated with the parentheses\r\n- It's a ternary split into multiple lines\r\n- Possibly other cases I haven't thought of\r\n",
+  "test_files": [
+    "tests/data/cases/preview_redundant_list_parentheses.py",
+    "tests/data/cases/preview_top_level_parentheses.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/linegen.py",
+    "src/black/mode.py",
+    "src/black/resources/black.schema.json"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "Prateek99-s",
+    "issue_created_at": "2024-02-13T18:27:29Z"
+  },
+  "spec": null
+}

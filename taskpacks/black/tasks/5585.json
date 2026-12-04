@@ -1,0 +1,27 @@
+{
+  "target": "black",
+  "number": 5585,
+  "title": "Keep comments that end a fmt: off region inside brackets verbatim",
+  "merged_at": "2026-10-22T23:15:16Z",
+  "merge_sha": "d1deb4afcdbc5d01875b5babb4e7859261f20fca",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 3372,
+  "issue_title": "# fmt: off block is partially reformatted",
+  "issue_body": "**Describe the bug**\r\n\r\n**To Reproduce**\r\nRun black on this code, and observe a change that should not have happened. \r\n\r\n```python\r\ndef recv(\r\n    self,\r\n) -> (\r\n        # fmt: off\r\n        gym_old_venv_step_type     # old API step\r\n        | gym_new_venv_step_type   # new API step\r\n        | tuple[np.ndarray, dict]  # new API reset\r\n        | np.ndarray               # old API reset\r\n):  # fmt: on # noqa:E125\r\n    ...\r\n```\r\n\r\nReformatting happens on the line before # fmt: on, with comment moved to the maximum left position.\r\n\r\n**Expected behavior**\r\n\r\nNo reformatting takes place inside `# fmt: off` block\r\n\r\n**Environment**\r\n\r\nBoth local 22.10 and https://black.vercel.app/?version=main\r\n\r\n\r\n## Additional issue\r\n\r\nthe `# fmt: off` itself gets moved, which is not what I'd like, but then it's maybe less clear what should have happened.\r\n",
+  "test_files": [
+    "tests/data/cases/fmtonoff_comments_before_fmt_on.py"
+  ],
+  "other_files": [
+    "src/black/comments.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "ag3ntsc4rn",
+    "issue_created_at": "2022-11-02T12:41:58Z"
+  },
+  "spec": null
+}

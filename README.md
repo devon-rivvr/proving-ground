@@ -34,13 +34,34 @@ Phase 0: setup.
 - [ ] Task statement check: every FAIL_TO_PASS test must follow from the issue
 - [ ] Run limits measured over a batch, and the behavior at the limit
 
-## Development
+## Usage
 
-Requires [uv](https://docs.astral.sh/uv/) and Docker.
+Requires [uv](https://docs.astral.sh/uv/), Docker and the GitHub CLI.
+Agent runs and the task statement check use a Claude subscription token from `claude setup-token`, stored in `~/.config/proving-ground/oauth-token` with mode 600.
+They refuse to start if `ANTHROPIC_API_KEY` is set.
 
 ```sh
 uv sync
-uv run proving-ground
+git clone https://github.com/psf/black .work/black
+docker build -t pg-black-test docker/black-test
+docker build -t pg-agent docker/agent
+
+uv run proving-ground baseline        # run the suite on main, record the passing tests
+uv run proving-ground build           # turn every candidate pull request into a task
+uv run proving-ground spec            # label each FAIL_TO_PASS test: specified by the issue or not
+uv run proving-ground review-sheet    # write taskpacks/black/spec-review.md for people to review
+uv run proving-ground summary
+uv run proving-ground run 5785 --model claude-sonnet-5-5
+```
+
+Task definitions are committed under `taskpacks/<target>/`.
+Clones, workspaces and run output live under `.work/` and can be rebuilt.
+
+## Development
+
+```sh
+uv run pytest
+uv run ruff check && uv run ruff format --check
 ```
 
 ## License

@@ -1,0 +1,33 @@
+{
+  "target": "black",
+  "number": 5095,
+  "title": "Fix unnecessary parentheses in indexed assignment RHS",
+  "merged_at": "2026-06-10T21:58:46Z",
+  "merge_sha": "00cd1e4a6b306679dca12730873fa49fb9c06343",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 4349,
+  "issue_title": "Unnecessary parentheses added to expression in indexed assignment",
+  "issue_body": "**Describe the bug**\r\n\r\nBlack unnecessarily adds parentheses around the right-hand side expression in indexed assignments when breaking lines for long index names. This results in added visual clutter and does not conform to typical Python formatting standards where no additional parentheses would be expected. In particular, PyLint raises the [superfluous-parens](https://pylint.readthedocs.io/en/latest/user_guide/messages/convention/superfluous-parens.html) warning.\r\n\r\n**To Reproduce**\r\n\r\nGiven the following Python script:\r\n\r\n```python\r\nimport numpy as np\r\n\r\ndef main():\r\n    dictionary_of_arrays = {\r\n        \"long_key_name_for_the_example\": np.zeros((3, 1)),\r\n        \"short\": np.zeros((3, 1)),\r\n    }\r\n    index_zero = 0\r\n    very_long_index_name = 1\r\n    dictionary_of_arrays[\"long_key_name_for_the_example\"][very_long_index_name, index_zero] = 10 - 5\r\n```\r\n\r\nWhen formatted using the online Black formatter at <https://black.vercel.app/?version=main>, the assignment line is formatted as follows:\r\n\r\n```python\r\ndictionary_of_arrays[\"long_key_name_for_the_example\"][\r\n    very_long_index_name, index_zero\r\n] = (10 - 5)\r\n```\r\n\r\n**Expected behavior**\r\n\r\nThe expected code should look like this:\r\n\r\n```python\r\ndictionary_of_arrays[\"long_key_name_for_the_example\"][\r\n    very_long_index_name, index_zero\r\n] = 10 - 5\r\n```\r\n\r\n**Environment**\r\n\r\n- Black's version: main (online formatter)\r\n- OS and Python version: N/A (used the online formatter)\r\n\r\n**Additional context**\r\n\r\nNone.\r\n",
+  "test_files": [
+    "tests/data/cases/prefer_rhs_split.py",
+    "tests/data/cases/prefer_rhs_split_reformatted.py",
+    "tests/data/cases/preview_prefer_rhs_split_indexed_assignment.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/linegen.py",
+    "src/black/lines.py",
+    "src/black/mode.py",
+    "src/black/resources/black.schema.json"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "ParamChordiya",
+    "issue_created_at": "2024-05-05T11:59:12Z"
+  },
+  "spec": null
+}

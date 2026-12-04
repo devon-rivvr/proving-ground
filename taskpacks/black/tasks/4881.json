@@ -1,0 +1,29 @@
+{
+  "target": "black",
+  "number": 4881,
+  "title": "wrap_comprehension_in: Retain user's choice if there's delimiters",
+  "merged_at": "2026-11-01T00:21:12Z",
+  "merge_sha": "b7007ba8e96125a42237325920b0be0f30923382",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 4877,
+  "issue_title": "wrap_comprehension_in: Black preview style removes parentheses that make code harder to read",
+  "issue_body": "For example:\n```\n         filtered_trait_instructions: list[str] = [\n-            trait for trait in (traits_instructions or []) if trait\n+            trait for trait in traits_instructions or [] if trait\n         ]\n```\n\nThere are ones involving `await` that are a little more arguable",
+  "test_files": [
+    "tests/data/cases/preview_long_dict_values.py",
+    "tests/data/cases/preview_wrap_comprehension_in.py"
+  ],
+  "other_files": [
+    "src/black/brackets.py",
+    "src/black/linegen.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "cobaltt7",
+    "issue_created_at": "2025-11-30T21:58:28Z"
+  },
+  "spec": null
+}

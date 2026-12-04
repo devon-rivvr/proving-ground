@@ -1,0 +1,30 @@
+{
+  "target": "black",
+  "number": 5408,
+  "title": "Add is_formatted output to GitHub Action (#3526)",
+  "merged_at": "2026-10-03T23:08:26Z",
+  "merge_sha": "cf8560b1f43014986662ab4e717da29e98b8c651",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 3526,
+  "issue_title": "Github action could return number of changed/formatted files",
+  "issue_body": "**Is your feature request related to a problem? Please describe.**\r\n\r\nThe official psf/black GitHub Action does not seem to return information on its run. Other related actions such as https://github.com/rickstaa/action-black returned an is_formatted flag which could be used by subsequent steps.\r\n\r\nIf you use an \"open pull request\" action after the formatting step, and if black did format any file, then you can automatically open a pull request and when approved the formatted code would be committed to the original branch.\r\n\r\nWithout such a parameter if you queue an \"open a pull request\" github action after a \"format with black\" action, you would ALWAYS have a pull request, even if no files had been changed\r\n\r\n**Describe the solution you'd like**\r\n\r\nHave psf/black return a status or a number of files it changed.\r\n\r\n**Describe alternatives you've considered**\r\n\r\nnone\r\n\r\n**Additional context**\r\n\r\nSample workflow in github actions:\r\n\r\n```\r\nname: Formatting\r\n\r\non:\r\n  push:\r\n    branches: [ \"main\" ]\r\n  pull_request:\r\n    branches: [ \"main\" ]\r\n\r\njobs:\r\n  black:\r\n    runs-on: ubuntu-latest\r\n    name: Format python\r\n    \r\n    steps:\r\n    - name: Check out\r\n      uses: actions/checkout@v3\r\n\r\n    - name: Set up Python 3.10\r\n      uses: actions/setup-python@v4\r\n      with:\r\n        python-version: \"3.10\"\r\n\r\n    - name: Install dependencies\r\n      run: |\r\n        python -m pip install --upgrade pip\r\n        pip install black autopep8 isort\r\n        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi\r\n\r\n    - name: Format with black\r\n      id: action_black\r\n      uses: psf/black@stable\r\n      with:\r\n        options: \"--verbose\"\r\n        src: \"./src\"\r\n\r\n    - name: Create Pull Request\r\n      uses: peter-evans/create-pull-request@v4\r\n      with:\r\n        title: \"Format Python code with psf/black push\"\r\n        commit-message: \"Format Python code with psf/black\"\r\n        body: \"Format Python code with psf/black\"\r\n        base: main\r\n        branch: black-format-github-action\r\n        delete-branch: true\r\n\r\n```\r\n",
+  "test_files": [
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "action.yml",
+    "docs/integrations/github_actions.md",
+    "src/black/__init__.py",
+    "src/black/report.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "Prateek99-s",
+    "issue_created_at": "2023-01-26T13:07:49Z"
+  },
+  "spec": null
+}

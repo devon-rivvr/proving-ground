@@ -1,0 +1,27 @@
+{
+  "target": "black",
+  "number": 5211,
+  "title": "Validate BLACK_NUM_WORKERS values",
+  "merged_at": "2026-07-03T17:39:29Z",
+  "merge_sha": "d7587ce9f52f36eb41bc505e529540fd8cbdcd3e",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 5210,
+  "issue_title": "Invalid BLACK_NUM_WORKERS value can produce a raw ValueError traceback",
+  "issue_body": "### Summary\n\n`BLACK_NUM_WORKERS` is documented in the `--workers` help as an alternate way to configure the same worker-count setting, but invalid environment variable values bypass the Click validation used by `--workers` and can produce a raw traceback.\n\n### Reproduction\n\n```bash\nmkdir -p /tmp/black-workers-repro\nprintf 'x=1\\n' >/tmp/black-workers-repro/a.py\nprintf 'y=2\\n' >/tmp/black-workers-repro/b.py\n\nBLACK_NUM_WORKERS=abc python -m black --check /tmp/black-workers-repro\n```\n\n### Actual behavior\n\nThe command fails with a Python traceback ending in:\n\n```text\nValueError: invalid literal for int() with base 10: 'abc'\n```\n\n### Expected behavior\n\nSince this is the environment-variable form of the same `workers` setting, invalid values should be reported as a user-facing configuration/parameter error rather than an internal traceback. For example, it could say that `BLACK_NUM_WORKERS` must be an integer greater than or equal to 1.\n\nIf the intended product semantics are that `BLACK_NUM_WORKERS` is only a best-effort low-level override and not equivalent to `--workers`, it may be worth documenting that explicitly; otherwise the help text currently suggests they share the same contract.\n\n### Source of the mismatch\n\nThe CLI option is validated by Click as an integer range:\n\n```python\n@click.option(\n    \"-W\",\n    \"--workers\",\n    type=click.IntRange(min=1),\n    default=None,\n    help=(\n        \"When Black formats multiple files, it may use a process pool to speed up\"\n        \" formatting. This option controls the number of parallel workers. This can\"\n        \" also be specified via the BLACK_NUM_WORKERS environment variable. Defaults\"\n        \" to the number of CPUs in the system.\"\n    ),\n)\n```\n\nBut the environment variable path parses the value directly:\n\n```python\nif workers is None:\n    workers = int(os.environ.get(\"BLACK_NUM_WORKERS\", 0))\n    workers = workers or os.cpu_count() or 1\n```\n\nAs a result, `--workers abc` is handled by Click's validation layer, while `BLACK_NUM_WORKERS=abc` raises `ValueError` directly.\n\n### Possible fix\n\nParse `BLACK_NUM_WORKERS` through equivalent validation semantics, or catch `ValueError` / range errors and raise a Black/Click-style error that names the environment variable.\n\nRegression tests could cover:\n\n- `BLACK_NUM_WORKERS=abc`\n- `BLACK_NUM_WORKERS=0`\n- `BLACK_NUM_WORKERS=-1`\n\n---\nSubmitted with PilotDeck ([OpenBMB/PilotDeck](https://github.com/OpenBMB/PilotDeck)).\n",
+  "test_files": [
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "src/black/concurrency.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "MicroMilo",
+    "issue_created_at": "2026-07-01T07:14:07Z"
+  },
+  "spec": null
+}

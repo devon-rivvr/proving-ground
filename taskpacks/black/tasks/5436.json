@@ -1,0 +1,131 @@
+{
+  "target": "black",
+  "number": 5436,
+  "title": "Keep repeated unchanged lines outside selected ranges",
+  "merged_at": "2026-10-05T18:02:20Z",
+  "merge_sha": "6e940882526b846e4487c5760f0127739abf9902",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 4052,
+  "issue_title": "Improve `adjusted_lines`'s diff algorithm used in `--line-ranges`.",
+  "issue_body": "Currently, _Black_ performs two formatting passes, and also performs an extra formatting pass for stability check in `--safe` mode.\r\n\r\nWhen performing a second formatting pass with `--line-ranges`, we can't simply use the original lines specified by the user. For example, unformatted:\r\n\r\n```python\r\ndef restrict_to_this_line(arg1,\r\n  arg2,\r\n  arg3):\r\n    print  ( \"This should not be formatted.\" )\r\n    print  ( \"This should not be formatted.\" )\r\n```\r\n\r\nIf we let it format lines `1-3`, after the first pass it becomes:\r\n\r\n```python\r\ndef restrict_to_this_line(arg1, arg2, arg3):\r\n    print  ( \"This should not be formatted.\" )\r\n    print  ( \"This should not be formatted.\" )\r\n```\r\n\r\nIf we use the original `1-3` lines in a second pass, it would format all the lines now.\r\n\r\nTo solve this, we have an [`adjusted_lines`](https://github.com/psf/black/blob/58f31a70efe6509ce8213afac998bc5d5bb7e34d/src/black/ranges.py#L48) function to calculate the new line ranges for the second pass. It uses the diffing algorithm from `difflib.SequenceMatcher`. Unfortunately it could produce undesired results for certain edge cases like a list of unformatted lines with the same content.\r\n\r\nFor example:\r\n\r\n```python\r\nprint ( \"format me\" )\r\nprint ( \"format me\" )\r\nprint ( \"format me\" )\r\nprint ( \"format me\" )\r\nprint ( \"format me\" )\r\n```\r\n\r\nUsing `--line-ranges=2-3`, the result of the first pass is\r\n\r\n```python\r\nprint ( \"format me\" )\r\nprint(\"format me\")\r\nprint(\"format me\")\r\nprint ( \"format me\" )\r\nprint ( \"format me\" )\r\n```\r\n\r\n`adjusted_lines` will return `5-5` with the input of `2-3` and the original & formatted code. After the second pass the code becomes:\r\n\r\n```python\r\nprint ( \"format me\" )\r\nprint(\"format me\")\r\nprint(\"format me\")\r\nprint ( \"format me\" )\r\nprint(\"format me\")\r\n```\r\n\r\nThe end result is\r\n\r\n1) `--line-range` might format extra lines when there are unformatted lines with the exact same content.\r\n2) The stability check fails in `--safe` mode.\r\n\r\nIn #4034, we are disabling the stability check for now. This issue tracks the improvement of `adjusted_lines` so that we can eventually fix the underlying issue and re-enable the stability check.",
+  "test_files": [
+    "tests/data/cases/line_ranges_diff_edge_case.py",
+    "tests/test_black.py",
+    "tests/test_ranges.py"
+  ],
+  "other_files": [
+    "src/black/ranges.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_black.BlackTestCase::test_disjoint_line_ranges_leave_repeated_middle_line_unchanged",
+    "tests.test_black.BlackTestCase::test_line_ranges_do_not_format_later_identical_lines",
+    "tests.test_format::test_simple_format[line_ranges_diff_edge_case]",
+    "tests.test_ranges::test_repeated_lines_between_disjoint_ranges_stay_unselected",
+    "tests.test_ranges::test_repeated_lines_map_to_their_original_positions[1-2]",
+    "tests.test_ranges::test_repeated_lines_map_to_their_original_positions[2-3]",
+    "tests.test_ranges::test_repeated_lines_map_to_their_original_positions[3-4]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "kokokoXUY",
+    "issue_created_at": "2023-11-18T21:07:15Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 3,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.6
+  },
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v1",
+    "judged_at": "2026-12-04T04:47:42+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_disjoint_line_ranges_leave_repeated_middle_line_unchanged",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_disjoint_line_ranges_leave_repeated_middle_line_unchanged"
+        ],
+        "behaviors_checked": [
+          "format_str with lines=[(1,1),(3,3)] on three identical unformatted `print ( \"format me\" )` lines formats lines 1 and 3 and leaves line 2 unchanged",
+          "Output is the exact formatted text for the formatted lines and the original text for the untouched line",
+          "Repeated identical lines in a line-range request must not cause extra lines to be formatted (the issue's stated problem with adjusted_lines / difflib matching)"
+        ],
+        "behaviors_not_in_issue": [
+          "No new function, option, message, or interface name is required by the test; it only calls the existing black.format_str with the existing lines parameter"
+        ],
+        "specified": true,
+        "reason": "The issue states that --line-ranges can format extra lines when unformatted lines have identical content, which is the exact failure this test checks. The test's expectation (only the requested lines 1 and 3 are reformatted, line 2 with identical content stays as-is) is the basic semantics of line ranges, and any reasonable fix that makes the range handling correct for repeated lines produces this output. The test uses only the existing format_str API, so no unstated names or messages are needed."
+      },
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_line_ranges_do_not_format_later_identical_lines",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_line_ranges_do_not_format_later_identical_lines"
+        ],
+        "behaviors_checked": [
+          "With --line-ranges=2-3 on five identical unformatted `print ( \"format me\" )` lines, only lines 2 and 3 are reformatted and lines 1, 4, 5 stay unchanged (no extra formatting of identical lines outside the range).",
+          "The second-pass line-range adjustment (adjusted_lines diff) must not map the user's range onto later identical lines that were not part of the originally requested range.",
+          "format_str accepts a `lines` argument of (start, end) tuples and returns the formatted source with exact expected output."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact formatted output string beyond what the issue's example implies (the test's expected output follows directly from formatting only lines 2-3)."
+        ],
+        "specified": true,
+        "reason": "The issue explicitly describes this scenario: five identical unformatted `print ( \"format me\" )` lines with --line-ranges=2-3 should format only the requested lines, and the bug is that identical lines outside the range get formatted too. The hidden test checks exactly that: lines 2-3 become `print(\"format me\")` and the other three lines remain unchanged. The expected output follows directly from the issue's described behavior, and the test uses only the existing format_str API with a lines argument, so a reasonable fix to adjusted_lines would be expected to pass it."
+      },
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/line_ranges_diff_edge_case.py",
+        "tests": [
+          "tests.test_format::test_simple_format[line_ranges_diff_edge_case]"
+        ],
+        "behaviors_checked": [
+          "With --line-ranges=10-11, only the requested lines (the second and third of five identical unformatted print lines) are reformatted, and the other identical lines stay unchanged.",
+          "Repeated identical unformatted lines outside the requested range are not formatted, which is the extra-lines problem the issue describes.",
+          "Line numbering: lines 10-11 of the data file correspond to the second and third print statements, consistent with the expected output."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact comment text in the data file is incidental and does not affect formatting behavior.",
+          "The test does not check the stability-check re-enable or any new flag or message."
+        ],
+        "specified": true,
+        "reason": "The issue states that --line-ranges should not format extra lines when unformatted lines have identical content, and that the adjusted line computation for repeated lines is wrong. The hidden test checks exactly that: with --line-ranges=10-11 on five identical unformatted print statements, only lines 10-11 are reformatted and the rest stay untouched. Any correct fix to the range handling produces this output, and the line numbering matches the data file. No new interface, message, or option is required."
+      },
+      {
+        "key": "tests/test_ranges.py::test_repeated_lines_between_disjoint_ranges_stay_unselected",
+        "tests": [
+          "tests.test_ranges::test_repeated_lines_between_disjoint_ranges_stay_unselected"
+        ],
+        "behaviors_checked": [
+          "adjusted_lines maps selected line ranges from the original source to the formatted output when the original has repeated identical unformatted lines",
+          "Lines between disjoint selected ranges with identical content are not selected in the adjusted ranges",
+          "Return format is a list of (start, end) tuples, consistent with the existing adjusted_lines interface"
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue explicitly asks to fix adjusted_lines so that repeated lines with identical content do not cause extra lines to be selected, giving the example of `--line-ranges=2-3` on repeated `print ( \"format me\" )` lines. The test applies that same scenario: the original has three identical unformatted lines, the formatted version changes lines 1 and 3 but leaves line 2 unformatted, and the selected ranges are (1,1) and (3,3). The expected output [(1,1),(3,3)] is the only correct answer under the issue's stated goal, since the unselected middle line must not be picked up. The return type is the existing list-of-tuples interface already in the codebase, so no new interface is introduced."
+      },
+      {
+        "key": "tests/test_ranges.py::test_repeated_lines_map_to_their_original_positions",
+        "tests": [
+          "tests.test_ranges::test_repeated_lines_map_to_their_original_positions[1-2]",
+          "tests.test_ranges::test_repeated_lines_map_to_their_original_positions[2-3]",
+          "tests.test_ranges::test_repeated_lines_map_to_their_original_positions[3-4]"
+        ],
+        "behaviors_checked": [
+          "For a file of identical unformatted lines where a range of lines is formatted, adjusted_lines maps the requested range back to the same original positions (the issue's 2-3 example, which currently returns 5-5), for each start/end position in the test.",
+          "The test's input shape (five identical unformatted lines, two of which become formatted in the modified text) matches the issue's example exactly.",
+          "The expected output is the original range itself, which is the only result consistent with the issue's statement that the line-range should not format extra lines and should map to the correct original positions."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact return type or formatting of the list of tuples beyond what the issue's example implies.",
+          "Behavior for ranges other than the repeated-identical-line case."
+        ],
+        "specified": true,
+        "reason": "The issue explicitly describes the failure: with five identical unformatted lines and a formatted range of 2-3, adjusted_lines wrongly returns 5-5 instead of the correct original positions. The hidden test checks that for the same pattern at several positions (1-2 through 4-5), the adjusted range equals the input range. A reasonable fix that makes the diff map repeated identical lines to their original positions would pass this. The expected output is the only sensible answer given the issue's goal of not formatting extra lines, so nothing here requires an unstated interface or choice."
+      }
+    ],
+    "review": null
+  }
+}

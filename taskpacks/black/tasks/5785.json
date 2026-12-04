@@ -1,0 +1,75 @@
+{
+  "target": "black",
+  "number": 5785,
+  "title": "Fix crash when auto-discovering malformed pyproject.toml",
+  "merged_at": "2026-12-03T17:23:39Z",
+  "merge_sha": "22002c6b1879898ec0bb8f910d7e7f53925cba0c",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 5784,
+  "issue_title": "Black crashes with a raw traceback on malformed pyproject.toml instead of a clean error",
+  "issue_body": "Describe the bug\nWhen `pyproject.toml` in (or above) the current directory is malformed, black crashes with an unhandled `tomllib.TOMLDecodeError` traceback instead of a clean error message. The same file passed via `--config` gives a clean error, so the two paths are inconsistent.\nTo Reproduce:\n```sh\nmkdir repro && cd repro\nprintf 'x=1\\n' > example.py\nprintf '[tool.black\\nline-length = 88\\n' > pyproject.toml\nblack --check example.py\n```\nThe output ends with:\n```\ntomllib.TOMLDecodeError: Expected ']' at the end of a table declaration (at line 1, column 12)\n```\nwith the traceback going through `src/black/files.py` (`_find_project_root_cached` calling `_load_toml` with no error handling).\nExpected behavior: A short error like the one `--config` already produces for the same file:\n```\nError: Could not open file 'pyproject.toml': Error reading configuration file: Expected ']' at the end of a table declaration (at line 1, column 12)\n```\nAdditional context: This also happens when the malformed file has no `[tool.black]` section at all (e.g. a broken `[project` table), because black parses the file to check for a `[tool.black]` section while finding the project root. A valid `pyproject.toml` works normally, so the malformed TOML is the trigger.\nEnvironment: Black's version: main (0.1.dev1+g70fef3431), OS and Python version: Linux / Python 3.12.3.",
+  "test_files": [
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "src/black/files.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_black.BlackTestCase::test_cli_rejects_malformed_pyproject_toml_without_traceback",
+    "tests.test_black.BlackTestCase::test_cli_with_explicit_valid_config_ignores_malformed_project_toml"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "aloneangel45",
+    "issue_created_at": "2026-12-03T02:00:42Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.4
+  },
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v1",
+    "judged_at": "2026-12-04T04:49:41+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_cli_rejects_malformed_pyproject_toml_without_traceback",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_cli_rejects_malformed_pyproject_toml_without_traceback"
+        ],
+        "behaviors_checked": [
+          "A malformed pyproject.toml found by project-root discovery (no --config) must not produce a raw traceback.",
+          "A malformed pyproject.toml passed via --config must exit with code 1 and print 'Error reading configuration file:' with no traceback (already the behavior the issue cites as the model).",
+          "The malformed case where the file has no [tool.black] section (e.g. broken [project table) must also produce the clean error, since root discovery parses it.",
+          "The source file is left unmodified when the config is rejected.",
+          "Invalid UTF-8 content in pyproject.toml is treated as malformed and gets the same clean error."
+        ],
+        "behaviors_not_in_issue": [
+          "Requiring specifically that invalid UTF-8 produces this error, rather than the issue's TOML-syntax examples; this is a reasonable reading of 'malformed' and a fix catching decode errors along with TOML errors would satisfy it."
+        ],
+        "specified": true,
+        "reason": "The issue asks that malformed pyproject.toml, whether discovered automatically or given via --config, produce the clean 'Error reading configuration file:' message instead of a traceback, and it gives the exact expected output format. The hidden test checks exactly that: exit code 1, that message prefix, no traceback, and an unmodified source file, across discovery and --config paths and for both TOML-syntax and no-[tool.black] cases. The invalid-UTF-8 case is a malformed-file case under the issue's general wording, so a reasonable fix that handles any load failure would pass it. Nothing in the test requires an unstated message, option, or interface."
+      },
+      {
+        "key": "tests/test_black.py::BlackTestCase.test_cli_with_explicit_valid_config_ignores_malformed_project_toml",
+        "tests": [
+          "tests.test_black.BlackTestCase::test_cli_with_explicit_valid_config_ignores_malformed_project_toml"
+        ],
+        "behaviors_checked": [
+          "Malformed pyproject.toml discovered during project-root search causes a clean error instead of a traceback (issue's main request)",
+          "With an explicit valid --config, a malformed pyproject.toml in the source's directory does not affect the run and black exits 0 (hidden test's assertion)"
+        ],
+        "behaviors_not_in_issue": [
+          "With an explicit valid --config, a malformed pyproject.toml found during project-root discovery is silently ignored and the run succeeds with exit code 0"
+        ],
+        "specified": false,
+        "reason": "The issue asks that malformed pyproject.toml produce a clean error rather than a traceback. It does not say what should happen when a valid --config is passed while a malformed pyproject.toml sits in the source's directory tree. The hidden test requires exit code 0 in that case, i.e. the malformed pyproject.toml must be skipped entirely when --config is given. A reasonable fix that keeps project-root discovery and reports a clean error for the malformed file would fail this test, so the required behavior is not stated in the issue."
+      }
+    ],
+    "review": null
+  }
+}

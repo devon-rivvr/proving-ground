@@ -1,0 +1,69 @@
+{
+  "target": "black",
+  "number": 5518,
+  "title": "Fix preview splitting of commented method chains",
+  "merged_at": "2026-11-20T05:40:59Z",
+  "merge_sha": "3aa7c1f7b953b7d7ff0ce86c1650b0ff5e4d7d2b",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 458,
+  "issue_title": "Comments interfering with fluent formatting",
+  "issue_body": "Copied over from https://github.com/ambv/black/issues/379#issuecomment-409710377\r\n\r\nWithout a comment, formatted with black (`-l 79`)\r\n\r\n```python\r\n    return (\r\n        df_day.assign(date=date, fund_ticker=ticker)\r\n        .pipe(lambda x: x.loc[x[\"Shares\"].notnull()])\r\n        .assign(Shares=df_day[\"Shares\"].astype(\"float64\"))\r\n    )\r\n```\r\n\r\nAdding a comment, before formatting\r\n\r\n```python\r\n    return (\r\n        df_day.assign(date=date, fund_ticker=ticker)\r\n        .pipe(lambda x: x.loc[x[\"Shares\"].notnull()])\r\n        # arrives as int sometimes\r\n        .assign(Shares=df_day[\"Shares\"].astype(\"float64\"))\r\n    )\r\n```\r\n\r\nWith a comment, after formatting with black:\r\n\r\n```python\r\n    return (\r\n        df_day.assign(date=date, fund_ticker=ticker).pipe(\r\n            lambda x: x.loc[x[\"Shares\"].notnull()]\r\n        )\r\n        # arrives as int sometimes\r\n        .assign(Shares=df_day[\"Shares\"].astype(\"float64\"))\r\n    )\r\n```\r\n\r\nWithout thinking about the more general problem, the second example here is ideal - the comment can be _within_ a fluent expression and wouldn't change the fluent expression formatting.\r\n\r\nThanks again for such an awesome library and vision!\r\n\r\nOperating system: MacOS\r\nPython version: 3.7\r\n*Black* version: 18.6b4\r\nDoes also happen on master: \r\n",
+  "test_files": [
+    "tests/data/cases/method_chain_comment.py",
+    "tests/data/cases/preview_method_chain_comment.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/linegen.py",
+    "src/black/mode.py",
+    "src/black/resources/black.schema.json"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_method_chain_comment]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "TusharND12",
+    "issue_created_at": "2018-08-17T17:36:57Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.4
+  },
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v1",
+    "judged_at": "2026-12-04T04:48:01+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_method_chain_comment.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_method_chain_comment]"
+        ],
+        "behaviors_checked": [
+          "A comment placed between chained method calls in a fluent expression should not force the whole chain to be reformatted (issue's main example).",
+          "Comments between calls and attribute accesses (e.g. between .g() and .h, and between .h and .i()) keep their position in the chain.",
+          "A comment after a trailing dot in a chain is kept after the dot on its own line.",
+          "A comment before the chain's first element (inside the parentheses) does not trigger chain splitting.",
+          "A comment inside a function call's arguments causes that call to explode with one argument per line and a trailing comma, with the chain collapsed to `).f()`.",
+          "The test runs under a `--preview` flag, and its expected output is an exact byte-for-byte match for all these cases."
+        ],
+        "behaviors_not_in_issue": [
+          "The specific preview-mode feature gating (the test is run with --preview), which the issue never mentions.",
+          "The exact output for comments placed after a dot (`.` then comment then `f()`), which the issue does not describe.",
+          "The exact output for a comment inside call arguments, which forces the call to explode with a trailing comma and collapses the chain onto `).f()`; the issue does not specify this.",
+          "Multiple comments between calls (e.g. two consecutive comment lines before `.g()`) and the exact placement of each.",
+          "The exact line-break and parenthesization decisions for the very long `very_long_function_name_with_many_arguments(...)` head expression in each case, which the issue does not define.",
+          "The case where a comment sits before the chain's first element inside the parentheses, and whether it triggers splitting; the issue only covers a comment between chained calls."
+        ],
+        "specified": false,
+        "reason": "The issue only describes one scenario: a comment between chained calls in a fluent expression should not change the surrounding fluent formatting. The hidden test is a formatter data file that checks many additional behaviors and exact outputs the issue never mentions: comments after a trailing dot, a comment inside call arguments (which forces an explode with a trailing comma and collapses the chain to `).f()`), comments before the chain head, multiple consecutive comments, and attribute-versus-call comment placement. It also runs under a `--preview` flag. The exact expected output for these cases is not determined by the issue, so a reasonable fix could produce a different valid output and fail."
+      }
+    ],
+    "review": null
+  }
+}

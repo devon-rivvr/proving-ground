@@ -1,0 +1,31 @@
+{
+  "target": "black",
+  "number": 5431,
+  "title": "Remove redundant parentheses around lists (#608)",
+  "merged_at": "2026-10-10T19:47:34Z",
+  "merge_sha": "11cff1312bf96e02bce9a467d0b5a2dd65300642",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 608,
+  "issue_title": "Redundant parentheses around lists",
+  "issue_body": "Operating system: MacOS Mojave\r\nPython version: 3.6.6\r\n*Black* version: 18.9b0\r\nDoes also happen on master: did not test\r\n\r\nBlack normally removes redundant parentheses (e.g. `((1))` -> `1`) but this feature does not work for lists.\r\n\r\n`([])` -> `([])` (instead of `[]`)\r\nthe same for using function notation\r\n`(list())` -> `list()`\r\n\r\n",
+  "test_files": [
+    "tests/data/cases/preview_redundant_list_parentheses.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/linegen.py",
+    "src/black/mode.py",
+    "src/black/nodes.py",
+    "src/black/resources/black.schema.json"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "Prateek99-s",
+    "issue_created_at": "2018-11-14T15:20:25Z"
+  },
+  "spec": null
+}

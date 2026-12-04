@@ -1,0 +1,57 @@
+{
+  "target": "black",
+  "number": 5167,
+  "title": "fix: no spurious target-version warning when runtime version is included",
+  "merged_at": "2026-06-08T01:35:19Z",
+  "merge_sha": "6c136f979c14956eeddb4a20c3f2653bce7e9505",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 5164,
+  "issue_title": "Unexpected version warning",
+  "issue_body": "I'm getting \n```\nWarning: Python 3.14 cannot parse code formatted for Python 3.15. To fix this: run Black with Python 3.15, set --target-version to py314, or use --fast to skip the safety check. Black's safety check verifies equivalence by parsing the AST, which fails when the running Python is older than the target version.\n```\nwhen running on 3.14, with `-t py310 -t py311 -t py312 -t py313 -t py314 -t py315`.\n\n(the warning was introduced in #4983)\n\nI would expect that warning if I only had `-t py315`, but why does it appear when I've asked it to make code formatted for 3.10->3.15 (which includes 3.14)? Should black always be run on the highest version it is formatting for?\n\nBTW, there are no changes in output with and without `-t py315` for my use case.",
+  "test_files": [
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "src/black/__init__.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_black.TestASTSafety::test_mixed_target_versions_with_runtime_no_warning"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "wahajahmed010",
+    "issue_created_at": "2026-06-03T12:55:04Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 0,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.5
+  },
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v1",
+    "judged_at": "2026-12-04T04:46:58+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_black.py::TestASTSafety.test_mixed_target_versions_with_runtime_no_warning",
+        "tests": [
+          "tests.test_black.TestASTSafety::test_mixed_target_versions_with_runtime_no_warning"
+        ],
+        "behaviors_checked": [
+          "With multiple --target-version values where one is the running Python version and the others are higher, Black should not print the 'cannot parse code formatted for Python X' safety warning.",
+          "The warning should still be expected when only target versions higher than the running Python are given (the issue says it would expect the warning with only -t py315 on 3.14)."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact text of the test's code input ('x = 1\\n') or the use of --code is not specified, but any valid input producing no warning would be fine.",
+          "Test-specific use of the BlackRunner and stderr_bytes plumbing is an implementation detail, not a behavior the issue defines."
+        ],
+        "specified": true,
+        "reason": "The issue reports a spurious safety-check warning when the target set includes the running Python version (3.14) alongside higher versions, and asks whether it should happen. The hidden test checks exactly that: with a target equal to the runtime minor version plus a higher one, no \"Warning:\" appears. A reasonable fix (skip the warning when any target is at or below the running version) satisfies this. The issue's implied expectation that the warning still appears when only higher targets are given is consistent with this, so the test does not check an unstated choice."
+      }
+    ],
+    "review": null
+  }
+}

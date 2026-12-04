@@ -1,0 +1,30 @@
+{
+  "target": "black",
+  "number": 5442,
+  "title": "Parenthesize expressions with parameter comments in preview (#3113)",
+  "merged_at": "2026-10-07T17:22:14Z",
+  "merge_sha": "eb8835829969f82c2567119f528b188769f3ac6d",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 3113,
+  "issue_title": "Black doesn't wrap functions with parameter comments",
+  "issue_body": "**Describe the bug**\r\n\r\nIf a line that exceeds the character limit has parameter comments, the function won't be moved to a new line inside parentheses.\r\nWithout parameter comments, Black will move the function inside parentheses.\r\nBlack should be consistent with these cases.\r\n\r\n**To Reproduce**\r\n\r\nFor example, take this code:\r\n\r\n```python\r\nlong_variable_name = long_function_name(\r\n    arg1,\r\n    # comment\r\n    arg2,\r\n)\r\n\r\nlong_variable_name = (\r\n    long_function_name(\r\n        arg1,\r\n        arg2,\r\n    )\r\n)\r\n```\r\n\r\nAnd run it with these arguments:\r\n\r\n```sh\r\n$ black file.py --line-length 30\r\n```\r\n\r\nNothing is changed.\r\n\r\n**Expected behavior**\r\n\r\nThe first function should be placed within parentheses.\r\n\r\n```python\r\nlong_variable_name = (\r\n    long_function_name(\r\n        arg1,\r\n        # comment\r\n        arg2,\r\n    )\r\n)\r\n```\r\n\r\n**Environment**\r\n\r\n- Black's version: 22.3.0\r\n- OS and Python version: Windows / Python3.10.4\r\n\r\nAlso tested on https://black.vercel.app/ on main[@f51e53](https://github.com/psf/black/commit/f51e53)\r\n\r\n**Additional context**\r\n\r\n[Code snippet on https://black.vercel.app/](https://black.vercel.app/?version=main&state=_Td6WFoAAATm1rRGAgAhARYAAAB0L-Wj4AFUAIVdAD2IimZxl1N_Wl9XM4HukrP-g39s-ct7gm44X4TEKzFl_PrcMuiee_QxALAkx24DaBXFFIE2-IfNKAuQ1DRCCI4lMXtHpFL_ZUzHhCUK9evZAimCnwsljqsr86vzvHc4OWdrqXf8iqetmzMf4IccOz9W979VNSz1vmYZsGWDm728nylV5GAAAAAA3iALWnDefzgAAaEB1QIAAOOiez6xxGf7AgAAAAAEWVo=)\r\n",
+  "test_files": [
+    "tests/data/cases/preview_parenthesize_expressions_with_comments.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/linegen.py",
+    "src/black/mode.py",
+    "src/black/resources/black.schema.json"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "Prateek99-s",
+    "issue_created_at": "2022-06-08T03:59:30Z"
+  },
+  "spec": null
+}

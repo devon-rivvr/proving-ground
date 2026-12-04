@@ -1,0 +1,31 @@
+{
+  "target": "black",
+  "number": 5473,
+  "title": "Avoid unnecessary parens for unbreakable RHS in assignments (#3954)",
+  "merged_at": "2026-10-05T03:37:35Z",
+  "merge_sha": "99d9cbfd80e76f8581d1d370c1063cf4abe6c9b3",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 3954,
+  "issue_title": "Wraps long unbreakable strings differently based on whether the LHS has an annotation",
+  "issue_body": "**Black v23.10.0**\r\n\r\n[Playground link](https://black.vercel.app/?version=stable&state=_Td6WFoAAATm1rRGAgAhARYAAAB0L-Wj4AGlAHRdAD2IimZxl1N_WlXnON2nzNApqtITJJdiOCTp9_ohCQ4BOF2vUYgGCjaY6Nw-FJV40LzIZD6pNV_FERMdkFd5CpUqPIKFNJJJhqesoDrzUO5pTAVmFTkq_Ig7jBm1dpA50gBHa2_JfPyEAlB4ELVtjUSqb3kAAFc1rrzBK5UQAAGQAaYDAACuExWJscRn-wIAAAAABFla)\r\n\r\n## Options\r\n\r\n`--line-length=88`\r\n`--safe`\r\n`--preview`\r\n\r\n## Input\r\n\r\n```python\r\nclass A:\r\n    attr1: str = 'this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long'\r\n    attr2 = 'this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long'\r\n\r\n```\r\n\r\n## Output\r\n\r\n```python\r\nclass A:\r\n    attr1: str = (\r\n        \"this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long\"\r\n    )\r\n    attr2 = \"this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long\"\r\n\r\n```\r\n\r\n## Expected\r\n\r\n```python\r\nclass A:\r\n    attr1: str = \"this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long\"\r\n    attr2 = \"this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long\"\r\n```\r\n\r\nSince the string wrapped in parens still can't fit in the line-length, Black won't wrap.\r\n\r\nDid a git-bisect and this behavior was introduced in #3899, and it doesn't seem to be an intentional change from that PR.",
+  "test_files": [
+    "tests/data/cases/preview_avoid_parens_for_unbreakable_rhs_in_assignments.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "scripts/diff_shades_gha_helper.py",
+    "src/black/linegen.py",
+    "src/black/mode.py",
+    "src/black/resources/black.schema.json"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "Prateek99-s",
+    "issue_created_at": "2023-10-18T21:12:35Z"
+  },
+  "spec": null
+}

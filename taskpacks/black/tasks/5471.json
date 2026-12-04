@@ -1,0 +1,58 @@
+{
+  "target": "black",
+  "number": 5471,
+  "title": "Fix --force-exclude for paths containing ..",
+  "merged_at": "2026-10-03T21:30:52Z",
+  "merge_sha": "e1c478359c087b76a6c4830a84c7e78ac93d8a6c",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 5470,
+  "issue_title": "force-exclude doesnt apply when the file path has .. in it",
+  "issue_body": "**Describe the bug**\n\nIf the file path you pass has `..` in it black doesnt match it against `--force-exclude` so an excluded file still gets formatted. The same file passed as `generated/gen.py` or as an absolute path is skipped like it should be\n\nLooks like `best_effort_relative_path` in `src/black/files.py` uses `path.absolute()` which keeps the `..` so the regex is checked against `/src/../generated/gen.py` instead of `/generated/gen.py`\n\n**To Reproduce**\n\n`pyproject.toml` in the project root\n\n```toml\n[tool.black]\nforce-exclude = \"^/generated/\"\n```\n\nand `generated/gen.py`\n\n```python\nx  =  1\n```\n\nRun it from the `src` folder\n\n```sh\n$ cd src\n$ black ../generated/gen.py\nreformatted ../generated/gen.py\n1 file reformatted.\n```\n\nThe excluded file is rewritten to `x = 1`\n\nstdin has the same problem\n\n```sh\n$ echo 'x  =  1' | black -q --stdin-filename ../generated/gen.py -\nx = 1\n```\n\nFrom the project root `black generated/gen.py` correctly says there is nothing to do\n\n**Expected behavior**\n\nThe file should be skipped the same way it is when the path has no `..` in it\n\n**Environment**\n\n- Black's version: 26.5.1 (compiled) and main (994ef7e)\n- OS and Python version: Linux (WSL2) / Python 3.12.14\n\n**Additional context**\n\nI ran into this with scripts that call black on files from a subdirectory. Collapsing the `..` before the regex check fixes it and it can be done without resolving symlinks so the current symlink behaviour stays the same. I have a fix with a test ready and can open a PR\n",
+  "test_files": [
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "src/black/files.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_black.TestFileCollection::test_get_sources_force_exclude_with_parent_dir_path"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "jiteshgulati",
+    "issue_created_at": "2026-10-02T11:19:41Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 0,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.7
+  },
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v1",
+    "judged_at": "2026-12-04T05:00:13+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_black.py::TestFileCollection.test_get_sources_force_exclude_with_parent_dir_path",
+        "tests": [
+          "tests.test_black.TestFileCollection::test_get_sources_force_exclude_with_parent_dir_path"
+        ],
+        "behaviors_checked": [
+          "A file passed as a relative path containing '..' (../generated/gen.py from src/) is skipped by --force-exclude, matching the behavior for the same file without '..'",
+          "A file passed as an absolute path containing '..' (root/src/../generated/gen.py) is skipped by --force-exclude",
+          "stdin with --stdin-filename ../generated/gen.py is skipped by --force-exclude",
+          "A non-excluded file passed with '..' (../other/ok.py) is still collected and returned under the path as given"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact format of the returned path for non-excluded '..' files beyond what is passed in (the test expects '../other/ok.py' unchanged, which is the existing behavior for relative paths)"
+        ],
+        "specified": true,
+        "reason": "The issue states the bug directly: a path containing '..' is matched against --force-exclude in its un-normalized form (/src/../generated/gen.py), so excluded files get formatted. The expected behavior is that such files be skipped the same way as the equivalent path without '..', both for file arguments and for --stdin-filename. The hidden test checks exactly these cases: relative '..' path, absolute path with '..', stdin with --stdin-filename containing '..', and a non-excluded '..' path still being collected. All of these follow from the issue's described fix (collapsing '..' before the regex check, without resolving symlinks). The returned path for the non-excluded file is unchanged from how it was passed, which is the existing behavior, so a reasonable fix would not get it wrong."
+      }
+    ],
+    "review": null
+  }
+}

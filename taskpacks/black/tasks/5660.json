@@ -1,0 +1,66 @@
+{
+  "target": "black",
+  "number": 5660,
+  "title": "Keep commented expressions together when the comment trails the expression (preview)",
+  "merged_at": "2026-11-19T22:15:41Z",
+  "merge_sha": "2d7d76d3746783ab4ec1987d188f0ae1f3623ac6",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 638,
+  "issue_title": "Bug: linebreak in comparison in parens with comments in conditional is not stable",
+  "issue_body": "Hypothesis is planning to adopt Black (HypothesisWorks/hypothesis#1686), but I noticed a weird linebreak when a condition follows a comment.  Originally this was [in this example](https://github.com/HypothesisWorks/hypothesis/blob/af79a66fbaa2247692f7fe0dff5502b9c839ccc3/hypothesis-python/examples/test_rle.py#L46-L53), but the simple repro is as follows:\r\n\r\n```python\r\n# Expected form\r\n(\r\n    # comment\r\n    1 == 2\r\n)\r\n```\r\n\r\n```python\r\n# Result of running Black on expected form\r\n(\r\n    # comment\r\n    1\r\n    == 2\r\n)\r\n```\r\n\r\nOperating system: Windows\r\nPython version: 3.6.5\r\n*Black* version: 18.9b0\r\nDoes also happen on master: yes, commit 0b40a7\r\n\r\n(and thanks so much to everyone contributing to Black - it's made Python development *noticeably more fun* by taking formatting entirely out of my brain :heart_eyes:)",
+  "test_files": [
+    "tests/data/cases/preview_keep_commented_expressions_together.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/linegen.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_keep_commented_expressions_together]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "DresdenGman",
+    "issue_created_at": "2018-12-12T12:08:17Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.6
+  },
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v1",
+    "judged_at": "2026-12-04T04:48:37+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_keep_commented_expressions_together.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_keep_commented_expressions_together]"
+        ],
+        "behaviors_checked": [
+          "Parenthesized comparison with a standalone comment before it: `(  # comment \\n 1 == 2 )` must not be split at the `==` operator.",
+          "Parenthesized comparison with a comment after it (`trailing_comment`, `if (1 == 2 # comment)`): the comparison stays on one line.",
+          "Comment between operands (`1 ==\\n# comment\\n2`) keeps its layout.",
+          "Bracketed list/call with a leading standalone comment before an arithmetic, bitwise, logical, ternary, or comprehension expression keeps the expression on one line when it fits (fizzbuzz, foobar, func, bitwise, comprehension, logical, ternary, multi).",
+          "Splitting a long attribute/division chain inside a list with a leading comment (`long_expr`), and splitting `1, 2, 3` into one element per line with an added trailing comma (`multi_split`).",
+          "Splitting a long trailing-comment comparison (`long_trailing_comment`) so `== \"bar\"` moves onto its own line.",
+          "Trailing comma added to `list_trailing_comment` and the other collections."
+        ],
+        "behaviors_not_in_issue": [
+          "Keeping `[ # comment \\n a / b ]`-style expressions unsplit inside list literals and call arguments, which the issue does not mention.",
+          "Splitting long expressions with a leading comment in a list (`long_expr`): how the `pathlib.Path(...)` / `/` chain is broken is not described by the issue.",
+          "Exploding `multi_split = [# comment \\n 1, 2, 3]` one element per line with a magic trailing comma, which is unrelated to comparisons in parentheses.",
+          "Choosing where to break `long_trailing_comment` (before `== \"bar\"`), which the issue does not decide.",
+          "The preview-mode flag and the many other cases in the data file are about comments in collections and comprehensions, not the single parenthesized-comparison repro in the issue."
+        ],
+        "specified": false,
+        "reason": "The issue reports one narrow case: a standalone comment inside parentheses before `1 == 2` causes a spurious break at `==`, which is unstable under Black. The hidden test is a large preview-mode data file that also checks many behaviors the issue never mentions: comments inside lists and call arguments before arithmetic, bitwise, logical, ternary, and comprehension expressions; splitting long attribute/division chains; exploding `1, 2, 3` with an added trailing comma; and where a long comparison breaks when a trailing comment follows it. The issue does not choose between these outputs, so a reasonable fix could produce different formatting and fail the test. The test also cites issues #4026 and #3713, which are not in the issue, so it is not specified."
+      }
+    ],
+    "review": null
+  }
+}

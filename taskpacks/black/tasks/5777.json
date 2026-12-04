@@ -1,0 +1,58 @@
+{
+  "target": "black",
+  "number": 5777,
+  "title": "Reject non-positive line lengths in blackd",
+  "merged_at": "2026-12-01T21:08:23Z",
+  "merge_sha": "05736d0b9784659546e4e40845f66ea641c93240",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 5776,
+  "issue_title": "blackd accepts a zero or negative `X-Line-Length` header, unlike `--line-length`",
+  "issue_body": "**Describe the bug**\n\n#5664 made `--line-length` reject values below 1. blackd's `X-Line-Length` header is the same option over HTTP, but `src/blackd/__init__.py:253` parses it with a bare `int()`. So `0` and `-5` are accepted, and the request returns 200 with a fully exploded format instead of a 400. A non-integer value already gets a 400.\n\n**To Reproduce**\n\n```python\nimport asyncio\nimport sys\n\nfrom aiohttp.test_utils import TestClient, TestServer\n\nimport blackd\n\nSRC = b\"x = {'a': 1, 'b': 2}\\nprint(x)\\n\"\n\n\nasync def post(value):\n    async with TestClient(TestServer(blackd.make_app())) as c:\n        r = await c.post(\"/\", data=SRC, headers={\"X-Line-Length\": value})\n        return r.status, (await r.text())[:80]\n\n\nbad = False\nfor v in (\"0\", \"-5\"):\n    status, body = asyncio.run(post(v))\n    print(f\"X-Line-Length: {v} -> {status} {body!r}\")\n    if status != 400:\n        bad = True\nprint(\"EXPECTED: 400 for non-positive X-Line-Length (CLI rejects --line-length < 1)\")\nprint(\"ACTUAL: non-positive values accepted\" if bad else \"ACTUAL: rejected with 400\")\nsys.exit(1 if bad else 0)\n```\n\nOutput on `main` (573c81e):\n\n```\nX-Line-Length: 0 -> 200 'x = {\\n    \"a\": 1,\\n    \"b\": 2,\\n}\\nprint(\\n    x\\n)\\n'\nX-Line-Length: -5 -> 200 'x = {\\n    \"a\": 1,\\n    \"b\": 2,\\n}\\nprint(\\n    x\\n)\\n'\nEXPECTED: 400 for non-positive X-Line-Length (CLI rejects --line-length < 1)\nACTUAL: non-positive values accepted\n```\n\n**Expected behavior**\n\nA 400 for a non-positive `X-Line-Length`, as `black --line-length 0` is rejected via `click.IntRange(min=1)` at `src/black/__init__.py:286` (#5664).\n\n**Environment**\n\n- Black's version: main @ 573c81e (26.10.2.dev139+g573c81eb4). I did not test the 26.10.1 release, because blackd's dependencies aren't installed there.\n- OS and Python version: Linux, Python 3.12\n\n**Additional context**\n\nNothing crashes and the output is valid. The gap only hides a client configuration mistake. The same gap is in `blackd-format -l 0` (`src/blackd_format/__init__.py:214`, `type=int`), which sends the value in this header. A fix would be a range check after parsing in blackd (`raise HeaderError(\"Invalid line length header value\")`) plus a test in `tests/test_blackd.py`. Happy to send a fix if that helps.\n",
+  "test_files": [
+    "tests/test_blackd.py"
+  ],
+  "other_files": [
+    "docs/usage_and_configuration/black_as_a_server.md",
+    "src/blackd/__init__.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_blackd.BlackDTestCase::test_blackd_invalid_line_length"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "sulaimwn",
+    "issue_created_at": "2026-11-30T14:06:27Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 1,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.5
+  },
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v1",
+    "judged_at": "2026-12-04T04:49:34+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_blackd.py::BlackDTestCase.test_blackd_invalid_line_length",
+        "tests": [
+          "tests.test_blackd.BlackDTestCase::test_blackd_invalid_line_length"
+        ],
+        "behaviors_checked": [
+          "X-Line-Length values of 0 and -5 must return HTTP 400 from blackd, matching the CLI rejection of --line-length < 1 (stated in the issue as expected behavior).",
+          "A non-integer X-Line-Length (NaN) already returns 400, as the issue states, and must keep doing so.",
+          "The test posts to the root path with the X-Line-Length header and checks only the response status code, which the issue's reproduction does the same way."
+        ],
+        "behaviors_not_in_issue": [
+          "The test references blackd.LINE_LENGTH_HEADER; the issue does not name this constant, but it is an existing name in the codebase rather than a new interface, so a reasonable fix would not need to add it."
+        ],
+        "specified": true,
+        "reason": "The issue explicitly asks for a 400 when X-Line-Length is non-positive (0 or -5), with the CLI's --line-length < 1 rejection as the reference. The issue also states that non-integer values already get a 400, which covers the \"NaN\" case. The test only checks the status code, and the issue's reproduction checks that same thing. A reasonable fix (a range check after int parsing that raises HeaderError) would pass. The only unstated detail is the existing LINE_LENGTH_HEADER constant name, which is not a new interface."
+      }
+    ],
+    "review": null
+  }
+}

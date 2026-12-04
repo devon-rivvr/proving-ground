@@ -1,0 +1,30 @@
+{
+  "target": "black",
+  "number": 5735,
+  "title": "Preview split standalone boolean expressions",
+  "merged_at": "2026-12-01T21:10:51Z",
+  "merge_sha": "0fceb03a36ee496005aa82c6cef8b49c493e30b0",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 3647,
+  "issue_title": "Inconsistent line splitting of boolean expressions",
+  "issue_body": "**Describe the style change**\r\n\r\nBlack treats standalone expressions containing boolean operators differently from those containing other operators.\r\n\r\n**Examples in the current _Black_ style**\r\n\r\nThis code is unchanged by Black:\r\n```python\r\n# before and after\r\nfoooooooooooooooooooooooo and barrrrrrrrrrrrrrrrrrrr and bazzzzzzzzzzzzzzzzzzzzzzzzzzzzzz and quxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\n\r\n\r\ndef f():\r\n    foooooooooooooooooooooooo and barrrrrrrrrrrrrrrrrrrr and bazzzzzzzzzzzzzzzzzzzzzzzzzzzzzz and quxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\n```\r\n\r\nIn contrast, changing `and` to `+` gives:\r\n```python\r\n# before\r\nfoooooooooooooooooooooooo + barrrrrrrrrrrrrrrrrrrr + bazzzzzzzzzzzzzzzzzzzzzzzzzzzzzz + quxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\n\r\n\r\ndef f():\r\n    foooooooooooooooooooooooo + barrrrrrrrrrrrrrrrrrrr + bazzzzzzzzzzzzzzzzzzzzzzzzzzzzzz + quxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\n\r\n# after\r\n(\r\n    foooooooooooooooooooooooo\r\n    + barrrrrrrrrrrrrrrrrrrr\r\n    + bazzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\r\n    + quxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\n)\r\n\r\n\r\ndef f():\r\n    (\r\n        foooooooooooooooooooooooo\r\n        + barrrrrrrrrrrrrrrrrrrr\r\n        + bazzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\r\n        + quxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\n    )\r\n```\r\n\r\nAnd of course, including long boolean expressions as a part of a more complex statement does make Black wrap the lines:\r\n\r\n```python\r\n# before\r\na = foooooooooooooooooooooooo and barrrrrrrrrrrrrrrrrrrr and bazzzzzzzzzzzzzzzzzzzzzzzzzzzzzz and quxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\nif foooooooooooooooooooooooo and barrrrrrrrrrrrrrrrrrrr and bazzzzzzzzzzzzzzzzzzzzzzzzzzzzzz and quxxxxxxxxxxxxxxxxxxxxxxxxxxx:\r\n    pass\r\n\r\n# after\r\na = (\r\n    foooooooooooooooooooooooo\r\n    and barrrrrrrrrrrrrrrrrrrr\r\n    and bazzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\r\n    and quxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\n)\r\nif (\r\n    foooooooooooooooooooooooo\r\n    and barrrrrrrrrrrrrrrrrrrr\r\n    and bazzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\r\n    and quxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\n):\r\n    pass\r\n```\r\n\r\n**Desired style**\r\n\r\nMake this consistent with other operators and insert parentheses and wrap the lines.\r\n```python\r\n# before\r\nfoooooooooooooooooooooooo and barrrrrrrrrrrrrrrrrrrr and bazzzzzzzzzzzzzzzzzzzzzzzzzzzzzz and quxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\n\r\n# after\r\n(\r\n    foooooooooooooooooooooooo\r\n    and barrrrrrrrrrrrrrrrrrrr\r\n    and bazzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\r\n    and quxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\n)\r\n```\r\n\r\n**Additional context**\r\nThese kind of standalone statements are kind of pointless and probably rare in real Python programs; I found this behavior because I use Black in [another project](sqlfmt.com) to format Jinja tags.\r\n\r\n```bash\r\nblack --version\r\nblack, 23.3.0 (compiled: yes)\r\nPython (CPython) 3.8.10\r\n```\r\nAlso reproduces on https://black.vercel.app/?version=main",
+  "test_files": [
+    "tests/data/cases/standalone_boolean_expressions.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/linegen.py",
+    "src/black/mode.py",
+    "src/black/resources/black.schema.json"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "oriya-peretz",
+    "issue_created_at": "2023-04-14T17:43:18Z"
+  },
+  "spec": null
+}

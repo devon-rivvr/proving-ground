@@ -1,0 +1,59 @@
+{
+  "target": "black",
+  "number": 5244,
+  "title": "Respect the magic trailing comma in starred type parameter lists",
+  "merged_at": "2026-07-21T00:51:54Z",
+  "merge_sha": "a20a0168eab6c9269989cce48273ae8ccd87dd2a",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 5243,
+  "issue_title": "Magic trailing comma does not explode a type-parameter list containing *TypeVarTuple / **ParamSpec",
+  "issue_body": "**Describe the bug**\n\nA [magic trailing comma](https://black.readthedocs.io/en/stable/the_black_code_style/current_style.html#the-magic-trailing-comma) correctly explodes a PEP 695 type-parameter list of plain type vars (one per line), but is **silently ignored once the list contains a `*TypeVarTuple` or `**ParamSpec`** \u2014 the params collapse back onto a single line.\n\n**To Reproduce**\n\n```python\nclass C[\n    T,\n    *Ts,\n    **P,\n]:\n    pass\n```\n\nRunning `black --target-version py312` (stable style) produces:\n\n```python\nclass C[\n    T, *Ts, **P,\n]:\n    pass\n```\n\nThe same construct with only plain type vars is exploded as expected:\n\n```python\nclass C[\n    T,\n    U,\n    V,\n]:\n    pass\n```\n\nIt reproduces on `def`/`async def`/`type` aliases too, and regardless of `--target-version` (autodetected). In a `def`, the argument list still explodes correctly while the type-param list collapses, e.g. `def f[T, *Ts, **P,](x):` -> the `[...]` collapses but `(x,)` explodes.\n\n**Expected behavior**\n\nThe magic trailing comma should force the type-parameter list to explode one-per-line, identical to the plain-type-var case, whether or not the list contains a `*TypeVarTuple`/`**ParamSpec`.\n\n**Environment**\n\n- Black's version: 26.5.2.dev29+gb74b23013 (commit b74b230), also reproduces on current `main`\n- OS and Python version: Linux, CPython 3.14\n\n**Additional context**\n\nThe collapsed output is stable and AST-equivalent, so it does not trip idempotency/AST-safety checks \u2014 it's purely a splitting-decision bug specific to starred type params.\n",
+  "test_files": [
+    "tests/data/cases/type_params.py"
+  ],
+  "other_files": [
+    "src/black/nodes.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[type_params]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "dchaudhari7177",
+    "issue_created_at": "2026-07-18T05:59:27Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 1,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.2
+  },
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v1",
+    "judged_at": "2026-12-04T04:47:03+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/type_params.py",
+        "tests": [
+          "tests.test_format::test_simple_format[type_params]"
+        ],
+        "behaviors_checked": [
+          "A magic trailing comma in a def/async def/class/type-alias type-parameter list that contains *TypeVarTuple or **ParamSpec forces one-per-line explosion, matching the plain-TypeVar case (magic_starred, MagicStarred, MagicStarredAlias cases).",
+          "Type-parameter lists without a magic trailing comma keep existing behavior: joined onto one line when they fit, split with one param per line when too long (really_long, even_longer, it_gets_worse, name_3).",
+          "Plain type-var magic trailing comma still explodes one-per-line (magic case).",
+          "Whitespace normalization and bound/default formatting in type params (func, async func, class C, all_in, weird_syntax) keep existing behavior."
+        ],
+        "behaviors_not_in_issue": [
+          "Changes to how long type-parameter lists are split when no magic trailing comma is present (existing behavior the test merely exercises)",
+          "Splitting of bound expressions such as lambda or conditional bounds (name_3, weird_syntax)"
+        ],
+        "specified": true,
+        "reason": "The issue describes exactly the core behavior the hidden test checks: a magic trailing comma in a type-parameter list containing *TypeVarTuple or **ParamSpec must explode the list one-per-line, as it already does for plain type vars, for def, async def, class, and type aliases. The expected output in the data file (one param per line with trailing comma) is the same format the issue says plain type vars already produce, so any reasonable fix yields it. The remaining cases in the file (normalization, long-line splitting, bounds) are existing behavior unaffected by the issue, so they do not introduce unspecified requirements."
+      }
+    ],
+    "review": null
+  }
+}

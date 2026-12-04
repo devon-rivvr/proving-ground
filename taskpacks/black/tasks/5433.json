@@ -1,0 +1,35 @@
+{
+  "target": "black",
+  "number": 5433,
+  "title": "Add --cache-dir command-line option",
+  "merged_at": "2026-10-05T04:24:15Z",
+  "merge_sha": "1ed66a8b3385a000508a03158ac3dc2a8a75a209",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 5174,
+  "issue_title": "Allow cache dir configuration via command-line argument",
+  "issue_body": "**Is your feature request related to a problem? Please describe.**\n\nI work with a monorepo, and all my Python-related tools have their cache directories under `python/out/{tool_name}/cache`. I've configured my usages of black with the `BLACK_CACHE_DIR` environment variable appropriately (IDE run configurations, for instance).\n\nRecently, I've added black as a pre-commit hook. Unfortunately, this has made it start writing its cache directory on the project root. I've browsed the issues of pre-commit, and the author seems _pretty adamant_ about **not** introducing an `env` configuration option at the hook level (for some valid reasons, might I add).\n\n**Describe the solution you'd like**\n\nI would like Black to accept the path it should use for its cache directory as a command-line argument. It should probably take precedence over the environment variable, in accordance with how the `BLACK_NUM_WORKERS/--workers` pair currently operates. Additionally, this might make the `--no-cache-dir` option \u201credundant\u201d, if the new option is configured to interpret an empty path string as \u201cdo not attempt to read/write to the cache\u201d.\n\n**Describe alternatives you've considered**\n\nI've conceded to using `--no-cache-dir` as an extra argument when running black as a pre-commit hook. Alternative solutions, such as using a custom binary or maybe altering the git hook that pre-commit runs with, seem either too error-prone or difficult to propagate throughout a team strictly via VCS (but I'm open to suggestions!).\n",
+  "test_files": [
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "docs/usage_and_configuration/file_collection_and_discovery.md",
+    "docs/usage_and_configuration/the_basics.md",
+    "src/black/__init__.py",
+    "src/black/cache.py",
+    "src/black/concurrency.py",
+    "src/black/nodes.py",
+    "src/black/resources/black.schema.json",
+    "src/blib2to3/pgen2/driver.py",
+    "src/blib2to3/pygram.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "addu2612",
+    "issue_created_at": "2026-06-10T14:40:26Z"
+  },
+  "spec": null
+}

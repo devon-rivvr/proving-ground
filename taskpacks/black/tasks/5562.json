@@ -1,0 +1,43 @@
+{
+  "target": "black",
+  "number": 5562,
+  "title": "Split long strings after overloaded operators in string_processing",
+  "merged_at": "2026-10-23T16:23:17Z",
+  "merge_sha": "1e821de0120aa6a24feb39acc6e8b8a83a6cb559",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 2334,
+  "issue_title": "string_processing: Handle overloaded operators when splitting long strings",
+  "issue_body": "I'm not sure how often `pathlib.Path` is used with the augmented assignment operator rather than the regular one (`/`) nor do I know how often the string would be long enough that it would need to be split but all that aside, `/=` can definitely appear with strings on the right-hand of the assignment operator too:\r\n```py\r\nfrom pathlib import Path\r\nx = Path.cwd()\r\nx /= \"directory/subdirectory/file.txt\"\r\n```\r\n\r\n_Originally posted by @jack1142 in https://github.com/psf/black/issues/2312#issuecomment-855959706_",
+  "test_files": [
+    "tests/data/cases/long_strings__overloaded_operators.py",
+    "tests/data/cases/preview_long_strings__overloaded_operators.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/trans.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_long_strings__overloaded_operators]"
+  ],
+  "status": "invalid",
+  "problems": [
+    "other_tests_broken"
+  ],
+  "details": {
+    "author": "ZXLyyds100",
+    "issue_created_at": "2021-06-13T20:05:25Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 3,
+    "leaked_lines": [],
+    "other_tests_broken": [
+      "tests.test_format::test_simple_format[preview_comments7]",
+      "tests.test_format::test_simple_format[preview_long_strings]",
+      "tests.test_format::test_simple_format[preview_long_strings__comparison_operand]",
+      "tests.test_format::test_simple_format[preview_long_strings__east_asian_width]",
+      "tests.test_format::test_simple_format[preview_long_strings__regression]"
+    ],
+    "oracle_regressions": [],
+    "suite_seconds": 6.4
+  },
+  "spec": null
+}

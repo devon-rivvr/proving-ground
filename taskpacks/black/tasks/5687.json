@@ -1,0 +1,183 @@
+{
+  "target": "black",
+  "number": 5687,
+  "title": "Preserve whitespace in doctest docstrings",
+  "merged_at": "2026-11-16T18:51:40Z",
+  "merge_sha": "0aa7ce6926f097d06e348edf89937d3f770b37f1",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 1654,
+  "issue_title": "New version removes blank in doctest, so all doctests fail.",
+  "issue_body": "## Description\r\n\r\nAfter updating from 19.10b0 to 20.8, black _removes trailing whitespaces in our doctests (that Pandas returns)_, so all the doctests fail. In the example below, the trailing blank is after \"Texthero\" in the doctest's output.\r\n\r\n## To Reproduce\r\n\r\nCreate a file\r\n\r\n```python3\r\ndef f(s):\r\n    \"\"\"\r\n    Remove content within parentheses '()' and the parentheses by themself.\r\n\r\n    Examples\r\n    --------\r\n    >>> import pandas as pd\r\n    >>> s = pd.Series(\"Texthero (is not a superhero!)\")\r\n    >>> f(s)\r\n    0    Texthero \r\n    dtype: object\r\n    \"\"\"\r\n    return s.str.replace(r\"\\([^()]*\\)\", \"\")\r\n\r\n\r\nif __name__ == \"__main__\":\r\n    import doctest\r\n    doctest.testmod()\r\n```\r\n\r\n2. run doctests through e.g. `python3 main.py -v` -> they pass\r\n3. format file with old black version 19 -> they still pass\r\n4. format file with new black version 20 -> they fail\r\n\r\n## Expected behavior\r\n\r\nBlack should not remove the trailing blank in the doctests.\r\n\r\n## Environment.\r\n\r\n- Version: master\r\n- OS and Python version: Happens on Windows/Mac/Linux locally and in our Travis-CI builds.\r\n\r\n## Does this bug also happen on master?\r\n\r\nYes",
+  "test_files": [
+    "tests/data/cases/docstring_doctest_custom_option.py",
+    "tests/data/cases/docstring_doctest_malformed.py",
+    "tests/data/cases/docstring_doctest_tabs.py",
+    "tests/data/cases/docstring_doctest_whitespace.py",
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/current_style.md",
+    "src/black/strings.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_black::test_docstring_doctests_remain_executable[docstring_doctest_tabs-18-False]",
+    "tests.test_black::test_docstring_doctests_remain_executable[docstring_doctest_tabs-18-True]",
+    "tests.test_black::test_docstring_doctests_remain_executable[docstring_doctest_whitespace-6-False]",
+    "tests.test_black::test_docstring_doctests_remain_executable[docstring_doctest_whitespace-6-True]",
+    "tests.test_black::test_docstring_with_custom_doctest_option",
+    "tests.test_format::test_simple_format[docstring_doctest_custom_option]",
+    "tests.test_format::test_simple_format[docstring_doctest_malformed]",
+    "tests.test_format::test_simple_format[docstring_doctest_tabs]",
+    "tests.test_format::test_simple_format[docstring_doctest_whitespace]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "ViktorBystrov72",
+    "issue_created_at": "2020-08-29T12:25:59Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.5
+  },
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v1",
+    "judged_at": "2026-12-04T04:49:05+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_black.py::test_docstring_doctests_remain_executable + tests/data/cases/docstring_doctest_tabs.py",
+        "tests": [
+          "tests.test_black::test_docstring_doctests_remain_executable[docstring_doctest_tabs-18-False]",
+          "tests.test_black::test_docstring_doctests_remain_executable[docstring_doctest_tabs-18-True]"
+        ],
+        "behaviors_checked": [
+          "Black must not strip trailing whitespace inside docstring doctest output (the issue's core request).",
+          "Formatted docstrings containing doctests must still run with zero failures (the issue's Expected behavior).",
+          "Docstring doctests whose example and expected-output lines are indented with tabs must still pass after formatting, for both plain and raw docstrings, at several indentation depths (the docstring_doctest_tabs case).",
+          "Doctest example counts (6 for whitespace, 18 for tabs) on the source and formatted code."
+        ],
+        "behaviors_not_in_issue": [
+          "Tab-indented docstring handling: the issue only describes trailing blanks in doctest output, and says nothing about tabs, tab-indented doctests, or how black should re-indent tab-indented docstrings at depths 0, 1 and 2.",
+          "Expected reindentation of tab-indented docstrings (for example, the first docstring line being converted to spaces while the doctest lines keep their tabs). A reasonable fix for trailing whitespace would not necessarily produce this, so the tab case could fail for valid fixes.",
+          "The preview=True variant of the test, which the issue does not mention."
+        ],
+        "specified": false,
+        "reason": "The issue covers only one behavior: black must not strip trailing blanks in doctest output, so all doctests keep passing after formatting. The hidden test also checks the tab-indented docstring case (docstring_doctest_tabs), which runs doctests on code containing tab-indented docstrings at several depths, in both plain and raw strings, and must still pass after formatting. The issue says nothing about tabs or how docstrings with tab indentation should be re-indented, so a reasonable fix for trailing whitespace could still fail on that case. This makes the test not fully specified by the issue."
+      },
+      {
+        "key": "tests/test_black.py::test_docstring_doctests_remain_executable + tests/data/cases/docstring_doctest_whitespace.py",
+        "tests": [
+          "tests.test_black::test_docstring_doctests_remain_executable[docstring_doctest_whitespace-6-False]",
+          "tests.test_black::test_docstring_doctests_remain_executable[docstring_doctest_whitespace-6-True]"
+        ],
+        "behaviors_checked": [
+          "Black must not strip trailing whitespace on doctest expected-output lines inside docstrings (issue's core request), so that doctests still pass after formatting.",
+          "Formatting a docstring that contains doctest examples with plain and raw (r\"\"\") string prefixes preserves the trailing space in doctest output lines.",
+          "Doctest examples whose code lines use continuation prompts (...) and multi-line output keep their trailing whitespace after formatting.",
+          "The same doctest-preserving behavior holds with Mode(preview=False) and Mode(preview=True).",
+          "The number of doctests attempted and the zero-failure outcome are checked on both the original source and the formatted output, which is the behavior the issue describes (doctests should keep passing)."
+        ],
+        "behaviors_not_in_issue": [
+          "Explicit requirement that the behavior also holds in preview mode; the issue does not mention preview, though a uniform fix would satisfy it.",
+          "The tabs data file (docstring_doctest_tabs) with 18 attempted examples is part of the same test function but is not in the failing list, so it is not a new requirement."
+        ],
+        "specified": true,
+        "reason": "The issue clearly states that Black should not remove trailing blanks in doctest output, which is exactly what the hidden test verifies: after formatting, doctests with trailing spaces in expected output must still pass. The test only checks doctest execution results (attempted count and zero failures), not exact formatted text outside doctests, so any reasonable fix that preserves trailing whitespace in docstring doctest lines passes. The preview-mode parametrization is a minor extra, but a uniform fix applied regardless of mode satisfies it, so the test's requirements follow from the issue."
+      },
+      {
+        "key": "tests/test_black.py::test_docstring_with_custom_doctest_option",
+        "tests": [
+          "tests.test_black::test_docstring_with_custom_doctest_option"
+        ],
+        "behaviors_checked": [
+          "Black's output for a docstring whose doctest output has trailing whitespace is unchanged (the issue's core bug).",
+          "Black formats the docstring source via the --code CLI path and the output matches a stored expected file.",
+          "Doctest blocks containing custom doctest option directives (e.g. '# doctest: +BLACK_TEST_OPTION') remain runnable after Black formatting, even when the option is unknown to Black's process.",
+          "Formatted doctest examples still pass when run with doctest.DocTestRunner after a custom optionflag is registered."
+        ],
+        "behaviors_not_in_issue": [
+          "Handling of custom doctest option directives (`# doctest: +CUSTOM_FLAG`) and preserving them through formatting; the issue never mentions directives or option flags.",
+          "Requirement that Black's formatting does not depend on doctest's registered option names; the issue only describes trailing blank removal.",
+          "The exact expected formatted output of the stored data file for the custom-option case, which the issue does not specify beyond preserving trailing blanks."
+        ],
+        "specified": false,
+        "reason": "The issue is only about Black stripping trailing whitespace inside doctest output in docstrings. The hidden test targets a different scenario: doctest examples carrying custom option directives (registered via doctest.register_optionflag in an external runner that Black's subprocess does not know about). It asserts that Black's output matches a stored expected file for that input and that the formatted doctest still runs with zero failures under a custom flag. Nothing in the issue mentions directives, option flags, or unknown option names, and the expected output for that data file cannot be derived from the issue. A reasonable trailing-whitespace fix could pass the basic case but would not be guaranteed to match this test's expected output or behavior with custom directives."
+      },
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_custom_option.py",
+        "tests": [
+          "tests.test_format::test_simple_format[docstring_doctest_custom_option]"
+        ],
+        "behaviors_checked": [
+          "Black preserves trailing whitespace on doctest output lines inside docstrings (the issue's core behavior)",
+          "A doctest example whose source line carries a doctest directive comment (`# doctest: +BLACK_TEST_OPTION`) is still treated as a doctest, so its expected output's trailing space is kept",
+          "The docstring is otherwise formatted as before (indentation and closing quotes unchanged)"
+        ],
+        "behaviors_not_in_issue": [
+          "Special handling or validation of arbitrary doctest option names such as +BLACK_TEST_OPTION"
+        ],
+        "specified": true,
+        "reason": "The issue asks that Black stop stripping trailing blanks from doctest output in docstrings. The hidden test is a docstring whose doctest output line (\"value \") has a trailing space, and the example source line has a doctest directive comment. That is still a doctest example, so keeping the trailing space follows from the issue's requirement. The custom option name is incidental: a reasonable fix that preserves trailing whitespace in doctest examples does not need to know the option, and it does not change the expected output. Nothing in the test requires a specific message, interface, or unstated scenario."
+      },
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_malformed.py",
+        "tests": [
+          "tests.test_format::test_simple_format[docstring_doctest_malformed]"
+        ],
+        "behaviors_checked": [
+          "Black preserves trailing whitespace on doctest output lines (the issue's core request), as shown by the well-formed `>>> ` doctest example in the issue.",
+          "Black's handling of a malformed doctest prompt `>>>print(...)` (no space after the prompt) that has trailing whitespace, inside a docstring whose summary line also has trailing whitespace.",
+          "Black's normal docstring processing: stripping trailing whitespace from the summary line and the closing-quote indentation."
+        ],
+        "behaviors_not_in_issue": [
+          "Whether a `>>>` line without a following space is recognised as a doctest, so that its trailing whitespace is kept rather than stripped.",
+          "The exact expected output for the malformed `>>>print(\"value\")  ` line, which the issue does not describe."
+        ],
+        "specified": false,
+        "reason": "The issue asks only that black not strip trailing blanks from genuine doctest output lines (`>>> ` prompts followed by expected output). The hidden test covers a different case: a malformed prompt `>>>print(\"value\")` with no space after `>>>`. The issue says nothing about whether such a line counts as a doctest. A reasonable fix could keep its trailing whitespace or strip it, so the expected output depends on a choice the issue does not make. The summary-line stripping (`Summary.  ` to `Summary.`) follows normal docstring behaviour, but the malformed-doctest expectation is not determined by the issue."
+      },
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_tabs.py",
+        "tests": [
+          "tests.test_format::test_simple_format[docstring_doctest_tabs]"
+        ],
+        "behaviors_checked": [
+          "Doctest lines inside docstrings keep their content and are not altered (trailing whitespace preservation in doctest output, from the issue)",
+          "Docstring re-indentation for classes/methods indented with tabs, 3-space and 2-space indents, with doctest lines containing literal tab characters",
+          "Raw docstring (r\"\"\") handling identical to plain docstrings in the same scenarios",
+          "Output of methods whose docstrings are left unchanged vs. re-indented when the docstring contains tab-indented doctest continuation lines"
+        ],
+        "behaviors_not_in_issue": [
+          "Tab-indented source files and how black re-indents docstrings that use tabs",
+          "Non-4-space indentation (2-space and 3-space) of class/method bodies and how their docstrings are re-indented",
+          "Exact expected output where docstring body lines in some classes keep original tab/space indentation while the def line is re-indented to 4 spaces",
+          "Handling of literal tab characters inside doctest output and continuation lines (`... \\tsecond`)"
+        ],
+        "specified": false,
+        "reason": "The issue is only about black stripping trailing blanks inside doctest output in a space-indented docstring. The hidden test instead checks a quite specific docstring-handling scenario the issue never mentions: tab-indented and 2/3-space-indented classes with docstrings containing literal tabs in doctest lines. Its expected output is non-obvious: in the tab-indented Indent1 cases the def lines are re-indented to 4 spaces while the docstring body lines keep their original tab indentation, and in the Indent2 cases the bodies are left untouched. A reasonable fix addressing the trailing-whitespace bug could easily produce different re-indentation for these inputs, so the test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_whitespace.py",
+        "tests": [
+          "tests.test_format::test_simple_format[docstring_doctest_whitespace]"
+        ],
+        "behaviors_checked": [
+          "Black preserves trailing whitespace on doctest output lines inside docstrings (e.g. 'value ' and 'first ' / 'second ' outputs), for both plain and r-prefixed docstrings",
+          "Black leaves doctest input lines with trailing whitespace inside a string literal unchanged (example_plain_2 / example_r_2)",
+          "Black preserves trailing whitespace on ordinary prose lines in docstrings (e.g. 'Summary.  ' and 'More prose.  ')"
+        ],
+        "behaviors_not_in_issue": [
+          "Preserving trailing whitespace on non-doctest prose lines in docstrings (the 'Summary.  ' and 'More prose.  ' lines), which the issue never mentions",
+          "Exact handling of trailing whitespace inside doctest-embedded string literals spanning multiple lines (example_plain_2 / example_r_2)"
+        ],
+        "specified": false,
+        "reason": "The issue asks only that Black stop removing the trailing blank in doctest output (e.g. \"Texthero \"). The hidden test also requires that trailing whitespace on ordinary prose lines (\"Summary.  \", \"More prose.  \") is preserved, which the issue does not mention. Existing Black docstring handling strips trailing whitespace from every line, so a reasonable fix limited to doctest lines would still strip prose whitespace and fail the expected output. The test also covers multi-line string literals inside doctest inputs, whose exact expected handling the issue does not describe. Those extra behaviors are not determined by the issue, so the test is not fully specified."
+      }
+    ],
+    "review": null
+  }
+}

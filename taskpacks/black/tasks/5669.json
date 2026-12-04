@@ -1,0 +1,67 @@
+{
+  "target": "black",
+  "number": 5669,
+  "title": "Keep long single-name from imports on one line in preview",
+  "merged_at": "2026-11-19T22:14:23Z",
+  "merge_sha": "f25a181d5d25e5b3a48da9be3acf8e2ae1bd6601",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 3324,
+  "issue_title": "Consider not wrapping a single import when the line is too long",
+  "issue_body": "**Describe the style change**\r\n\r\nWhen an import line is too long, and it only has a single imported symbol, it's more readable to NOT wrap the line.\r\n\r\n<!-- A clear and concise description of how the style can be\r\nimproved. -->\r\n\r\n**Examples in the current _Black_ style**\r\n\r\n<!-- Think of some short code snippets that show\r\nhow the current _Black_ style is not great: -->\r\n\r\n```python\r\nfrom company.organization.products.my_awesome_learning_system.backend.handlers import (\r\n    register,\r\n)\r\nfrom company.organization.products.my_awesome_learning_system.common import logging\r\nfrom company.organization.products.my_awesome_learning_system.utils import (\r\n    authentication,\r\n)\r\n```\r\n\r\n**Desired style**\r\n\r\n<!-- How do you think _Black_ should format the above snippets: -->\r\n\r\n```python\r\nfrom company.organization.products.my_awesome_learning_system.backend.handlers import register\r\nfrom company.organization.products.my_awesome_learning_system.common import logging\r\nfrom company.organization.products.my_awesome_learning_system.utils import authentication\r\n```\r\n\r\n**Additional context**\r\n\r\n<!-- Add any other context about the problem here. -->\r\n\r\nThe current behavior works very well in the majority cases. If the import line has more than one imports, it should continue wrapping them:\r\n\r\n```python\r\nfrom company.organization.products.my_awesome_learning_system.backend.handlers import (\r\n    enroll,\r\n    login,\r\n    register,\r\n)\r\n```\r\n\r\nBut for code bases that follow the [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html#22-imports) to only import modules/packages, never individual functions/classes from a module (it won't import multiple symbols in the same line, except from typing), _Black_ can make the imports very awkward.",
+  "test_files": [
+    "tests/data/cases/preview_keep_long_single_imports.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/linegen.py",
+    "src/black/mode.py",
+    "src/black/resources/black.schema.json"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_keep_long_single_imports]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "alloutflo",
+    "issue_created_at": "2022-10-10T18:14:03Z",
+    "reverse_mode": "three_way",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.6
+  },
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v1",
+    "judged_at": "2026-12-04T05:00:37+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_keep_long_single_imports.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_keep_long_single_imports]"
+        ],
+        "behaviors_checked": [
+          "A single-symbol `from x import name` line that is too long is left unwrapped (the core request, covered by the first and second cases).",
+          "Multi-symbol imports that are too long still wrap into parentheses with one name per line, with a trailing comma (the `register, unregister` case). This is the existing behavior the issue says to keep.",
+          "A single import written as `from x import (register,)` with a magic trailing comma is exploded into a wrapped form. The issue does not mention trailing commas.",
+          "A single `as` alias import (`register as register_handler`) that is too long is left unwrapped. The issue does not mention aliases.",
+          "A single import with a comment inside the parentheses stays wrapped and keeps the comment. The issue does not mention comments.",
+          "A single import with a trailing `# noqa: F401` pragma is wrapped, with the pragma moved after the closing parenthesis. The issue does not mention pragma comments, and this result is non-obvious."
+        ],
+        "behaviors_not_in_issue": [
+          "Magic trailing comma handling for single-name parenthesized imports.",
+          "Preserving the wrapped form when an import has an alias (`as`).",
+          "Keeping parenthesized single imports wrapped when they contain an internal comment.",
+          "Placement of a `# noqa` pragma relative to the wrapped parentheses for single imports.",
+          "The `--preview` feature flag name and its gating, which the test relies on through the case's flags line."
+        ],
+        "specified": false,
+        "reason": "The issue asks only that a too-long import with a single symbol not be wrapped, and that multi-symbol imports keep wrapping. The hidden test also checks several behaviors the issue never mentions: aliased imports (`as`) left unwrapped, a magic trailing comma forcing a single import to explode, comments inside the parentheses forcing the wrapped form, and a `# noqa` pragma that the expected output wraps with the pragma moved after the closing parenthesis. A reasonable fix could handle any of these differently, so the test goes beyond what the issue specifies."
+      }
+    ],
+    "review": null
+  }
+}

@@ -49,9 +49,7 @@ Resolve this GitHub issue by changing the code in /work:
 Do not modify CHANGES.md. When you are done, the fix should be in the files in /work."""
 
 
-def sh(
-    *args: str, cwd: Path | None = None, check: bool = True
-) -> subprocess.CompletedProcess[str]:
+def sh(*args: str, cwd: Path | None = None, check: bool = True) -> subprocess.CompletedProcess[str]:
     return subprocess.run(args, cwd=cwd, check=check, text=True, capture_output=True)
 
 
@@ -86,9 +84,7 @@ def task_statement(number: int) -> str:
     )
     issues = [i["number"] for i in pr["closingIssuesReferences"]]
     if len(issues) != 1:
-        sys.exit(
-            f"PR #{number} closes {len(issues)} issues; this spike needs exactly one."
-        )
+        sys.exit(f"PR #{number} closes {len(issues)} issues; this spike needs exactly one.")
     issue = json.loads(
         sh(
             "gh",
@@ -104,15 +100,11 @@ def task_statement(number: int) -> str:
     return f"{issue['title']}\n\n{issue['body']}"
 
 
-def run_agent(
-    workspace: Path, run_dir: Path, prompt: str, model: str, max_turns: int
-) -> dict:
+def run_agent(workspace: Path, run_dir: Path, prompt: str, model: str, max_turns: int) -> dict:
     token = TOKEN_FILE.read_text().strip()
     home = run_dir / "claude-home"  # keeps the session transcript with the run
     home.mkdir()
-    with tempfile.NamedTemporaryFile(
-        "w", dir=run_dir, prefix=".env-", delete=False
-    ) as env_file:
+    with tempfile.NamedTemporaryFile("w", dir=run_dir, prefix=".env-", delete=False) as env_file:
         os.chmod(env_file.name, 0o600)
         env_file.write(f"CLAUDE_CODE_OAUTH_TOKEN={token}\n")
     cmd = [
@@ -130,26 +122,20 @@ def run_agent(
     ]  # fmt: skip
     start = time.monotonic()
     try:
-        proc = subprocess.run(
-            cmd, check=False, input=prompt, text=True, capture_output=True, timeout=1800
-        )
+        proc = subprocess.run(cmd, check=False, input=prompt, text=True, capture_output=True, timeout=1800)
     finally:
         os.unlink(env_file.name)
     seconds = time.monotonic() - start
     (run_dir / "stream.jsonl").write_text(proc.stdout)
     (run_dir / "stderr.txt").write_text(proc.stderr)
 
-    events = [
-        json.loads(line) for line in proc.stdout.splitlines() if line.startswith("{")
-    ]
+    events = [json.loads(line) for line in proc.stdout.splitlines() if line.startswith("{")]
     init = next(
         (e for e in events if e.get("type") == "system" and e.get("subtype") == "init"),
         {},
     )
     result = next((e for e in reversed(events) if e.get("type") == "result"), {})
-    limits = [
-        e["rate_limit_info"] for e in events if e.get("type") == "rate_limit_event"
-    ]
+    limits = [e["rate_limit_info"] for e in events if e.get("type") == "rate_limit_event"]
     tools: dict[str, int] = {}
     for event in events:
         for block in (event.get("message") or {}).get("content") or []:
@@ -203,9 +189,7 @@ def grade(workspace: Path, run_dir: Path, task: dict, head: str) -> dict:
     )
     outcomes = junit_outcomes(out / "junit.xml")
     base = junit_outcomes(SPIKE_OUT / "head" / "junit.xml")
-    p2p = {t for t, o in base.items() if o == "pass" and t not in ENV_EXCLUDED} - set(
-        task["fail_to_pass"]
-    )
+    p2p = {t for t, o in base.items() if o == "pass" and t not in ENV_EXCLUDED} - set(task["fail_to_pass"])
     f2p_failed = [t for t in task["fail_to_pass"] if outcomes.get(t) != "pass"]
     p2p_failed = sorted(t for t in p2p if outcomes.get(t) != "pass")
     return {
@@ -226,9 +210,7 @@ def main() -> None:
     args = parser.parse_args()
 
     if os.environ.get("ANTHROPIC_API_KEY"):
-        sys.exit(
-            "ANTHROPIC_API_KEY is set. Runs use the subscription only; unset it first."
-        )
+        sys.exit("ANTHROPIC_API_KEY is set. Runs use the subscription only; unset it first.")
     report = json.loads((SPIKE_OUT / "report.json").read_text())
     task = next(t for t in report["tasks"] if t["number"] == args.pr)
     head = report["black_head"]

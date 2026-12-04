@@ -36,9 +36,7 @@ CHANGELOG = "CHANGES.md"
 ENV_EXCLUDED = {"tests.test_schema::test_schema_entrypoint"}
 
 
-def sh(
-    *args: str, cwd: Path | None = None, check: bool = True
-) -> subprocess.CompletedProcess[str]:
+def sh(*args: str, cwd: Path | None = None, check: bool = True) -> subprocess.CompletedProcess[str]:
     return subprocess.run(args, cwd=cwd, check=check, text=True, capture_output=True)
 
 
@@ -96,9 +94,7 @@ def pr_meta(number: int) -> dict:
         "merged_at": meta["mergedAt"],
         "sha": meta["mergeCommit"]["oid"],
         "test_files": [p for p in paths if p.startswith("tests/")],
-        "other_files": [
-            p for p in paths if not p.startswith("tests/") and p != CHANGELOG
-        ],
+        "other_files": [p for p in paths if not p.startswith("tests/") and p != CHANGELOG],
         "touches_changelog": CHANGELOG in paths,
     }
 
@@ -145,9 +141,7 @@ def export_workspace(tree: Path, number: int) -> Path:
     dest = WORKSPACES / f"pr-{number}"
     sh("rm", "-rf", str(dest))
     dest.mkdir(parents=True)
-    listed = sh(
-        "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", cwd=tree
-    ).stdout
+    listed = sh("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", cwd=tree).stdout
     # The index still lists files the reversal deleted; only copy what is on disk.
     files = "\0".join(f for f in listed.split("\0") if f and (tree / f).is_file())
     subprocess.run(
@@ -188,37 +182,21 @@ def build_task(meta: dict, head: str, base_pass: set[str]) -> dict:
     if tree.exists():
         sh("git", "worktree", "remove", "--force", str(tree), cwd=BLACK)
     sh("git", "worktree", "add", "--detach", str(tree), head, cwd=BLACK)
-    entry: dict = {
-        k: meta[k]
-        for k in ("number", "title", "merged_at", "test_files", "other_files")
-    }
+    entry: dict = {k: meta[k] for k in ("number", "title", "merged_at", "test_files", "other_files")}
 
     # 1. Agent workspace: everything the PR changed is reversed.
-    diff = sh(
-        "git", "diff", f"{sha}^", sha, "--", ".", f":!{CHANGELOG}", cwd=BLACK
-    ).stdout
+    diff = sh("git", "diff", f"{sha}^", sha, "--", ".", f":!{CHANGELOG}", cwd=BLACK).stdout
     patch = WORK / f"pr-{number}.patch"
     patch.write_text(diff)
-    if (
-        sh(
-            "git", "apply", "-R", "--check", str(patch), cwd=tree, check=False
-        ).returncode
-        != 0
-    ):
+    if sh("git", "apply", "-R", "--check", str(patch), cwd=tree, check=False).returncode != 0:
         entry["status"] = "reverse_failed"
         return entry
     sh("git", "apply", "-R", str(patch), cwd=tree)
-    entry["changelog_lines_removed"] = (
-        drop_changelog_lines(tree, sha) if meta["touches_changelog"] else 0
-    )
+    entry["changelog_lines_removed"] = drop_changelog_lines(tree, sha) if meta["touches_changelog"] else 0
     leaks = [
         p
         for p in meta["test_files"]
-        if (tree / p).exists()
-        and sh(
-            "git", "diff", "--quiet", head, "--", p, cwd=tree, check=False
-        ).returncode
-        == 0
+        if (tree / p).exists() and sh("git", "diff", "--quiet", head, "--", p, cwd=tree, check=False).returncode == 0
     ]
     entry["pr_tests_left_in_workspace"] = leaks
 
@@ -226,8 +204,7 @@ def build_task(meta: dict, head: str, base_pass: set[str]) -> dict:
     present_at_head = [
         p
         for p in meta["test_files"]
-        if sh("git", "cat-file", "-e", f"{head}:{p}", cwd=BLACK, check=False).returncode
-        == 0
+        if sh("git", "cat-file", "-e", f"{head}:{p}", cwd=BLACK, check=False).returncode == 0
     ]
     sh("git", "checkout", head, "--", *present_at_head, cwd=tree)
     noop, noop_seconds = run_suite(tree, OUT / f"pr-{number}-noop")
@@ -240,20 +217,15 @@ def build_task(meta: dict, head: str, base_pass: set[str]) -> dict:
     restore = [
         p
         for p in meta["other_files"]
-        if sh("git", "cat-file", "-e", f"{head}:{p}", cwd=BLACK, check=False).returncode
-        == 0
+        if sh("git", "cat-file", "-e", f"{head}:{p}", cwd=BLACK, check=False).returncode == 0
     ]
     if restore:
         sh("git", "checkout", head, "--", *restore, cwd=tree)
-    residue = sh(
-        "git", "diff", "--name-only", head, "--", ".", f":!{CHANGELOG}", cwd=tree
-    ).stdout.split()
+    residue = sh("git", "diff", "--name-only", head, "--", ".", f":!{CHANGELOG}", cwd=tree).stdout.split()
     oracle, oracle_seconds = run_suite(tree, OUT / f"pr-{number}-oracle")
     entry["oracle_matches_main"] = not residue
     entry["oracle_f2p_pass"] = all(oracle.get(t) == "pass" for t in f2p)
-    entry["oracle_regressions"] = sorted(
-        t for t in base_pass if oracle.get(t) != "pass" and t not in ENV_EXCLUDED
-    )
+    entry["oracle_regressions"] = sorted(t for t in base_pass if oracle.get(t) != "pass" and t not in ENV_EXCLUDED)
     entry["suite_seconds"] = round((noop_seconds + oracle_seconds) / 2, 1)
     entry["status"] = (
         "valid"
@@ -274,9 +246,7 @@ def build_task(meta: dict, head: str, base_pass: set[str]) -> dict:
     dest = export_workspace(tree, number)
     commits = sh("git", "rev-list", "--count", "HEAD", cwd=dest).stdout.strip()
     entry["workspace_commits"] = int(commits)
-    entry["workspace_has_sha"] = (
-        sh("git", "cat-file", "-e", sha, cwd=dest, check=False).returncode == 0
-    )
+    entry["workspace_has_sha"] = sh("git", "cat-file", "-e", sha, cwd=dest, check=False).returncode == 0
     return entry
 
 

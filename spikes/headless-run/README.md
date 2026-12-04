@@ -1,5 +1,7 @@
 # Spike: headless agent runs on a Claude subscription
 
+> This spike is kept as a record. Its code now lives in the `proving_ground` package; see the main README for how to run it.
+
 Question: can the unmodified Claude Code CLI run headless in Docker on a Claude subscription seat, with no API key, and be graded automatically?
 
 Answer: yes.

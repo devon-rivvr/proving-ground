@@ -1,0 +1,125 @@
+"""One agent trial on one task, then grading.
+
+Grading follows SWE-bench: the pull request's test files are restored from main over the
+agent's result, then the whole suite runs. The task is resolved when every FAIL_TO_PASS
+test passes and every other test that passes on main still passes.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from proving_ground.claude import run_claude
+from proving_ground.config import Target
+from proving_ground.shell import sh
+from proving_ground.suite import run_suite
+from proving_ground.taskpack.model import Baseline, Task
+
+AGENT_PROMPT = """You are working in a checkout of the {repo} repository at /work.
+Python 3.12 and the test dependencies are installed, and the source is on PYTHONPATH,
+so the package and `pytest` work without installing anything.
+
+Resolve this GitHub issue by changing the code in /work:
+
+<issue>
+{statement}
+</issue>
+
+Do not modify {changelog}. When you are done, the fix should be in the files in /work."""
+
+
+def summarize_stream(stdout: str) -> dict[str, Any]:
+    events = [json.loads(line) for line in stdout.splitlines() if line.startswith("{")]
+    init = next((e for e in events if e.get("type") == "system" and e.get("subtype") == "init"), {})
+    result = next((e for e in reversed(events) if e.get("type") == "result"), {})
+    limits = [e["rate_limit_info"] for e in events if e.get("type") == "rate_limit_event"]
+    tools: dict[str, int] = {}
+    for event in events:
+        for block in (event.get("message") or {}).get("content") or []:
+            if isinstance(block, dict) and block.get("type") == "tool_use":
+                tools[block["name"]] = tools.get(block["name"], 0) + 1
+    return {
+        "model_reported": init.get("model"),
+        "claude_code_version": init.get("claude_code_version"),
+        "api_key_source": init.get("apiKeySource"),
+        "result_subtype": result.get("subtype"),
+        "is_error": result.get("is_error"),
+        "num_turns": result.get("num_turns"),
+        "duration_api_ms": result.get("duration_api_ms"),
+        # Computed by Claude Code at list prices. Not billed: runs use the subscription.
+        "list_price_estimate_usd": result.get("total_cost_usd"),
+        "usage": result.get("usage"),
+        "tool_calls": tools,
+        # Subscription window usage after the run, for measuring runs per window.
+        "rate_limit": limits[-1] if limits else None,
+    }
+
+
+def grade(target: Target, task: Task, baseline: Baseline, workspace: Path, run_dir: Path) -> dict[str, Any]:
+    graded = run_dir / "graded"
+    shutil.copytree(workspace, graded, ignore=shutil.ignore_patterns(".git"))
+    for path in task.test_files:
+        blob = subprocess.run(
+            ["git", "show", f"{baseline.head}:{path}"], cwd=target.clone, capture_output=True, check=False
+        )
+        if blob.returncode == 0:
+            (graded / path).parent.mkdir(parents=True, exist_ok=True)
+            (graded / path).write_bytes(blob.stdout)
+    result = run_suite(target, graded, run_dir / "grade")
+    f2p_failed = [t for t in task.fail_to_pass if result.outcomes.get(t) != "pass"]
+    p2p = set(baseline.passing) - set(task.fail_to_pass)
+    p2p_failed = sorted(t for t in p2p if result.outcomes.get(t) != "pass")
+    return {
+        "suite_ran": result.ran,
+        "suite_timed_out": result.timed_out,
+        "fail_to_pass_passed": len(task.fail_to_pass) - len(f2p_failed),
+        "fail_to_pass_total": len(task.fail_to_pass),
+        "fail_to_pass_failed": f2p_failed,
+        "pass_to_pass_failed": p2p_failed[:50],
+        "resolved": result.ran and not f2p_failed and not p2p_failed,
+    }
+
+
+def run_trial(target: Target, task: Task, baseline: Baseline, model: str, max_turns: int = 60) -> dict[str, Any]:
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    run_dir = target.runs() / f"pr-{task.number}-{stamp}"
+    run_dir.mkdir(parents=True)
+    workspace = run_dir / "workspace"
+    shutil.copytree(target.workspace(task.number), workspace, symlinks=True)
+    home = run_dir / "claude-home"  # keeps the session transcript with the run
+    home.mkdir()
+
+    prompt = AGENT_PROMPT.format(repo=target.repo, statement=task.statement, changelog=target.changelog)
+    (run_dir / "prompt.txt").write_text(prompt)
+    args = [
+        "--model", model,
+        "--output-format", "stream-json", "--verbose",
+        "--max-turns", str(max_turns),
+        "--dangerously-skip-permissions",
+        "--disallowedTools", "WebFetch,WebSearch",
+    ]  # fmt: skip
+    start = time.monotonic()
+    proc = run_claude(args, prompt, mounts={workspace: "/work", home: "/home/agent/.claude"})
+    (run_dir / "stream.jsonl").write_text(proc.stdout)
+    (run_dir / "stderr.txt").write_text(proc.stderr)
+
+    record: dict[str, Any] = {
+        "target": target.name,
+        "task": task.number,
+        "model": model,
+        "started_at": stamp,
+        "base_head": baseline.head,
+        "agent": {"exit_code": proc.returncode, "wall_seconds": round(time.monotonic() - start, 1)}
+        | summarize_stream(proc.stdout),
+    }
+    (run_dir / "agent.diff").write_text(sh("git", "diff", cwd=workspace).stdout)
+    record["agent_diff_stat"] = sh("git", "diff", "--stat", cwd=workspace).stdout.strip().splitlines()
+    record["grade"] = grade(target, task, baseline, workspace, run_dir)
+    (run_dir / "record.json").write_text(json.dumps(record, indent=2) + "\n")
+    return record

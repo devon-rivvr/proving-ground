@@ -1,0 +1,30 @@
+{
+  "target": "black",
+  "number": 5304,
+  "title": "Remove redundant generator parentheses",
+  "merged_at": "2026-08-17T19:51:25Z",
+  "merge_sha": "bd622eda1aab7c8c6604282e2fa78381ee6370f3",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 2943,
+  "issue_title": "Remove redundant parentheses from generator expression inside function call",
+  "issue_body": "**Describe the style change**\r\n\r\nI think that redundant parentheses should be removed from generators or at least be allowed to stick to next/previous parenthesis. Consider the following source example:\r\n\r\n```python\r\nany((\r\n    this_very_long_method_name(obj) or another_long_method_name(obj)\r\n    for obj in this_iterable\r\n))\r\n```\r\n**Examples in the current _Black_ style**\r\n\r\nNow black (22.1.0) formats it to\r\n\r\n```python\r\nany(\r\n    (\r\n        this_very_long_method_name(obj) or another_long_method_name(obj)\r\n        for obj in this_iterable\r\n    )\r\n)\r\n```\r\nI think that added extra indentation level here makes source look worse.\r\n\r\n**Desired style**\r\n\r\n```python\r\nany(\r\n    this_very_long_method_name(obj) or another_long_method_name(obj)\r\n    for obj in this_iterable\r\n) \r\n```\r\n\r\nOr at least\r\n\r\n```python\r\nany((\r\n    this_very_long_method_name(obj) or another_long_method_name(obj)\r\n    for obj in this_iterable\r\n))\r\n```\r\n\r\nI would prefer the first approach (since AST of both results is the same), because this parenthesis are redundant and can be safely removed.\r\n\r\nRelated issue: #2522 ",
+  "test_files": [
+    "tests/data/cases/preview_redundant_generator_parentheses.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/linegen.py",
+    "src/black/mode.py",
+    "src/black/resources/black.schema.json"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "Boulea7",
+    "issue_created_at": "2022-03-19T21:55:15Z"
+  },
+  "spec": null
+}

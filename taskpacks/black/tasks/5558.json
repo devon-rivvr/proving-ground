@@ -1,0 +1,27 @@
+{
+  "target": "black",
+  "number": 5558,
+  "title": "Don't strip parens that protect merged strings in function argument defaults",
+  "merged_at": "2026-10-20T17:47:14Z",
+  "merge_sha": "cb5ce0375078296927acba22f8ab396662498b44",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 3497,
+  "issue_title": "string_processing: Multiline string concatenated to be over line length in function argument default value",
+  "issue_body": "**Describe the bug**\r\nFrom #2188: When processing a multiline string in a function argument default value with `--preview` (ESP), it is concatenated even if it will exceed line length.\r\n\r\n**To Reproduce**\r\nHere's a [playground link](https://black.vercel.app/?version=main&state=_Td6WFoAAATm1rRGAgAhARYAAAB0L-Wj4AIZAPddAD2IimZxl1N_WlbvK5V-4XXUGvpeVcLH8iKYR8mKJ8OeVa2yGQN68ELSum2f5bZ5aTWDTpb6tVSmXkCas7K79A96W2lU3uDWQBaoO8HRG7ct00CbiHOlm1rvQ9QNG_jvTC3cqe3ZdMUVm3DNf9kK-7kHuH1ImqdVbOHxBxgAGrz2ShWgzM0uUwYmp5DsEIRSl0rdKLBpDGr0LJr8WnErD_MAR0T7LLBgsgF0yuqQfuLlhgfR7X_9AzWqm8SiRbKGMQ8w57skHKfHAiGHXIScYOsIIyp7QnEi0KhGJQf8rDVZDicSG23skb4x0SJLLQfhoyh7ZajxpQAAAGSQGnwRaKagAAGTApoEAABMSpP3scRn-wIAAAAABFla).\r\n\r\n```python\r\ndef open_file_from_long_file_path(\r\n    file_path = (\r\n        \"some/really/long/file/path/because/it/has/filehash/as/part/of/path/\"\r\n        \"460e96a3b663f41a8412527424278bc60eb208ec5be1f5943e5dff2fe428a2da/\"\r\n        \"file.txt\"\r\n    ),\r\n):\r\n    pass\r\n```\r\n\r\nis formatted as\r\n\r\n```python\r\ndef open_file_from_long_file_path(\r\n    file_path=\"some/really/long/file/path/because/it/has/filehash/as/part/of/path/460e96a3b663f41a8412527424278bc60eb208ec5be1f5943e5dff2fe428a2da/file.txt\",\r\n):\r\n    pass\r\n```\r\n\r\n**Expected behavior**\r\nA formatting that conforms to line length limits.",
+  "test_files": [
+    "tests/data/cases/preview_long_strings__regression.py"
+  ],
+  "other_files": [
+    "src/black/trans.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "reverse_failed"
+  ],
+  "details": {
+    "author": "VedantBhayani",
+    "issue_created_at": "2023-01-13T20:13:11Z"
+  },
+  "spec": null
+}

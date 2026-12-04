@@ -1,0 +1,262 @@
+"""Turn a merged pull request into a task by reversing it on today's main (Change2Task).
+
+For each pull request, in a fresh worktree at the baseline commit:
+1. Agent tree: reverse the whole pull request (source, tests and docs), so nothing in the
+   tree gives the answer away. The changelog is not patched, because it conflicts on
+   most pull requests; the lines the pull request added to it are removed instead.
+2. No-op check: put the pull request's test files back and run the suite. Its tests
+   must fail (FAIL_TO_PASS), and no other test may break.
+3. Oracle check: put the rest back. The tree must equal main (apart from the changelog),
+   and the whole suite must pass.
+4. Leak check: no line the pull request introduced may remain in the agent tree.
+5. Export: copy the agent tree into a new repository with one commit. The worktree never
+   reaches the agent: its history holds the fix, and `git diff HEAD` shows the reversal.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+from pathlib import Path
+
+from proving_ground import github
+from proving_ground.config import WORK, Target
+from proving_ground.shell import git_ok, sh
+from proving_ground.suite import run_suite
+from proving_ground.taskpack.model import Baseline, Task
+from proving_ground.taskpack.testids import PrTests, is_test_module
+
+LEAK_MIN_LINE_LENGTH = 30
+
+
+def make_baseline(target: Target) -> Baseline:
+    head = sh("git", "rev-parse", "HEAD", cwd=target.clone).stdout.strip()
+    result = run_suite(target, target.clone, WORK / "out" / target.name / "baseline")
+    if not result.ran:
+        raise RuntimeError("the suite did not run on main")
+    passing = sorted(t for t, o in result.outcomes.items() if o == "pass" and t not in target.env_excluded)
+    failing = sorted(t for t, o in result.outcomes.items() if o == "fail" and t not in target.env_excluded)
+    if failing:
+        raise RuntimeError(f"tests fail on main: {failing}")
+    return Baseline(head=head, passing=passing, seconds=round(result.seconds, 1))
+
+
+def added_lines(diff: str) -> list[str]:
+    return [line[1:] for line in diff.splitlines() if line.startswith("+") and not line.startswith("+++")]
+
+
+def drop_lines(text: str, lines: list[str]) -> tuple[str, int]:
+    """Remove the first exact match of each non-blank line. Returns the text and lines removed."""
+    kept = text.splitlines(keepends=True)
+    removed = 0
+    for target_line in lines:
+        if not target_line.strip():
+            continue
+        for i, line in enumerate(kept):
+            if line.rstrip("\n") == target_line:
+                del kept[i]
+                removed += 1
+                break
+    return "".join(kept), removed
+
+
+def tracked_files(tree: Path) -> list[str]:
+    """Files git knows about (tracked or untracked but not ignored) that exist on disk."""
+    listed = sh("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", cwd=tree).stdout
+    return [f for f in listed.split("\0") if f and (tree / f).is_file()]
+
+
+def changed_lines_by_file(diff: str) -> dict[str, tuple[list[str], list[str]]]:
+    """Map each file in a diff to (lines added, lines removed), stripped."""
+    files: dict[str, tuple[list[str], list[str]]] = {}
+    current: tuple[list[str], list[str]] | None = None
+    for line in diff.splitlines():
+        if line.startswith("diff --git "):
+            current = None
+        elif line.startswith("+++ "):
+            path = line[4:].removeprefix("b/")
+            if path != "/dev/null":  # a deleted file keeps the entry its --- line opened
+                current = files.setdefault(path, ([], []))
+        elif line.startswith("--- "):
+            old = line[4:].removeprefix("a/")
+            if old != "/dev/null":
+                current = files.setdefault(old, ([], []))
+        elif current is not None and line.startswith("+"):
+            current[0].append(line[1:].strip())
+        elif current is not None and line.startswith("-"):
+            current[1].append(line[1:].strip())
+    return files
+
+
+def leaked_lines(
+    changes: dict[str, tuple[list[str], list[str]]], head: dict[str, str], agent: dict[str, str]
+) -> list[str]:
+    """Distinctive lines the pull request added that the reversal left behind.
+
+    Reversing a pull request turns each file on main into: its lines, minus the lines the
+    pull request added, plus the lines it removed. So in the agent tree each added line
+    should appear exactly (count on main - times added + times removed) times. A line
+    that appears more often than that is a leftover from the pull request. Counting per
+    file keeps boilerplate that other changes added to the same file from counting.
+    """
+    leaks = set()
+    for path, (added, removed) in changes.items():
+        head_lines = [line.strip() for line in head.get(path, "").splitlines()]
+        agent_lines = [line.strip() for line in agent.get(path, "").splitlines()]
+        for line in set(added):
+            if len(line) < LEAK_MIN_LINE_LENGTH:
+                continue
+            expected = max(head_lines.count(line) - added.count(line) + removed.count(line), 0)
+            if agent_lines.count(line) > expected:
+                leaks.add(line)
+    return sorted(leaks)
+
+
+def find_leaks(target: Target, tree: Path, sha: str, head: str) -> list[str]:
+    changes = changed_lines_by_file(sh("git", "diff", f"{sha}^", sha, cwd=target.clone).stdout)
+    head_text = {p: show_or_empty(target.clone, head, p) for p in changes}
+    agent = {p: (tree / p).read_text(errors="ignore") for p in changes if (tree / p).is_file()}
+    return leaked_lines(changes, head_text, agent)
+
+
+def show_or_empty(clone: Path, rev: str, path: str) -> str:
+    if not git_ok("cat-file", "-e", f"{rev}:{path}", cwd=clone):
+        return ""
+    blob = subprocess.run(["git", "show", f"{rev}:{path}"], cwd=clone, capture_output=True, check=True)
+    return blob.stdout.decode(errors="ignore")
+
+
+def export_workspace(tree: Path, dest: Path) -> None:
+    """Copy the agent tree into a new repository with one commit and no history."""
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True)
+    files = "\0".join(tracked_files(tree))
+    subprocess.run(
+        ["rsync", "-a", "--from0", "--files-from=-", f"{tree}/", f"{dest}/"],
+        input=files, text=True, check=True, capture_output=True,
+    )  # fmt: skip
+    sh("git", "init", "-q", "-b", "main", cwd=dest)
+    # Force-add the exact list: black's test fixtures include nested .gitignore files.
+    sh("git", "add", "-f", "--pathspec-from-file=-", "--pathspec-file-nul", cwd=dest, input=files)
+    sh("git", "-c", "user.name=taskpack", "-c", "user.email=taskpack@localhost",
+       "commit", "-q", "-m", "Task workspace", cwd=dest)  # fmt: skip
+
+
+def new_task(target: Target, number: int, baseline: Baseline) -> Task:
+    pr = github.pull_request(target.repo, number)
+    issues = pr["closingIssuesReferences"]
+    if len(issues) != 1:
+        raise ValueError(f"#{number} closes {len(issues)} issues; a task needs exactly one")
+    iss = github.issue(target.repo, issues[0]["number"])
+    paths = [f["path"] for f in pr["files"]]
+    return Task(
+        target=target.name,
+        number=number,
+        title=pr["title"],
+        merged_at=pr["mergedAt"],
+        merge_sha=pr["mergeCommit"]["oid"],
+        base_head=baseline.head,
+        issue_number=iss["number"],
+        issue_title=iss["title"],
+        issue_body=iss["body"],
+        test_files=[p for p in paths if p.startswith(target.tests_prefix)],
+        other_files=[p for p in paths if not p.startswith(target.tests_prefix) and p != target.changelog],
+        details={"author": pr["author"]["login"], "issue_created_at": iss["createdAt"]},
+    )
+
+
+def build_task(target: Target, number: int, baseline: Baseline) -> Task:
+    task = new_task(target, number, baseline)
+    head, sha, clone = baseline.head, task.merge_sha, target.clone
+    problems = task.problems
+    if not git_ok("merge-base", "--is-ancestor", sha, head, cwd=clone):
+        problems.append("not_on_main")
+        return task
+
+    tree = target.tree(number)
+    if tree.exists():
+        sh("git", "worktree", "remove", "--force", tree, cwd=clone)
+    tree.parent.mkdir(parents=True, exist_ok=True)
+    sh("git", "worktree", "add", "--detach", tree, head, cwd=clone)
+    patch = tree.parent / f"pr-{number}.patch"
+    try:
+        # 1. Agent tree.
+        patch.write_text(sh("git", "diff", f"{sha}^", sha, "--", ".", f":!{target.changelog}", cwd=clone).stdout)
+        # A clean reversal first; if later changes touched the same lines, a three-way
+        # reversal. The no-op and oracle checks below hold either kind to the same bar.
+        if git_ok("apply", "-R", "--check", str(patch), cwd=tree):
+            sh("git", "apply", "-R", patch, cwd=tree)
+            task.details["reverse_mode"] = "clean"
+        elif git_ok("apply", "-R", "-3", str(patch), cwd=tree):
+            sh("git", "reset", "-q", cwd=tree)  # -3 stages its result; keep it unstaged
+            task.details["reverse_mode"] = "three_way"
+        else:
+            problems.append("reverse_failed")
+            return task
+        changelog_diff = sh("git", "diff", f"{sha}^", sha, "--", target.changelog, cwd=clone).stdout
+        if changelog_diff and (tree / target.changelog).exists():
+            text, removed = drop_lines((tree / target.changelog).read_text(), added_lines(changelog_diff))
+            (tree / target.changelog).write_text(text)
+            task.details["changelog_lines_removed"] = removed
+
+        # Keep a copy of the agent tree: the checks below change the worktree.
+        agent_tree = tree.parent / f"pr-{number}-agent"
+        if agent_tree.exists():
+            shutil.rmtree(agent_tree)
+        export_workspace(tree, agent_tree)
+
+        # 4. Leak check, on the agent tree.
+        leaks = find_leaks(target, tree, sha, head)
+        task.details["leaked_lines"] = leaks[:20]
+        if leaks:
+            problems.append("leak")
+
+        # Which tests the pull request owns: compare its test modules in the agent tree with main.
+        modules = [p for p in task.test_files if is_test_module(p)]
+        pr_tests = PrTests.from_texts(
+            task.test_files,
+            main={p: show_or_empty(clone, head, p) for p in modules},
+            before_pr={p: (tree / p).read_text() if (tree / p).is_file() else "" for p in modules},
+        )
+
+        # 2. No-op check.
+        at_head = [p for p in task.test_files if git_ok("cat-file", "-e", f"{head}:{p}", cwd=clone)]
+        sh("git", "checkout", head, "--", *at_head, cwd=tree)
+        out = WORK / "out" / target.name / f"pr-{number}"
+        noop = run_suite(target, tree, out / "noop")
+        broken = {t for t in baseline.passing if noop.outcomes.get(t) != "pass"}
+        task.fail_to_pass = sorted(t for t in broken if pr_tests.linked(t))
+        other_broken = sorted(broken - set(task.fail_to_pass))
+        task.details["other_tests_broken"] = other_broken[:20]
+        if noop.timed_out or not noop.ran:
+            problems.append("noop_suite_did_not_finish")
+        elif not task.fail_to_pass:
+            problems.append("no_fail_to_pass")
+        if other_broken and noop.ran:
+            problems.append("other_tests_broken")
+
+        # 3. Oracle check.
+        rest = [p for p in task.other_files if git_ok("cat-file", "-e", f"{head}:{p}", cwd=clone)]
+        if rest:
+            sh("git", "checkout", head, "--", *rest, cwd=tree)
+        residue = sh("git", "diff", "--name-only", head, "--", ".", f":!{target.changelog}", cwd=tree).stdout.split()
+        oracle = run_suite(target, tree, out / "oracle")
+        regressions = sorted(t for t in baseline.passing if oracle.outcomes.get(t) != "pass")
+        task.details["oracle_regressions"] = regressions[:20]
+        task.details["suite_seconds"] = round(max(noop.seconds, oracle.seconds), 1)
+        if residue:
+            problems.append("oracle_differs_from_main")
+        if regressions or not oracle.ran:
+            problems.append("oracle_fails")
+
+        # 5. Export the agent tree, saved before the checks changed the worktree.
+        export_workspace(agent_tree, target.workspace(number))
+    finally:
+        patch.unlink(missing_ok=True)
+        shutil.rmtree(tree.parent / f"pr-{number}-agent", ignore_errors=True)
+        if tree.exists():
+            sh("git", "worktree", "remove", "--force", tree, cwd=clone, check=False)
+
+    task.status = "valid" if not problems else "invalid"
+    return task

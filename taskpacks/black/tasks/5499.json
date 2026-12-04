@@ -1,0 +1,43 @@
+{
+  "target": "black",
+  "number": 5499,
+  "title": "Enable cache when running with --diff (#1145)",
+  "merged_at": "2026-10-10T18:26:26Z",
+  "merge_sha": "e55f32f2c9016aad7f5e8f2266804937365ccce0",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 1145,
+  "issue_title": "Enable cache for --diff",
+  "issue_body": "**Is your feature request related to a problem? Please describe.**\r\n\r\nRunning black with `--diff` takes longer on big projects because this disables the cache. It is not clear why `--diff` disables the cache because the cache seems to remember which files do not need to be formatted (and therefore also would not need to show a diff).\r\n\r\n**Describe the solution you'd like**\r\n\r\nUse the cache also when `--diff` is used.\r\n\r\n**Describe alternatives you've considered**\r\n\r\nIf just using the current cache is not feasible for `--diff`, the cache could be adjusted accordingly. However, it does not seem to be necessary.\r\n\r\n**Additional context**\r\n\r\nThe cache seems to be disabled here:\r\nhttps://github.com/psf/black/blob/master/black.py#L513\r\nhttps://github.com/psf/black/blob/master/black.py#L579\r\n\r\nAlso the README mentions that diff disables the cache and would need to be adjusted if you agree to this change.",
+  "test_files": [
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "docs/usage_and_configuration/file_collection_and_discovery.md",
+    "src/black/__init__.py",
+    "src/black/concurrency.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_black.TestCaching::test_cache_used_when_writeback_diff_already_cached[no-color]",
+    "tests.test_black.TestCaching::test_cache_used_when_writeback_diff_already_cached[with-color]",
+    "tests.test_black.TestCaching::test_cache_written_when_writeback_diff_and_unmodified[no-color]",
+    "tests.test_black.TestCaching::test_cache_written_when_writeback_diff_and_unmodified[with-color]"
+  ],
+  "status": "invalid",
+  "problems": [
+    "other_tests_broken"
+  ],
+  "details": {
+    "author": "Prateek99-s",
+    "issue_created_at": "2019-11-07T09:57:37Z",
+    "reverse_mode": "three_way",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [
+      "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[diff-process-pool]",
+      "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[diff-thread-pool]"
+    ],
+    "oracle_regressions": [],
+    "suite_seconds": 6.7
+  },
+  "spec": null
+}

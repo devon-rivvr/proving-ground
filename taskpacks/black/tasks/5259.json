@@ -1,0 +1,118 @@
+{
+  "target": "black",
+  "number": 5259,
+  "title": "Format symmetric list concatenations in preview",
+  "merged_at": "2026-10-10T18:13:13Z",
+  "merge_sha": "845562164b8f7988ccb5b925e686150a48eeb98e",
+  "base_head": "ed4f31b842abbf2c9e0b87f66b790544d0c67656",
+  "issue_number": 260,
+  "issue_title": "List concatenation, multiple lines",
+  "issue_body": "Probably not a bug, but I was wondering if the code below shouldn't be formatted more like call chains are.\r\nI did not expect black to change anything other than quotes in this example.\r\nAligned brackets feel much more readable.\r\n\r\n```\r\n# before\r\n-    search_fields = (\r\n-        ['file__%s' % field for field in FileAdmin.search_fields] +\r\n-        ['resource__%s' % field for field in ResourceAdmin.search_fields]\r\n-    )\r\n# black output\r\n+    search_fields = [\"file__%s\" % field for field in FileAdmin.search_fields] + [\r\n+        \"resource__%s\" % field for field in ResourceAdmin.search_fields\r\n+    ]\r\n```\r\n\r\nOperating system: OSX 10.11.6\r\nPython version: 3.6.5\r\nBlack version: 18.5b0\r\nDoes also happen on master: yes",
+  "test_files": [
+    "tests/data/cases/preview_symmetric_list_concatenation.py",
+    "tests/data/cases/preview_symmetric_list_concatenation_line_length.py",
+    "tests/data/cases/preview_symmetric_list_concatenation_skip_magic.py",
+    "tests/data/cases/stable_symmetric_list_concatenation.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/linegen.py",
+    "src/black/lines.py",
+    "src/black/mode.py",
+    "src/black/resources/black.schema.json"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_symmetric_list_concatenation]",
+    "tests.test_format::test_simple_format[preview_symmetric_list_concatenation_line_length]",
+    "tests.test_format::test_simple_format[preview_symmetric_list_concatenation_skip_magic]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "ColumbusLabs",
+    "issue_created_at": "2018-05-26T07:40:36Z",
+    "reverse_mode": "three_way",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.4
+  },
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v1",
+    "judged_at": "2026-12-04T05:00:08+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_symmetric_list_concatenation.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_symmetric_list_concatenation]"
+        ],
+        "behaviors_checked": [
+          "Symmetric split of list concatenation with '+' when both operands are list displays, wrapped in parentheses",
+          "Symmetric split for tuple, dict, and set operands with '+', '|', '&', and other binary operators",
+          "Symmetric split for comparisons such as '==' between list displays",
+          "Generator expression and parenthesized scalar operands staying on the existing layout",
+          "Comment handling on symmetric operands",
+          "Chained concatenations using the normal delimiter split",
+          "Mixed list and tuple operands, and lists that already need bracket splitting, keeping existing formatting",
+          "Magic trailing comma cases keeping existing formatting",
+          "Short concatenations staying on one line",
+          "Behavior only under the --preview flag"
+        ],
+        "behaviors_not_in_issue": [
+          "Extending the symmetric split to tuples, dicts, sets, and every arithmetic/bitwise operator (*, /, //, %, @, **, <<, >>, ^, -, |, &)",
+          "Extending the symmetric split to comparison operators like == between collection displays",
+          "Exact decision rules for when a binary expression with collection operands is split symmetrically versus using the existing bracket split (e.g. mixed operands, chained operations, magic trailing commas, long single operands)",
+          "Behavior for generator-expression and parenthesized-scalar operands, which the issue never mentions",
+          "Use of a --preview flag gating the new behavior"
+        ],
+        "specified": false,
+        "reason": "The issue only asks that a parenthesized list concatenation using '+' with two list displays be split with aligned operands rather than bracket-splitting the right operand. The hidden test goes far beyond that: it requires the same symmetric split for tuples, dicts, sets, every arithmetic and bitwise operator, and comparison operators, plus specific rules for chained, mixed, commented, magic-trailing-comma, generator, and parenthesized-scalar operands, all gated behind a --preview flag. None of these are described in the issue, and a reasonable fix could easily produce different output for many of these cases (for example, handling tuples or '==' differently, or choosing different behavior for mixed operands). The test therefore checks behaviors the issue does not specify."
+      },
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_symmetric_list_concatenation_line_length.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_symmetric_list_concatenation_line_length]"
+        ],
+        "behaviors_checked": [
+          "Splitting a long list concatenation (`[...] + [...]`) so that both operands are aligned in brackets, instead of splitting only the trailing list",
+          "Wrapping the whole expression in parentheses with each operand on its own line and the `+` operator leading the second line",
+          "Leaving a short list concatenation that fits within the line length on one line",
+          "Activating this behavior through a `--preview` flag with `--line-length=60`"
+        ],
+        "behaviors_not_in_issue": [
+          "The behavior is gated behind a `--preview` flag; the issue never mentions a preview mode or how the new style is enabled",
+          "The exact output layout (parenthesized wrapping with the `+` operator at the start of the continuation line) is one of several reasonable layouts; the issue only asks for 'aligned brackets' in general terms",
+          "The exact line-length threshold at which splitting happens is not stated in the issue",
+          "The expected output for the first case, `values = (\\n    [first_value, second_value]\\n    + [third_value, fourth_value]\\n)`, is a specific choice that a reasonable fix could format differently, e.g. `[first_value, second_value] + [\\n    third_value, fourth_value\\n]`"
+        ],
+        "specified": false,
+        "reason": "The issue is a loose feature request: it says the user would find aligned brackets for list concatenation more readable than black's current trailing-bracket split, but it does not specify the output. The hidden test depends on several details the issue never gives: a `--preview` flag, a specific line length of 60, the exact parenthesized layout with the `+` operator leading the continuation line, and the rule that short concatenations stay on one line. A reasonable fix could split the expression differently (for example, keeping the current trailing-bracket split or using another layout) and still address the issue, so this test would not reliably be passed from the issue alone."
+      },
+      {
+        "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_symmetric_list_concatenation_skip_magic.py",
+        "tests": [
+          "tests.test_format::test_simple_format[preview_symmetric_list_concatenation_skip_magic]"
+        ],
+        "behaviors_checked": [
+          "Splitting a list concatenation (`[...] + [...]`) across lines symmetrically, so both operands get their own lines instead of hugging the last bracket (the general request in the issue)",
+          "Output for an ignored (skipped) trailing comma in the left list still allowing symmetric formatting (`--skip-magic-trailing-comma`)",
+          "Exact expected output: wrapping the expression in new parentheses, with each operand on its own line and the `+` operator leading the second line",
+          "Running this behavior under a `--preview` flag"
+        ],
+        "behaviors_not_in_issue": [
+          "The `--preview` flag and gating the new behavior behind a preview feature",
+          "The `--skip-magic-trailing-comma` interaction: a magic trailing comma inside the left list should be ignored when choosing the split",
+          "Adding invisible/explicit parentheses around the whole right-hand side of the assignment when it does not fit on one line",
+          "Placing the binary operator at the start of the continuation line rather than at the end of the line",
+          "The exact layout of the output (`[\"first_long_value\", \"second_long_value\"]` kept on one line inside the parentheses)"
+        ],
+        "specified": false,
+        "reason": "The issue asks only that list concatenation be split more symmetrically, like call chains, with aligned brackets. It does not mention a preview flag, the --skip-magic-trailing-comma option, or how a trailing comma should be treated. The hidden test expects a specific output: new parentheses around the whole expression, operands on separate lines, and the `+` leading the second line. The issue does not choose among these layouts, so a reasonable fix could produce different output and still fail the test."
+      }
+    ],
+    "review": null
+  }
+}

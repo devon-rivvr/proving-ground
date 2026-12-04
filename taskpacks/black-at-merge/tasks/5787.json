@@ -1,0 +1,35 @@
+{
+  "target": "black-at-merge",
+  "number": 5787,
+  "title": "Preserve parenthesized string operands before comparisons",
+  "merged_at": "2026-12-03T23:51:50Z",
+  "merge_sha": "c702d582c74e54f49b8faccc3beabbddbeb76813",
+  "base_head": "c702d582c74e54f49b8faccc3beabbddbeb76813",
+  "issue_number": 3210,
+  "issue_title": "string_processing: Worse formatting of assert",
+  "issue_body": "```\r\ndef foo():\r\n    assert (\r\n        b\"RuntimeError: zasnvkdifnb2rnf cannot be abcdefgh with a \"\r\n        b\"bjbkjdf dfsdf of asdfasdfs\"\r\n    ) in proc.stderr\r\n```\r\n\r\nbecomes:\r\n```\r\ndef foo():\r\n    assert (\r\n        b\"RuntimeError: zasnvkdifnb2rnf cannot be abcdefgh with a \"\r\n        b\"bjbkjdf dfsdf of asdfasdfs\"\r\n        in proc.stderr\r\n    )\r\n```\r\n\r\nThis is a line longer and less readable, since the string is less separated from the contains\r\n\r\nhttps://black.vercel.app/?version=stable&state=_Td6WFoAAATm1rRGAgAhARYAAAB0L-Wj4AECALFdAD2IimZxl1N_WlbvK5V9KEd0suDTtKdXyW-KHSefTu8JiSPn-h71oSxgS8o3NQhlLDndZ3W58ds9CuIxGCnJCC4fqdLnmGL2XsQHoW6F2rU_c4ZzdT3xFe1NLC67qd2RYZ8KC38punDTElNhtQrq7GqaXmidISMsc9SFO3gOc5iR8LnLc6CyFcXNd9S7to0Quy0lmBi8ReYWcXb_ysIT0o-dIWqyZbgpr7vRvY3xz5hLvAAAAACZpmADssByiQABzQGDAgAAvD0rr7HEZ_sCAAAAAARZWg==",
+  "test_files": [
+    "tests/data/cases/preview_long_strings__comparison_operand.py"
+  ],
+  "other_files": [
+    "src/black/trans.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_long_strings__comparison_operand]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "JasonOA888",
+    "issue_created_at": "2022-08-05T04:44:58Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 7.6,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "b70f878d63bd"
+}

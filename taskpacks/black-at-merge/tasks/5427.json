@@ -1,0 +1,36 @@
+{
+  "target": "black-at-merge",
+  "number": 5427,
+  "title": "Fix splitting stringified return annotations with parameters",
+  "merged_at": "2026-09-24T21:52:38Z",
+  "merge_sha": "42047e102f6df3847a14524c875e02b00a8f0c6b",
+  "base_head": "42047e102f6df3847a14524c875e02b00a8f0c6b",
+  "issue_number": 3926,
+  "issue_title": "Long string in return annotation does not get split if there's parameters",
+  "issue_body": "**Describe the bug**\r\nThis was first reported in #2699, and thought resolved in #2990, except that only solved the specific case of the function having no parameters. \r\n<!-- A clear and concise description of what the bug is. -->\r\n\r\n**To Reproduce**\r\nRun the test `return_annotation_brackets_string`:\r\n\r\nhttps://github.com/psf/black/blob/3a2d76c7bcf39e852f3b379b76537d7847ed4225/tests/data/preview/return_annotation_brackets_string.py#L1-L23\r\n\r\nThe second function should be formatted exactly the same as the first one.",
+  "test_files": [
+    "tests/data/cases/preview_return_annotation_brackets_string.py"
+  ],
+  "other_files": [
+    "src/black/linegen.py",
+    "src/black/trans.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_return_annotation_brackets_string]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "Mohamedajab",
+    "issue_created_at": "2023-10-06T13:56:38Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a13f07278f89"
+}

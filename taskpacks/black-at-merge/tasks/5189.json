@@ -1,0 +1,36 @@
+{
+  "target": "black-at-merge",
+  "number": 5189,
+  "title": "Fix fmt off block before with statement",
+  "merged_at": "2026-06-24T18:14:09Z",
+  "merge_sha": "a51a0be79ca241ee97be920639d88f36eb1fc0bd",
+  "base_head": "a51a0be79ca241ee97be920639d88f36eb1fc0bd",
+  "issue_number": 5187,
+  "issue_title": "INTERNAL ERROR crash; syntax error in log",
+  "issue_body": "<!--\nPlease make sure that the bug is not already fixed either in newer versions or the\ncurrent development version. To confirm this, you have three options:\n\n1. Update Black's version if a newer release exists: `pip install -U black`\n2. Install the latest `main` branch directly:\n   `pip install \"black @ git+https://github.com/psf/black.git\"`\n3. Or run _Black_ from source on your machine:\n   - create a new virtualenv (make sure it's the same Python version);\n   - clone this repository;\n   - run `pip install -e .[d]`;\n   - run `pip install --group tests`\n   - make sure it's sane by running `python -m pytest -n auto`; and\n   - run `black` like you did last time.\n-->\n\n**Describe the bug**\n\nGiven particular inputs, Black crashes with an INTERNAL ERROR that I have not made sense of.\n\n**To Reproduce**\n\nPut this code in `bug.py`:\n```python\nwith open(\"bug.txt\", \"r\", encoding=\"utf-8\") as fh1:\n    pass\n# fmt: off\n# fmt: on\n# xxx\n# fmt: off\n# fmt: on\nwith open(\"bug.txt\", \"r\", encoding=\"utf-8\") as fh2:\n    pass\ndef fn(str: str) -> float:\n    match str:\n        case _:\n            pass\n```\nAnd run `black bug.py`.\n\nThe resulting error is:\n\n```\nerror: cannot format bug.py: INTERNAL ERROR: Black 26.5.2.dev29+gb74b23013 on Python (CPython) 3.14.5 produced invalid code: unindent does not match any outer indentation level (<unknown>, line 10). Please report a bug on https://github.com/psf/black/issues.  This invalid output might be helpful: /run/user/1000/tmpdir/blk_tnip9iro.log\n\nOh no! \ud83d\udca5 \ud83d\udc94 \ud83d\udca5\n1 file failed to reformat.\n```\nThe `.log` file reads\n```\n  File \"/home/lukeshu/Projects/sbc-harness/sbc-harness-hardware/build-aux/venv/lib/python3.14/site-packages/black/__init__.py\", line 1652, in assert_equivalent\n    dst_ast = parse_ast(dst)\n  File \"/home/lukeshu/Projects/sbc-harness/sbc-harness-hardware/build-aux/venv/lib/python3.14/site-packages/black/parsing.py\", line 162, in parse_ast\n    raise SyntaxError(first_error)\nwith open(\"bug.txt\", \"r\", encoding=\"utf-8\") as fh1:\n    pass\n# fmt: off\n# fmt: on\n\n\n# xxx\n# fmt: off\n# fmt: on\n with open(\"bug.txt\", \"r\", encoding=\"utf-8\") as fh2:\n    pass\n\n\ndef fn(str: str) -> float:\n    match str:\n        case _:\n            pass\n```\n\n**Expected behavior**\n\nI expected Black to not crash.\n\n**Environment**\n\n<!-- Please complete the following information: -->\n\nObserved with both\n```\n$ black --version\nblack, 26.5.1 (compiled: no)\nPython (CPython) 3.14.5\n```\nand\n```\n(venv) $ black --version\nblack, 26.5.2.dev29+gb74b23013 (compiled: no)\nPython (CPython) 3.14.5\n```\nOn Parabola GNU/Linux-libre (like Arch Linux).\n\n**Additional context**\n\nRunning `python bug.py` returns without error---CPython does not encounter a syntax error.  While minimizing the reproducer, I often got a case instead of an INTERNAL ERROR, Black told me I had invalid input with a syntax error, but I believed the input to be valid syntax.",
+  "test_files": [
+    "tests/data/cases/fmtonoff_comment_only_with.py"
+  ],
+  "other_files": [
+    "src/black/comments.py",
+    "src/black/linegen.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[fmtonoff_comment_only_with]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "sjh9714",
+    "issue_created_at": "2026-06-18T20:40:15Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.6,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "396a650518ad"
+}

@@ -1,0 +1,46 @@
+{
+  "target": "black-at-merge",
+  "number": 5237,
+  "title": "Report parse errors as file:line:column",
+  "merged_at": "2026-08-06T05:00:03Z",
+  "merge_sha": "74371e2041a3120a049ced8f1cab0e7a6bc8ecd3",
+  "base_head": "74371e2041a3120a049ced8f1cab0e7a6bc8ecd3",
+  "issue_number": 3157,
+  "issue_title": "Change the error report style to file:line:column",
+  "issue_body": "Currently, the following error message is produced if Black fails to format a file:\r\n\r\n```\r\nerror: cannot format foo/bar.py: Cannot parse: 1187:8:         text = \"xyzzy\"\r\nOh no! \ud83d\udca5 \ud83d\udc94 \ud83d\udca5\r\n1 file failed to reformat.\r\n```\r\nModern editors support the `file:line` syntax, and even some of them the `file:line:column` syntax.\r\n\r\nFor example, Sublime Text:\r\n\r\n```\r\n$ subl -h\r\n...\r\nFilenames may be given a :line or :line:column suffix to open at a specific\r\nlocation.\r\n```\r\n\r\nPlease, change the error message to:\r\n```\r\nerror: cannot parse: foo/bar.py:1187:8:         text = \"xyzzy\"\r\nOh no! \ud83d\udca5 \ud83d\udc94 \ud83d\udca5\r\n1 file failed to reformat.\r\n```\r\nThis will make it easier to copy the file name together with line and column numbers a paste them on the command line for `subl`.\r\n",
+  "test_files": [
+    "tests/test_black.py",
+    "tests/test_blackd.py",
+    "tests/test_format.py"
+  ],
+  "other_files": [
+    "docs/usage_and_configuration/the_basics.md",
+    "src/black/__init__.py",
+    "src/black/concurrency.py",
+    "src/black/parsing.py",
+    "src/black/report.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_black.BlackTestCase::test_for_handled_unexpected_eof_error",
+    "tests.test_black.BlackTestCase::test_format_file_contents",
+    "tests.test_black.BlackTestCase::test_lib2to3_parse",
+    "tests.test_black::test_invalid_input_error_includes_path_location",
+    "tests.test_blackd.BlackDTestCase::test_blackd_request_syntax_error",
+    "tests.test_format::test_patma_invalid"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "wanxiankai",
+    "issue_created_at": "2022-07-06T09:47:19Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 1,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 5.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "24a51af10e75"
+}

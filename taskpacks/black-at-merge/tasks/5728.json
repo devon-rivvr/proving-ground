@@ -1,0 +1,37 @@
+{
+  "target": "black-at-merge",
+  "number": 5728,
+  "title": "Preserve newlines around fmt: skip in f-string and t-string fields",
+  "merged_at": "2026-12-03T18:44:38Z",
+  "merge_sha": "6ba9e905e06376d1a3dfe8c809e0db41666cd191",
+  "base_head": "6ba9e905e06376d1a3dfe8c809e0db41666cd191",
+  "issue_number": 5708,
+  "issue_title": "# fmt: skip inside f-string and t-string replacement fields drops the following newline and produces invalid code",
+  "issue_body": "**Describe the bug**\n\nUsing `# fmt: skip` inside a multiline f-string or t-string replacement field drops the newline after the comment, concatenating the following token onto the `# fmt: skip` comment line and failing with `InvalidInput`, `ASTSafetyError`, or an idempotency `AssertionError`.\n\n**To Reproduce**\n\n```python\nimport black\n\nsrc = 'x = f\"{\\n    a+b  # fmt: skip\\n}\"\\n'\nblack.format_file_contents(src, fast=False, mode=black.Mode())\n```\n\n1. **Closing brace or continuation expression** crashes or silently comments out code:\n   - `x = f\"{\\n    a+b  # fmt: skip\\n}\"` -> `InvalidInput` (`x = f\"{\\n    a+b  # fmt: skip}\"`)\n   - `x = f\"{\\n    a+b  # fmt: skip\\n    + c\\n}\"` -> `ASTSafetyError` (`a+b  # fmt: skip    + c`)\n   - The same issue occurs before `=}` debug fields, `!r` / `:spec` boundaries, dynamic format specs `f\"{val:{\\n    w+1  # fmt: skip\\n}}\"`, container items inside `{...}`, subsequent comments or blank lines, CRLF line endings, and PEP 750 `t\"...\"` template strings (`--target-version py314`).\n2. **Standalone `# fmt: skip` on its own line** inside `{...}` also drops the newline between the expression and `# fmt: skip`, altering the source text kept in debug f-strings (`f\"{\\n    a+b\\n    # fmt: skip\\n    =}\"`) and t-strings (`t\"{\\n    a+b\\n    # fmt: skip\\n}\"`).\n\n**Expected behavior**\n\nBlack should preserve the newlines around `# fmt: skip` inside f-string and t-string replacement fields, keep the skipped expression and following tokens intact, and produce valid, idempotent output in both stable and preview styles.\n\n**Environment**\n\n- Black version: `main` (`c0e143e`)\n- Python version: CPython 3.13.15\n- OS: Windows\n",
+  "test_files": [
+    "tests/data/cases/fmtskip_in_fstring.py",
+    "tests/data/cases/fmtskip_in_tstring.py"
+  ],
+  "other_files": [
+    "src/black/comments.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[fmtskip_in_fstring]",
+    "tests.test_format::test_simple_format[fmtskip_in_tstring]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "Ganesh1729-ui",
+    "issue_created_at": "2026-11-18T06:34:54Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 8.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "b70f878d63bd"
+}

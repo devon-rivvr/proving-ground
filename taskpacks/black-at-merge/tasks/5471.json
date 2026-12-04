@@ -1,0 +1,35 @@
+{
+  "target": "black-at-merge",
+  "number": 5471,
+  "title": "Fix --force-exclude for paths containing ..",
+  "merged_at": "2026-10-03T21:30:52Z",
+  "merge_sha": "e1c478359c087b76a6c4830a84c7e78ac93d8a6c",
+  "base_head": "e1c478359c087b76a6c4830a84c7e78ac93d8a6c",
+  "issue_number": 5470,
+  "issue_title": "force-exclude doesnt apply when the file path has .. in it",
+  "issue_body": "**Describe the bug**\n\nIf the file path you pass has `..` in it black doesnt match it against `--force-exclude` so an excluded file still gets formatted. The same file passed as `generated/gen.py` or as an absolute path is skipped like it should be\n\nLooks like `best_effort_relative_path` in `src/black/files.py` uses `path.absolute()` which keeps the `..` so the regex is checked against `/src/../generated/gen.py` instead of `/generated/gen.py`\n\n**To Reproduce**\n\n`pyproject.toml` in the project root\n\n```toml\n[tool.black]\nforce-exclude = \"^/generated/\"\n```\n\nand `generated/gen.py`\n\n```python\nx  =  1\n```\n\nRun it from the `src` folder\n\n```sh\n$ cd src\n$ black ../generated/gen.py\nreformatted ../generated/gen.py\n1 file reformatted.\n```\n\nThe excluded file is rewritten to `x = 1`\n\nstdin has the same problem\n\n```sh\n$ echo 'x  =  1' | black -q --stdin-filename ../generated/gen.py -\nx = 1\n```\n\nFrom the project root `black generated/gen.py` correctly says there is nothing to do\n\n**Expected behavior**\n\nThe file should be skipped the same way it is when the path has no `..` in it\n\n**Environment**\n\n- Black's version: 26.5.1 (compiled) and main (994ef7e)\n- OS and Python version: Linux (WSL2) / Python 3.12.14\n\n**Additional context**\n\nI ran into this with scripts that call black on files from a subdirectory. Collapsing the `..` before the regex check fixes it and it can be done without resolving symlinks so the current symlink behaviour stays the same. I have a fix with a test ready and can open a PR\n",
+  "test_files": [
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "src/black/files.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_black.TestFileCollection::test_get_sources_force_exclude_with_parent_dir_path"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "jiteshgulati",
+    "issue_created_at": "2026-10-02T11:19:41Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 5.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "71d8badfdf31"
+}

@@ -1,0 +1,37 @@
+{
+  "target": "black-at-merge",
+  "number": 5386,
+  "title": "Fall back to the default configuration when sources share no project root",
+  "merged_at": "2026-09-24T22:50:59Z",
+  "merge_sha": "8d5a2d9f49378d7abe2eb632df1601818de8c24e",
+  "base_head": "8d5a2d9f49378d7abe2eb632df1601818de8c24e",
+  "issue_number": 5379,
+  "issue_title": "`find_project_root` raises `ValueError` for sources on different Windows drives",
+  "issue_body": "<!--\nPlease make sure that the bug is not already fixed either in newer versions or the\ncurrent development version. To confirm this, you have three options:\n\n1. Update Black's version if a newer release exists: `pip install -U black`\n2. Install the latest `main` branch directly:\n   `pip install \"black @ git+https://github.com/psf/black.git\"`\n3. Or run _Black_ from source on your machine:\n   - create a new virtualenv (make sure it's the same Python version);\n   - clone this repository;\n   - run `pip install -e .[d]`;\n   - run `pip install --group tests`\n   - make sure it's sane by running `python -m pytest -n auto`; and\n   - run `black` like you did last time.\n-->\n\n**Describe the bug**\n\n<!-- A clear and concise description of what the bug is. -->\nRunning Black with source files on different Windows drives fails during project-root detection. `find_project_root` computes the common parents of all input paths and passes the result to `max()`. Absolute POSIX paths always share `/`, but paths on separate Windows drives have no common `Path` parent. The intersection is therefore empty, and `max()` raises `ValueError` during CLI startup.\n\nThis appears unrelated to [#5160](https://github.com/psf/black/issues/5160), which involves the VS Code extension and `relpath` behavior with UNC and mapped drives. This failure occurs in `src/black/files.py` when selecting the longest common parent.\n\n**To Reproduce**\n\nOn Windows, create or select two Python files on different drives and run:\n\n```sh\npip install black\nblack C:\\work\\app\\a.py D:\\tmp\\b.py\n```\n\nObserved:\n\n```\nTraceback (most recent call last):\n ...\n  File \"D:\\Work\\Lib\\site-packages\\black\\__init__.py\", line 126, in read_pyproject_toml\n    value = find_pyproject_toml(\n        ctx.params.get(\"src\", ()), ctx.params.get(\"stdin_filename\", None)\n    )\n  File \"D:\\Work\\Lib\\site-packages\\black\\files.py\", line 102, in find_pyproject_toml\n    path_project_root, _ = find_project_root(path_search_start, stdin_filename)\n                           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\Work\\Lib\\site-packages\\black\\files.py\", line 78, in find_project_root\n    common_base = max(\n        set.intersection(*(set(parents) for parents in src_parents)),\n        key=lambda path: path.parts,\n    )\nValueError: max() iterable argument is empty\n```\n\nFor these paths, the parent sets are:\n\n```\nC:\\work\\app\\a.py -> C:\\work\\app, C:\\work, C:\\\nD:\\tmp\\b.py      -> D:\\tmp, D:\\\nintersection     -> empty\n```\n\n**Expected behavior**\n\n<!-- A clear and concise description of what you expected to happen. -->\nBlack should handle sources on different drives without exposing an internal `ValueError`. If a shared project root is required, it should report a clear, actionable CLI error. Formatting sources from a single drive should remain unchanged.\n\n**Environment**\n\n<!-- Please complete the following information: -->\n\n- Black's version: 25.9.0 (compiled: no)\n- OS and Python version: Windows / CPython 3.13.9 \n\n**Additional context**\n\n<!-- Add any other context about the problem here. -->\nThe failure occurs in `_find_project_root_cached` in `src/black/files.py`, which `find_project_root` calls after resolving each input path. On Windows, `Path.resolve()` preserves the drive letter, so paths on separate drives still have no common parent.\n\nThe immediate cause is the unguarded `max()` call:\n\n```python\ncommon = set.intersection(*(set(parents) for parents in src_parents))\ncommon_base = max(common, key=lambda path: path.parts)\n```\n\nHandling the empty intersection explicitly would prevent the internal exception. Depending on the intended CLI behavior, Black could either return an appropriate fallback root or raise a user-facing error explaining that the inputs are on different drives.\n",
+  "test_files": [
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "src/black/__init__.py",
+    "src/black/files.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_black.BlackTestCase::test_find_project_root_no_common_parent",
+    "tests.test_black.BlackTestCase::test_no_common_parent_warns_and_formats"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "shashb27",
+    "issue_created_at": "2026-09-01T07:57:38Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 3,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 7.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a13f07278f89"
+}

@@ -1,0 +1,36 @@
+{
+  "target": "black-at-merge",
+  "number": 5660,
+  "title": "Keep commented expressions together when the comment trails the expression (preview)",
+  "merged_at": "2026-11-19T22:15:41Z",
+  "merge_sha": "2d7d76d3746783ab4ec1987d188f0ae1f3623ac6",
+  "base_head": "2d7d76d3746783ab4ec1987d188f0ae1f3623ac6",
+  "issue_number": 638,
+  "issue_title": "Bug: linebreak in comparison in parens with comments in conditional is not stable",
+  "issue_body": "Hypothesis is planning to adopt Black (HypothesisWorks/hypothesis#1686), but I noticed a weird linebreak when a condition follows a comment.  Originally this was [in this example](https://github.com/HypothesisWorks/hypothesis/blob/af79a66fbaa2247692f7fe0dff5502b9c839ccc3/hypothesis-python/examples/test_rle.py#L46-L53), but the simple repro is as follows:\r\n\r\n```python\r\n# Expected form\r\n(\r\n    # comment\r\n    1 == 2\r\n)\r\n```\r\n\r\n```python\r\n# Result of running Black on expected form\r\n(\r\n    # comment\r\n    1\r\n    == 2\r\n)\r\n```\r\n\r\nOperating system: Windows\r\nPython version: 3.6.5\r\n*Black* version: 18.9b0\r\nDoes also happen on master: yes, commit 0b40a7\r\n\r\n(and thanks so much to everyone contributing to Black - it's made Python development *noticeably more fun* by taking formatting entirely out of my brain :heart_eyes:)",
+  "test_files": [
+    "tests/data/cases/preview_keep_commented_expressions_together.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/linegen.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_keep_commented_expressions_together]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "DresdenGman",
+    "issue_created_at": "2018-12-12T12:08:17Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 8.1,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "723db0d85829"
+}

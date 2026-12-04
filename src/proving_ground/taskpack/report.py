@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from proving_ground.config import Target
@@ -37,6 +38,26 @@ def headline(task: Task) -> bool:
 
 def mark_stale(task: Task, by: str, note: str) -> None:
     task.details["stale_issue"] = {"by": by, "note": note, "at": datetime.now(UTC).isoformat(timespec="seconds")}
+
+
+def carry_reviews(task: Task, source: Task, source_name: str, same_tests: Callable[[Task, Task], bool]) -> int:
+    """Copy a person's labels from the same pull request in another pack, when what the
+    label judged is identical: the issue, the FAIL_TO_PASS tests, and the test files.
+    Returns how many labels were copied. Stale flags are not copied: whether an issue is
+    stale depends on the code the task starts from."""
+    if task.spec is None or source.spec is None or source.status != "valid":
+        return 0
+    if task.statement != source.statement or task.fail_to_pass != source.fail_to_pass or not same_tests(task, source):
+        return 0
+    overrides = (source.spec.get("review") or {}).get("overrides", {})
+    keys = {u["key"] for u in task.spec["units"]}
+    carried = 0
+    for key, o in overrides.items():
+        if key in keys:
+            note = f"Carried from the {source_name} pack, where the issue and the tests are identical. {o['note']}"
+            set_review(task, key, o["specified"], o["by"], note)
+            carried += 1
+    return carried
 
 
 def set_review(task: Task, key: str, specified: bool, by: str, note: str) -> None:

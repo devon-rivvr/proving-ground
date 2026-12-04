@@ -1,0 +1,36 @@
+{
+  "target": "black-at-merge",
+  "number": 5646,
+  "title": "Remove redundant parentheses around yields of tuples",
+  "merged_at": "2026-11-01T16:56:20Z",
+  "merge_sha": "b55619dec89084b3d001063104bdcc9721715d23",
+  "base_head": "b55619dec89084b3d001063104bdcc9721715d23",
+  "issue_number": 1553,
+  "issue_title": "Misleading formatting of long parenthesized yields of tuples",
+  "issue_body": "When code of the form `(yield a, b)` is split into multiple lines, Black puts the `yield a` and `b` each  on its own line. This is misleading, because in fact this code yields the tuple `(a, b)`, while Black's output makes it look like we yield only `a`.\r\n\r\n**Examples in the current _Black_ style**\r\n\r\n```python\r\ndef f():\r\n    (\r\n        yield abcdefg_abcdefg_abcdefg_abcdefg_abcdefg_abcdefg_abcdefg_,\r\n        abcdefg_abcdefg_abcdefg_abcdefg_abcdefg_abcdefg_abcdefg_,\r\n    )\r\n```\r\n\r\n**Desired style**\r\n\r\n```python\r\ndef f():\r\n    yield (\r\n        abcdefg_abcdefg_abcdefg_abcdefg_abcdefg_abcdefg_abcdefg_,\r\n        abcdefg_abcdefg_abcdefg_abcdefg_abcdefg_abcdefg_abcdefg_,\r\n    )\r\n```\r\n\r\nI encountered this in code using github.com/quora/asynq, which frequently contains statements of the form `a, b = yield get_a.asynq(), get_b.asynq()`.",
+  "test_files": [
+    "tests/data/cases/preview_redundant_yield_parentheses.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/linegen.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_redundant_yield_parentheses]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "LiShuochen",
+    "issue_created_at": "2020-07-16T00:54:45Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 13.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "94fa44ba61c7"
+}

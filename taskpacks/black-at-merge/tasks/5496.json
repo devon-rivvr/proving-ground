@@ -1,0 +1,39 @@
+{
+  "target": "black-at-merge",
+  "number": 5496,
+  "title": "Fix #3679: Remove redundant parentheses in getitem/indexing operators",
+  "merged_at": "2026-10-22T17:14:04Z",
+  "merge_sha": "323f2e7d53e400b2eef812b016a13e8663e48870",
+  "base_head": "323f2e7d53e400b2eef812b016a13e8663e48870",
+  "issue_number": 3679,
+  "issue_title": "(\ud83c\udf81) Remove redundant parenthesis in `getitem`/indexing operator",
+  "issue_body": "Given:\r\n```py\r\n[][(1)]\r\n[][(1,)]\r\n[][(1,),]\r\n[][(1, 2)]\r\n[][(1, 2),]\r\n```\r\n\r\n# \ud83d\ude22 Current behavior\r\nNo modifications\r\n\r\n# \ud83d\ude32 Desired behavior\r\n```py\r\n[][1]\r\n[][1,]\r\n[][(1,),]\r\n[][1, 2]\r\n[][(1, 2),]\r\n```\r\n",
+  "test_files": [
+    "tests/data/cases/preview_redundant_subscript_parentheses.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/linegen.py",
+    "src/black/mode.py",
+    "src/black/resources/black.schema.json",
+    "src/blib2to3/pgen2/conv.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_redundant_subscript_parentheses]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "Prateek99-s",
+    "issue_created_at": "2023-05-04T23:42:57Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 1,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 8.3,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "082ebabbe3c9"
+}

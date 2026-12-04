@@ -1,0 +1,38 @@
+{
+  "target": "black-at-merge",
+  "number": 5439,
+  "title": "Fix preview blank lines after a stub method",
+  "merged_at": "2026-10-03T18:51:19Z",
+  "merge_sha": "5fe7881e6e40ceeed3c9e3212cbc70a040adea28",
+  "base_head": "5fe7881e6e40ceeed3c9e3212cbc70a040adea28",
+  "issue_number": 4420,
+  "issue_title": "Newlines between classes do not get added when the last method of one ends with ellipses",
+  "issue_body": "**Describe the style change**\r\n\r\n<!-- A clear and concise description of how the style can be\r\nimproved. -->\r\nAdd two newlines between classes\r\n\r\n**Examples in the current _Black_ style**\r\n\r\n<!-- Think of some short code snippets that show\r\nhow the current _Black_ style is not great: -->\r\n\r\n```python\r\nclass Foo:\r\n    def test(): ...\r\nclass Bar:\r\n    pass\r\n```\r\n\r\n**Desired style**\r\n\r\n<!-- How do you think _Black_ should format the above snippets: -->\r\n\r\n```python\r\nclass Foo:\r\n    def test(): ...\r\n\r\n\r\nclass Bar:\r\n    pass\r\n```\r\n\r\n**Additional context**\r\n\r\n<!-- Add any other context about the problem here. -->\r\n`black` version\r\n```\r\nblack, 24.4.2 (compiled: yes)\r\nPython (CPython) 3.12.4\r\n```",
+  "test_files": [
+    "tests/data/cases/blank_line_after_stub_method.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/lines.py",
+    "src/black/mode.py",
+    "src/black/resources/black.schema.json"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[blank_line_after_stub_method]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "jakezwang",
+    "issue_created_at": "2024-07-31T08:24:27Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 1,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 7.3,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "71d8badfdf31"
+}

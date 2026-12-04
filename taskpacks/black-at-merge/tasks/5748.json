@@ -1,0 +1,38 @@
+{
+  "target": "black-at-merge",
+  "number": 5748,
+  "title": "Reject the code key in pyproject.toml",
+  "merged_at": "2026-12-01T21:26:06Z",
+  "merge_sha": "a5843be4100e53bb412ff75ebadbb25d89a0c95f",
+  "base_head": "a5843be4100e53bb412ff75ebadbb25d89a0c95f",
+  "issue_number": 5721,
+  "issue_title": "`code` key in `[tool.black]` pyproject.toml is accepted and hijacks normal runs",
+  "issue_body": "**Describe the bug**\n\n`--code` is a command line only way to pass code as a string, but Black accepts `code = \"...\"` in the `[tool.black]` section of `pyproject.toml` as if it were a normal setting. That value is then used as the input for the run.\n\n**To Reproduce**\n\n1. In a directory with a Python file, create this `pyproject.toml`:\n\n```toml\n[tool.black]\ncode = \"x = 1\"\n```\n\n2. Run `black .` in that directory.\n\nRunning `black .` then fails with `'SRC' and 'code' cannot be passed simultaneously`, even though `--code` was never passed on the command line. Running `black` with no source instead formats the literal string from the config rather than the project files.\n\n**Expected behavior**\n\n`code` should not be accepted as a `[tool.black]` setting. Black should either report it as an invalid config key, like it does for unknown keys, or reject it the same way it rejects `line-ranges` in `pyproject.toml`, which already has an explicit error for this. The JSON schema for `[tool.black]` should not list `code` either.\n\n**Why this happens**\n\n`read_pyproject_toml` in `src/black/__init__.py` copies the whole parsed config into Click's `default_map` with no exclusion for `code`, and `spellcheck_pyproject_toml_keys` treats `code` as valid because it is a Click option on `main`. `scripts/generate_schema.py` only deletes `line-ranges` from the generated schema, so the stored `src/black/resources/black.schema.json` lists `code` as a valid string property. The docs say options that cannot be configured in `pyproject.toml` are called out explicitly, and the only such callout is for `--line-ranges`.\n\n**Environment**\n\n- Black's version: main at commit a12e95913f5181f357f210207ea2c37f6b970174\n- OS and Python version: not version specific, this is in the config handling code\n\n**Additional context**\n\nThe same `read_pyproject_toml` already rejects `line-ranges` in the config file with `click.BadOptionUsage`, so following that pattern for `code` would be a small, consistent fix.",
+  "test_files": [
+    "tests/data/invalid_code.toml",
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "scripts/generate_schema.py",
+    "src/black/__init__.py",
+    "src/black/resources/black.schema.json"
+  ],
+  "fail_to_pass": [
+    "tests.test_black.BlackTestCase::test_code_in_pyproject_toml"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "draarivpatel-ui",
+    "issue_created_at": "2026-11-21T00:11:51Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 7.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "b70f878d63bd"
+}

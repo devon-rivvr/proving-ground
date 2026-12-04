@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from proving_ground.claude import run_claude
-from proving_ground.config import Target
+from proving_ground.config import TARGETS, Target
 from proving_ground.env import agent_image
 from proving_ground.shell import git_ok, sh
 from proving_ground.taskpack.model import Task
@@ -112,6 +112,14 @@ def show(clone: Path, rev: str, path: str) -> str | None:
     if not git_ok("cat-file", "-e", f"{rev}:{path}", cwd=clone):
         return None
     return sh("git", "show", f"{rev}:{path}", cwd=clone).stdout
+
+
+def same_test_files(a: Task, b: Task) -> bool:
+    """Whether the pull request's test files read the same at both tasks' starting commits."""
+    clone = TARGETS[a.target].clone
+    return a.test_files == b.test_files and all(
+        show(clone, a.base_head, f) == show(clone, b.base_head, f) for f in a.test_files
+    )
 
 
 def read_or_empty(path: Path) -> str:
@@ -235,3 +243,42 @@ def check_task(target: Target, task: Task) -> dict[str, Any]:
         "needs_review": [u.key for u, label in zip(units, labels, strict=True) if label["specified"] and u.new_strings],
         "review": None,  # filled in when people review the labels
     }
+
+
+def review_packet(target: Target, task: Task) -> str:
+    """A blind review packet for one task: what the judge sees, without any label.
+
+    A reviewer labels each unit with the same question the judge answers, and may read
+    the task's workspace (the code before the fix). Comparing the reviewers' labels with
+    the judge's checks the judge on this batch.
+    """
+    out = [
+        f"# Task #{task.number}",
+        "",
+        f"Workspace (the code before the fix): {target.workspace(task.number)}",
+        "",
+        "## Issue",
+        "",
+        task.statement,
+        "",
+    ]
+    for unit in units_for(target, task):
+        out += [
+            f"## Unit `{unit.key}`",
+            "",
+            f"Test ids: {', '.join(unit.tests)}",
+            "",
+            "### Hidden test",
+            "",
+            "```",
+            unit.source,
+            "```",
+            "",
+            "### Change the pull request made to this test",
+            "",
+            "```diff",
+            unit.change,
+            "```",
+            "",
+        ]
+    return "\n".join(out)

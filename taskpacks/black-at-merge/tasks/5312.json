@@ -1,0 +1,35 @@
+{
+  "target": "black-at-merge",
+  "number": 5312,
+  "title": "Fix --line-ranges inserting a blank line after a docstring",
+  "merged_at": "2026-08-19T00:56:53Z",
+  "merge_sha": "3224f36a0fcad002d3aa32f61ab21e14598aded9",
+  "base_head": "3224f36a0fcad002d3aa32f61ab21e14598aded9",
+  "issue_number": 5285,
+  "issue_title": "Empty new line added after docstring when using `--line-ranges`",
+  "issue_body": "**Describe the bug**\n\n<!-- A clear and concise description of what the bug is. -->\n\nBased on the discussion in [this issue](https://github.com/psf/black/issues/2370), Black has no opinion on whether a blank line should or should not exist after a docstring. Both are permitted. However, Black will add an empty new line after a docstring when using `--line-ranges` when the lines are within the lines containing the docstring.\n\n**To Reproduce**\n\nFor example, take this code in \"example.py\":\n\n```python\ndef function():\n    \"\"\"This is a docstring.\"\"\"\n    return \"Hi There!\"\n```\n\nAnd run it with these arguments:\n\n```sh\n$ black --line-ranges 2-2 example.py\n```\n\n\"example.py\" is changed to:\n\n```python\ndef function():\n    \"\"\"This is a docstring.\"\"\"\n\n    return \"Hi There!\"\n```\n\n**Expected behavior**\n\nI expect no change to the original file.\n\n**Environment**\n\n<!-- Please complete the following information: -->\n\n- Black's version: black, 26.5.2.dev73+gc7801d9e2\n- OS and Python version: MacOS/Python 3.14.6\n\n**Additional context**\n\nThis unexpected behavior was introduced in version 26.1.0 (and earlier in preview mode, but I didn't check when that occured).\n\nI notice this error because the [VS Code Black Formatter Extension](https://marketplace.visualstudio.com/items?itemName=ms-python.black-formatter) often used the `--line-ranges` option. I notice it a lot when pasting text into a docstring because I have configured VS Code to format-on-paste.",
+  "test_files": [
+    "tests/data/line_ranges_formatted/function_docstring.py"
+  ],
+  "other_files": [
+    "src/black/lines.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_line_ranges_line_by_line[function_docstring]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "aryansk",
+    "issue_created_at": "2026-07-31T18:02:47Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 7.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "73a680125820"
+}

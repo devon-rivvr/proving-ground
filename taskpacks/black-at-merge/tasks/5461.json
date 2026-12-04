@@ -1,0 +1,35 @@
+{
+  "target": "black-at-merge",
+  "number": 5461,
+  "title": "Do not split a docstring on non-newline characters",
+  "merged_at": "2026-10-04T01:03:44Z",
+  "merge_sha": "93e5c8204c0340403c925a3bf7b747bf7817aaab",
+  "base_head": "93e5c8204c0340403c925a3bf7b747bf7817aaab",
+  "issue_number": 5460,
+  "issue_title": "Black changes the value of a docstring containing a form feed",
+  "issue_body": "**Describe the bug**\n\n`Black` splits a docstring on characters that only look like line breaks. A form feed \u2014 or a vertical tab, NEL, U+2028, U+2029, or U+001C\u2013U+001E \u2014 in the middle of a docstring line is turned into a real newline, which splits one line in two and re-indents every line after it. **The docstring's value changes.**\n\n**To Reproduce**\n\n```python\ndef f():\n    \"\"\"a<form feed>b\n    c\"\"\"\n```\n\nRunning `Black` gives:\n\n```python\ndef f():\n    \"\"\"a\n    b\n        c\"\"\"\n```\n\nThe form feed became a newline, and `c` ended up indented by 8 spaces instead of 4:\n\n```\nbefore: 'a\\x0cb\\n    c'\nafter:  'a\\n    b\\n        c'\n```\n\nAll six characters behave the same way. Real newlines and CRLF are of course *supposed* to break the line \u2014 black re-indenting a docstring to match its new indentation is the documented behavior (see #1698), and that is unchanged by this report.\n\n**Expected behavior**\n\nOnly `\\n`, `\\r` and `\\r\\n` end a line for the Python parser, so the other characters that `str.splitlines()` breaks on must be left alone inside a string. The docstring's value must not change.\n\n**Black's own AST safety check does not catch this**, even without `--fast`, and that is the part worth knowing about: `black.parsing._normalize` \u2014 which is what `assert_equivalent` uses when comparing docstrings \u2014 applies the same `str.splitlines()` to both sides:\n\n```python\n    stripped: list[str] = [i.strip() for i in value.splitlines()]\n```\n\nso `'a\\x0cb\\n    c'` and `'a\\n    b\\n        c'` both normalize to `'a\\nb\\nc'` and the difference disappears. I brute-forced 640 shapes and all 640 were accepted. The safety net has the same blind spot as the code that writes the output, which is presumably how this reached `main`.\n\n**Why `splitlines()` is the wrong tool here.** The project already documents the rule it wants, in `src/black/output.py`:\n\n> `\"\"\"Split a string into lines ignoring form feed and other chars.`\n> `This mimics how the Python parser splits source code.`\n> `A simplified version of the function with the same name in Lib/ast.py\"\"\"`\n\n**Form feeds occur in real files.** `docs/the_black_code_style/current_style.md` documents that `Black` retains them on otherwise empty lines at module level, and PR #4021's discussion states they are also retained inside strings \u2014 that PR fixed the module-level case but the docstring path is a different function.\n\n**Environment**\n\n- Black's version: [main] a7c2368\n- OS and Python version: macOS / Python 3.13.3\n",
+  "test_files": [
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "src/black/strings.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_black.BlackTestCase::test_docstring_with_non_newline_line_break"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "feiiiiii5",
+    "issue_created_at": "2026-09-30T22:35:38Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 3,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 5.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a5c4b77b8d74"
+}

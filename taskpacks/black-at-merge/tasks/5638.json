@@ -1,0 +1,35 @@
+{
+  "target": "black-at-merge",
+  "number": 5638,
+  "title": "Keep optional parens for commented assignment RHS",
+  "merged_at": "2026-10-29T21:44:42Z",
+  "merge_sha": "9d4fefb9818c154c0c13c996462e9f1be16c23e7",
+  "base_head": "9d4fefb9818c154c0c13c996462e9f1be16c23e7",
+  "issue_number": 3925,
+  "issue_title": "Black 23.9.1 reformat already clean code expression and creates a line too long",
+  "issue_body": "<!--\r\nPlease make sure that the bug is not already fixed either in newer versions or the\r\ncurrent development version. To confirm this, you have three options:\r\n\r\n1. Update Black's version if a newer release exists: `pip install -U black`\r\n2. Use the online formatter at <https://black.vercel.app/?version=main>, which will use\r\n   the latest main branch.\r\n3. Or run _Black_ on your machine:\r\n   - create a new virtualenv (make sure it's the same Python version);\r\n   - clone this repository;\r\n   - run `pip install -e .[d]`;\r\n   - run `pip install -r test_requirements.txt`\r\n   - make sure it's sane by running `python -m pytest`; and\r\n   - run `black` like you did last time.\r\n-->\r\n\r\n**Describe the bug**\r\n\r\nBlack 23.9.1 reformat already clean but complex code expression and creates a line too long.\r\nThe original expression does not have lines longer than 79 characters.\r\nBut black reformat it and creates a line of 94 characters.\r\n\r\n**To Reproduce**\r\n\r\nCreate a file named bug.py with the following code :\r\n```python\r\nif True:\r\n    if True:\r\n        if True:\r\n            abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqr = (\r\n                abcdefghijklmnopqrstuvwxyzabcd\r\n                | (\r\n                    # Blablablablablablablablablablablablablablablablablablabl\r\n                    # blablablablablablablablablablablablablabla - (\r\n                    abcdefghijk - (\r\n                        abcdefghijklmnopqrstuvwxyzabcd\r\n                        | abcdefghijklmnopqrstuvwxyza\r\n                    )\r\n                )\r\n            )\r\n\r\n\r\n```\r\n\r\nAnd run black with these arguments:\r\n\r\n```sh\r\n$ black --check --diff bug.py\r\n```\r\n\r\nThe resulting display is:\r\n```text\r\n--- bug.py\t2023-10-06 10:06:30.801786+00:00\r\n+++ bug.py\t2023-10-06 10:12:04.476521+00:00\r\n@@ -1,15 +1,9 @@\r\n if True:\r\n     if True:\r\n         if True:\r\n-            abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqr = (\r\n-                abcdefghijklmnopqrstuvwxyzabcd\r\n-                | (\r\n-                    # Blablablablablablablablablablablablablablablablablablabl\r\n-                    # blablablablablablablablablablablablablabla - (\r\n-                    abcdefghijk - (\r\n-                        abcdefghijklmnopqrstuvwxyzabcd\r\n-                        | abcdefghijklmnopqrstuvwxyza\r\n-                    )\r\n-                )\r\n+            abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqr = abcdefghijklmnopqrstuvwxyzabcd | (\r\n+                # Blablablablablablablablablablablablablablablablablablabl\r\n+                # blablablablablablablablablablablablablabla - (\r\n+                abcdefghijk\r\n+                - (abcdefghijklmnopqrstuvwxyzabcd | abcdefghijklmnopqrstuvwxyza)\r\n             )\r\n-\r\nwould reformat bug.py\r\n\r\nOh no! \ud83d\udca5 \ud83d\udc94 \ud83d\udca5\r\n1 file would be reformatted.\r\n```\r\n\r\n\r\n\r\n**Expected behavior**\r\n\r\nBlack should keep it as is or at least propose something that does not go beyond the default line length.\r\n\r\n**Environment**\r\n\r\n<!-- Please complete the following information: -->\r\n\r\n- Black's version: black, 23.9.1 (compiled: yes)\r\n- OS and Python version: Ubuntu 23.04 Python (CPython) 3.11.4\r\n\r\n**Additional context**\r\n\r\n<!-- Add any other context about the problem here. -->\r\n",
+  "test_files": [
+    "tests/data/cases/overlong_commented_rhs.py"
+  ],
+  "other_files": [
+    "src/black/linegen.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[overlong_commented_rhs]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "PerryLink",
+    "issue_created_at": "2023-10-06T10:30:43Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 3,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 9.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "f6d94dfe5529"
+}

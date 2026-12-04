@@ -1,0 +1,36 @@
+{
+  "target": "black-at-merge",
+  "number": 5434,
+  "title": "Don't wrap part of an unmerged implicit string concatenation in parens",
+  "merged_at": "2026-10-03T18:29:29Z",
+  "merge_sha": "1e6d48e43718ca534da4da600c9f591e949b2c17",
+  "base_head": "1e6d48e43718ca534da4da600c9f591e949b2c17",
+  "issue_number": 3855,
+  "issue_title": "string_processing: Error when re-flowing implicitly concatenated r-strings",
+  "issue_body": "<!--\r\nPlease make sure that the bug is not already fixed either in newer versions or the\r\ncurrent development version. To confirm this, you have three options:\r\n\r\n1. Update Black's version if a newer release exists: `pip install -U black`\r\n2. Use the online formatter at <https://black.vercel.app/?version=main>, which will use\r\n   the latest main branch.\r\n3. Or run _Black_ on your machine:\r\n   - create a new virtualenv (make sure it's the same Python version);\r\n   - clone this repository;\r\n   - run `pip install -e .[d]`;\r\n   - run `pip install -r test_requirements.txt`\r\n   - make sure it's sane by running `python -m pytest`; and\r\n   - run `black` like you did last time.\r\n-->\r\n\r\n**Describe the bug**\r\n\r\nTrying to format the following input ([playground](https://black.vercel.app/?version=main&state=_Td6WFoAAATm1rRGAgAhARYAAAB0L-Wj4ABzAE9dAD2IimZxl1N_WlbxpEdAHHbQQCA9z0MPJOXv5O1g1hm2lu7BSR0wvSGjWfn_HWJRU8n9ho5YATiAq6l7AZf1O9lD9ZR2CC2eJ0uoT5MmCgAAANCQ26cKfyqAAAFrdGKy5_EftvN9AQAAAAAEWVo=)) with `black -l 1 --preview` leads to an error:\r\n\r\n```python\r\ndict(a=r' ' r'')\r\n```\r\n\r\n```\r\n$ black -l 1 --preview foo.py \r\nerror: cannot format foo.py: Cannot parse: 5:4:     r\"\"\r\n\r\nOh no! \ud83d\udca5 \ud83d\udc94 \ud83d\udca5\r\n1 file failed to reformat.\r\n```\r\n\r\nSome additional variants that lead to the same error:\r\n\r\n```python\r\ndict(a=r' ' '')\r\ndict(a=r' ' \" \")\r\n```\r\n\r\nThe error does not appear if `--preview` is not used. The file is formatted correctly in that case.\r\n\r\n**Environment**\r\n\r\n<!-- Please complete the following information: -->\r\n\r\n- Black's version: 23.7.0 (compiled: yes)\r\n- OS and Python version: Python 3.8.18 on macOS 12.6.8 (Apple Silicon)\r\n\r\nAlso fails in the playground using the current `main` version (see above).\r\n",
+  "test_files": [
+    "tests/data/cases/preview_long_strings__regression.py"
+  ],
+  "other_files": [
+    "src/black/linegen.py",
+    "src/black/trans.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_long_strings__regression]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "ethanstoner",
+    "issue_created_at": "2023-08-27T10:33:08Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 3,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 7.7,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "71d8badfdf31"
+}

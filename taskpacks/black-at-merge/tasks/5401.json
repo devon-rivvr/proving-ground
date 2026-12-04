@@ -1,0 +1,35 @@
+{
+  "target": "black-at-merge",
+  "number": 5401,
+  "title": "Keep paired fmt: skip comments on compound headers",
+  "merged_at": "2026-09-24T22:28:20Z",
+  "merge_sha": "56d208d35c17a0e6cee247430633eec762a8fe21",
+  "base_head": "56d208d35c17a0e6cee247430633eec762a8fe21",
+  "issue_number": 5397,
+  "issue_title": "Paired `fmt: skip` directives make a valid parenthesized if header fail to format",
+  "issue_body": "**Describe the bug**\n\nSafe formatting raises `InvalidInput` for valid Python with `# fmt: skip` on both ends of a parenthesized `if` header.\n\n**To Reproduce**\n\nRun this Python script with Black 26.5.1:\n\n```python\nimport black\n\nsrc = \"\"\"if (  # fmt: skip\n    condition\n):  # fmt: skip\n    pass\n\"\"\"\ncompile(src, \"<input>\", \"exec\")  # succeeds\nblack.format_file_contents(src, fast=False, mode=black.Mode())\n```\n\nThe formatting call raises `InvalidInput`:\n\n```text\nCannot parse: 3:1\n    )\n    ^\nParseError: bad input\n```\n\n**Expected behavior**\n\nFormat successfully while keeping the skipped header valid.\n\n**Environment**\n\n- Black: 26.5.1 and main at `20622e1259c29bda81831962ace1348ba1921c84`, run from source.\n- Ubuntu, CPython 3.12.3.\n- Default `Mode()`, `fast=False`.\n\n**Additional context**\n\nRepeated four times on each revision. Trailing-only skip and no-directive controls succeed. The first internal pass separates `)` from `:`, and the next pass rejects it; the demonstrated outcome is refusal to format.\n\nRelated: #3608, #4731 and #5161. This example still fails on the tested main revision.\n\nGPT-6 Astra assisted; I manually reviewed this report.\n",
+  "test_files": [
+    "tests/data/cases/fmtskip_paired_header.py"
+  ],
+  "other_files": [
+    "src/black/comments.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[fmtskip_paired_header]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "GruffElixir",
+    "issue_created_at": "2026-09-13T08:30:06Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.7,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a13f07278f89"
+}

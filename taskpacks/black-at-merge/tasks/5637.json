@@ -1,0 +1,38 @@
+{
+  "target": "black-at-merge",
+  "number": 5637,
+  "title": "Warn before formatting the filesystem root",
+  "merged_at": "2026-10-29T14:14:09Z",
+  "merge_sha": "7d21b9b08db23a4a19792bc8bf35f38956ce8cae",
+  "base_head": "7d21b9b08db23a4a19792bc8bf35f38956ce8cae",
+  "issue_number": 2424,
+  "issue_title": "Have a warning when the user tries to reformat root.",
+  "issue_body": "**Is your feature request related to a problem? Please describe.**\r\nThe `.` and `/` characters are very close together, and this can lead to accidentally reformatting from the wrong directory.\r\n<!-- A clear and concise description of what the problem is.\r\ne.g. I'm always frustrated when [...] -->\r\n\r\n**Describe the solution you'd like**\r\n@ichard26 suggested to have a warning like with `rm -rf /`, and I agree with this suggestion.\r\n<!-- A clear and concise description of what you want to\r\nhappen. -->\r\n\r\n**Describe alternatives you've considered**\r\n\r\n<!-- A clear and concise description of any\r\nalternative solutions or features you've considered. -->\r\n\r\n**Additional context**\r\n\r\n<!-- Add any other context or screenshots about the feature request\r\nhere. -->\r\n",
+  "test_files": [
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "src/black/__init__.py",
+    "src/black/files.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_black.BlackTestCase::test_is_filesystem_root",
+    "tests.test_black.BlackTestCase::test_is_filesystem_root_error_handling",
+    "tests.test_black.BlackTestCase::test_warn_on_reformatting_root"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "Prateek99-s",
+    "issue_created_at": "2021-08-11T22:30:38Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 9.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "f6d94dfe5529"
+}

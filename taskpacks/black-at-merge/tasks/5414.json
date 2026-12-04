@@ -1,0 +1,35 @@
+{
+  "target": "black-at-merge",
+  "number": 5414,
+  "title": "Initialize bracket_depth in Leaf and preserve it in clone (#5214)",
+  "merged_at": "2026-09-21T18:46:30Z",
+  "merge_sha": "debb3169c698144c6b879da12b340d393c4fd0b5",
+  "base_head": "debb3169c698144c6b879da12b340d393c4fd0b5",
+  "issue_number": 5214,
+  "issue_title": "Leaf.bracket_depth not initialized",
+  "issue_body": "**Describe the bug**\n\nThis is the exact same bug as #3605 . The original issue did not provide a suggestion on how to resolve the issue.\n\n`blib2to3.pytree.Leaf.bracket_depth` is annotated as `int`, but it's **never initialized**. In `black.lines.is_line_short_enough`, `if leaf.bracket_depth + 1 > len(commas):` --> AttributeError.\n\n**The resulting error is:**\n\nTraceback (most recent call last):\n  File \"/mnt/sda1/dev_parent/logging_strict/.venv/lib/python3.10/site-packages/black/__init__.py\", line 939, in reformat_one\n    if changed is not Changed.CACHED and format_file_in_place(\n  File \"/mnt/sda1/dev_parent/logging_strict/.venv/lib/python3.10/site-packages/black/__init__.py\", line 982, in format_file_in_place\n    dst_contents = format_file_contents(\n  File \"/mnt/sda1/dev_parent/logging_strict/.venv/lib/python3.10/site-packages/black/__init__.py\", line 1118, in format_file_contents\n    dst_contents = format_str(src_contents, mode=mode, lines=lines)\n  File \"/mnt/sda1/dev_parent/logging_strict/.venv/lib/python3.10/site-packages/black/__init__.py\", line 1247, in format_str\n    dst_contents = _format_str_once(src_contents, mode=mode, lines=lines)\n  File \"/mnt/sda1/dev_parent/logging_strict/.venv/lib/python3.10/site-packages/black/__init__.py\", line 1306, in _format_str_once\n    for line in transform_line(\n  File \"/mnt/sda1/dev_parent/logging_strict/.venv/lib/python3.10/site-packages/black/linegen.py\", line 746, in transform_line\n    is_line_short_enough(line, mode=mode, line_str=line_str_hugging_power_ops)\n  File \"/mnt/sda1/dev_parent/logging_strict/.venv/lib/python3.10/site-packages/black/lines.py\", line 1279, in is_line_short_enough\n    if leaf.bracket_depth + 1 > len(commas):\nAttributeError: 'Leaf' object has no attribute 'bracket_depth'\nerror: cannot format tests/test_registry_config.py: 'Leaf' object has no attribute 'bracket_depth'\n\n**Expected behavior**\n\nIn blib2to3.pytree.Leaf.__init__ explicitly initialize attributes: bracket_depth and opening_bracket.\n\n**Run black patched**\n\n`python run_black.py tests/test_registry_config.py --verbose --diff --target-version=py310`\n\n```\nimport sys\nfrom blib2to3.pytree import Leaf\n\n# Patch first\nif not hasattr(Leaf, '_original_init'):\n    Leaf._original_init = Leaf.__init__\n    def patched_init(self, *args, **kwargs):\n        Leaf._original_init(self, *args, **kwargs)\n        self.bracket_depth = 0\n        self.opening_bracket = None\n    Leaf.__init__ = patched_init\n\n# Import and run Black\nfrom black import patched_main\nsys.argv[0] = \"black\"\nsys.exit(patched_main())\n```\n\n**Environment**\n\n- Black's version: 26.5.1\n- OS and Python version: Linux py310",
+  "test_files": [
+    "tests/data/cases/fmtskip_leaf_bracket_depth.py"
+  ],
+  "other_files": [
+    "src/blib2to3/pytree.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "no_fail_to_pass"
+  ],
+  "details": {
+    "author": "Prateek99-s",
+    "issue_created_at": "2026-07-01T10:50:06Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.3,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "d31bff5abab5"
+}

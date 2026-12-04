@@ -1,0 +1,35 @@
+{
+  "target": "black-at-merge",
+  "number": 5329,
+  "title": "Fix a crash when `# type: ignore` is lost during formatting",
+  "merged_at": "2026-09-24T21:21:21Z",
+  "merge_sha": "9f9c675f27fa96f2a901fb0cb8ac3b5d8d579c79",
+  "base_head": "9f9c675f27fa96f2a901fb0cb8ac3b5d8d579c79",
+  "issue_number": 5328,
+  "issue_title": "Formatting a dictionary with a long string and type ignore fails on --unstable",
+  "issue_body": "**Describe the bug**\n\nBlack crashes with INTERNAL ERROR when trying to format a combination of a dictionary, long string, and a type ignore comment.\n\n**To Reproduce**\n\nTake this code:\n\n```python\nmy_dict = {\n    \"key\": (\n        \"A very very very very very very very very very very very very very very very very long string literal\"\n    )  # type: ignore\n}\n```\n\nAnd run it with these arguments:\n\n```sh\n$ black example.py --unstable\n```\n\nThe resulting error is:\n\n```\nerror: cannot format example.py: INTERNAL ERROR: Black 0.1.dev2313+gc835e9db6 on Python (CPython) 3.14.3 produced code that is not equivalent to the source.  Please report a bug on https://github.com/psf/black/issues.  This diff might be helpful: /tmp/blk_vleux34f.log\n\nOh no! \ud83d\udca5 \ud83d\udc94 \ud83d\udca5\n1 file would fail to reformat.\n```\n\n**Expected behavior**\n\nCode should get formatted to something like:\n\n```python\nmy_dict = {\n    \"key\": (\n        \"A very very very very very very very very very very very very very very very\"\n        \" very long string literal\"\n    )  # type: ignore\n}\n```\n\n**Environment**\n\n- Reproduced both with Black `26.5.1` and the latest code on the `main` branch\n\n**Additional context**\n\nHere's the content of the `/tmp/blk_vleux34f.log` log file:\n```\n--- src\n+++ dst\n@@ -28,8 +28,6 @@\n                 'A very very very very very very very very very very very very very very very very long string literal',  # str\n             )  # /Constant\n         )  # /Dict\n     )  # /Assign\n     type_ignores=\n-    TypeIgnore(\n-    )  # /TypeIgnore\n )  # /Module\n\\ No newline at end of file\n```\n\nThe crash happens because there is a bug that makes the `# type: ignore` comment just disappear.\n",
+  "test_files": [
+    "tests/data/cases/preview_comments7.py"
+  ],
+  "other_files": [
+    "src/black/trans.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_comments7]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "AleksMat",
+    "issue_created_at": "2026-08-20T11:21:51Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 9.6,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a13f07278f89"
+}

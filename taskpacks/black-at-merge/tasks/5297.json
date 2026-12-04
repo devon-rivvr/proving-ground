@@ -1,0 +1,38 @@
+{
+  "target": "black-at-merge",
+  "number": 5297,
+  "title": "Preserve type ignores in attribute chains",
+  "merged_at": "2026-09-24T22:15:45Z",
+  "merge_sha": "7453ad9e1f88a115a50999aab034226ccb2e3750",
+  "base_head": "7453ad9e1f88a115a50999aab034226ccb2e3750",
+  "issue_number": 3869,
+  "issue_title": "Failure to consistently format inline type comments on a multi-line attribute access",
+  "issue_body": "<!--\r\nPlease make sure that the bug is not already fixed either in newer versions or the\r\ncurrent development version. To confirm this, you have three options:\r\n\r\n1. Update Black's version if a newer release exists: `pip install -U black`\r\n2. Use the online formatter at <https://black.vercel.app/?version=main>, which will use\r\n   the latest main branch.\r\n3. Or run _Black_ on your machine:\r\n   - create a new virtualenv (make sure it's the same Python version);\r\n   - clone this repository;\r\n   - run `pip install -e .[d]`;\r\n   - run `pip install -r test_requirements.txt`\r\n   - make sure it's sane by running `python -m pytest`; and\r\n   - run `black` like you did last time.\r\n-->\r\n\r\n**Describe the bug**\r\n\r\n<!-- A clear and concise description of what the bug is. -->\r\nBlack fails to format code containing inline type comments within a multi-line attribute access consistently (the formatting moves the type comments to the end of line in trying to collapse the attribute access, changing meaning and triggering the `INTERNAL ERROR` check).\r\n\r\n**To Reproduce**\r\n\r\n<!--\r\nMinimal steps to reproduce the behavior with source code and Black's configuration.\r\n-->\r\n\r\nFor example, take this code:\r\n\r\n```sh-session\r\n\u276f cat /tmp/foo.py\r\n\r\ndef _get_light_style(app: sphinx.application.Sphinx) -> Style:\r\n    return (\r\n        app  # type: ignore[no-any-return]\r\n            .builder\r\n            .highlighter # type: ignore[attr-defined]\r\n            .formatter_args[\"style\"]\r\n        )\r\n\r\n```\r\n\r\nAnd run it with these arguments:\r\n\r\n```sh\r\n\u276f black /tmp/foo.py\r\n```\r\n\r\nThe resulting error is:\r\n\r\n> error: cannot format /tmp/foo.py: INTERNAL ERROR: Black produced code that is not equivalent to the source.  Please report a bug on https://github.com/psf/black/issues.  This diff might be helpful: /var/folders/y1/j465wvf92vs938kmgqh63bj80000gn/T/blk_3otrtpyx.log\r\n\r\n**Expected behavior**\r\n\r\n<!-- A clear and concise description of what you expected to happen. -->\r\nBlack preserves the inline comments between attribute accesses.\r\n\r\n**Environment**\r\n\r\n<!-- Please complete the following information: -->\r\n\r\n- Black's version: 23.9.0\r\n- OS and Python version: 3.11.0\r\n\r\n**Additional context**\r\n\r\n<!-- Add any other context about the problem here. -->\r\n\r\n\r\n```sh-session\r\n\u276f cat /var/folders/y1/j465wvf92vs938kmgqh63bj80000gn/T/blk_3otrtpyx.log\r\n--- src\r\n+++ dst\r\n@@ -106,8 +106,6 @@\r\n         None,  # NoneType\r\n     )  # /FunctionDef\r\n   type_ignores=\r\n     TypeIgnore(\r\n     )  # /TypeIgnore\r\n-    TypeIgnore(\r\n-    )  # /TypeIgnore\r\n )  # /Module\r\n\\ No newline at end of file\r\n```\r\n\r\n```sh-session\r\n\u276f black --fast /tmp/foo.py         \r\nreformatted /tmp/foo.py\r\n\r\nAll done! \u2728 \ud83c\udf70 \u2728\r\n1 file reformatted.\r\n\r\n\u276f cat /tmp/foo.py\r\ndef _get_light_style(app: sphinx.application.Sphinx) -> Style:\r\n    return app.builder.highlighter.formatter_args[  # type: ignore[no-any-return]  # type: ignore[attr-defined]\r\n        \"style\"\r\n    ]\r\n```\r\n",
+  "test_files": [
+    "tests/data/cases/type_ignore_attribute_chain.py",
+    "tests/data/cases/type_ignore_attribute_chain_unstable.py"
+  ],
+  "other_files": [
+    "src/black/linegen.py",
+    "src/black/lines.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[type_ignore_attribute_chain]",
+    "tests.test_format::test_simple_format[type_ignore_attribute_chain_unstable]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "aHappend",
+    "issue_created_at": "2023-09-09T22:34:56Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 5.4,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a13f07278f89"
+}

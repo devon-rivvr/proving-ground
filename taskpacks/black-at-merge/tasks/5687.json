@@ -1,0 +1,48 @@
+{
+  "target": "black-at-merge",
+  "number": 5687,
+  "title": "Preserve whitespace in doctest docstrings",
+  "merged_at": "2026-11-16T18:51:40Z",
+  "merge_sha": "0aa7ce6926f097d06e348edf89937d3f770b37f1",
+  "base_head": "0aa7ce6926f097d06e348edf89937d3f770b37f1",
+  "issue_number": 1654,
+  "issue_title": "New version removes blank in doctest, so all doctests fail.",
+  "issue_body": "## Description\r\n\r\nAfter updating from 19.10b0 to 20.8, black _removes trailing whitespaces in our doctests (that Pandas returns)_, so all the doctests fail. In the example below, the trailing blank is after \"Texthero\" in the doctest's output.\r\n\r\n## To Reproduce\r\n\r\nCreate a file\r\n\r\n```python3\r\ndef f(s):\r\n    \"\"\"\r\n    Remove content within parentheses '()' and the parentheses by themself.\r\n\r\n    Examples\r\n    --------\r\n    >>> import pandas as pd\r\n    >>> s = pd.Series(\"Texthero (is not a superhero!)\")\r\n    >>> f(s)\r\n    0    Texthero \r\n    dtype: object\r\n    \"\"\"\r\n    return s.str.replace(r\"\\([^()]*\\)\", \"\")\r\n\r\n\r\nif __name__ == \"__main__\":\r\n    import doctest\r\n    doctest.testmod()\r\n```\r\n\r\n2. run doctests through e.g. `python3 main.py -v` -> they pass\r\n3. format file with old black version 19 -> they still pass\r\n4. format file with new black version 20 -> they fail\r\n\r\n## Expected behavior\r\n\r\nBlack should not remove the trailing blank in the doctests.\r\n\r\n## Environment.\r\n\r\n- Version: master\r\n- OS and Python version: Happens on Windows/Mac/Linux locally and in our Travis-CI builds.\r\n\r\n## Does this bug also happen on master?\r\n\r\nYes",
+  "test_files": [
+    "tests/data/cases/docstring_doctest_custom_option.py",
+    "tests/data/cases/docstring_doctest_malformed.py",
+    "tests/data/cases/docstring_doctest_tabs.py",
+    "tests/data/cases/docstring_doctest_whitespace.py",
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/current_style.md",
+    "src/black/strings.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_black::test_docstring_doctests_remain_executable[docstring_doctest_tabs-18-False]",
+    "tests.test_black::test_docstring_doctests_remain_executable[docstring_doctest_tabs-18-True]",
+    "tests.test_black::test_docstring_doctests_remain_executable[docstring_doctest_whitespace-6-False]",
+    "tests.test_black::test_docstring_doctests_remain_executable[docstring_doctest_whitespace-6-True]",
+    "tests.test_black::test_docstring_with_custom_doctest_option",
+    "tests.test_format::test_simple_format[docstring_doctest_custom_option]",
+    "tests.test_format::test_simple_format[docstring_doctest_malformed]",
+    "tests.test_format::test_simple_format[docstring_doctest_tabs]",
+    "tests.test_format::test_simple_format[docstring_doctest_whitespace]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "ViktorBystrov72",
+    "issue_created_at": "2020-08-29T12:25:59Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 8.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "d5dc246a4129"
+}

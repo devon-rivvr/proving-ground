@@ -1,0 +1,39 @@
+{
+  "target": "black-at-merge",
+  "number": 5568,
+  "title": "Parse unpacking in a generator passed as the only call argument (PEP 798)",
+  "merged_at": "2026-10-20T16:32:49Z",
+  "merge_sha": "2d247ccf65194f92f3f6a3c0d7362051235d004c",
+  "base_head": "2d247ccf65194f92f3f6a3c0d7362051235d004c",
+  "issue_number": 5567,
+  "issue_title": "Cannot parse `f(*x for x in y)` (PEP 798 unpacking in a generator passed as the only call argument)",
+  "issue_body": "**Describe the bug**\n\nPEP 798 unpacking in comprehensions is supported for `[*x for x in y]`, `(*x for x in y)`, `{*x for x in y}` and `{**d for d in ds}`. The same unpacking in a generator expression that is the only argument of a call fails to parse.\n\n**To Reproduce**\n\nFor example, take this code:\n\n```python\ntotal = sum(*x for x in y)\n```\n\nAnd run it with these arguments:\n\n```sh\n$ black file.py --target-version py315\n```\n\nThe resulting error is:\n\n```\nerror: cannot parse for target version Python 3.15: file.py:1:15\n    total = sum(*x for x in y)\n                  ^\nParseError: bad input\n```\n\nCPython 3.15 accepts this form, the same way it accepts `sum(x for x in y)`, and still rejects the dict form:\n\n```console\n$ python3.15 -c \"import ast; ast.parse('sum(*x for x in y)')\"\n$ python3.15 -c \"import ast; ast.parse('sum(**x for x in y)')\"\nSyntaxError: cannot use dict unpacking in generator expression\n```\n\n(Tested with 3.15.0b3.)\n\n**Expected behavior**\n\n`sum(*x for x in y)` parses and is left unchanged, and it counts as a Python 3.15 feature for target version inference, like `(*x for x in y)` does.\n\n**Environment**\n\n- Black's version: main (56a7ee6)\n- OS and Python version: macOS, Python 3.12 and Python 3.15.0b3\n\n**Additional context**\n\nThe `argument` rule in `src/blib2to3/Grammar.txt` allows `test [comp_for]` but only `'*' test` for a starred argument, so a `comp_for` after `*x` is a parse error. `is_unpacking_comprehension` in `src/black/__init__.py` only looks at `listmaker`, `testlist_gexp` and `dictsetmaker`, so the call form would also not be detected as `UNPACKING_IN_COMPREHENSIONS` once it parses.",
+  "test_files": [
+    "tests/data/cases/python315.py",
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "src/black/__init__.py",
+    "src/blib2to3/Grammar.txt"
+  ],
+  "fail_to_pass": [
+    "tests.test_black.BlackTestCase::test_python315",
+    "tests.test_black.BlackTestCase::test_python315_version_detection",
+    "tests.test_format::test_simple_format[python315]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "sebxt",
+    "issue_created_at": "2026-10-19T09:19:47Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 7.2,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "082ebabbe3c9"
+}

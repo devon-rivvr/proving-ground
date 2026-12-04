@@ -6,6 +6,7 @@ import argparse
 import json
 import sys
 import traceback
+from pathlib import Path
 
 from proving_ground import env as envs
 from proving_ground import github
@@ -65,7 +66,8 @@ def cmd_build(target: Target, args: argparse.Namespace) -> None:
             continue
         keep_spec(target, task)
         save_task(target, task)
-        print(f"#{number} {task.status}: f2p={len(task.fail_to_pass)} problems={','.join(task.problems) or '-'}")
+        problems = ",".join(task.problems) or "-"
+        print(f"#{number} {task.status}: f2p={len(task.fail_to_pass)} problems={problems}", flush=True)
 
 
 def cmd_spec(target: Target, args: argparse.Namespace) -> None:
@@ -95,6 +97,15 @@ def cmd_repro(target: Target, args: argparse.Namespace) -> None:
         print(f"#{task.number} {result['verdict']} ({result['snippets']} snippets, flags {result['flags']})")
 
 
+def cmd_review_packets(target: Target, args: argparse.Namespace) -> None:
+    tasks = [load_task(target, n) for n in args.prs] if args.prs else load_tasks(target)
+    args.out.mkdir(parents=True, exist_ok=True)
+    for task in tasks:
+        if task.status == "valid":
+            (args.out / f"{task.number}.md").write_text(spec.review_packet(target, task) + "\n")
+    print(args.out)
+
+
 def cmd_summary(target: Target, args: argparse.Namespace) -> None:
     print(report.summary(load_tasks(target)))
 
@@ -103,6 +114,21 @@ def cmd_review_sheet(target: Target, args: argparse.Namespace) -> None:
     path = target.pack / "spec-review.md"
     path.write_text(report.review_sheet(target, load_tasks(target)) + "\n")
     print(path)
+
+
+def cmd_carry_reviews(target: Target, args: argparse.Namespace) -> None:
+    source = TARGETS[args.source]
+    for task in load_tasks(target):
+        if task.status != "valid" or task.spec is None:
+            continue
+        path = source.pack / "tasks" / f"{task.number}.json"
+        if not path.exists():
+            continue
+        before = load_task(source, task.number)
+        carried = report.carry_reviews(task, before, source.name, same_tests=spec.same_test_files)
+        if carried:
+            save_task(target, task)
+            print(f"#{task.number}: carried {carried} reviewed labels from {source.name}")
 
 
 def cmd_label(target: Target, args: argparse.Namespace) -> None:
@@ -189,6 +215,9 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--max-turns", type=int, default=60)
     p.add_argument("--network", default="api_only", choices=["open", "api_only"])
 
+    p = sub.add_parser("review-packets", help="write blind review packets: what the judge sees, without labels")
+    p.add_argument("prs", nargs="*", type=int)
+    p.add_argument("--out", type=Path, required=True)
     sub.add_parser("summary", help="counts of valid, invalid and specified tasks")
     sub.add_parser("review-sheet", help="write the task statement review sheet")
     p = sub.add_parser("label", help="record a person's review of one test unit")
@@ -197,6 +226,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("specified", choices=["yes", "no"])
     p.add_argument("--by", required=True)
     p.add_argument("--note", required=True)
+    p = sub.add_parser("carry-reviews", help="copy a person's labels from another pack where the task is identical")
+    p.add_argument("source", help="the pack to copy from, such as black")
     p = sub.add_parser("mark-stale", help="record a person's finding that a task's issue no longer shows the bug")
     p.add_argument("pr", type=int)
     p.add_argument("--by", required=True)
@@ -224,10 +255,12 @@ def main(argv: list[str] | None = None) -> None:
         "spec": cmd_spec,
         "repro": cmd_repro,
         "run": cmd_run,
+        "review-packets": cmd_review_packets,
         "summary": cmd_summary,
         "review-sheet": cmd_review_sheet,
         "label": cmd_label,
         "mark-stale": cmd_mark_stale,
+        "carry-reviews": cmd_carry_reviews,
         "arena-run": cmd_arena_run,
         "arena-report": cmd_arena_report,
         "arena-regrade": cmd_arena_regrade,

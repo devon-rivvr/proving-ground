@@ -1,0 +1,43 @@
+{
+  "target": "black-at-merge",
+  "number": 5436,
+  "title": "Keep repeated unchanged lines outside selected ranges",
+  "merged_at": "2026-10-05T18:02:20Z",
+  "merge_sha": "6e940882526b846e4487c5760f0127739abf9902",
+  "base_head": "6e940882526b846e4487c5760f0127739abf9902",
+  "issue_number": 4052,
+  "issue_title": "Improve `adjusted_lines`'s diff algorithm used in `--line-ranges`.",
+  "issue_body": "Currently, _Black_ performs two formatting passes, and also performs an extra formatting pass for stability check in `--safe` mode.\r\n\r\nWhen performing a second formatting pass with `--line-ranges`, we can't simply use the original lines specified by the user. For example, unformatted:\r\n\r\n```python\r\ndef restrict_to_this_line(arg1,\r\n  arg2,\r\n  arg3):\r\n    print  ( \"This should not be formatted.\" )\r\n    print  ( \"This should not be formatted.\" )\r\n```\r\n\r\nIf we let it format lines `1-3`, after the first pass it becomes:\r\n\r\n```python\r\ndef restrict_to_this_line(arg1, arg2, arg3):\r\n    print  ( \"This should not be formatted.\" )\r\n    print  ( \"This should not be formatted.\" )\r\n```\r\n\r\nIf we use the original `1-3` lines in a second pass, it would format all the lines now.\r\n\r\nTo solve this, we have an [`adjusted_lines`](https://github.com/psf/black/blob/58f31a70efe6509ce8213afac998bc5d5bb7e34d/src/black/ranges.py#L48) function to calculate the new line ranges for the second pass. It uses the diffing algorithm from `difflib.SequenceMatcher`. Unfortunately it could produce undesired results for certain edge cases like a list of unformatted lines with the same content.\r\n\r\nFor example:\r\n\r\n```python\r\nprint ( \"format me\" )\r\nprint ( \"format me\" )\r\nprint ( \"format me\" )\r\nprint ( \"format me\" )\r\nprint ( \"format me\" )\r\n```\r\n\r\nUsing `--line-ranges=2-3`, the result of the first pass is\r\n\r\n```python\r\nprint ( \"format me\" )\r\nprint(\"format me\")\r\nprint(\"format me\")\r\nprint ( \"format me\" )\r\nprint ( \"format me\" )\r\n```\r\n\r\n`adjusted_lines` will return `5-5` with the input of `2-3` and the original & formatted code. After the second pass the code becomes:\r\n\r\n```python\r\nprint ( \"format me\" )\r\nprint(\"format me\")\r\nprint(\"format me\")\r\nprint ( \"format me\" )\r\nprint(\"format me\")\r\n```\r\n\r\nThe end result is\r\n\r\n1) `--line-range` might format extra lines when there are unformatted lines with the exact same content.\r\n2) The stability check fails in `--safe` mode.\r\n\r\nIn #4034, we are disabling the stability check for now. This issue tracks the improvement of `adjusted_lines` so that we can eventually fix the underlying issue and re-enable the stability check.",
+  "test_files": [
+    "tests/data/cases/line_ranges_diff_edge_case.py",
+    "tests/test_black.py",
+    "tests/test_ranges.py"
+  ],
+  "other_files": [
+    "src/black/ranges.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_black.BlackTestCase::test_disjoint_line_ranges_leave_repeated_middle_line_unchanged",
+    "tests.test_black.BlackTestCase::test_line_ranges_do_not_format_later_identical_lines",
+    "tests.test_format::test_simple_format[line_ranges_diff_edge_case]",
+    "tests.test_ranges::test_repeated_lines_between_disjoint_ranges_stay_unselected",
+    "tests.test_ranges::test_repeated_lines_map_to_their_original_positions[1-2]",
+    "tests.test_ranges::test_repeated_lines_map_to_their_original_positions[2-3]",
+    "tests.test_ranges::test_repeated_lines_map_to_their_original_positions[3-4]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "kokokoXUY",
+    "issue_created_at": "2023-11-18T21:07:15Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 3,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.2,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "4a72da5c64d7"
+}

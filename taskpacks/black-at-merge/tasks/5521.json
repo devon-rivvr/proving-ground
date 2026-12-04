@@ -1,0 +1,35 @@
+{
+  "target": "black-at-merge",
+  "number": 5521,
+  "title": "Fix string_processing crash on strings in collections at small line lengths",
+  "merged_at": "2026-10-24T02:00:14Z",
+  "merge_sha": "c65b1dc54962e2757dc238a9405ed80ec9e6fbd8",
+  "base_head": "c65b1dc54962e2757dc238a9405ed80ec9e6fbd8",
+  "issue_number": 3424,
+  "issue_title": "string_processing: Instability with line length = 8 and parenthesized string",
+  "issue_body": "Code:\r\n```python\r\nprint(\r\n    \"Long lines with inline comments which are apart of (and not the only member\",\r\n    \"Arg #2\",\r\n    \"Arg #3\",\r\n)\r\n```\r\nOn black 22.12.0:\r\n\r\n```\r\n% black --preview --diff tests/data/miscellaneous/long_strings_flag_disabled.py -l 8\r\nerror: cannot format tests/data/miscellaneous/long_strings_flag_disabled.py: INTERNAL ERROR: Black produced different code on the second pass of the formatter.  Please report a bug on https://github.com/psf/black/issues.  This diff might be helpful: /var/folders/3b/k964cnv10097wzj3h7w07fww0000gp/T/blk_1d6da39c.log\r\n\r\nOh no! \ud83d\udca5 \ud83d\udc94 \ud83d\udca5\r\n1 file would fail to reformat.\r\n```\r\nI assume this only happens at line-length <= 8 because then the indentation by itself is enough to fill up the line. It probably also reproes with a reasonable line length if you indent the whole thing by 20 or so levels, but I haven't tried.",
+  "test_files": [
+    "tests/data/cases/preview_long_strings__small_line_length.py"
+  ],
+  "other_files": [
+    "src/black/trans.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_long_strings__small_line_length]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "awss1i",
+    "issue_created_at": "2022-12-10T18:55:22Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 3,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 9.2,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "082ebabbe3c9"
+}

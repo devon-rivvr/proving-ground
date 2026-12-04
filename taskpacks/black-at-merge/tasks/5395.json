@@ -1,0 +1,35 @@
+{
+  "target": "black-at-merge",
+  "number": 5395,
+  "title": "Keep a trailing comment on optional parentheses that contain own-line comments",
+  "merged_at": "2026-09-22T23:50:17Z",
+  "merge_sha": "2b96e280653fd79f593c942191d8614ca6ce39e6",
+  "base_head": "2b96e280653fd79f593c942191d8614ca6ce39e6",
+  "issue_number": 3741,
+  "issue_title": "Black moves same-block trailing comment inside expression wrapped with parentheses ",
+  "issue_body": "**Describe the bug**\r\n\r\n`black` formats the following code improperly handling `# Trailing same-block`.\r\n```py\r\nx = 1\r\n# Leading comment\r\ndel (\r\n    # First inner own-line\r\n    x  # Trailing comment same-line\r\n    # Trailing comment own-line last inner\r\n)  # Trailing same-block\r\n# Trailing own-line\r\n```\r\n\r\n**Result**\r\n\r\n```diff\r\n@@ -4,5 +4,6 @@ del (\r\n     # First inner own-line\r\n     x  # Trailing comment same-line\r\n     # Trailing comment own-line last inner\r\n-)  # Trailing same-block\r\n-# Trailing own-line\r\n\\ No newline at end of file\r\n+    # Trailing same-block\r\n+)\r\n+# Trailing own-line\r\n```\r\n\r\n**Environment**\r\n\r\n```\r\nblack, 23.3.0 (compiled: yes)\r\nPython (CPython) 3.11.3\r\n```\r\nMacOS 13.3.1",
+  "test_files": [
+    "tests/data/cases/trailing_comment_after_optional_parens.py"
+  ],
+  "other_files": [
+    "src/black/lines.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[trailing_comment_after_optional_parens]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "ekanshul",
+    "issue_created_at": "2023-06-21T12:37:36Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 3,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.2,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a13f07278f89"
+}

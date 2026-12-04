@@ -1,0 +1,38 @@
+{
+  "target": "black-at-merge",
+  "number": 5669,
+  "title": "Keep long single-name from imports on one line in preview",
+  "merged_at": "2026-11-19T22:14:23Z",
+  "merge_sha": "f25a181d5d25e5b3a48da9be3acf8e2ae1bd6601",
+  "base_head": "f25a181d5d25e5b3a48da9be3acf8e2ae1bd6601",
+  "issue_number": 3324,
+  "issue_title": "Consider not wrapping a single import when the line is too long",
+  "issue_body": "**Describe the style change**\r\n\r\nWhen an import line is too long, and it only has a single imported symbol, it's more readable to NOT wrap the line.\r\n\r\n<!-- A clear and concise description of how the style can be\r\nimproved. -->\r\n\r\n**Examples in the current _Black_ style**\r\n\r\n<!-- Think of some short code snippets that show\r\nhow the current _Black_ style is not great: -->\r\n\r\n```python\r\nfrom company.organization.products.my_awesome_learning_system.backend.handlers import (\r\n    register,\r\n)\r\nfrom company.organization.products.my_awesome_learning_system.common import logging\r\nfrom company.organization.products.my_awesome_learning_system.utils import (\r\n    authentication,\r\n)\r\n```\r\n\r\n**Desired style**\r\n\r\n<!-- How do you think _Black_ should format the above snippets: -->\r\n\r\n```python\r\nfrom company.organization.products.my_awesome_learning_system.backend.handlers import register\r\nfrom company.organization.products.my_awesome_learning_system.common import logging\r\nfrom company.organization.products.my_awesome_learning_system.utils import authentication\r\n```\r\n\r\n**Additional context**\r\n\r\n<!-- Add any other context about the problem here. -->\r\n\r\nThe current behavior works very well in the majority cases. If the import line has more than one imports, it should continue wrapping them:\r\n\r\n```python\r\nfrom company.organization.products.my_awesome_learning_system.backend.handlers import (\r\n    enroll,\r\n    login,\r\n    register,\r\n)\r\n```\r\n\r\nBut for code bases that follow the [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html#22-imports) to only import modules/packages, never individual functions/classes from a module (it won't import multiple symbols in the same line, except from typing), _Black_ can make the imports very awkward.",
+  "test_files": [
+    "tests/data/cases/preview_keep_long_single_imports.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/linegen.py",
+    "src/black/mode.py",
+    "src/black/resources/black.schema.json"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_keep_long_single_imports]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "alloutflo",
+    "issue_created_at": "2022-10-10T18:14:03Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 8.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "723db0d85829"
+}

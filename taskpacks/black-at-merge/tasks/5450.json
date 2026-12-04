@@ -1,0 +1,35 @@
+{
+  "target": "black-at-merge",
+  "number": 5450,
+  "title": "Fix superlinear runtime growth with the number of input files",
+  "merged_at": "2026-10-04T00:00:26Z",
+  "merge_sha": "2f3f992a9827e7ed7c4e68c34c35a5a34b75f4c2",
+  "base_head": "2f3f992a9827e7ed7c4e68c34c35a5a34b75f4c2",
+  "issue_number": 1951,
+  "issue_title": "black performance scales non-linearly with the number of files to process",
+  "issue_body": "**Describe the bug** A clear and concise description of what the bug is.\r\n\r\n**To Reproduce** Steps to reproduce the behavior:\r\n\r\nI suspect this is related to #1950 -- or at least exacerbated by it\r\n\r\n**setup**\r\n```\r\nrm -rf src\r\nmkdir src\r\ntouch src/test_{1..10000}.py\r\n```\r\n\r\n**1000 files**\r\n```\r\n$ rm -rf t; time XDG_CACHE_HOME=$PWD/t black src/test_{1..1000}.py\r\nAll done! \u2728 \ud83c\udf70 \u2728\r\n1000 files left unchanged.\r\n\r\nreal\t0m1.504s\r\nuser\t0m1.467s\r\nsys\t0m0.195s\r\n```\r\n\r\n**10000 files**\r\n```\r\n$ rm -rf t; time XDG_CACHE_HOME=$PWD/t black src/test_{1..10000}.py\r\nAll done! \u2728 \ud83c\udf70 \u2728\r\n10000 files left unchanged.\r\n\r\nreal\t0m55.354s\r\nuser\t0m54.547s\r\nsys\t0m2.550s\r\n```\r\n\r\nI expect the second command to be approximately 10x slower than the first, however it's almost 30-40x worse\r\n\r\nA guess is black is writing the cache for every single file and should instead batch it per run\r\n\r\n**Expected behavior** A clear and concise description of what you expected to happen.\r\n\r\n**Environment (please complete the following information):**\r\n\r\n- Version: [e.g. master] 71117e730c4f62458b30af820f51890487b458e4\r\n- OS and Python version: [e.g. Linux/Python 3.7.4rc1] 3.8.5 on ubuntu 20.04\r\n\r\n**Does this bug also happen on master?** To answer this, you have two options:\r\n\r\nyes\r\n\r\n**Additional context** Add any other context about the problem here.\r\n",
+  "test_files": [
+    "tests/test_schedule_formatting.py"
+  ],
+  "other_files": [
+    "src/black/concurrency.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "no_fail_to_pass"
+  ],
+  "details": {
+    "author": "shashb27",
+    "issue_created_at": "2021-02-01T16:19:43Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 4,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 7.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a5c4b77b8d74"
+}

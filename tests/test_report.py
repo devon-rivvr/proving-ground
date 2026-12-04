@@ -1,7 +1,7 @@
 import pytest
 
 from proving_ground.taskpack.model import Task
-from proving_ground.taskpack.report import fully_specified, headline, mark_stale, set_review, summary
+from proving_ground.taskpack.report import carry_reviews, fully_specified, headline, mark_stale, set_review, summary
 
 
 def make_task(number: int, labels: dict[str, bool] | None, status: str = "valid") -> Task:
@@ -51,3 +51,18 @@ def test_a_stale_issue_keeps_a_fully_specified_task_out_of_the_headline() -> Non
     text = summary([task])
     assert "(headline set): 0" in text
     assert "of which 1 have a stale issue" in text
+
+
+def test_reviews_carry_only_to_an_identical_task() -> None:
+    source = make_task(1, {"a": True, "b": True})
+    set_review(source, "b", False, by="devon", note="pins a message")
+    target = make_task(1, {"a": True, "b": True})
+    assert carry_reviews(target, source, "black", same_tests=lambda x, y: True) == 1
+    assert fully_specified(target) is False
+    assert "Carried from the black pack" in target.spec["review"]["overrides"]["b"]["note"]  # type: ignore[index]
+
+    other = make_task(1, {"a": True, "b": True})
+    assert carry_reviews(other, source, "black", same_tests=lambda x, y: False) == 0
+    other.issue_body = "changed"
+    assert carry_reviews(other, source, "black", same_tests=lambda x, y: True) == 0
+    assert fully_specified(other) is True

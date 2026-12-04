@@ -1,0 +1,35 @@
+{
+  "target": "black-at-merge",
+  "number": 5241,
+  "title": "Fix unstable formatting with comments on optional parens",
+  "merged_at": "2026-07-21T00:54:32Z",
+  "merge_sha": "42ed836d80fe8fab2e40de84627cb77ece7cc33f",
+  "base_head": "42ed836d80fe8fab2e40de84627cb77ece7cc33f",
+  "issue_number": 3701,
+  "issue_title": "Unstable formatting: Comment is moved to lower line twice",
+  "issue_body": "With current latest `black, 23.3.0 (compiled: yes)`:\r\n```python\r\nimport black\r\n\r\ncode = \"\"\"\r\nassert some_long_name, (  # long __________________________ comment\r\n        'long ___________________________________ string %s' % str(variable))\r\n\"\"\"\r\nblack.format_file_contents(code, fast=False, mode=black.FileMode())\r\n```\r\n\r\nSpecifically, this stabilizes at the second run:\r\n\r\n```python\r\nassert some_long_name, (  # long __________________________ comment\r\n        'long ___________________________________ string %s' % str(variable))\r\n\r\n\r\nassert some_long_name, (\r\n    \"long ___________________________________ string %s\"\r\n    % str(variable)  # long __________________________ comment\r\n)\r\n\r\n\r\nassert some_long_name, \"long ___________________________________ string %s\" % str(\r\n    variable\r\n)  # long __________________________ comment\r\n```",
+  "test_files": [
+    "tests/data/cases/unstable_comment_on_optional_parens.py"
+  ],
+  "other_files": [
+    "src/black/lines.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[unstable_comment_on_optional_parens]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "alexchen-sys",
+    "issue_created_at": "2023-05-24T19:36:43Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "81d6cf8bd55c"
+}

@@ -1,0 +1,36 @@
+{
+  "target": "black-at-merge",
+  "number": 5785,
+  "title": "Fix crash when auto-discovering malformed pyproject.toml",
+  "merged_at": "2026-12-03T17:23:39Z",
+  "merge_sha": "22002c6b1879898ec0bb8f910d7e7f53925cba0c",
+  "base_head": "22002c6b1879898ec0bb8f910d7e7f53925cba0c",
+  "issue_number": 5784,
+  "issue_title": "Black crashes with a raw traceback on malformed pyproject.toml instead of a clean error",
+  "issue_body": "Describe the bug\nWhen `pyproject.toml` in (or above) the current directory is malformed, black crashes with an unhandled `tomllib.TOMLDecodeError` traceback instead of a clean error message. The same file passed via `--config` gives a clean error, so the two paths are inconsistent.\nTo Reproduce:\n```sh\nmkdir repro && cd repro\nprintf 'x=1\\n' > example.py\nprintf '[tool.black\\nline-length = 88\\n' > pyproject.toml\nblack --check example.py\n```\nThe output ends with:\n```\ntomllib.TOMLDecodeError: Expected ']' at the end of a table declaration (at line 1, column 12)\n```\nwith the traceback going through `src/black/files.py` (`_find_project_root_cached` calling `_load_toml` with no error handling).\nExpected behavior: A short error like the one `--config` already produces for the same file:\n```\nError: Could not open file 'pyproject.toml': Error reading configuration file: Expected ']' at the end of a table declaration (at line 1, column 12)\n```\nAdditional context: This also happens when the malformed file has no `[tool.black]` section at all (e.g. a broken `[project` table), because black parses the file to check for a `[tool.black]` section while finding the project root. A valid `pyproject.toml` works normally, so the malformed TOML is the trigger.\nEnvironment: Black's version: main (0.1.dev1+g70fef3431), OS and Python version: Linux / Python 3.12.3.",
+  "test_files": [
+    "tests/test_black.py"
+  ],
+  "other_files": [
+    "src/black/files.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_black.BlackTestCase::test_cli_rejects_malformed_pyproject_toml_without_traceback",
+    "tests.test_black.BlackTestCase::test_cli_with_explicit_valid_config_ignores_malformed_project_toml"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "aloneangel45",
+    "issue_created_at": "2026-12-03T02:00:42Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 7.4,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "b70f878d63bd"
+}

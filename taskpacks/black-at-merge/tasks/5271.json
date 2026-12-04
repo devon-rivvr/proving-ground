@@ -1,0 +1,35 @@
+{
+  "target": "black-at-merge",
+  "number": 5271,
+  "title": "Don't hug brackets when it would merge two `type: ignore` comments",
+  "merged_at": "2026-08-05T21:33:58Z",
+  "merge_sha": "011942a84347316f60ab1b3fe7f9563f8210f2cc",
+  "base_head": "011942a84347316f60ab1b3fe7f9563f8210f2cc",
+  "issue_number": 4036,
+  "issue_title": "hug_parens_with_braces_and_square_brackets: \"Black produced code that is not equivalent to the source\" error in preview mode on function call with two `type:ignore` comments",
+  "issue_body": "```py\r\nfoo(  # type:ignore\r\n    [  # type:ignore\r\n        a\r\n    ]\r\n)\r\n```\r\n```\r\nINTERNAL ERROR: Black produced code that is not equivalent to the source.  Please report a bug on https://github.com/psf/black/issues.  This diff might be helpful: /tmp/blk_qaa1dff6.log\r\n\r\n--- src\r\n+++ dst\r\n@@ -29,8 +29,6 @@\r\n         )  # /Call\r\n     )  # /Expr\r\n   type_ignores=\r\n     TypeIgnore(\r\n     )  # /TypeIgnore\r\n-    TypeIgnore(\r\n-    )  # /TypeIgnore\r\n )  # /Module\r\n\\ No newline at end of file\r\n```\r\n[playground](https://black.vercel.app/?version=main&state=_Td6WFoAAATm1rRGAgAhARYAAAB0L-Wj4ACiAGJdAD2IimZxl1N_WlkOE2TjAlzwFHg1OzrKA2GPMsnbWWKAwnOpXnmNcPrWu0ypzX9sCUP2QqK_81z3KCstrgcBnvdB8Dyo8yqN4YwB6cegexiMRHo1hO6IuA3EkzU_E6TEMRIAAAAAoq3_awojetoAAX6jAQAAAE86Rn2xxGf7AgAAAAAEWVo=)",
+  "test_files": [
+    "tests/data/cases/preview_hug_parens_with_type_ignore.py"
+  ],
+  "other_files": [
+    "src/black/linegen.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_hug_parens_with_type_ignore]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "LuShadowX",
+    "issue_created_at": "2023-11-09T11:47:12Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 3,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.2,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "24a51af10e75"
+}

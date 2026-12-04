@@ -1,0 +1,44 @@
+{
+  "target": "black-at-merge",
+  "number": 5259,
+  "title": "Format symmetric list concatenations in preview",
+  "merged_at": "2026-10-10T18:13:13Z",
+  "merge_sha": "845562164b8f7988ccb5b925e686150a48eeb98e",
+  "base_head": "845562164b8f7988ccb5b925e686150a48eeb98e",
+  "issue_number": 260,
+  "issue_title": "List concatenation, multiple lines",
+  "issue_body": "Probably not a bug, but I was wondering if the code below shouldn't be formatted more like call chains are.\r\nI did not expect black to change anything other than quotes in this example.\r\nAligned brackets feel much more readable.\r\n\r\n```\r\n# before\r\n-    search_fields = (\r\n-        ['file__%s' % field for field in FileAdmin.search_fields] +\r\n-        ['resource__%s' % field for field in ResourceAdmin.search_fields]\r\n-    )\r\n# black output\r\n+    search_fields = [\"file__%s\" % field for field in FileAdmin.search_fields] + [\r\n+        \"resource__%s\" % field for field in ResourceAdmin.search_fields\r\n+    ]\r\n```\r\n\r\nOperating system: OSX 10.11.6\r\nPython version: 3.6.5\r\nBlack version: 18.5b0\r\nDoes also happen on master: yes",
+  "test_files": [
+    "tests/data/cases/preview_symmetric_list_concatenation.py",
+    "tests/data/cases/preview_symmetric_list_concatenation_line_length.py",
+    "tests/data/cases/preview_symmetric_list_concatenation_skip_magic.py",
+    "tests/data/cases/stable_symmetric_list_concatenation.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/linegen.py",
+    "src/black/lines.py",
+    "src/black/mode.py",
+    "src/black/resources/black.schema.json"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_symmetric_list_concatenation]",
+    "tests.test_format::test_simple_format[preview_symmetric_list_concatenation_line_length]",
+    "tests.test_format::test_simple_format[preview_symmetric_list_concatenation_skip_magic]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "ColumbusLabs",
+    "issue_created_at": "2018-05-26T07:40:36Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "fb57d1c990d3"
+}

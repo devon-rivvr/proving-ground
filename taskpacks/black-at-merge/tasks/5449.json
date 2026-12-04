@@ -1,0 +1,35 @@
+{
+  "target": "black-at-merge",
+  "number": 5449,
+  "title": "Fix duplicated comments when string_processing rewrites a line",
+  "merged_at": "2026-10-03T20:36:15Z",
+  "merge_sha": "34bfc69e57d05c6429673a445b402826695e8be5",
+  "base_head": "34bfc69e57d05c6429673a445b402826695e8be5",
+  "issue_number": 3665,
+  "issue_title": "string_processing: duplicates comments when reformatting a multi-line call with comments in the middle",
+  "issue_body": "<!--\r\nPlease make sure that the bug is not already fixed either in newer versions or the\r\ncurrent development version. To confirm this, you have three options:\r\n\r\n1. Update Black's version if a newer release exists: `pip install -U black`\r\n2. Use the online formatter at <https://black.vercel.app/?version=main>, which will use\r\n   the latest main branch.\r\n3. Or run _Black_ on your machine:\r\n   - create a new virtualenv (make sure it's the same Python version);\r\n   - clone this repository;\r\n   - run `pip install -e .[d]`;\r\n   - run `pip install -r test_requirements.txt`\r\n   - make sure it's sane by running `python -m pytest`; and\r\n   - run `black` like you did last time.\r\n-->\r\n\r\n**Describe the bug**\r\n\r\nThe following code\r\n\r\n```python\r\na = b.c(\r\n    d,  # comment\r\n    (\"e\")\r\n)\r\n```\r\n\r\nis formatted to:\r\n\r\n```python\r\na = b.c(d, \"e\")  # comment  # comment\r\n```\r\n\r\nwith the comment duplicated.\r\n\r\nOnly happens in preview style, and the parentheses in `(\"e\")` are needed to reproduce. So this is likely something in removing these parentheses.\r\n\r\nSee [playground](https://black.vercel.app/?version=stable&state=_Td6WFoAAATm1rRGAgAhARYAAAB0L-Wj4ACPAGRdAD2IimZxl1N_WlOfrjrwLQ97dt3yCueH1hmYrl5aQFIsytphjn9cFnCpEP7801EqsEDiwP6AZK318iW2MayBXp_YZhdVQOu6-K8Lew01US-bdWed2tQxHmSNAOf0Sm1_fbC98gAAcEw4wdLZ5PYAAYABkAEAACZiB1yxxGf7AgAAAAAEWVo=).",
+  "test_files": [
+    "tests/data/cases/preview_long_strings__duplicate_comments.py"
+  ],
+  "other_files": [
+    "src/black/trans.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_long_strings__duplicate_comments]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "jayzhou2309",
+    "issue_created_at": "2023-04-27T21:42:41Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.7,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "71d8badfdf31"
+}

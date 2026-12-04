@@ -1,0 +1,37 @@
+{
+  "target": "black-at-merge",
+  "number": 4881,
+  "title": "wrap_comprehension_in: Retain user's choice if there's delimiters",
+  "merged_at": "2026-11-01T00:21:12Z",
+  "merge_sha": "b7007ba8e96125a42237325920b0be0f30923382",
+  "base_head": "b7007ba8e96125a42237325920b0be0f30923382",
+  "issue_number": 4877,
+  "issue_title": "wrap_comprehension_in: Black preview style removes parentheses that make code harder to read",
+  "issue_body": "For example:\n```\n         filtered_trait_instructions: list[str] = [\n-            trait for trait in (traits_instructions or []) if trait\n+            trait for trait in traits_instructions or [] if trait\n         ]\n```\n\nThere are ones involving `await` that are a little more arguable",
+  "test_files": [
+    "tests/data/cases/preview_long_dict_values.py",
+    "tests/data/cases/preview_wrap_comprehension_in.py"
+  ],
+  "other_files": [
+    "src/black/brackets.py",
+    "src/black/linegen.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_wrap_comprehension_in]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "cobaltt7",
+    "issue_created_at": "2025-11-30T21:58:28Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 7.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "0a5095fad2e9"
+}

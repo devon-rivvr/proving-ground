@@ -1,0 +1,35 @@
+{
+  "target": "black-at-merge",
+  "number": 5492,
+  "title": "Keep the parentheses around a right-hand side when a dict value's parentheses are made invisible",
+  "merged_at": "2026-10-06T18:07:18Z",
+  "merge_sha": "939fa93a1327d2a5f2829e6c1d7e4bd25a17b0f7",
+  "base_head": "939fa93a1327d2a5f2829e6c1d7e4bd25a17b0f7",
+  "issue_number": 5488,
+  "issue_title": "Black goes over line-length limit when wrapping long dicts in already long line",
+  "issue_body": "**Describe the bug**\n\n(sorry about the bad title)\n\nBlack Preview style (`wrap_long_dict_values_in_parens` according to `cobalt` on the Python Discord) violates line length limit when formatting a very long attribute assignment/function call with a dictionary and long ternary.\n(I'm not sure which part is crucial but the reproduction works 100% of the time)\n\n**To Reproduce**\n\nTake this code:\n\n```python\nfrom string import Template\n\nA_LONG_TEMPLATE_CONSTANT_NAME_HERE = Template(\"hello $n\")\nA_LONG_CONSTANT_NAME = True\n\n\nclass C:\n    def __init__(self) -> None:\n        self.a_long_class_attribute_to_use = (\n            A_LONG_TEMPLATE_CONSTANT_NAME_HERE.safe_substitute(\n                {\n                    \"n\": (\n                        \"long text that breaks the ternary\"\n                        if A_LONG_CONSTANT_NAME\n                        else \"\"\n                    ),\n                },\n            )\n        )\n```\n\nAnd run it with these arguments (file named `repro.py`):\n\n```sh\n$ black repro.py --target-version py314 --line-length 88\n```\n\nThis makes no changes (as expected).\n\nBut if you run the same file again but this time by:\n\n```sh\nblack repro.py --target-version py314 --line-length 88 --preview\n```\n\nThe file gets rewritten to be:\n```python\nfrom string import Template\n\nA_LONG_TEMPLATE_CONSTANT_NAME_HERE = Template(\"hello $n\")\nA_LONG_CONSTANT_NAME = True\n\n\nclass C:\n    def __init__(self) -> None:\n        # line-length 88 lands after `sub`,                                 about here v\n        self.a_long_class_attribute_to_use = A_LONG_TEMPLATE_CONSTANT_NAME_HERE.safe_substitute(\n            {\n                \"n\": (\n                    \"long text that breaks the ternary\" if A_LONG_CONSTANT_NAME else \"\"\n                ),\n            },\n        )\n```\n\n**Expected behavior**\n\nBlack should stick with the parentheses of the first version, even if it tries to wrap the dict.\n\n**Environment**\n\n<!-- Please complete the following information: -->\n\n- Black's version: 26.10.0\n- OS and Python version: Windows 11 Pro / Python 3.14.8\n\n**Additional context**\n\nI went back through stable black releases and found this issue started with the 25.1.0 release and has been present in at least every minor release since then (I didn't check every patch release).\n\nEdit: Tried to bisect this further but it landed on 3d8129001f13e8c1a50eb73d8f44d26ad48f9c8c which is unhelpfully the commit that added `wrap_long_dict_values_in_parens` to the preview style...\n\nEdit 2: Going back further than the aforementioned commit bring me back to the introduction of the feature in 658c8d8d96047c5ba77be4aecc2545a22d5e35b9, so this doesn't seem new.",
+  "test_files": [
+    "tests/data/cases/preview_long_dict_values.py"
+  ],
+  "other_files": [
+    "src/black/linegen.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_long_dict_values]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "jayzhou2309",
+    "issue_created_at": "2026-10-05T19:52:11Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.7,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "4a72da5c64d7"
+}

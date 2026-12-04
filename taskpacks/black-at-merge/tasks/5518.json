@@ -1,0 +1,39 @@
+{
+  "target": "black-at-merge",
+  "number": 5518,
+  "title": "Fix preview splitting of commented method chains",
+  "merged_at": "2026-11-20T05:40:59Z",
+  "merge_sha": "3aa7c1f7b953b7d7ff0ce86c1650b0ff5e4d7d2b",
+  "base_head": "3aa7c1f7b953b7d7ff0ce86c1650b0ff5e4d7d2b",
+  "issue_number": 458,
+  "issue_title": "Comments interfering with fluent formatting",
+  "issue_body": "Copied over from https://github.com/ambv/black/issues/379#issuecomment-409710377\r\n\r\nWithout a comment, formatted with black (`-l 79`)\r\n\r\n```python\r\n    return (\r\n        df_day.assign(date=date, fund_ticker=ticker)\r\n        .pipe(lambda x: x.loc[x[\"Shares\"].notnull()])\r\n        .assign(Shares=df_day[\"Shares\"].astype(\"float64\"))\r\n    )\r\n```\r\n\r\nAdding a comment, before formatting\r\n\r\n```python\r\n    return (\r\n        df_day.assign(date=date, fund_ticker=ticker)\r\n        .pipe(lambda x: x.loc[x[\"Shares\"].notnull()])\r\n        # arrives as int sometimes\r\n        .assign(Shares=df_day[\"Shares\"].astype(\"float64\"))\r\n    )\r\n```\r\n\r\nWith a comment, after formatting with black:\r\n\r\n```python\r\n    return (\r\n        df_day.assign(date=date, fund_ticker=ticker).pipe(\r\n            lambda x: x.loc[x[\"Shares\"].notnull()]\r\n        )\r\n        # arrives as int sometimes\r\n        .assign(Shares=df_day[\"Shares\"].astype(\"float64\"))\r\n    )\r\n```\r\n\r\nWithout thinking about the more general problem, the second example here is ideal - the comment can be _within_ a fluent expression and wouldn't change the fluent expression formatting.\r\n\r\nThanks again for such an awesome library and vision!\r\n\r\nOperating system: MacOS\r\nPython version: 3.7\r\n*Black* version: 18.6b4\r\nDoes also happen on master: \r\n",
+  "test_files": [
+    "tests/data/cases/method_chain_comment.py",
+    "tests/data/cases/preview_method_chain_comment.py"
+  ],
+  "other_files": [
+    "docs/the_black_code_style/future_style.md",
+    "src/black/linegen.py",
+    "src/black/mode.py",
+    "src/black/resources/black.schema.json"
+  ],
+  "fail_to_pass": [
+    "tests.test_format::test_simple_format[preview_method_chain_comment]"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "TusharND12",
+    "issue_created_at": "2018-08-17T17:36:57Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 9.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "723db0d85829"
+}

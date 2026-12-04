@@ -1,0 +1,35 @@
+{
+  "target": "black-at-merge",
+  "number": 5381,
+  "title": "Handle UTF-8 offsets when masking notebook magics",
+  "merged_at": "2026-09-03T16:30:59Z",
+  "merge_sha": "7adeae01474047c1de3b5dcfdc3c013457ef44ad",
+  "base_head": "7adeae01474047c1de3b5dcfdc3c013457ef44ad",
+  "issue_number": 5378,
+  "issue_title": "Notebook assignment magics fail to parse when preceded by non-ASCII characters",
+  "issue_body": "**Describe the bug**\n\nBlack fails to format notebook cells where an assignment magic is preceded by non-ASCII characters, for example `\u53d8\u91cf = %env FOO`.\n\nWhile masking the transformed IPython magic, Black slices the line using `ast.col_offset`. CPython reports this offset in UTF-8 bytes, but slicing a Python string uses character indexes. As a result, the slice ends in the middle of `get_ipython(...)`, producing invalid code such as `\u53d8\u91cf = get_b\"\u2026\"` and eventually raising a `ParseError`.\n\nThe equivalent ASCII-only assignment (`x = %env FOO`) works, as do magics at the beginning of a line such as `%matplotlib inline`.\n\n**To Reproduce**\n\nInstall the Jupyter extra with `pip install \"black[jupyter]\"`, then create this notebook:\n\n```python\n# write nb.ipynb\nimport json\nfrom pathlib import Path\n\nnb = {\n    \"nbformat\": 4,\n    \"nbformat_minor\": 5,\n    \"metadata\": {\"language_info\": {\"name\": \"python\"}},\n    \"cells\": [\n        {\n            \"cell_type\": \"code\",\n            \"execution_count\": None,\n            \"id\": \"a\",\n            \"metadata\": {},\n            \"outputs\": [],\n            \"source\": [\"\u53d8\u91cf = %env FOO\\n\"],\n        }\n    ],\n}\nPath(\"nb.ipynb\").write_text(\n    json.dumps(nb, indent=1, ensure_ascii=False) + \"\\n\", encoding=\"utf-8\"\n)\n```\n\n```sh\n$ black --check nb.ipynb\n```\n\nObserved (CPython 3.11.2, Black `8947c48`, `black[jupyter]`):\n\n```\nerror: cannot parse: nb.ipynb:1:10\n    \u53d8\u91cf = get_b\"4ed19\"\n             ^\nParseError: bad input\n\nOh no! \ud83d\udca5 \ud83d\udc94 \ud83d\udca5\n1 file would fail to reformat.\n```\nThe hexadecimal mask changes on each run, but the malformed `get_b\"` prefix is consistent.\n\nReplacing the source line with the ASCII-only equivalent, `x = %env FOO\\n`, succeeds:\n\n```\nwould reformat nb.ipynb\n```\n\nThe difference between byte and character offsets can also be demonstrated without IPython:\n\n```python\nimport ast\n\ns = '\u53d8\u91cf = get_ipython().run_line_magic(\"env\", \"FOO\")'\ncol = ast.parse(s).body[0].value.col_offset\nprint(col, s.index(\"get_ipython\"), repr(s[:col]))\n```\n\n```\n9 5 '\u53d8\u91cf = get_'\n```\n\n`\u53d8\u91cf` is two characters but six bytes in UTF-8. Here, `line[:col_offset]` retains `get_`, so the mask replaces only the remainder of `get_ipython(...)`.\n\n\n**Expected behavior**\n\nBlack should format the cell successfully and preserve the magic as `\u53d8\u91cf = %env FOO`.\n\n**Environment**\n\n- Black's version: `8947c48ef2077c3a301b03c1e814dc2e3f78436e` (main)\n- OS and Python version: Linux / CPython 3.11.2\n- Extra: `black[jupyter]` (IPython)\n\n**Additional context**\n\n`replace_magics` in `src/black/handle_ipynb_magics.py`:\n\n```python\ncol_offset, magic = (\n    offsets_and_magics[0].col_offset,\n    offsets_and_magics[0].magic,\n)\nmask = get_token(src, magic, existing_tokens)\nline = line[:col_offset] + mask\n```\n\n`col_offset` comes from `ast.Call` after IPython's `TransformerManager.transform_cell`. CPython documents `col_offset` as a UTF-8 byte offset.\n\nThe relevant path is `format_cell` -> `mask_cell` -> `replace_magics` -> `format_str`; the final step attempts to parse the malformed line.\n\nConverting the byte offset to a character index before slicing should avoid the corruption. The issue is not limited to CJK identifiers; accented identifiers such as `caf\u00e9 = %env FOO` are affected as well.\n",
+  "test_files": [
+    "tests/test_ipynb.py"
+  ],
+  "other_files": [
+    "src/black/handle_ipynb_magics.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "no_fail_to_pass"
+  ],
+  "details": {
+    "author": "HyunsikParker",
+    "issue_created_at": "2026-09-01T07:11:38Z",
+    "reverse_mode": "clean",
+    "changelog_lines_removed": 2,
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 6.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "debf3154fdda"
+}

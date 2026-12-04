@@ -9,7 +9,9 @@ fully specified tasks. People review the labels on the first batch to check the 
 from __future__ import annotations
 
 import ast
+import difflib
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -23,7 +25,7 @@ from proving_ground.taskpack.model import Task
 from proving_ground.taskpack.testids import split_test_id
 
 JUDGE_MODEL = "claude-haiku-5-5"
-PROMPT_VERSION = "spec-v1"
+PROMPT_VERSION = "spec-v2"
 MAX_SOURCE_CHARS = 30_000
 PARALLEL_JUDGES = 4
 
@@ -47,7 +49,12 @@ For formatter tests, the data file holds input code and the exact expected outpu
 issue's described behavior does not determine make the test not specified.
 
 Judge only what is required, not how hard the fix is. Details that any reasonable fix would get \
-right do not make a test not specified."""
+right do not make a test not specified.
+
+You also get the change the original pull request made to this test: a diff from the test as it \
+was before the fix to the test as it is now. Content outside that diff existed before the fix and \
+already passed, so it is not a requirement of this task. Judge only the behavior the diff adds or \
+changes."""
 
 SCHEMA = {
     "type": "object",
@@ -68,6 +75,8 @@ class Unit:
 
     key: str
     source: str
+    change: str = ""  # the pull request's diff to this test and its data file
+    new_strings: list[str] = field(default_factory=list)  # see strings_not_in_issue
     tests: list[str] = field(default_factory=list)
 
 
@@ -104,8 +113,56 @@ def show(clone: Path, rev: str, path: str) -> str | None:
     return sh("git", "show", f"{rev}:{path}", cwd=clone).stdout
 
 
+def read_or_empty(path: Path) -> str:
+    return path.read_text(errors="ignore") if path.is_file() else ""
+
+
+def unified(before: str, after: str, name: str) -> str:
+    """A unified diff; a test that did not exist before shows as all additions."""
+
+    def lines(text: str) -> list[str]:
+        return [line + "\n" for line in text.splitlines()]
+
+    diff = difflib.unified_diff(lines(before), lines(after), f"{name} (before)", f"{name} (after)")
+    return "".join(diff)
+
+
+def truncate(text: str) -> str:
+    return text if len(text) <= MAX_SOURCE_CHARS else text[:MAX_SOURCE_CHARS] + "\n# [truncated]"
+
+
+STRING_LITERAL = re.compile(r'"([^"\\\n]{6,})"|\'([^\'\\\n]{6,})\'')
+
+
+def strings_not_in_issue(test_diff: str, statement: str, source: str) -> list[str]:
+    """Message-like strings the pull request added to a test that neither the issue nor the
+    pre-fix source contains, such as an exact error message the test asserts.
+
+    A test that pins a string the agent has never seen is often not specified, so a unit
+    with such strings goes to a person even when the judge calls it specified. Only the
+    test function's own added lines count (data files are expected to be new), and
+    f-string fragments are skipped.
+    """
+    found = set()
+    for line in test_diff.splitlines():
+        if not line.startswith("+") or line.startswith("+++"):
+            continue
+        for match in STRING_LITERAL.finditer(line[1:]):
+            text = match.group(1) or match.group(2)
+            if "{" in text or not re.search(r"[A-Za-z]", text):
+                continue
+            if " " in text or text.endswith(("...", "!", ".")):
+                found.add(text)
+    return sorted(t for t in found if t not in statement and t not in source)
+
+
+def source_corpus(tree: Path, prefix: str) -> str:
+    return "\n".join(p.read_text(errors="ignore") for p in sorted((tree / prefix).rglob("*.py")))
+
+
 def units_for(target: Target, task: Task) -> list[Unit]:
     units: dict[str, Unit] = {}
+    corpus = source_corpus(target.workspace(task.number), target.source_prefix)
     for test_id in task.fail_to_pass:
         dotted, func, param = split_test_id(test_id)
         parts = dotted.split(".")
@@ -123,11 +180,16 @@ def units_for(target: Target, task: Task) -> list[Unit]:
         if key not in units:
             code = function_source(module_text, class_name, func) or f"# source of {func} not found"
             source = f"# {module_path}\n{code}"
+            before_module = read_or_empty(target.workspace(task.number) / module_path)
+            change = unified(function_source(before_module, class_name, func) or "", code, f"{module_path}::{func}")
+            new_strings = strings_not_in_issue(change, task.statement, corpus)
             if data:
-                source += f"\n\n# Data file: {data}\n{show(target.clone, task.base_head, data) or ''}"
-            if len(source) > MAX_SOURCE_CHARS:
-                source = source[:MAX_SOURCE_CHARS] + "\n# [truncated]"
-            units[key] = Unit(key=key, source=source)
+                data_text = show(target.clone, task.base_head, data) or ""
+                source += f"\n\n# Data file: {data}\n{data_text}"
+                change += unified(read_or_empty(target.workspace(task.number) / data), data_text, data)
+            units[key] = Unit(
+                key=key, source=truncate(source), change=truncate(change or "(no change)"), new_strings=new_strings
+            )
         units[key].tests.append(test_id)
     return list(units.values())
 
@@ -135,7 +197,8 @@ def units_for(target: Target, task: Task) -> list[Unit]:
 def judge(task: Task, unit: Unit) -> dict[str, Any]:
     prompt = (
         f"<issue>\n{task.statement}\n</issue>\n\n"
-        f'<hidden_test ids="{", ".join(unit.tests)}">\n{unit.source}\n</hidden_test>'
+        f'<hidden_test ids="{", ".join(unit.tests)}">\n{unit.source}\n</hidden_test>\n\n'
+        f"<change_made_by_the_pull_request>\n{unit.change}\n</change_made_by_the_pull_request>"
     )
     args = [
         "--model", JUDGE_MODEL, "--tools", "", "--no-session-persistence",
@@ -162,6 +225,11 @@ def check_task(target: Target, task: Task) -> dict[str, Any]:
         "prompt_version": PROMPT_VERSION,
         "judged_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "fully_specified": all(label["specified"] for label in labels),
-        "units": [{"key": u.key, "tests": u.tests, **label} for u, label in zip(units, labels, strict=True)],
+        "units": [
+            {"key": u.key, "tests": u.tests, "new_strings": u.new_strings, **label}
+            for u, label in zip(units, labels, strict=True)
+        ],
+        # Units a person must look at: the judge says specified, but the test pins strings the issue never gives.
+        "needs_review": [u.key for u, label in zip(units, labels, strict=True) if label["specified"] and u.new_strings],
         "review": None,  # filled in when people review the labels
     }

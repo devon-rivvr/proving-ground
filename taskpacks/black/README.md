@@ -55,6 +55,26 @@ What the judge gets wrong, and what to change in `spec-v2`:
   On #5271 the issue's example already formats correctly on the pre-fix code, because later changes fixed that path.
   Reversing a pull request onto today's code can make an old issue stale, so the task builder should run the issue's example when it has one.
 
+### Judge changes after the review
+
+`spec-v2` adds the pull request's diff of each test and data file to the judge's input, and tells the judge that content outside the diff is not a requirement.
+Scored against the reviewed labels (in-sample: the same units shaped the change, so a fresh batch must confirm it):
+
+| Judge | Units matching the review | Task verdicts right | Unfair tasks let in | Fair tasks kept out |
+| --- | --- | --- | --- | --- |
+| Haiku 5.5, spec-v1 | 38 of 47 | 22 of 27 | 3 | 2 |
+| Haiku 5.5, spec-v2 | 41 of 47 | 24 of 27 | 2 | 1 |
+| Sonnet 5.5, spec-v2 | 41 of 47 | 25 of 27 | 2 | 0 |
+
+A gap of one task is within the judge's own run-to-run noise, so Haiku stays the judge.
+Every judge missed #5542, whose test asserts an `Aborting...` message the issue never mentions.
+
+A deterministic check now backs the judge: strings the pull request added to a test function that appear neither in the issue nor in the pre-fix source (`new_strings`).
+A unit the judge calls specified but that pins such strings is listed in `needs_review` and goes to a person.
+On this batch the check flags 4 units, and the review found all 4 not specified, including #5542.
+
+The labels in this pack stay as reviewed; `spec-v2` and the check apply to the next batch.
+
 Units flagged for Devon to check: #5395 and #5427 (borderline calls), and #5271 (stale issue).
 `spec-review.md` lists every label with the judge's reasons and the review notes.
 

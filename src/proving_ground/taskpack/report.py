@@ -88,6 +88,8 @@ def review_sheet(target: Target, tasks: list[Task]) -> str:
         for unit in task.spec["units"]:
             label = "specified" if unit["specified"] else "NOT specified"
             out.append(f"- **{label}** `{unit['key']}` ({len(unit['tests'])} test ids)")
+            if unit.get("new_strings"):
+                out.append("  - Strings the test pins that the issue never gives: " + "; ".join(unit["new_strings"]))
             if unit["behaviors_not_in_issue"]:
                 out.append("  - Not in the issue: " + "; ".join(unit["behaviors_not_in_issue"]))
             out.append(f"  - Judge: {unit['reason']}")

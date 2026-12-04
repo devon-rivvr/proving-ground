@@ -7,9 +7,9 @@ candidates built: 82
 valid tasks: 28
 invalid, by problem: reverse_failed 49, other_tests_broken 4, no_fail_to_pass 1
 judged: 28 of 28
-fully specified (headline set): 11
-not fully specified (reported apart): 17
-test units: 50, specified 24
+fully specified with a current issue (headline set): 9
+reported apart: 19, of which 3 have a stale issue
+test units: 50, specified 22
 
 ## #5167: fix: no spurious target-version warning when runtime version is included
 
@@ -52,12 +52,12 @@ Verdict: NOT fully specified.
 ## #5271: Don't hug brackets when it would merge two `type: ignore` comments
 
 PR https://github.com/psf/black/pull/5271, issue https://github.com/psf/black/issues/4036 (hug_parens_with_braces_and_square_brackets: "Black produced code that is not equivalent to the source" error in preview mode on function call with two `type:ignore` comments).
-Verdict: NOT fully specified.
+Verdict: NOT fully specified; stale issue (the issue's example formats correctly on the task's code under --preview and --unstable).
 
 - **NOT specified** `tests/test_format.py::test_simple_format + tests/data/cases/preview_hug_parens_with_type_ignore.py` (1 test ids)
   - Not in the issue: Exact output when non-type-ignore comments (`# a`, `# b`) sit on hugged brackets: they are merged onto the `func([` line; Removal of redundant parentheses around a conditional expression in the hugged list element (second items case); Trailing comma removal in `[ "c", ]` when hugged; Exact formatting of the list-with-one-type-ignore case (parens kept, not hugged); Exact placement of the second type: ignore comment (moved onto `[a]` line) versus other reasonable placements
   - Judge: The issue only reports a crash on the single `foo(  # type:ignore / [  # type:ignore / a ] )` input and says nothing about expected output. The hidden test is a data file with many cases whose exact formatted output is fixed: it expects `[a]  # type: ignore` placement, merged comments `func([  # a  # b`, removal of redundant parentheses around a conditional expression in a hugged list, and trailing-comma removal. None of these are described in the issue, and a reasonable fix (e.g., simply not hugging when multiple type-ignore comments exist) could produce different output for these inputs. The test therefore checks behaviors the issue does not specify.
-  - Review by claude: **NOT specified**. Settled a judge/blind-reviewer disagreement. The issue's example no longer reproduces: pre-fix black formats it correctly under --preview and --unstable (checked in Docker). The agent gets a bug report with no failing repro.
+  - Review by devon: **NOT specified**. Label check 2026-12-04: confirmed not specified.
 
 ## #5312: Fix --line-ranges inserting a blank line after a docstring
 
@@ -72,12 +72,12 @@ Verdict: fully specified.
 ## #5395: Keep a trailing comment on optional parentheses that contain own-line comments
 
 PR https://github.com/psf/black/pull/5395, issue https://github.com/psf/black/issues/3741 (Black moves same-block trailing comment inside expression wrapped with parentheses ).
-Verdict: fully specified.
+Verdict: NOT fully specified.
 
 - **NOT specified** `tests/test_format.py::test_simple_format + tests/data/cases/trailing_comment_after_optional_parens.py` (1 test ids)
   - Not in the issue: Formatting of `return (...)`, `assert (...)`, `for ... in (...)`, and `value = (...)` with trailing comments after the closing paren.; Removal of redundant parentheses in `assert foo(...), (message)` and `del (x)` with a trailing comment.; Exact expected output for the many additional scenarios in the data file beyond the issue's single `del` example.
   - Judge: The issue covers only the `del (...)` case where a same-block trailing comment after the closing paren is moved inside the parentheses. The hidden test data file is a much broader regression suite. It also checks `value = (...)`, `return (...)`, `assert (...)`, `for ... in (...)` with trailing comments, redundant-paren removal in `assert ..., (message)` and `del (x)`, and exact output for each. The issue does not say that these other statement forms or the paren-removal cases must keep or change their output. A reasonable fix could get some of these exact outputs wrong, so the test is not fully specified by the issue.
-  - Review by claude: **specified**. Settled a judge/blind-reviewer disagreement. The issue frames the bug as a trailing comment moved into any paren-wrapped expression. The failing cases (del, assignment, return, assert) share one root cause; the other cases already pass before the fix. Borderline: a del-only fix would fail.
+  - Review by devon: **NOT specified**. Label check 2026-12-04: the test also requires removing redundant parentheses around an assert message, which the issue does not ask for.
 
 ## #5427: Fix splitting stringified return annotations with parameters
 
@@ -87,7 +87,7 @@ Verdict: NOT fully specified.
 - **specified** `tests/test_format.py::test_simple_format + tests/data/cases/preview_return_annotation_brackets_string.py` (1 test ids)
   - Not in the issue: Pragma-followed strings and unsplittable strings are mentioned only indirectly: the issue points at the existing test file, which contains these cases, and the fix should not change them.
   - Judge: The issue asks that the second function (a long string return annotation with a parameter) be formatted exactly like the first (no parameters), and it points to the existing preview test file that the hidden test extends. The main new behavior, splitting the string when parameters are present, is clearly stated. The other cases in the data file (pragma-suppressed splitting, unsplittable strings, and the no-parameter output) are existing behavior already covered by the referenced test file, so a fix that keeps them unchanged would pass. Nothing in the expected output requires an unstated name, message, or interface.
-  - Review by claude: **NOT specified**. Settled a judge/blind-reviewer disagreement. The pull request added cases beyond the issue: pragma lines left alone, and an unsplittable string that must keep the parameter split rather than be wrapped in parentheses. A reasonable fix could wrap it. Borderline.
+  - Review by devon: **NOT specified**. Label check 2026-12-04: confirmed not specified.
 
 ## #5436: Keep repeated unchanged lines outside selected ranges
 
@@ -152,14 +152,17 @@ Verdict: NOT fully specified.
 - **NOT specified** `tests/test_concurrency_manager_shutdown.py::test_is_tempdir_too_long_for_unix_sockets` (1 test ids)
   - Not in the issue: The private helper's name, module location, and return type (a boolean) are not mentioned in the issue; The check is platform-specific: Windows returns False regardless of length, and the test expects Unix-socket length checks on darwin and linux; The length threshold is not given. The test implies a cutoff between 5 and 85 characters on linux and between 5 and 93 on darwin, but the issue gives no number; The issue does not say the fix should be a pre-check that detects a long temp dir up front, rather than catching the OSError or falling back to another mechanism
   - Judge: The issue describes a confusing AF_UNIX path-too-long OSError from multiprocessing when the temp directory is long, and asks for either the diff or a clear error. It does not name a helper function, specify platform-specific behavior, or give a length threshold. The hidden test calls a private function `concurrency._is_tempdir_too_long_for_unix_sockets()` directly and asserts exact True/False results for particular platform and temp-dir combinations. A reasonable fix could handle the problem by catching the error, using a different socket path, or using a different threshold, and would fail this test. The test therefore checks an interface and threshold the issue does not determine.
+  - Review by devon: **NOT specified**. Label check 2026-12-04: confirmed not specified.
 - **NOT specified** `tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_long_tempdir_error` (1 test ids)
   - Strings the test pins that the issue never gives: AF_UNIX path limit
   - Not in the issue: The error message must contain the exact phrase 'AF_UNIX path limit'; the issue only asks for 'a clear error' and gives no wording.; The check is gated on sys.platform == 'darwin', which the issue does not mention.; The error must be emitted via concurrency.err and must cause SystemExit with code 1; the issue does not specify the reporting mechanism or exit code.; The test expects the failure to happen up front in schedule_formatting, in a particular place, rather than some other reasonable clear-error mechanism.
   - Judge: The issue reports a confusing AF_UNIX OSError when the temp directory is long and asks either for the diff to work or for a clear error. The test goes further: it requires a specific error message substring ("AF_UNIX path limit"), a specific exit code (1), reporting via concurrency.err, and a trigger gated on sys.platform == "darwin". None of these exact details appear in the issue, and a reasonable clear-error fix could easily word the message differently, report it differently, or check the path length on all platforms. So the test checks behavior the issue does not determine.
+  - Review by devon: **NOT specified**. Label check 2026-12-04: confirmed not specified.
 - **NOT specified** `tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_manager_failure_error` (2 test ids)
   - Strings the test pins that the issue never gives: Cannot start multiprocessing manager for --diff
   - Not in the issue: The exact error message text 'Cannot start multiprocessing manager for --diff' is not given by the issue.; Handling of EOFError in addition to OSError is not mentioned in the issue.; The exact mechanism (monkeypatching concurrency.Manager and concurrency.err) is an internal interface choice not specified by the issue.
   - Judge: The issue asks only that, when the multiprocessing manager cannot be created due to a long temp path, the user should get a clear error instead of a confusing traceback. The hidden test additionally requires an exact message substring, "Cannot start multiprocessing manager for --diff", routed through concurrency.err, and exit code 1. The issue does not specify this wording or the routing, and a reasonable fix could phrase the clear error differently and still be correct. The test also requires EOFError to be handled the same way, which the issue never mentions. Those specifics make the test not specified.
+  - Review by devon: **NOT specified**. Label check 2026-12-04: confirmed not specified.
 
 ## #5518: Fix preview splitting of commented method chains
 
@@ -174,12 +177,12 @@ Verdict: NOT fully specified.
 ## #5521: Fix string_processing crash on strings in collections at small line lengths
 
 PR https://github.com/psf/black/pull/5521, issue https://github.com/psf/black/issues/3424 (string_processing: Instability with line length = 8 and parenthesized string).
-Verdict: NOT fully specified.
+Verdict: NOT fully specified; stale issue (the issue's example (2022) formats the same before and after the fix).
 
 - **specified** `tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__small_line_length.py` (1 test ids)
   - Not in the issue: Splitting or reflowing string literals, which the test does not exercise because no preview flag is passed; Any new message, option, or interface
   - Judge: The issue reports that formatting at line length 8 is unstable (the second pass changes the output). The hidden test runs the formatter with --unstable and --line-length=8 on collection literals with trailing commas, checking that the output is the exploded, stable form. The behaviors it checks are existing ones: the magic trailing comma forces one-element-per-line output, and comments stay attached to their elements. A reasonable fix to the instability would keep these behaviors. The test does not depend on any new option, message, or naming choice. The file's inputs are already in their expected form, so the only thing the test needs is that the fixed formatter is idempotent and keeps the existing trailing-comma behavior.
-  - Review by claude: **NOT specified**. Settled a judge/blind-reviewer disagreement. The issue reports an instability in a print() call; the test checks list, tuple and set literals and expects them unchanged. A fix that stabilizes on a different output fails.
+  - Review by devon: **NOT specified**. Label check 2026-12-04: confirmed not specified.
 
 ## #5542: Don't report success when a multi-file run is interrupted
 
@@ -212,16 +215,16 @@ Verdict: fully specified.
 ## #5634: Preserve trailing blank lines at EOF in unclosed fmt: off blocks (#496)
 
 PR https://github.com/psf/black/pull/5634, issue https://github.com/psf/black/issues/496 (empty lines at end of file trimmed even with fmt: off).
-Verdict: fully specified.
+Verdict: NOT fully specified.
 
 - **specified** `tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_formats_preceding_code_and_preserves_trailing` (1 test ids)
   - Not in the issue: The fmt: off region being inside an indented function body (the issue only shows a top-level example).; Formatting of the code preceding an unclosed fmt: off in a function is not mentioned explicitly in the issue.
   - Judge: The issue reports that trailing empty lines are trimmed when `# fmt: off` is in effect and never closed. The hidden test checks that an unclosed fmt: off region keeps its trailing blank lines verbatim, which is the behavior the issue asks for. The other parts of the expected output follow from existing black behavior: code before the directive is formatted, and code inside the disabled region is kept as written. The main gap is that the test uses a nested function body while the issue shows only a top-level example. That is a minor variation of the same behavior, so a reasonable fix should pass it.
-  - Review by claude: **specified**. Blind reviewer agreed with the judge.
+  - Review by devon: **specified**. Label check 2026-12-04: confirmed specified.
 - **specified** `tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_trailing_blank_lines` (1 test ids)
   - Not in the issue: Exact handling of blank lines and comments in nested fmt: off regions beyond the general principle that fmt: off content is emitted verbatim.; CRLF line-ending preservation specifically (the issue does not mention line endings).
   - Judge: The issue states that trailing empty lines are trimmed even though the file is under '# fmt: off', so the expected behavior is that content inside an fmt: off region is emitted verbatim. The hidden test applies that same principle to an unclosed fmt: off region that runs to end of file, including the simple top-level case from the issue, nested-block variants, multiple trailing blank lines, and CRLF input. A competent fix that keeps fmt: off regions verbatim through EOF would produce output identical to input for all of these, and the test's expectation (no change, bytes identical) follows from that. The nested and CRLF variants are extensions of the same rule rather than new requested behaviors, so I judge the test specified, with some uncertainty about the nested-block cases.
-  - Review by claude: **specified**. Blind reviewer agreed with the judge.
+  - Review by devon: **NOT specified**. Label check 2026-12-04: requires the behavior inside def and if blocks; how far an unclosed fmt: off inside a block reaches is not stated in the issue.
 
 ## #5637: Warn before formatting the filesystem root
 
@@ -244,12 +247,12 @@ Verdict: NOT fully specified.
 ## #5660: Keep commented expressions together when the comment trails the expression (preview)
 
 PR https://github.com/psf/black/pull/5660, issue https://github.com/psf/black/issues/638 (Bug: linebreak in comparison in parens with comments in conditional is not stable).
-Verdict: NOT fully specified.
+Verdict: NOT fully specified; stale issue (the issue's example (2018) formats the same before and after the fix).
 
 - **NOT specified** `tests/test_format.py::test_simple_format + tests/data/cases/preview_keep_commented_expressions_together.py` (1 test ids)
   - Not in the issue: Keeping `[ # comment \n a / b ]`-style expressions unsplit inside list literals and call arguments, which the issue does not mention.; Splitting long expressions with a leading comment in a list (`long_expr`): how the `pathlib.Path(...)` / `/` chain is broken is not described by the issue.; Exploding `multi_split = [# comment \n 1, 2, 3]` one element per line with a magic trailing comma, which is unrelated to comparisons in parentheses.; Choosing where to break `long_trailing_comment` (before `== "bar"`), which the issue does not decide.; The preview-mode flag and the many other cases in the data file are about comments in collections and comprehensions, not the single parenthesized-comparison repro in the issue.
   - Judge: The issue reports one narrow case: a standalone comment inside parentheses before `1 == 2` causes a spurious break at `==`, which is unstable under Black. The hidden test is a large preview-mode data file that also checks many behaviors the issue never mentions: comments inside lists and call arguments before arithmetic, bitwise, logical, ternary, and comprehension expressions; splitting long attribute/division chains; exploding `1, 2, 3` with an added trailing comma; and where a long comparison breaks when a trailing comment follows it. The issue does not choose between these outputs, so a reasonable fix could produce different formatting and fail the test. The test also cites issues #4026 and #3713, which are not in the issue, so it is not specified.
-  - Review by claude: **NOT specified**. Blind reviewer agreed with the judge.
+  - Review by devon: **NOT specified**. Label check 2026-12-04: confirmed not specified.
 
 ## #5669: Keep long single-name from imports on one line in preview
 

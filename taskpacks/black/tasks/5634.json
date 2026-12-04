@@ -50,7 +50,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v1",
     "judged_at": "2026-12-04T05:00:28+00:00",
-    "fully_specified": true,
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_formats_preceding_code_and_preserves_trailing",
@@ -94,15 +94,15 @@
       "overrides": {
         "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_formats_preceding_code_and_preserves_trailing": {
           "specified": true,
-          "by": "claude",
-          "note": "Blind reviewer agreed with the judge.",
-          "at": "2026-12-04T05:22:59+00:00"
+          "by": "devon",
+          "note": "Label check 2026-12-04: confirmed specified.",
+          "at": "2026-12-04T13:18:51+00:00"
         },
         "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_trailing_blank_lines": {
-          "specified": true,
-          "by": "claude",
-          "note": "Blind reviewer agreed with the judge.",
-          "at": "2026-12-04T05:22:59+00:00"
+          "specified": false,
+          "by": "devon",
+          "note": "Label check 2026-12-04: requires the behavior inside def and if blocks; how far an unclosed fmt: off inside a block reaches is not stated in the issue.",
+          "at": "2026-12-04T13:18:51+00:00"
         }
       },
       "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."

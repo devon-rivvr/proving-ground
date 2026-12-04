@@ -36,6 +36,11 @@
       "jobs": 12,
       "showing_bug": [],
       "verdict": "no_difference"
+    },
+    "stale_issue": {
+      "by": "devon",
+      "note": "the issue's example formats correctly on the task's code under --preview and --unstable",
+      "at": "2026-12-04T13:19:09+00:00"
     }
   },
   "spec": {
@@ -72,9 +77,9 @@
       "overrides": {
         "tests/test_format.py::test_simple_format + tests/data/cases/preview_hug_parens_with_type_ignore.py": {
           "specified": false,
-          "by": "claude",
-          "note": "Settled a judge/blind-reviewer disagreement. The issue's example no longer reproduces: pre-fix black formats it correctly under --preview and --unstable (checked in Docker). The agent gets a bug report with no failing repro.",
-          "at": "2026-12-04T05:22:59+00:00"
+          "by": "devon",
+          "note": "Label check 2026-12-04: confirmed not specified.",
+          "at": "2026-12-04T13:18:52+00:00"
         }
       },
       "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."

@@ -1,7 +1,7 @@
 import pytest
 
 from proving_ground.taskpack.model import Task
-from proving_ground.taskpack.report import fully_specified, set_review, summary
+from proving_ground.taskpack.report import fully_specified, headline, mark_stale, set_review, summary
 
 
 def make_task(number: int, labels: dict[str, bool] | None, status: str = "valid") -> Task:
@@ -39,5 +39,15 @@ def test_summary_counts() -> None:
     text = summary(tasks)
     assert "valid tasks: 3" in text
     assert "invalid, by problem: reverse_failed 1" in text
-    assert "fully specified (headline set): 1" in text
+    assert "fully specified with a current issue (headline set): 1" in text
     assert "judged: 2 of 3" in text
+
+
+def test_a_stale_issue_keeps_a_fully_specified_task_out_of_the_headline() -> None:
+    task = make_task(1, {"a": True})
+    assert headline(task)
+    mark_stale(task, by="devon", note="example no longer fails")
+    assert fully_specified(task) and not headline(task)
+    text = summary([task])
+    assert "(headline set): 0" in text
+    assert "of which 1 have a stale issue" in text

@@ -67,9 +67,9 @@
       "overrides": {
         "tests/test_format.py::test_simple_format + tests/data/cases/preview_return_annotation_brackets_string.py": {
           "specified": false,
-          "by": "claude",
-          "note": "Settled a judge/blind-reviewer disagreement. The pull request added cases beyond the issue: pragma lines left alone, and an unsplittable string that must keep the parameter split rather than be wrapped in parentheses. A reasonable fix could wrap it. Borderline.",
-          "at": "2026-12-04T05:22:59+00:00"
+          "by": "devon",
+          "note": "Label check 2026-12-04: confirmed not specified.",
+          "at": "2026-12-04T13:18:51+00:00"
         }
       },
       "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."

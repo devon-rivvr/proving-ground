@@ -7,6 +7,9 @@ The evidence below includes experiment outcomes, which were not available when t
 A changed label applies to future experiments only.
 e001 and e002 keep the labels frozen in their `experiment.json`, because changing a label after seeing outcomes would bias their results.
 
+**Decided 2026-12-04:** Devon accepted every recommendation below, including the `stale_issue` flag.
+The decisions are recorded in the task files (`spec.review` and `details.stale_issue`).
+
 Outcomes are resolved trials of 6 (3 per model), after the regrade.
 The repro check runs the issue's own code examples on the task's starting code and on main (see the [README](README.md#issue-reproduction-check)).
 

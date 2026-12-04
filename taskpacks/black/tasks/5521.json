@@ -40,6 +40,11 @@
       "jobs": 8,
       "showing_bug": [],
       "verdict": "no_difference"
+    },
+    "stale_issue": {
+      "by": "devon",
+      "note": "the issue's example (2022) formats the same before and after the fix",
+      "at": "2026-12-04T13:19:09+00:00"
     }
   },
   "spec": {
@@ -71,9 +76,9 @@
       "overrides": {
         "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__small_line_length.py": {
           "specified": false,
-          "by": "claude",
-          "note": "Settled a judge/blind-reviewer disagreement. The issue reports an instability in a print() call; the test checks list, tuple and set literals and expects them unchanged. A fix that stabilizes on a different output fails.",
-          "at": "2026-12-04T05:22:59+00:00"
+          "by": "devon",
+          "note": "Label check 2026-12-04: confirmed not specified.",
+          "at": "2026-12-04T13:18:52+00:00"
         }
       },
       "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."

@@ -81,6 +81,13 @@ The labels in this pack stay as reviewed; `spec-v2` and the check apply to the n
 
 Units flagged for Devon to check: #5395 and #5427 (borderline calls), #5634 (every e001 trial failed), and #5271, #5521 and #5660 (stale or probably stale issues).
 [`label-check.md`](label-check.md) gives the evidence for each, with a recommendation.
+
+Devon's check (2026-12-04) accepted every recommendation, recorded with `label` and `mark-stale`:
+
+- #5395 and the second unit of #5634 are now not specified; every other flagged label stays.
+- #5271, #5521 and #5660 are marked stale (`details.stale_issue`), and a stale task is never in the headline set.
+- The headline set for new experiments is 9 tasks: #5167, #5244, #5312, #5436, #5471, #5568, #5703, #5728 and #5777.
+  e001 and e002 keep the labels frozen in their `experiment.json`.
 `spec-review.md` lists every label with the judge's reasons and the review notes.
 
 ## Issue reproduction check

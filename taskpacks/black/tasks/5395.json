@@ -49,7 +49,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v1",
     "judged_at": "2026-12-04T04:47:23+00:00",
-    "fully_specified": true,
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/test_format.py::test_simple_format + tests/data/cases/trailing_comment_after_optional_parens.py",
@@ -75,10 +75,10 @@
     "review": {
       "overrides": {
         "tests/test_format.py::test_simple_format + tests/data/cases/trailing_comment_after_optional_parens.py": {
-          "specified": true,
-          "by": "claude",
-          "note": "Settled a judge/blind-reviewer disagreement. The issue frames the bug as a trailing comment moved into any paren-wrapped expression. The failing cases (del, assignment, return, assert) share one root cause; the other cases already pass before the fix. Borderline: a del-only fix would fail.",
-          "at": "2026-12-04T05:22:59+00:00"
+          "specified": false,
+          "by": "devon",
+          "note": "Label check 2026-12-04: the test also requires removing redundant parentheses around an assert message, which the issue does not ask for.",
+          "at": "2026-12-04T13:18:51+00:00"
         }
       },
       "summary": "First-batch review on 2026-12-04: blind reviewers labeled every unit without seeing the judge; Claude settled each disagreement. Awaiting Devon's check of the flagged units."

@@ -117,6 +117,27 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_concurrency_manager_shutdown.py::test_is_tempdir_too_long_for_unix_sockets": {
+          "specified": false,
+          "by": "devon",
+          "note": "Label check 2026-12-04: confirmed not specified.",
+          "at": "2026-12-04T13:18:52+00:00"
+        },
+        "tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_long_tempdir_error": {
+          "specified": false,
+          "by": "devon",
+          "note": "Label check 2026-12-04: confirmed not specified.",
+          "at": "2026-12-04T13:18:52+00:00"
+        },
+        "tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_manager_failure_error": {
+          "specified": false,
+          "by": "devon",
+          "note": "Label check 2026-12-04: confirmed not specified.",
+          "at": "2026-12-04T13:18:52+00:00"
+        }
+      }
+    }
   }
 }

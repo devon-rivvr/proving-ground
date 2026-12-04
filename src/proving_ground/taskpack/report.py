@@ -25,6 +25,20 @@ def fully_specified(task: Task) -> bool | None:
     return all(unit_label(task, u["key"]) for u in task.spec["units"])
 
 
+def stale(task: Task) -> bool:
+    """A person confirmed that the issue's example no longer shows the bug on the task's code."""
+    return bool(task.details.get("stale_issue"))
+
+
+def headline(task: Task) -> bool:
+    """In the headline set: every unit specified, and the issue still current."""
+    return bool(fully_specified(task)) and not stale(task)
+
+
+def mark_stale(task: Task, by: str, note: str) -> None:
+    task.details["stale_issue"] = {"by": by, "note": note, "at": datetime.now(UTC).isoformat(timespec="seconds")}
+
+
 def set_review(task: Task, key: str, specified: bool, by: str, note: str) -> None:
     if task.spec is None:
         raise ValueError(f"#{task.number} has not been judged yet")
@@ -45,14 +59,14 @@ def summary(tasks: list[Task]) -> str:
     valid = [t for t in tasks if t.status == "valid"]
     problems = Counter(p for t in tasks for p in t.problems)
     judged = [t for t in valid if t.spec is not None]
-    specified = [t for t in judged if fully_specified(t)]
+    specified = [t for t in judged if headline(t)]
     lines = [
         f"candidates built: {len(tasks)}",
         f"valid tasks: {len(valid)}",
         "invalid, by problem: " + (", ".join(f"{p} {n}" for p, n in problems.most_common()) or "none"),
         f"judged: {len(judged)} of {len(valid)}",
-        f"fully specified (headline set): {len(specified)}",
-        f"not fully specified (reported apart): {len(judged) - len(specified)}",
+        f"fully specified with a current issue (headline set): {len(specified)}",
+        f"reported apart: {len(judged) - len(specified)}, of which {sum(stale(t) for t in judged)} have a stale issue",
     ]
     units = [(t, u) for t in judged for u in t.spec["units"]]  # type: ignore[index]
     if units:
@@ -76,6 +90,8 @@ def review_sheet(target: Target, tasks: list[Task]) -> str:
     for task in judged:
         assert task.spec is not None
         verdict = "fully specified" if fully_specified(task) else "NOT fully specified"
+        if stale(task):
+            verdict += f"; stale issue ({task.details['stale_issue']['note']})"
         out += [
             f"## #{task.number}: {task.title}",
             "",

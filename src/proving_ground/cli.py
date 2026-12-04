@@ -98,6 +98,13 @@ def cmd_label(target: Target, args: argparse.Namespace) -> None:
     print(f"#{task.number} fully specified: {task.spec['fully_specified']}")  # type: ignore[index]
 
 
+def cmd_mark_stale(target: Target, args: argparse.Namespace) -> None:
+    task = load_task(target, args.pr)
+    report.mark_stale(task, args.by, args.note)
+    save_task(target, task)
+    print(f"#{task.number} marked stale")
+
+
 def cmd_run(target: Target, args: argparse.Namespace) -> None:
     record = run_trial(
         target,
@@ -164,6 +171,10 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("specified", choices=["yes", "no"])
     p.add_argument("--by", required=True)
     p.add_argument("--note", required=True)
+    p = sub.add_parser("mark-stale", help="record a person's finding that a task's issue no longer shows the bug")
+    p.add_argument("pr", type=int)
+    p.add_argument("--by", required=True)
+    p.add_argument("--note", required=True)
 
     p = sub.add_parser("arena-run", help="run (or resume) an experiment's trials")
     p.add_argument("name")
@@ -189,6 +200,7 @@ def main(argv: list[str] | None = None) -> None:
         "summary": cmd_summary,
         "review-sheet": cmd_review_sheet,
         "label": cmd_label,
+        "mark-stale": cmd_mark_stale,
         "arena-run": cmd_arena_run,
         "arena-report": cmd_arena_report,
         "arena-regrade": cmd_arena_regrade,

@@ -31,7 +31,7 @@ from proving_ground.config import WORK, Target
 from proving_ground.shell import git_ok, sh, write_output
 from proving_ground.suite import run_suite
 from proving_ground.taskpack.model import Baseline, Task, load_commit_baseline, save_commit_baseline
-from proving_ground.taskpack.testids import PrTests, is_test_module
+from proving_ground.taskpack.testids import PrTests, is_test_module, module_paths, split_test_id
 
 LEAK_MIN_LINE_LENGTH = 30
 
@@ -291,6 +291,11 @@ def build_task(target: Target, number: int, baseline: Baseline, env: str | None 
         out = WORK / "out" / target.name / f"pr-{number}"
         noop = run_suite(image, tree, out / "noop")
         broken = {t for t in baseline.passing if noop.outcomes.get(t) != "pass"}
+        for test in broken:
+            for path in module_paths(split_test_id(test)[0]):
+                if is_test_module(path) and (tree / path).is_file():
+                    pr_tests.add_module(path, (tree / path).read_text())
+                    break
         task.fail_to_pass = sorted(t for t in broken if pr_tests.linked(t))
         other_broken = sorted(broken - set(task.fail_to_pass))
         task.details["other_tests_broken"] = other_broken[:20]

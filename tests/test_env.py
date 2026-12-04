@@ -121,3 +121,17 @@ def test_sqlglot_uses_its_fixed_requirements_and_own_images() -> None:
     assert env.test_image(sqlglot, "abc") == "pg-sqlglot-test:abc"
     assert (DOCKER / sqlglot.test_docker / "Dockerfile").exists()
     assert sqlglot.clone.name == "sqlglot" and sqlglot.base == "merge" and sqlglot.probe == "sqlglot"
+
+
+def test_ensure_image_rebuilds_only_a_missing_or_outdated_image(tmp_path: Path, monkeypatch) -> None:
+    (tmp_path / "Dockerfile").write_text("FROM python:3.12-slim\n")
+    lock = tmp_path / "lock.txt"
+    lock.write_text("pytest==9.2.0\n")
+    current = env.recipe(tmp_path, lock)
+    built: list[str] = []
+    monkeypatch.setattr(env, "build_image", lambda *args, **kwargs: built.append(args[2]))
+    for image, label in (("missing", None), ("legacy", ""), ("current", current), ("outdated", "0123456789abcdef")):
+        monkeypatch.setattr(env, "image_recipe", lambda _image, label=label: label)
+        env.ensure_image(tmp_path, lock, image)
+    assert built == ["missing", "outdated"]
+    assert env.recipe(tmp_path, lock, {"AGENT_PYTHONPATH": "/work"}) != current

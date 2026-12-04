@@ -70,24 +70,41 @@ class PrTests:
             prt.literals[module] = {q: string_literals(node) for q, node in now.items()}
         return prt
 
+    def add_module(self, path: str, text: str) -> None:
+        """Add a test module the pull request did not change, so a test in it can still be
+        linked through a data file it names (sqlglot's optimizer tests read their cases from
+        tests/fixtures/optimizer/<name>.sql, and a fix often adds cases there only)."""
+        module = module_name(path)
+        if module not in self.literals:
+            self.changed[module] = set()
+            self.literals[module] = {q: string_literals(node) for q, node in test_functions(text).items()}
+
     def linked(self, test_id: str) -> bool:
         """Did the pull request add or change this test, or a data file it reads?
 
         A test is linked when it is parametrized by a data file the pull request touched
         (test_x[case] or test_x[case-...]), when the pull request changed the test
-        function itself, or when the function names a touched data file in a string.
+        function itself, or when the function names a touched data file in a string, as
+        "simplify", "tpc-ds/tpc-ds" or "optimizer/simplify.sql".
         """
         dotted, func, param = split_test_id(test_id)
         if param and any(param == s or param.startswith(s + "-") for s in self.data_stems):
             return True
-        for module, changed in self.changed.items():
+        for module, literals in self.literals.items():
             if dotted == module:
                 qual = func
             elif dotted.startswith(module + "."):
                 qual = f"{dotted[len(module) + 1 :]}.{func}"
             else:
                 continue
-            if qual in changed:
+            if qual in self.changed[module]:
                 return True
-            return bool(self.literals[module].get(qual, set()) & self.data_stems)
+            return any(Path(text).stem in self.data_stems for text in literals.get(qual, set()) if text)
         return False
+
+
+def module_paths(dotted: str) -> list[str]:
+    """The files a dotted test id may live in, longest first: 'tests.test_optimizer.TestOptimizer'
+    gives tests/test_optimizer/TestOptimizer.py, then tests/test_optimizer.py."""
+    parts = dotted.split(".")
+    return ["/".join(parts[:i]) + ".py" for i in range(len(parts), 1, -1)]

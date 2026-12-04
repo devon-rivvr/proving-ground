@@ -92,29 +92,67 @@ def agent_image(env: str | None) -> str:
     return AGENT_IMAGE if env is None else f"{AGENT_IMAGE}:{env}"
 
 
+RECIPE_LABEL = "proving-ground.recipe"
+
+
 def image_exists(image: str) -> bool:
     return sh("docker", "image", "inspect", image, check=False).returncode == 0
+
+
+def recipe(dockerfile_dir: Path, requirements_file: Path, build_args: dict[str, str] | None = None) -> str:
+    """A hash of what an image is built from: its Dockerfile, its lock and its build arguments."""
+    digest = hashlib.sha256((dockerfile_dir / "Dockerfile").read_bytes())
+    digest.update(requirements_file.read_bytes())
+    digest.update(repr(sorted((build_args or {}).items())).encode())
+    return digest.hexdigest()[:16]
+
+
+def image_recipe(image: str) -> str | None:
+    """The recipe an image was built from: None if the image is missing, "" if it was built
+    before images carried the label."""
+    template = f'{{{{ with .Config.Labels }}}}{{{{ index . "{RECIPE_LABEL}" }}}}{{{{ end }}}}'
+    proc = sh("docker", "image", "inspect", "--format", template, image, check=False)
+    if proc.returncode != 0:
+        return None
+    label = proc.stdout.strip()
+    return "" if label == "<no value>" else label
 
 
 def build_image(
     dockerfile_dir: Path, requirements_file: Path, image: str, build_args: dict[str, str] | None = None
 ) -> None:
+    label = f"{RECIPE_LABEL}={recipe(dockerfile_dir, requirements_file, build_args)}"
     with tempfile.TemporaryDirectory() as tmp:
         shutil.copy(dockerfile_dir / "Dockerfile", tmp)
         shutil.copy(requirements_file, Path(tmp) / "requirements.txt")
         args = [f"--build-arg={k}={v}" for k, v in (build_args or {}).items()]
-        proc = sh("docker", "build", "-q", *args, "-t", image, tmp, check=False)
+        proc = sh("docker", "build", "-q", *args, "--label", label, "-t", image, tmp, check=False)
         if proc.returncode != 0:
             raise RuntimeError(f"building {image} failed:\n{proc.stderr[-3000:]}")
 
 
+def ensure_image(
+    dockerfile_dir: Path, requirements_file: Path, image: str, build_args: dict[str, str] | None = None
+) -> None:
+    """Build the image unless it exists and was built from the same recipe. An image from
+    an older Dockerfile is rebuilt, so a change to how the suite runs reaches every image.
+
+    An image built before the label existed is kept: rebuilding it could pull a newer base
+    image under an experiment that is running. `images --rebuild` replaces it on purpose."""
+    current = image_recipe(image)
+    if current is None or (current and current != recipe(dockerfile_dir, requirements_file, build_args)):
+        build_image(dockerfile_dir, requirements_file, image, build_args)
+
+
 def ensure_images(target: Target, env: str | None, *, rebuild: bool = False) -> None:
-    """Build the environment's test and agent images unless they exist."""
+    """Build the environment's test and agent images unless they are current."""
     requirements_file = target.requirements if env is None else lock_path(target, env)
     if requirements_file is None or not requirements_file.exists():
         raise ValueError(f"no requirements for environment {env!r} of {target.name}")
-    if rebuild or not image_exists(test_image(target, env)):
+    build_args = {"AGENT_PYTHONPATH": target.agent_pythonpath}
+    if rebuild:
         build_image(DOCKER / target.test_docker, requirements_file, test_image(target, env))
-    if rebuild or not image_exists(agent_image(env)):
-        build_args = {"AGENT_PYTHONPATH": target.agent_pythonpath}
         build_image(DOCKER / "agent", requirements_file, agent_image(env), build_args)
+        return
+    ensure_image(DOCKER / target.test_docker, requirements_file, test_image(target, env))
+    ensure_image(DOCKER / "agent", requirements_file, agent_image(env), build_args)

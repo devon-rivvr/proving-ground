@@ -8,4 +8,6 @@ ENV PYTHONPATH=/repo PYTHONDONTWRITEBYTECODE=1
 WORKDIR /repo
 # sqlglot runs its suite with unittest; pytest runs the same tests and writes JUnit.
 # The C extension's tests are left out: the extension is optional and not built here.
-CMD ["sh", "-c", "pytest tests -n auto -q -p no:cacheprovider --ignore=tests/test_sqlglotc.py --junitxml=/out/junit.xml"]
+# Four workers, not one per core: with ten, the executor's TPC-H and TPC-DS tests ran the
+# Docker VM out of memory and their workers crashed, which made tests look broken.
+CMD ["sh", "-c", "pytest tests -n 4 -q -p no:cacheprovider --ignore=tests/test_sqlglotc.py --junitxml=/out/junit.xml"]

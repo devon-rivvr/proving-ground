@@ -6,8 +6,8 @@ New entries are added as they happen, and nothing important is kept only outside
 
 ## Running now
 
-The blind review of the 341 units of the 184 new sqlglot tasks (two reviewers, started 2026-12-05), for e004.
-Done before it on 2026-12-05: the build (184 of the other 188 candidates valid, so 300 of 308), the `spec-v4` judge (81 of the 184 fully specified before review), the repro probe (167 show the bug) and a hand check of the other 17.
+Nothing is running. The sqlglot pack is complete (2026-12-05): 300 valid tasks, 126 in the headline set after the blind review of the second batch.
+Next is step 2 of the Plan: the e004 pre-registration, redrafted for the 126 tasks, goes to Devon for approval.
 
 ## Plan
 
@@ -15,7 +15,7 @@ The order of work, agreed with Devon on 2026-12-05.
 Work follows this list; a change of order or a new step is made with Devon and logged under Decisions with its reason.
 Ideas not on this list stay under Ideas until Devon moves them here.
 
-1. **Finish the sqlglot expansion** (running): judge, repro check and blind review of the 184 new tasks; update the pack README, this notebook and the explainer.
+1. **Finish the sqlglot expansion** (done 2026-12-05): judge, repro check and blind review of the 184 new tasks; update the pack README, this notebook and the explainer.
 2. **e004, Opus 5.5 against Sonnet 5.5 on sqlglot**: redraft the pre-registration for the expanded headline set, Devon approves it, then run it (about 30 hours).
 3. **While e004 runs: a feasibility spike on a private codebase** (a TypeScript web app), approved by Devon.
    It is read-only on that codebase, and its details and results stay out of this repository; here it is recorded only as go or no-go.
@@ -84,10 +84,11 @@ Claude makes small calls itself and lists them here for Devon.
 - **What makes an issue specified.**
   The units judged not specified fall into five patterns: an exact message, name or exit code the issue never gives; scenarios the issue never mentions; one of several valid outputs; a new interface the issue does not name; and an example that no longer shows the bug.
   The well specified issues have a concrete before and after example, exact wording for anything user-visible, a stated scope, and say where any approach is fine.
-- **The sqlglot pack is ready: 116 valid tasks, 49 in the headline set** ([pack](../taskpacks/sqlglot/README.md)).
-  120 of 308 candidates were built and 116 are valid, about the same share as black-at-merge (79 of 82).
-  Its issues are better reproducible than black's: the repro probe shows the bug for 105 of 116, and a hand check of the other 11 found only 1 stale issue (black: 5 of 79).
-- **On sqlglot the judge agrees with the blind review on 91% of units** (181 of 199, kappa 0.82), against 80% (kappa 0.56) for `spec-v2` on black-at-merge.
+- **The sqlglot pack is complete: 300 valid tasks, 126 in the headline set** ([pack](../taskpacks/sqlglot/README.md)).
+  All 308 candidates were built, in two batches (120 on 2026-12-04, 188 on 2026-12-05), and 300 are valid, about the same share as black-at-merge (79 of 82); the second batch added 77 headline tasks to the first's 49.
+  Its issues are better reproducible than black's: the repro probe shows the bug for 272 of 300, and a hand check of the other 28 found 1 stale issue (black: 5 of 79) and 2 tasks whose merged change does not fix the issue (below).
+- **On sqlglot the judge agrees with the blind review on 90% of units** (487 of 540, kappa 0.80; 181 of 199 in the first batch and 306 of 341 in the second), against 80% (kappa 0.56) for `spec-v2` on black-at-merge.
+  On its own it would have let 12 unfair tasks into the headline set of 126 and kept 10 fair ones out.
   The difference mixes the better judge with an easier repository, so it is not a clean comparison.
   Its remaining errors in both directions: it lets in tasks whose issue proposes a fix that fails the hidden test, and keeps out tasks over assertions outside the diff or over claims about the code that a run disproves.
 - **Claude Code 2.1.336 runs headless sessions at medium effort** for Haiku, Sonnet and Opus 5.5 when no level is given.
@@ -141,7 +142,7 @@ None of these is approved yet.
 3. **Repeat e003's most interesting comparison on sqlglot**, to see whether it holds on a second repository: Opus against Sonnet, the only called difference, and a fragile one.
 4. **Effort**: Opus at medium against Opus at high.
 5. **Judge cost**: `spec-v3` did as well as `spec-v4` without reading the code; use it if judging cost matters, and record the judge's time per unit next time.
-6. **The rest of sqlglot**: 188 candidates beyond the first sample (being added for e004: built on 2026-12-05, review next).
+6. **The rest of sqlglot**: done on 2026-12-05 (300 valid tasks, 126 in the headline set).
 7. **A realistic checkout**: give the agent's workspace the generated files an install writes (black's `_black_version.py`), as the grading image already does; a change to the agent's environment, so it starts with a new experiment and is stated in its pre-registration.
 8. **Label pull-request-added tests that already pass**: extend the task statement check to them, so a hidden test that decides a task is always judged.
 

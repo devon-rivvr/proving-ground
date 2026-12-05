@@ -7,7 +7,7 @@ New entries are added as they happen, and nothing important is kept only outside
 ## Running now
 
 e004, Opus 5.5 against Sonnet 5.5 on the 126 sqlglot headline tasks (756 trials), approved by Devon and started on 2026-12-05; about 28 to 36 hours ([pre-registration](../experiments/e004-sqlglot-opus-sonnet/preregistration.md)).
-The feasibility spike on a private codebase (step 3 of the Plan) finished on 2026-12-05: go on infrastructure, no-go on fairness as tasks are defined today; the next step there waits for Devon.
+The feasibility spike on a private codebase (step 3 of the Plan) finished on 2026-12-05: go on infrastructure, no-go on fairness as tasks are defined today; Devon chose to build its pack with task statements that give the interface (Plan step 5).
 
 ## Plan
 
@@ -21,8 +21,8 @@ Ideas not on this list stay under Ideas until Devon moves them here.
    It is read-only on that codebase, and its details and results stay out of this repository; here it is recorded only as go or no-go.
    It checks whether merged changes there make valid tasks: tests that fail before the fix and pass after it, in a sealed container, with a linked ticket as the task statement.
 4. **Rewrite the issue** (idea 1) on black and sqlglot: the causal test of e002's finding that unclear issues cost about 40 points.
-5. **If the spike says go**: a private task pack on that codebase, then the same rewrite experiment on its own tickets.
-   The spike said go only with a changed task design (idea 9); Devon decides whether to take that path.
+5. **A private task pack on that codebase, with the interface stated** (idea 9), then the same rewrite experiment on its own tickets.
+   The spike said go only with that changed task design, and Devon chose it on 2026-12-05.
 6. **A public TypeScript web-app target** (for example Next.js with Postgres), scouted as sqlglot was, so the results cover more than Python libraries.
 
 Later, unordered: the project's own context file (idea 2), effort (idea 4), a realistic checkout (idea 7), and labeling pull-request-added tests (idea 8).
@@ -58,6 +58,7 @@ Claude makes small calls itself and lists them here for Devon.
 - **2026-12-04**: before e004 runs, build and review the other 188 sqlglot candidates, so the headline set grows from 49 to about 120 tasks.
   With 49 tasks e004 would detect e003's 12-point difference with a probability of only about 0.56 to 0.75; with about 120, its MDE is about 8 points. The e004 pre-registration is redrafted for the full set and approved by Devon before the first trial.
 - **2026-12-05**: the order of work is fixed in the Plan above. While e004 runs, Claude does a read-only feasibility spike on a private codebase, recorded here only as go or no-go.
+- **2026-12-05**: the private-codebase spike found that most hidden tests there import files or names the ticket never gives; Devon chose to build that pack with task statements that state the interface the tests use (idea 9), over grading only behavior tests or dropping the pack.
 - **2026-12-05**: Devon approved the e004 pre-registration: 126 tasks, 3 trials per task and arm (756), medium effort, and a 7-day stop at 40% (raised from 25%, since the run should use about 20 points of the window), resuming after the window resets.
 
 ## Findings
@@ -151,7 +152,7 @@ None of these is approved yet.
 6. **The rest of sqlglot**: done on 2026-12-05 (300 valid tasks, 126 in the headline set).
 7. **A realistic checkout**: give the agent's workspace the generated files an install writes (black's `_black_version.py`), as the grading image already does; a change to the agent's environment, so it starts with a new experiment and is stated in its pre-registration.
 8. **Label pull-request-added tests that already pass**: extend the task statement check to them, so a hidden test that decides a task is always judged.
-9. **State the interface.**
+9. **State the interface** (chosen for the private pack, Plan step 5).
    Add to each task statement the files, exported names and signatures the hidden tests use, taken from the fix's diff, and compare solve rates with and without it.
    It came from the private-codebase spike, where most hidden tests import a file the fix creates; it would also apply to the TypeScript target of Plan step 6.
 

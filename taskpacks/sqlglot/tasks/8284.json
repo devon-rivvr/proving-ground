@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 8284,
+  "title": "fix(postgres): preserve quoting of the one-byte \"char\" type [CLAUDE]",
+  "merged_at": "2026-08-31T14:31:38Z",
+  "merge_sha": "6b9cb87bd01ed4606d1902a0266ff79aad78b54f",
+  "base_head": "6b9cb87bd01ed4606d1902a0266ff79aad78b54f",
+  "issue_number": 8280,
+  "issue_title": "Postgres: CAST(x AS \"char\") is parsed as CHAR, so the one-byte \"char\" type becomes bpchar",
+  "issue_body": "- Read dialect: `postgres`\n- Write dialect: `postgres`\n- Still reproduces on `main` at `45158c35c`\n\n`CAST(x AS \"char\")` is parsed as `CHAR`, so PostgreSQL's one-byte `\"char\"` becomes `bpchar` \u2014 a different type that answers the same cast with a different value.\n\n```\ninput:    SELECT CAST(65 AS \"char\")     -- PostgreSQL: A\nemitted:  SELECT CAST(65 AS CHAR)       -- PostgreSQL: 6\n```\n\nThis is narrower than \"quoted type names should not be resolved\". Resolving them is deliberate and tested \u2014 `tests/dialects/test_postgres.py:977` asserts `1::\"int\"` becomes `CAST(1 AS INT)`. `\"char\"` is the one PostgreSQL type name where quoting changes *which type is named*, so it is the case that normalization cannot cover.\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nprint(sqlglot.parse_one('SELECT CAST(a AS \"char\") FROM t', read=\"postgres\").sql(dialect=\"postgres\"))\n# SELECT CAST(a AS CHAR) FROM t\n```\n\nThe tokenizer keeps the two apart; the resolution happens in the parser:\n\n```python\nfrom sqlglot.dialects.postgres import Postgres\n\ntok = Postgres().tokenizer_class()\nprint([(t.token_type.name, t.text) for t in tok.tokenize('\"char\"')])   # [('IDENTIFIER', 'char')]\nprint([(t.token_type.name, t.text) for t in tok.tokenize('char')])     # [('CHAR', 'char')]\n```\n\n**On PostgreSQL 17.10**\n\n`\"char\"` is a one-byte internal type; unquoted `char` is `bpchar`. Neither cast raises, so the substitution is silent.\n\n| statement | result |\n|---|---|\n| `SELECT CAST(65 AS \"char\")` | `A` |\n| `SELECT CAST(65 AS CHAR)` \u2014 emitted | `6` |\n| `SELECT pg_typeof(CAST(65 AS \"char\"))` | `\"char\"` |\n| `SELECT pg_typeof(CAST(65 AS CHAR))` | `character` |\n| `SELECT typname, typlen FROM pg_type WHERE typname IN ('char','bpchar')` | `char` \u2192 `1`, `bpchar` \u2192 `-1` |\n\n**Why `\"char\"` is special rather than arbitrary**\n\nQuoting suppresses keyword aliasing, so a quoted type name resolves against `pg_type.typname` literally and case-sensitively:\n\n| written | result |\n|---|---|\n| `CAST(1 AS \"char\")` | `\"char\"` \u2014 the one-byte type |\n| `CAST(1 AS \"text\")` | `text` |\n| `CAST(1 AS \"int4\")` | `integer` |\n| `CAST(1 AS \"bpchar\")` | `character` |\n| `CAST(1 AS \"int\")` | `ERROR: type \"int\" does not exist` |\n| `CAST(1 AS \"integer\")` | `ERROR: type \"integer\" does not exist` |\n| `CAST(65 AS \"CHAR\")` | `ERROR: type \"CHAR\" does not exist` |\n\n`int` and `integer` are grammar keywords aliasing `int4`; neither is a `typname`, so their quoted spellings do not resolve. Only names actually in `pg_type` work \u2014 and `char` is one, denoting the one-byte type rather than `bpchar`.\n\n**Where it happens**\n\n`Parser._parse_types` (`sqlglot/parser.py:6489`) re-tokenizes the identifier's *name*, which has already had its quotes stripped, and matches the result against `TYPE_TOKENS`:\n\n```python\nidentifier = allow_identifiers and self._parse_id_var(any_token=False, tokens=(TokenType.VAR,))\nif isinstance(identifier, exp.Identifier):\n    try:\n        tokens = self.dialect.tokenize(identifier.name)   # \"char\" -> char -> TokenType.CHAR\n    except TokenError:\n        tokens = None\n\n    if tokens and (type_token := tokens[0].token_type) in self.TYPE_TOKENS:\n        ...\n    elif self.dialect.SUPPORTS_USER_DEFINED_TYPES:\n        this = self._parse_user_defined_type(identifier)\n```\n\n`identifier.args[\"quoted\"]` is available and not consulted, so a quoted name takes the same path as an unquoted one. For every type name but `\"char\"` that is the intended normalization.\n\n**A possible fix**\n\nDisabling the normalization wholesale breaks `test_postgres.py::test_postgres`, `test_redshift.py::test_cast` and `test_clickhouse.py::test_clickhouse`, which assert it. A dialect-declared exception list keeps those and fixes this one:\n\n```python\n# sqlglot/parser.py, on Parser\nQUOTED_TYPES_DISTINCT_FROM_KEYWORD: t.ClassVar[set] = set()\n\n# in _parse_types\nif (\n    identifier.name not in self.QUOTED_TYPES_DISTINCT_FROM_KEYWORD\n    or not identifier.args.get(\"quoted\")\n) and tokens and (type_token := tokens[0].token_type) in self.TYPE_TOKENS:\n    ...\n\n# sqlglot/parsers/postgres.py, on PostgresParser\nQUOTED_TYPES_DISTINCT_FROM_KEYWORD: t.ClassVar[set] = {\"char\"}\n```\n\nThe quoted name then falls through to `_parse_user_defined_type`, which already round-trips it verbatim. On `main` at `45158c35c` this preserves `CAST(1 AS \"char\")`, still normalizes `CAST(1 AS \"int\")` to `CAST(1 AS INT)`, leaves unquoted spellings and other dialects unchanged, and `tests/test_parser.py` and `tests/dialects/` pass \u2014 843 tests, 11545 subtests \u2014 with one pre-existing environment failure (`TestDialect::test_lazy_load`, which shells out to a `python` executable) that fails identically without the change.\n\n**Official Documentation**\n\n- PostgreSQL [Special Character Types](https://www.postgresql.org/docs/current/datatype-character.html) \u2014 `\"char\"` is one byte; `character(n)`/`bpchar` is blank-padded.\n- PostgreSQL [Identifiers and Key Words](https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-IDENTIFIERS) \u2014 a quoted identifier is never a key word.\n\n---\n\n*Investigated with LLM assistance. The reproductions, the patched test-suite run, and the PostgreSQL 17.10 results were run against `main` at `45158c35c`.*\n",
+  "test_files": [
+    "tests/dialects/test_postgres.py"
+  ],
+  "other_files": [
+    "sqlglot/parser.py",
+    "sqlglot/parsers/postgres.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_postgres.TestPostgres::test_postgres"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "Kunal8954",
+    "issue_created_at": "2026-08-28T21:53:32Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 32.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "08f571bc2ca1"
+}

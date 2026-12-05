@@ -1,0 +1,41 @@
+{
+  "target": "sqlglot",
+  "number": 9075,
+  "title": "fix(oracle): keep VARIANCE and VAR_SAMP apart [CLAUDE]",
+  "merged_at": "2026-11-13T17:19:25Z",
+  "merge_sha": "79716c77ffb007c09482ee2ddcf08b8ccf4c127f",
+  "base_head": "79716c77ffb007c09482ee2ddcf08b8ccf4c127f",
+  "issue_number": 9060,
+  "issue_title": "Oracle: VARIANCE and VAR_SAMP parse to the same expression but differ for a single value",
+  "issue_body": "In Oracle, `VARIANCE` returns 0 when there is exactly one non-NULL value, while `VAR_SAMP` returns NULL. sqlglot parses both into `exp.Variance`, so one of them is always rewritten (read and write `oracle`, and read `oracle` / write `postgres`; checked on main):\n\n```python\nfrom sqlglot import parse_one\n\nparse_one(\"SELECT VAR_SAMP(x) FROM t\", read=\"oracle\").sql(\"oracle\")\n# 'SELECT VARIANCE(x) FROM t'\n\nparse_one(\"SELECT VARIANCE(x) FROM t\", read=\"oracle\").sql(\"postgres\")\n# 'SELECT VAR_SAMP(x) FROM t'\n```\n\nResults on Oracle 23ai Free:\n\n| values of x | `VARIANCE(x)` | `VAR_SAMP(x)` |\n|---|---|---|\n| 1 | 0 | NULL |\n| 1, NULL | 0 | NULL |\n| NULL | NULL | NULL |\n| (no rows) | NULL | NULL |\n| 1, 2, 2 | 0.333 | 0.333 |\n\nSo Oracle `VAR_SAMP` -> Oracle `VARIANCE` turns single-value groups from NULL into 0, and Oracle `VARIANCE` -> Postgres or DuckDB turns them from 0 into NULL (`VARIANCE` returns NULL for one row there).\n\n#2810 discussed an approach: an optional arg on `exp.Variance`, set by an Oracle `FUNCTIONS` entry for `VARIANCE` so the round trip holds, and generated elsewhere as something like `IFNULL(VAR_SAMP(x), 0)`. One catch: `IFNULL`/`COALESCE` gives 0 for empty or all-NULL input, where Oracle returns NULL. `CASE WHEN COUNT(x) = 1 THEN 0 ELSE VAR_SAMP(x) END` matches every row of the table above; as a window function the `COUNT` needs the same `OVER` clause.\n\nHappy to send a PR along those lines if that approach still works for you.\n\n**Official Documentation**\n- https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/VARIANCE.html\n- https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/VAR_SAMP.html\n\nI used Claude Code to help investigate this and write it up.",
+  "test_files": [
+    "tests/dialects/test_oracle.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/aggregate.py",
+    "sqlglot/generator.py",
+    "sqlglot/generators/clickhouse.py",
+    "sqlglot/generators/mysql.py",
+    "sqlglot/generators/oracle.py",
+    "sqlglot/generators/postgres.py",
+    "sqlglot/generators/singlestore.py",
+    "sqlglot/parsers/oracle.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_oracle.TestOracle::test_variance"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "haorein",
+    "issue_created_at": "2026-11-13T11:05:05Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 60.4,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

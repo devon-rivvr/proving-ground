@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 8642,
+  "title": "fix(optimizer): evict dead refs from the type annotator cache",
+  "merged_at": "2026-10-15T13:40:22Z",
+  "merge_sha": "021991fb9a63060e2f71aeac48e134f67c77227f",
+  "base_head": "021991fb9a63060e2f71aeac48e134f67c77227f",
+  "issue_number": 8637,
+  "issue_title": "qualify_columns: _separate_pseudocolumns replaces nodes without uncaching them in TypeAnnotator; id() reuse leaves the new Pseudocolumn untyped -> AttributeError in _annotate_binary",
+  "issue_body": "**Versions**: observed on 30.10.0 (Python 3.12, bigquery dialect). The code path is unchanged in 30.22.0 (checked the tagged source, pointers below), so I expect it is still present there; I have only run it on 30.10.0.\n\n## Symptom\n\n`qualify()` on a BigQuery statement containing `_partitiontime >= timestamp('...')` (or any comparison against a pseudocolumn) intermittently raises:\n\n```\n  File \"sqlglot/optimizer/qualify.py\", line 98, in qualify\n    expression = qualify_columns_func(\n  File \"sqlglot/optimizer/qualify_columns.py\", line 112, in qualify_columns\n    annotator.annotate_scope(scope)\n  File \"sqlglot/optimizer/annotate_types.py\", line 409, in annotate_scope\n    self._annotate_expression(scope.expression, scope)\n  File \"sqlglot/optimizer/annotate_types.py\", line 517, in _annotate_expression\n    annotator(self, expr)\n  File \"sqlglot/typing/__init__.py\", line 20, in <lambda>\n    expr_type: {\"annotator\": lambda self, e: self._annotate_binary(e)}\n  File \"sqlglot/optimizer/annotate_types.py\", line 730, in _annotate_binary\n    left_type, right_type = left.type.this, right.type.this  # type: ignore\nAttributeError: 'NoneType' object has no attribute 'this'\n```\n\nInstrumenting `_annotate_binary` at the failure shows the binary is `_partitiontime >= TIMESTAMP('2026-09-09')` with `left` a `Pseudocolumn` whose `.type` is `None` (never annotated) and `right` a typed `Timestamp`.\n\nThe failure is not a property of the SQL: in the same process, immediately after the exception, `qualify(tree.copy(), ...)` on the original tree and `qualify(parse_one(sql), ...)` on a fresh parse both succeed with the same schema. Whether a given statement fails is decided by what the process allocated before it (it was reproducible run after run in one long-lived process that had qualified a few hundred other statements first, and never reproducible in a fresh process). It only ever appeared with pseudocolumns in play.\n\n## Mechanism (as far as I can tell)\n\n- `qualify_columns` builds **one** `TypeAnnotator` for the whole statement (`qualify_columns.py` 30.10.0 L57: `annotator = TypeAnnotator(schema)`) and, for the bigquery dialect (`ANNOTATE_ALL_SCOPES`), calls `annotator.annotate_scope(scope)` for every scope in the `traverse_scope` loop (L112).\n- `TypeAnnotator` remembers annotated nodes by address: `self._visited: set[int]` (`annotate_types.py` L212), filled with `id(expression)` in `_set_type` (L252), and `_annotate_expression` skips any node whose `id()` is in that set (L443).\n- At the start of each scope iteration, `_separate_pseudocolumns` (L162-181) does `column.replace(exp.Pseudocolumn(**column.args))` for every pseudocolumn reference. The replaced `Column` becomes garbage and the new `Pseudocolumn` is a fresh allocation. Nothing evicts the discarded node's id from `_visited`.\n- If the fresh `Pseudocolumn` lands at an address that an earlier-annotated, since-freed node occupied (from a previous scope of this statement, or anything the annotator saw before), `_annotate_expression` treats it as already annotated, leaves `.type` as `None`, and the parent comparison dereferences it in `_annotate_binary` (L730).\n\nThe library already names this hazard: 30.22.0's `TypeAnnotator.uncache` docstring (`annotate_types.py` L239-246) says it \"must be called when an already-annotated tree is about to be mutated ... so that the ids of any discarded nodes can't be conflated with new nodes allocated at the same addresses\", and `qualify_columns` calls `annotator.uncache(...)` at three sites (30.22.0 L1122, L1272, L1278) \u2014 but `_separate_pseudocolumns` (30.22.0 L176-194) still replaces without uncaching. 30.10.0 has the equivalent partial eviction inside `_annotate_expression` (`self._visited.discard(id(node))`, L556) for the alias-ordering case only.\n\n## Minimal shape\n\n```python\nimport sqlglot\nfrom sqlglot.optimizer.qualify import qualify\n\nsql = \"select a.id from `p`.`d`.`t` as a where _partitiontime >= timestamp('2026-01-01')\"\nschema = {\"d\": {\"t\": {\"id\": \"INTEGER\", \"ts\": \"TIMESTAMP\"}}}\nqualify(sqlglot.parse_one(sql, dialect=\"bigquery\"), schema=schema, dialect=\"bigquery\",\n        validate_qualify_columns=False, allow_partial_qualification=True)\n```\n\nHonest note: this does not fail deterministically in a fresh interpreter, because it depends on address reuse. Where I hit it, the same `qualify` call had already processed several hundred other statements with the same annotator configuration; in that state the call above (on a ~900-line statement with a dozen scopes) failed on every run, and re-qualifying `tree.copy()` right after it passed. A deterministic reproducer would need to force the allocator to hand the new `Pseudocolumn` a recycled address.\n\n## Workaround that removes it for me\n\nReplacing pseudocolumn `Column`s with `exp.Pseudocolumn(**column.args)` on the parsed tree *before* calling `qualify()` makes `_separate_pseudocolumns` a no-op (a pre-existing `Pseudocolumn` keeps its identity through `qualify`), and the crash is gone.\n\n## Suggested fix\n\nEither `annotator.uncache(column)` (or at least `_visited.discard(id(column))`) before the `column.replace(...)` in `_separate_pseudocolumns`, matching the other mutation sites, or key the annotation caches by node identity (e.g. a `WeakSet`/`WeakKeyDictionary` or a per-node marker) rather than by `id()` so a recycled address can never alias a visited node.\n",
+  "test_files": [
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/qualify_columns.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_order_by_expression_uncache",
+    "tests.test_optimizer.TestOptimizer::test_qualify_positional_references_uncache"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-10-14T21:27:33Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 51.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "cb1f7efa69a7"
+}

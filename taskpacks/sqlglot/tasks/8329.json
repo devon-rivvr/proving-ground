@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 8329,
+  "title": "fix(expressions): render a DynamicIdentifier in Table.name [CLAUDE]",
+  "merged_at": "2026-09-10T11:35:36Z",
+  "merge_sha": "83abff6576cbc3b5858581b8ae9a912dec0f3304",
+  "base_head": "83abff6576cbc3b5858581b8ae9a912dec0f3304",
+  "issue_number": 8328,
+  "issue_title": "Table.name is empty for a table named by IDENTIFIER()",
+  "issue_body": "`Table.name` returns an empty string when a table's name is an `IDENTIFIER()` call, even though the name is present in the tree and generates correctly.\n\n```python\n>>> import sqlglot\n>>> t = sqlglot.parse_one(\"SELECT * FROM IDENTIFIER(:tbl)\", dialect=\"snowflake\").find(sqlglot.exp.Table)\n>>> t.name\n''\n>>> t.this\nDynamicIdentifier(this=Placeholder(this=tbl))\n>>> t.sql(dialect=\"snowflake\")\n'IDENTIFIER(:tbl)'\n```\n\nExpected `'tbl'`, consistent with `Placeholder.name == 'p'` for `:p` and `Parameter.name == 'v'` for `@v` \u2014 the bare name, with `.sql()` keeping the sigil.\n\n**Why this looks like an oversight rather than intent.** `Table.name` short-circuits on `isinstance(self.this, Func)`:\n\n```python\n# sqlglot/expressions/query.py\n@property\ndef name(self) -> str:\n    if not self.this or isinstance(self.this, Func):\n        return \"\"\n    return self.this.name\n```\n\nThat guard is correct for table-valued functions like `generate_series()` or `read_csv()`, where the function name is not a table name. It was added in 756181771 (June 2023). `DynamicIdentifier` was introduced three years later (#7723, #7796) as `class DynamicIdentifier(Expression, Func)`, so it inherits the guard by accident. Both of those PRs are scoped to generation; neither touches `.name`.\n\n**It has knock-on effects beyond the accessor.** Two unaliased dynamic tables become indistinguishable after `qualify()`:\n\n```python\n>>> from sqlglot.optimizer.qualify import qualify\n>>> q = qualify(sqlglot.parse_one(\"SELECT * FROM IDENTIFIER(:a), IDENTIFIER(:b)\", dialect=\"snowflake\"), dialect=\"snowflake\")\n>>> [t.alias for t in q.find_all(sqlglot.exp.Table)]\n['_0', '_2']\n```\n\nand `exp.table_name()` falls back to the raw call text while logging `IDENTIFIER() with non-literal arguments is not supported`:\n\n```python\n>>> sqlglot.exp.table_name(t)\n'IDENTIFIER(:tbl)'\n```\n\nBoth resolve once `.name` works.\n\n**Fix.** A `name` property on `DynamicIdentifier` delegating to `self.this`, plus an isinstance check ahead of the `Func` guard in `Table.name`. Seven lines across `expressions/core.py` and `expressions/query.py`. On `0714112aa`, `SKIP_INTEGRATION=1 python -m unittest` gives `Ran 1354 tests ... OK (skipped=48)` both with and without the change, and `tests/dialects/test_snowflake.py` is 99/99. I checked that `read_csv()` and `generate_series()` still return `''`, so the carve-out doesn't leak to real table-valued functions. Handles `:tbl`, `$tbl`, `$1` and `'literal'` payloads.\n\n**Deliberately out of scope:** `Table.db` and `Table.catalog` are also empty when the dynamic identifier sits in a qualifier position (`db.IDENTIFIER(:sch).tbl`). Those go through `text()`, which documents itself as only handling strings and leaf expressions, and every `IDENTIFIER()` shape in the test suite puts it in a whole-object position, so I've left that alone rather than assume the qualifier form is supported.\n\nHappy to open the PR if you'd prefer that to a core-team fix.\n\n*Disclosure: I used Claude to investigate this and to draft the patch. I've verified the reproduction, the root cause, and the test results myself, and I can explain the change.*\n",
+  "test_files": [
+    "tests/dialects/test_snowflake.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/core.py",
+    "sqlglot/expressions/query.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_snowflake"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "chaitanyaatlan",
+    "issue_created_at": "2026-09-09T19:48:12Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 32.6,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "db10df923b86"
+}

@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8267,
+  "title": "fix(sqlite): preserve explicit end bound in RANGE CURRENT ROW window frames [CLAUDE]",
+  "merged_at": "2026-08-26T18:57:51Z",
+  "merge_sha": "3110e151bfe6e229ec6b85708a56a9340a56c6a6",
+  "base_head": "3110e151bfe6e229ec6b85708a56a9340a56c6a6",
+  "issue_number": 8209,
+  "issue_title": "SQLite: RANGE window frames starting at CURRENT ROW silently lose their end bound",
+  "issue_body": "**Fully reproducible code snippet**\n\nThe SQLite generator collapses any `RANGE` frame that starts at `CURRENT ROW` to the short form `RANGE CURRENT ROW`, even when the frame has an explicit end bound ([`windowspec_sql`](https://github.com/tobymao/sqlglot/blob/a5804178a558acc3a04eacb0057c280c52963ecd/sqlglot/generators/sqlite.py#L372-L379) checks `kind` and `start` but not `end`). In SQLite an omitted end bound defaults to `CURRENT ROW`, so the frame silently collapses to the current row's peer group and results change, with no warning:\n\n```python\nimport sqlite3, sqlglot\n\nsql = \"SELECT id, SUM(amt) OVER (ORDER BY id RANGE BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING) AS remaining FROM t\"\nout = sqlglot.transpile(sql, read=\"sqlite\", write=\"sqlite\")[0]\nprint(out)  # SELECT id, SUM(amt) OVER (ORDER BY id RANGE CURRENT ROW) AS remaining FROM t\n\ncon = sqlite3.connect(\":memory:\")\ncon.execute(\"CREATE TABLE t (id INTEGER, amt INTEGER)\")\ncon.executemany(\"INSERT INTO t VALUES (?, ?)\", [(1, 10), (2, 20), (3, 30)])\nprint(con.execute(sql).fetchall())  # [(1, 60), (2, 50), (3, 30)]\nprint(con.execute(out).fetchall())  # [(1, 10), (2, 20), (3, 30)]  <- silently different\n```\n\n`RANGE BETWEEN CURRENT ROW AND 1 FOLLOWING` is truncated the same way, and every read dialect is affected when `write=\"sqlite\"` (duckdb/postgres/snowflake all produce `RANGE CURRENT ROW` here). `ROWS` frames and `RANGE` frames with other start bounds are generated correctly. Verified on main (a580417) with SQLite 3.53.\n\nThe parser captures the full frame (`end='UNBOUNDED'`, `end_side='FOLLOWING'`), so the expected output is to keep the `BETWEEN` form whenever `end` is set \u2014 SQLite has supported it since 3.28 \u2014 and only use the short form for frames that genuinely end at the current row.\n\n**Official Documentation**\n\nhttps://www.sqlite.org/windowfunctions.html#frame_specifications \u2014 a frame specification with no ending boundary defaults to ending at the current row.\n\n---\n\nDisclosure: found via LLM-assisted differential testing (Claude); I verified the repro and the root cause by hand.\n",
+  "test_files": [
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/sqlite.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "AmirF194",
+    "issue_created_at": "2026-08-18T02:15:37Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 38.1,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "08f571bc2ca1"
+}

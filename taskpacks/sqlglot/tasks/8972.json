@@ -1,0 +1,37 @@
+{
+  "target": "sqlglot",
+  "number": 8972,
+  "title": "fix(optimizer): resolve outer columns before inner table aliases in postgres",
+  "merged_at": "2026-11-10T17:44:17Z",
+  "merge_sha": "447a8a8929835a82ead76d7c6d7e104df344ab36",
+  "base_head": "447a8a8929835a82ead76d7c6d7e104df344ab36",
+  "issue_number": 8936,
+  "issue_title": "qualify (postgres): outer columns should take precedence over inner table aliases",
+  "issue_body": "sqlglot 30.30.0, qualify(..., dialect=\"postgres\"). \n\nPostgreSQL searches a bare name in this order ([parse_expr.c L645-L666](https://github.com/postgres/postgres/blob/REL_18_6/src/backend/parser/parse_expr.c#L645-L666), [parse_relation.c L930-L978](https://github.com/postgres/postgres/blob/REL_18_6/src/backend/parser/parse_relation.c#L930-L978)):\n\na column of that name in the current query;\na column in the outer queries, innermost first;\na table alias of that name in the current query (a whole row);\na table alias in the outer queries.\n\nsqlglot searches column, then alias, one level at a time. Scopes are processed inner first ([scope.py L683](https://github.com/tobymao/sqlglot/blob/v30.30.0/sqlglot/optimizer/scope.py#L683)), and get_table only looks at the scope\u2019s own sources ([resolver.py L287-L295](https://github.com/tobymao/sqlglot/blob/v30.30.0/sqlglot/optimizer/resolver.py#L287-L295)). If the name is one of those sources, it becomes a TableColumn at once ([qualify_columns.py L959-L979](https://github.com/tobymao/sqlglot/blob/v30.30.0/sqlglot/optimizer/qualify_columns.py#L959-L979)). Only an unresolved name reaches the parent scope, as an external column ([scope.py L376-L395](https://github.com/tobymao/sqlglot/blob/v30.30.0/sqlglot/optimizer/scope.py#L376-L395)).\n\n```sql\nSELECT (SELECT x FROM (SELECT 1 AS y) AS x) AS v FROM (SELECT 2 AS x) AS t;  -- PostgreSQL: 2, the column t.x\nSELECT (SELECT x FROM (SELECT 1 AS y) AS x) AS v;                            -- PostgreSQL: (1), the whole row\n```\n\nIn the first query, qualify turns the x selected by the subquery into a TableColumn (the row of AS x) instead of \"t\".\"x\". DuckDB and BigQuery resolve the way sqlglot does today.",
+  "test_files": [
+    "tests/fixtures/optimizer/qualify_columns.sql"
+  ],
+  "other_files": [
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/dialects/postgres.py",
+    "sqlglot/optimizer/qualify_columns.py",
+    "sqlglot/optimizer/resolver.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-07T22:25:13Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 66.7,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

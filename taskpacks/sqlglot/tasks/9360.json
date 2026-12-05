@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 9360,
+  "title": "fix(doris): support LARGEINT, IPV4, and IPV6 types [CODEX]",
+  "merged_at": "2026-11-25T15:46:55Z",
+  "merge_sha": "438adbf2dc362e8e0ede98b781add47725ad5aad",
+  "base_head": "438adbf2dc362e8e0ede98b781add47725ad5aad",
+  "issue_number": 9350,
+  "issue_title": "Doris: LARGEINT, IPV4 and IPV6 types fail to parse",
+  "issue_body": "The Doris dialect can't parse the `LARGEINT`, `IPV4` and `IPV6` types:\n\n```python\nimport sqlglot\n\nsqlglot.parse_one(\"SELECT CAST(a AS LARGEINT)\", read=\"doris\")\n# ParseError: Expected TYPE after CAST. Line 1, Col: 25.\n\nsqlglot.parse_one(\"SELECT CAST(a AS IPV4), CAST(b AS IPV6)\", read=\"doris\")\n# ParseError: Expected TYPE after CAST. Line 1, Col: 21.\n```\n\n**Expected:** both round-trip with `.sql(dialect=\"doris\")`. Doris accepts all three:\n`SELECT CAST('170141183460469231731687303715884105727' AS LARGEINT), CAST('10.0.0.1' AS IPV4), CAST('::1' AS IPV6)` returns the three values.\n\n`LARGEINT` is Doris's signed 128-bit integer, so it looks like a match for `INT128`. Writing goes wrong too: `exp.DataType.build(\"INT128\").sql(\"doris\")` gives `INT128`, which Doris doesn't accept. `IPV4`/`IPV6` already exist as token types for ClickHouse.\n\nDocs:\n- https://doris.apache.org/docs/sql-manual/basic-element/sql-data-types/numeric/LARGEINT\n- https://doris.apache.org/docs/sql-manual/basic-element/sql-data-types/ip/IPV4\n- https://doris.apache.org/docs/sql-manual/basic-element/sql-data-types/ip/IPV6\n\nChecked on `main` (240a0f1). I used an LLM (Claude) to help narrow this down and write it up; I checked the reproductions against SQLGlot and Doris myself.\n",
+  "test_files": [
+    "tests/dialects/test_doris.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/doris.py",
+    "sqlglot/generators/doris.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_doris.TestDoris::test_identity"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-25T08:40:55Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 50.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "eb18a70b4b7b"
+}

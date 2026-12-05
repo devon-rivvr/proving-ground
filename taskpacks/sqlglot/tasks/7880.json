@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 7880,
+  "title": "fix(optimizer): resolve NATURAL JOIN common columns in qualify [CLAUDE]",
+  "merged_at": "2026-07-16T18:06:32Z",
+  "merge_sha": "618804ce12b09b563147a31c37734725928f34c6",
+  "base_head": "618804ce12b09b563147a31c37734725928f34c6",
+  "issue_number": 7879,
+  "issue_title": "qualify: NATURAL JOIN common columns not resolved (crash) / not coalesced [CLAUDE]",
+  "issue_body": "`qualify` doesn't handle the common columns of a `NATURAL JOIN`, whereas the equivalent `USING` join works. Two symptoms:\n\n```python\nimport sqlglot\nfrom sqlglot.optimizer.qualify import qualify\n\nschema = {\"x\": {\"a\": \"INT\", \"b\": \"INT\"}, \"y\": {\"a\": \"INT\", \"c\": \"INT\"}}  # common column: a\n\n# 1) selecting the common column crashes\nqualify(sqlglot.parse_one(\"SELECT a FROM x NATURAL JOIN y\"), schema=schema)\n# -> OptimizeError: Column 'a' could not be resolved. Line: 1, Col: 8\n\n# 2) SELECT * duplicates the common column instead of coalescing it\nqualify(sqlglot.parse_one(\"SELECT * FROM x NATURAL JOIN y\"), schema=schema).sql()\n# -> SELECT \"x\".\"a\" AS \"a\", \"x\".\"b\" AS \"b\", \"y\".\"a\" AS \"a\", \"y\".\"c\" AS \"c\" FROM ...\n#    (a appears twice)\n```\n\nContrast with the explicit `USING`, which resolves and coalesces correctly:\n\n```python\nqualify(sqlglot.parse_one(\"SELECT a FROM x JOIN y USING (a)\"), schema=schema).sql()\n# -> SELECT COALESCE(\"x\".\"a\", \"y\".\"a\") AS \"a\" FROM \"x\" AS \"x\" JOIN \"y\" AS \"y\" ON \"x\".\"a\" = \"y\".\"a\"\n```\n\nPer SQL semantics, `NATURAL JOIN` is defined as `JOIN ... USING (<all common columns>)`, so the common column `a` should resolve to a single coalesced column in both cases.\n\n**Cause:** in `optimizer/qualify_columns.py`, `_expand_using` early-returns when no join carries an explicit `using` arg (`if not any(join.args.get(\"using\") for join in joins): return ...`). A `NATURAL JOIN` is parsed as `Join(method=\"NATURAL\")` with `using=None`, so its common columns are never registered for coalescing.\n\n**Possible fix direction:** treat a `NATURAL JOIN` like `USING (<common columns>)`, where the common columns are the schema-derived intersection of the two sides' columns, then feed them through the existing `_expand_using` coalescing path.\n\nWould you consider this a bug worth fixing, and is the \"NATURAL = USING(common columns from schema)\" approach the one you'd want? Happy to put up a PR if so.\n\n---\nReported with assistance from Claude Code (Anthropic); the repro above was verified locally.",
+  "test_files": [
+    "tests/fixtures/optimizer/qualify_columns.sql"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/qualify_columns.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "chuenchen309",
+    "issue_created_at": "2026-07-16T15:18:50Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 44.9,
+    "failing_at_base": [],
+    "github_merge_commit": "a68050ed80759cfa15723c691110f3f90296331b"
+  },
+  "spec": null,
+  "env": "7c0892e34ce8"
+}

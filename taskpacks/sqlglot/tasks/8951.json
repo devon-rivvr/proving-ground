@@ -1,0 +1,54 @@
+{
+  "target": "sqlglot",
+  "number": 8951,
+  "title": "fix(optimizer): preserve source bindings in ORDER BY expressions [CODEX]",
+  "merged_at": "2026-11-10T12:00:52Z",
+  "merge_sha": "20b1a60c46cd96c08772c4147d0f68bff46667ee",
+  "base_head": "20b1a60c46cd96c08772c4147d0f68bff46667ee",
+  "issue_number": 8927,
+  "issue_title": "ORDER BY: a name inside an expression that matches a projection alias is read as the alias for DuckDB and Postgres, which bind it to the input column",
+  "issue_body": " **Fully reproducible code snippet**\n \n```python\nimport duckdb\nimport sqlglot\nfrom sqlglot import parse_one\nfrom sqlglot.optimizer.annotate_types import annotate_types\nfrom sqlglot.optimizer.qualify import qualify\nfrom sqlglot.optimizer.scope import build_scope\n \nschema = {\"t\": {\"id\": \"INT\", \"email\": \"VARCHAR\"}}\nsql = \"SELECT id AS email FROM t ORDER BY email LIKE 'a%' DESC, id\"\n \ntree = qualify(parse_one(sql, dialect=\"duckdb\"), schema=schema, dialect=\"duckdb\")\nprint(tree.sql(\"duckdb\"))\n# SELECT \"t\".\"id\" AS \"email\" FROM \"t\" AS \"t\" ORDER BY \"email\" LIKE 'a%' DESC, \"t\".\"id\"\nprint([c.sql() for c in build_scope(tree).columns])\n# ['\"t\".\"id\"', '\"t\".\"id\"']        <- t.email is not listed as read\nprint(annotate_types(tree, schema=schema).args[\"order\"].expressions[0].this.this.type.sql())\n# INT                             <- typed as the alias (t.id), not VARCHAR\n \ncon = duckdb.connect()\ncon.execute(\"CREATE TABLE t (id INT, email VARCHAR)\")\ncon.execute(\"INSERT INTO t VALUES (1, 'b@x'), (2, 'a@x'), (3, 'c@x')\")\nprint(con.execute(sql).fetchall())\n# [(2,), (1,), (3,)]              <- DuckDB sorts by t.email\n \nprint(sqlglot.transpile(sql, read=\"duckdb\", write=\"snowflake\")[0])\n# SELECT id AS email FROM t ORDER BY email LIKE 'a%' DESC NULLS LAST, id\n# Snowflake runs this sorted by the alias, so it returns 1, 2, 3 (see the table below)\n```\n \nRenaming the alias (`SELECT id AS e ...`) makes `qualify` produce `ORDER BY \"t\".\"email\" LIKE 'a%'`, so only the same-name case is affected.\n \n**What the engines do**\n \nI ran the same three queries on each engine. They use a CTE, so no table is needed:\n \n```sql\nWITH t AS (SELECT 1 AS id, 'b@x' AS email UNION ALL SELECT 2, 'a@x' UNION ALL SELECT 3, 'c@x')\nSELECT id AS email FROM t ORDER BY <item>\n```\n \n| ORDER BY item | DuckDB 2.0 | Snowflake | Databricks SQL |\n|---|---|---|---|\n| `email LIKE 'a%' DESC, id` | 2, 1, 3 (input column) | 1, 2, 3 (alias) | 1, 2, 3 (alias) |\n| `email \\|\\| ''` | 2, 1, 3 (input column) | 1, 2, 3 (alias) | 1, 2, 3 (alias) |\n| `email` | 1, 2, 3 (alias) | 1, 2, 3 (alias) | 1, 2, 3 (alias) |\n \nPostgreSQL documents the DuckDB behaviour. An output column name in ORDER BY \"has to stand alone, that is, it cannot be used in an expression\", and a standalone name matching both an output and an input column resolves to the output ([Sorting Rows](https://www.postgresql.org/docs/current/queries-order.html)).\n \nThe two families disagree, and sqlglot currently applies the Snowflake/Databricks rule to every dialect. That has two consequences:\n \n1. For `duckdb` and `postgres`, `qualify`, `Scope` and `annotate_types` report the wrong source column.\n2. Transpiling between the two families passes the bare name through, so the generated query sorts by a different column than the original.\n**Where it happens**\n \n`Scope.columns` drops any unqualified column under an `exp.Order` whose name is in `named_selects`, whether it is the `Ordered`'s own `this` or nested inside an expression. `_expand_order_by_and_distinct_on` then leaves it unqualified as an alias reference.\n \n**Why it matters**\n \nAnything that uses `qualify`/`Scope` to learn which source columns a query reads misses `t.email` on DuckDB and Postgres. That covers lineage, type annotation and access policies. I hit this in an MCP server that guards agent SQL against PII columns: on DuckDB, `SELECT id AS email ... ORDER BY email LIKE 'a%'` sorts by the real email column, while `Scope` reports the query as reading only `t.id`. For now I refuse the ambiguous case outright.\n \n**Possible fix**\n \nAdd a dialect flag in the style of `PREFER_COLUMNS_TO_ALIASES_IN_HAVING_AND_QUALIFY`, for example `ORDER_BY_ALIAS_REFS_MUST_STAND_ALONE`:\n \n- Set it to True for Postgres and DuckDB, and leave it False for Snowflake and Databricks/Spark, as verified above.\n- When it is True, an unqualified ORDER BY column counts as an alias reference only when it is the `Ordered` node's `this`. Otherwise it is qualified against the sources.\n- For transpiling between dialects with different settings, the generator could qualify the column, or expand the alias, so that meaning is preserved.\n \nsqlglot 30.30.0 \u00b7 duckdb 2.0.0 \u00b7 Snowflake and Databricks SQL checked 2026-11-06",
+  "test_files": [
+    "tests/fixtures/optimizer/qualify_columns.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/dialects/doris.py",
+    "sqlglot/dialects/duckdb.py",
+    "sqlglot/dialects/fabric.py",
+    "sqlglot/dialects/hive.py",
+    "sqlglot/dialects/mysql.py",
+    "sqlglot/dialects/postgres.py",
+    "sqlglot/dialects/presto.py",
+    "sqlglot/dialects/singlestore.py",
+    "sqlglot/dialects/snowflake.py",
+    "sqlglot/dialects/spark.py",
+    "sqlglot/dialects/spark2.py",
+    "sqlglot/dialects/sqlite.py",
+    "sqlglot/dialects/starrocks.py",
+    "sqlglot/dialects/tsql.py",
+    "sqlglot/optimizer/qualify_columns.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns",
+    "tests.test_optimizer.TestOptimizer::test_qualify_order_by_ambiguous_alias",
+    "tests.test_optimizer.TestOptimizer::test_qualify_order_by_source_columns",
+    "tests.test_optimizer.TestOptimizer::test_qualify_order_by_using_column",
+    "tests.test_optimizer.TestOptimizer::test_qualify_order_by_using_column_collision"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-06T21:57:50Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 59.2,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

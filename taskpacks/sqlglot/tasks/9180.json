@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 9180,
+  "title": "fix: preserve SQLite integer literal division [CODEX]",
+  "merged_at": "2026-11-17T14:28:03Z",
+  "merge_sha": "7962de2e18350a90a4f0ea97ab65cc41e02f20bc",
+  "base_head": "7962de2e18350a90a4f0ea97ab65cc41e02f20bc",
+  "issue_number": 9179,
+  "issue_title": "SQLite integer literal division changes results when transpiled to DuckDB",
+  "issue_body": "\ufeffSQLite performs integer division when both operands are integers. A direct SQLite-to-DuckDB transpilation currently produces floating-point division for integer literals unless types are explicitly annotated:\n\n```python\nimport duckdb\nimport sqlite3\nimport sqlglot\n\nsource = \"SELECT 5 / 2\"\ntranslated = sqlglot.transpile(source, read=\"sqlite\", write=\"duckdb\")[0]\nprint(sqlite3.connect(\":memory:\").execute(source).fetchone())  # (2,)\nprint(translated)  # SELECT 5 / NULLIF(2, 0)\nprint(duckdb.connect().execute(translated).fetchone())  # (2.5,)\n```\n\nNegative integer quotients have the same issue. Decimal operands should retain floating-point division, and SQLite division by zero should still return NULL. The type-annotated path covered by #8946 works; this is the unannotated literal path.\n\nReproduced on main at `be837bd` with SQLite and DuckDB. OpenAI Codex assisted with the investigation and reproduction.\r\n",
+  "test_files": [
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/generator.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_unannotated_integer_division_does_not_mutate_expression",
+    "tests.dialects.test_sqlite.TestSQLite::test_unannotated_integer_division_targets",
+    "tests.dialects.test_sqlite.TestSQLite::test_unannotated_integer_literal_division"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "hemtilva",
+    "issue_created_at": "2026-11-17T13:54:21Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 54.6,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62114677be27"
+}

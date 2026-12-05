@@ -1,0 +1,41 @@
+{
+  "target": "sqlglot",
+  "number": 8874,
+  "title": "fix(oracle): preserve nlsparam in TO_DATE and TO_TIMESTAMP [CLAUDE]",
+  "merged_at": "2026-11-02T11:45:51Z",
+  "merge_sha": "49a6467dc303e1c6d455f4630ff381f8b3b67b7f",
+  "base_head": "49a6467dc303e1c6d455f4630ff381f8b3b67b7f",
+  "issue_number": 8873,
+  "issue_title": "Oracle: TO_DATE and TO_TIMESTAMP silently drop the nlsparam argument",
+  "issue_body": "\nWith `read=\"oracle\"`, the third argument (`nlsparam`) of `TO_DATE` and `TO_TIMESTAMP` is silently dropped:\n\n```\ninput:  TO_DATE(c, 'DD-MON-YYYY', 'NLS_DATE_LANGUAGE = American')\noutput: TO_DATE(c, 'DD-MON-YYYY')\n```\n\nOracle accepts up to three arguments (`char`, `fmt`, `nlsparam`), but sqlglot only keeps the first two, with no error or warning.\n\n**Before you file an issue**\n- Read dialect: `oracle`\n- Write dialect: `oracle`\n- Checked on main (6de2df31b), also reproduced on 30.18.0\n\n**Fully reproducible code snippet**\n\nThe first two queries are the examples from the Oracle docs for `TO_DATE` and `TO_TIMESTAMP`.\n\n```python\nimport sqlglot\n\nfor sql in [\n    \"SELECT TO_DATE('January 15, 1989, 11:00 A.M.', 'Month dd, YYYY, HH:MI A.M.', 'NLS_DATE_LANGUAGE = American') FROM DUAL\",\n    \"SELECT TO_TIMESTAMP('10-Sep-02 14:10:10.123000', 'DD-Mon-RR HH24:MI:SS.FF', 'NLS_DATE_LANGUAGE = American') FROM DUAL\",\n    \"SELECT TO_DATE(:p1, 'DD-MON-YYYY', :p2) FROM DUAL\",\n]:\n    print(sqlglot.parse_one(sql, read=\"oracle\").sql(dialect=\"oracle\"))\n```\n\nActual output:\n\n```\nSELECT TO_DATE('January 15, 1989, 11:00 A.M.', 'Month dd, YYYY, HH12:MI A.M.') FROM DUAL\nSELECT TO_TIMESTAMP('10-Sep-02 14:10:10.123000', 'DD-Mon-RR HH24:MI:SS.FF') FROM DUAL\nSELECT TO_DATE(:p1, 'DD-MON-YYYY') FROM DUAL\n```\n\nIn all three cases the third argument is gone. Expected: it is kept, e.g. `TO_DATE('January 15, 1989, 11:00 A.M.', 'Month dd, YYYY, HH12:MI A.M.', 'NLS_DATE_LANGUAGE = American')`.\n\nDropping it changes what the query does. `nlsparam` sets the language used to read month and day names like `January` or `Sep`. Without it, Oracle falls back to the session's `NLS_DATE_LANGUAGE`, so the generated SQL can fail or behave differently on a session whose language isn't English.\n\n**Official Documentation**\n\nBoth functions document the same signature:\n\n```\nTO_DATE(char [ DEFAULT return_value ON CONVERSION ERROR ] [, fmt [, 'nlsparam' ] ])\nTO_TIMESTAMP(char [ DEFAULT return_value ON CONVERSION ERROR ] [, fmt [, 'nlsparam' ] ])\n```\n\nFrom the TO_DATE page: \"The 'nlsparam' argument specifies the language of the text string that is being converted to a date.\" The TO_TIMESTAMP page says it \"has the same purpose in this function as in the TO_CHAR function for date conversion.\"\n\n- https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/TO_DATE.html\n- https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/TO_TIMESTAMP.html\n\nI have a fix ready and will open a PR shortly (prepared with help from Claude).",
+  "test_files": [
+    "tests/dialects/test_oracle.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/temporal.py",
+    "sqlglot/generators/oracle.py",
+    "sqlglot/parsers/oracle.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_oracle.TestOracle::test_oracle"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "eclipse021",
+    "issue_created_at": "2026-11-02T06:03:14Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 46.5,
+    "failing_at_base": [
+      "tests.dialects.test_postgres.TestPostgres::test_is_precedence",
+      "tests.dialects.test_sqlite.TestSQLite::test_is_precedence",
+      "tests.test_optimizer.TestOptimizer::test_simplify",
+      "tests.test_parser.TestParser::test_is_precedence"
+    ]
+  },
+  "spec": null,
+  "env": "e698f154e3d1"
+}

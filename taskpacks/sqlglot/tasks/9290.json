@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 9290,
+  "title": "fix(postgres): Preserve optional precision for current time and timestamp [CODEX]",
+  "merged_at": "2026-11-20T16:05:10Z",
+  "merge_sha": "d2de3cec78a040ddc994ad7a60f3aff6dae76693",
+  "base_head": "d2de3cec78a040ddc994ad7a60f3aff6dae76693",
+  "issue_number": 9276,
+  "issue_title": "Postgres: Incorrect generation of CURRENT_TIME and CURRENT_TIMESTAMP with optional precision",
+  "issue_body": "**Before you file an issue**\n\n- Read dialect: `postgres`\n- Write dialect: `postgres`\n- Reproduced with SQLGlot 30.32.0 and on `main` at `b812ff95afa2ab7ab925f95edd5d97c4b761cec9`.\n\n**Fully reproducible code snippet**\n\n```python\nfrom sqlglot import parse_one\n\nfor sql in (\"SELECT CURRENT_TIME\", \"SELECT CURRENT_TIMESTAMP(3)\"):\n    print(parse_one(sql, read=\"postgres\").sql(dialect=\"postgres\"))\n```\n\nActual output:\n\n```sql\nSELECT CURRENT_TIME()\nSELECT CURRENT_TIMESTAMP\n```\n\nExpected output:\n\n```sql\nSELECT CURRENT_TIME\nSELECT CURRENT_TIMESTAMP(3)\n```\n\nPostgreSQL rejects empty parentheses after `CURRENT_TIME`. Dropping `(3)` from `CURRENT_TIMESTAMP(3)` also changes the result, since PostgreSQL rounds the fractional seconds to the requested precision when one is specified.\n\n**Official Documentation**\n\n[PostgreSQL: Current Date/Time](https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT)\n\nGenerated with Codex.\n",
+  "test_files": [
+    "tests/dialects/test_postgres.py"
+  ],
+  "other_files": [
+    "sqlglot-integration-tests",
+    "sqlglot/generators/postgres.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_postgres.TestPostgres::test_current_time_precision"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-20T03:52:13Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 59.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "04a419d5f00d"
+}

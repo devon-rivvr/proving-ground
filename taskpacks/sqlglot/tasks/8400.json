@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 8400,
+  "title": "fix(snowflake)!: parse unquoted PUT sources as exp.Put [CODEX]",
+  "merged_at": "2026-09-19T11:50:36Z",
+  "merge_sha": "9bc418af0e03220a6eb5289a009bd79328e7cfd1",
+  "base_head": "9bc418af0e03220a6eb5289a009bd79328e7cfd1",
+  "issue_number": 8399,
+  "issue_title": "Snowflake: PUT with an unquoted source falls back to exp.Command",
+  "issue_body": "`PUT` with an unquoted source is valid Snowflake syntax, but SQLGlot parses it as `exp.Command` rather than `exp.Put`. Quoting the same source produces `exp.Put`.\n\nReproduced with SQLGlot 30.17.0 and current `main` at a470787be21812ba235963c41f23107e3502c00b.\n\n### Minimal reproduction\n\n```python\nfrom sqlglot import parse_one\n\nunquoted = parse_one(\"PUT file:///tmp/data.csv @stage\", read=\"snowflake\")\nquoted = parse_one(\"PUT 'file:///tmp/data.csv' @stage\", read=\"snowflake\")\n\nprint(type(unquoted).__name__)\nprint(type(quoted).__name__)\n```\n\nActual output:\n\n```text\nCommand\nPut\n```\n\nThe unquoted statement also emits this warning:\n\n```text\n'PUT file:///tmp/data.csv @stage' contains unsupported syntax. Falling back to parsing as a 'Command'.\n```\n\nExpected: both statements should parse as `exp.Put`, with the same source and target.\n\nNo Snowflake connection or local file is needed to reproduce the parsing issue.\n\n### Official documentation\n\nThe [Snowflake PUT documentation](https://docs.snowflake.com/en/sql-reference/sql/put#examples) includes this valid unquoted example:\n\n```sql\nPUT file:///tmp/data/mydata.csv @my_int_stage;\n```\n\nThe [source parameter documentation](https://docs.snowflake.com/en/sql-reference/sql/put#required-parameters) calls for single quotes when the directory path or filename contains special characters or spaces. They are not required for a simple source URI such as the one above.\n\nRelated: #4813 (closed PUT/GET parsing support issue).\n",
+  "test_files": [
+    "tests/dialects/test_snowflake.py"
+  ],
+  "other_files": [
+    "sqlglot/parsers/snowflake.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_put_to_stage",
+    "tests.dialects.test_snowflake.TestSnowflake::test_staged_files"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "tekumara",
+    "issue_created_at": "2026-09-19T03:30:38Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 32.4,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "7a050d062eb2"
+}

@@ -1,0 +1,40 @@
+{
+  "target": "sqlglot",
+  "number": 8486,
+  "title": "fix(parser): parse ALTER TABLE DROP with multiple columns",
+  "merged_at": "2026-10-02T16:13:09Z",
+  "merge_sha": "268ad021b8bfaf164be3b0774657952c3d70bed4",
+  "base_head": "268ad021b8bfaf164be3b0774657952c3d70bed4",
+  "issue_number": 8485,
+  "issue_title": "Parse Snowflake SQL:  `ALTER TABLE FOO DROP COLUMN BAR, BAZ`",
+  "issue_body": "\nReproduced on 954503e4c6fa5988e81450f6e390244f69fcc97d (latest main at time of issue creation)\n\n**Fully reproducible code snippet**\nFunctionality when a single column is passed:\n```py\nfrom sqlglot import parse_one\n\n> parse_one(\"ALTER TABLE FOO DROP COLUMN BAR\", read=\"snowflake\")\nAlter(\n  this=Table(\n    this=Identifier(this=FOO, quoted=False)),\n  kind=TABLE,\n  exists=False,\n  actions=[\n    Drop(\n      exists=False,\n      tables=[\n        Column(\n          this=Identifier(this=BAR, quoted=False))],\n      kind=COLUMN,\n      temporary=False,\n      materialized=False,\n      cascade=False,\n      restrict=False,\n      constraints=False,\n      purge=False,\n      concurrently=False,\n      sync=False,\n      iceberg=False,\n      force=False)],\n  only=False,\n  not_valid=False,\n  check=False,\n  cascade=False,\n  iceberg=False)\n```\n\nFunctionality when multiple columns passed (BUG)\n```py\n> parse_one(\"ALTER TABLE FOO DROP COLUMN BAR, BAZ\", read=\"snowflake\")\n'ALTER TABLE FOO DROP COLUMN BAR, BAZ' contains unsupported syntax. Falling back to parsing as a 'Command'.\nCommand(this=ALTER, expression=TABLE FOO DROP COLUMN BAR, BAZ)\n```\n\nExpected output:\n```py\nAlter(\n  this=Table(\n    this=Identifier(this=FOO, quoted=False)),\n  kind=TABLE,\n  exists=False,\n  actions=[\n    Drop(\n      exists=False,\n      tables=[\n        Column(\n          this=Identifier(this=BAR, quoted=False))],\n      kind=COLUMN,\n      temporary=False,\n      materialized=False,\n      cascade=False,\n      restrict=False,\n      constraints=False,\n      purge=False,\n      concurrently=False,\n      sync=False,\n      iceberg=False,\n      force=False),\n    Drop(\n      exists=False,\n      tables=[\n        Column(\n          this=Identifier(this=BAZ, quoted=False))],\n      kind=COLUMN,\n      temporary=False,\n      materialized=False,\n      cascade=False,\n      restrict=False,\n      constraints=False,\n      purge=False,\n      concurrently=False,\n      sync=False,\n      iceberg=False,\n      force=False)],\n  only=False,\n  not_valid=False,\n  check=False,\n  cascade=False,\n  iceberg=False)\n```\n\n**Official Documentation**\n\nSnowSQL runner:\n\n<img width=\"513\" height=\"310\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/5e08601f-f779-4d5d-8e9a-937f6f4c335f\" />\n\nColumns were dropped:\n\n<img width=\"626\" height=\"230\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/91e34d5f-b910-403a-b25a-b069ece4882d\" />\n\nSnowflake does not appear to document the multiple column drop behavior\nhttps://docs.snowflake.com/en/sql-reference/sql/alter-table\n\n",
+  "test_files": [
+    "tests/dialects/test_mysql.py",
+    "tests/dialects/test_snowflake.py",
+    "tests/dialects/test_tsql.py",
+    "tests/test_parser.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/dialects/snowflake.py",
+    "sqlglot/dialects/tsql.py",
+    "sqlglot/parser.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_parser.TestParser::test_drop_multiple_columns"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "Madin-H23",
+    "issue_created_at": "2026-10-02T01:34:43Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 49.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "4c9ed7a84835"
+}

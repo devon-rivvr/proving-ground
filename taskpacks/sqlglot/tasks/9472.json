@@ -1,0 +1,45 @@
+{
+  "target": "sqlglot",
+  "number": 9472,
+  "title": "fix(oracle): preserve built-in names during qualification [CODEX]",
+  "merged_at": "2026-12-03T12:32:13Z",
+  "merge_sha": "d5604439386dd7092069b8938d5a9dffd7608c82",
+  "base_head": "d5604439386dd7092069b8938d5a9dffd7608c82",
+  "issue_number": 9468,
+  "issue_title": "Oracle: qualify quotes USER, UID, ORA_ROWSCN and CONNECT_BY_ISLEAF/ISCYCLE as if they were columns",
+  "issue_body": "Oracle's `PSEUDOCOLUMNS` covers `ROWNUM`, `ROWID`, `LEVEL`, `OBJECT_ID` and `OBJECT_VALUE`. It does not cover a few other pseudo-columns and no-paren functions. `qualify` therefore treats them as ordinary columns and quotes them. A quoted name means a column with that name to Oracle, so the rewritten query fails with ORA-00904.\n\n`LEVEL` shows the expected behaviour in the same query.\n\n**Fully reproducible code snippet**\n\nRead and write dialect are both `oracle`. Checked on 30.36.0 and on main (a7124cf).\n\n```python\nimport sqlglot\nfrom sqlglot.optimizer.qualify import qualify\n\nschema = {\"t\": {\"id\": \"INT\", \"parent_id\": \"INT\"}}\nfor sql in [\n    \"SELECT USER, UID FROM t\",\n    \"SELECT ORA_ROWSCN FROM t\",\n    \"SELECT id, LEVEL, CONNECT_BY_ISLEAF, CONNECT_BY_ISCYCLE FROM t \"\n    \"START WITH parent_id IS NULL CONNECT BY NOCYCLE PRIOR id = parent_id\",\n]:\n    tree = qualify(sqlglot.parse_one(sql, read=\"oracle\"), schema=schema,\n                   dialect=\"oracle\", validate_qualify_columns=False)\n    print(tree.sql(dialect=\"oracle\"))\n```\n\nOutput:\n\n```\nSELECT \"USER\" AS \"USER\", \"UID\" AS \"UID\" FROM \"T\" \"T\"\nSELECT \"ORA_ROWSCN\" AS \"ORA_ROWSCN\" FROM \"T\" \"T\"\nSELECT \"T\".\"ID\" AS \"ID\", LEVEL AS \"LEVEL\", \"CONNECT_BY_ISLEAF\" AS \"CONNECT_BY_ISLEAF\", \"CONNECT_BY_ISCYCLE\" AS \"CONNECT_BY_ISCYCLE\" FROM \"T\" \"T\" START WITH ...\n```\n\nExpected: `USER`, `UID`, `ORA_ROWSCN`, `CONNECT_BY_ISLEAF` and `CONNECT_BY_ISCYCLE` stay unquoted, the way `LEVEL` does. They should also not be treated as columns of `t`.\n\nA possible fix: add `ORA_ROWSCN`, `CONNECT_BY_ISLEAF` and `CONNECT_BY_ISCYCLE` to `Oracle.PSEUDOCOLUMNS`; the last two only apply under `CONNECT BY`, like `LEVEL`. `USER` and `UID` are functions rather than pseudo-columns, so they may fit better as no-paren functions, the way `SYSDATE` is handled. Happy to open a PR.\n\n**Official Documentation**\n\n- Pseudocolumns: https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Pseudocolumns.html\n- ORA_ROWSCN: https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ORA_ROWSCN-Pseudocolumn.html\n- Hierarchical query pseudocolumns: https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Hierarchical-Query-Pseudocolumns.html\n- USER: https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/USER.html\n- UID: https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/UID.html\n",
+  "test_files": [
+    "tests/dialects/test_oracle.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/dialects/oracle.py",
+    "sqlglot/dialects/snowflake.py",
+    "sqlglot/generators/oracle.py",
+    "sqlglot/optimizer/helpers.py",
+    "sqlglot/optimizer/isolate_table_selects.py",
+    "sqlglot/optimizer/qualify_columns.py",
+    "sqlglot/optimizer/scope.py",
+    "sqlglot/parsers/oracle.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_oracle.TestOracle::test_merge_ora_rowscn",
+    "tests.dialects.test_oracle.TestOracle::test_ora_rowscn_source",
+    "tests.dialects.test_oracle.TestOracle::test_pseudocolumns",
+    "tests.dialects.test_oracle.TestOracle::test_user_and_uid"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-12-02T14:03:34Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 59.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "c05cd254768a"
+}

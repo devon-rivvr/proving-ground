@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8666,
+  "title": "fix(teradata): drop LOCKING request modifier for other dialects instead of crashing [CLAUDE]",
+  "merged_at": "2026-10-17T11:38:35Z",
+  "merge_sha": "513beedd3753a22c1ce234059bd5d831f64e48f0",
+  "base_head": "513beedd3753a22c1ce234059bd5d831f64e48f0",
+  "issue_number": 8665,
+  "issue_title": "Teradata: LOCKING request modifier raises ValueError when transpiling to other dialects",
+  "issue_body": "**Before you file an issue**\n- Read dialect: `teradata`\n- Write dialect: any non-Teradata dialect (`snowflake`, `duckdb`, `postgres`, ...)\n- Reproduced on `main` @ `ca870e845`\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nsqlglot.transpile(\"LOCKING ROW FOR ACCESS SELECT * FROM t\", read=\"teradata\", write=\"snowflake\")\n```\n\n```\nValueError: Unsupported expression type LockingStatement\n```\n\nThe Teradata parser wraps the query in `exp.LockingStatement`, and only the Teradata generator knows how to generate it, so every other target raises. `LOCKING ROW FOR ACCESS` is a very common prefix in Teradata scripts (it's the usual way to do dirty reads), and other engines don't have an equivalent request modifier.\n\nExpected: the modifier is dropped with an unsupported warning and the query is kept, i.e. `SELECT * FROM t`.\n\n**Official Documentation**\n- https://docs.teradata.com/r/Lake-Working-with-SQL/SQL-Commands/SQL-Data-Manipulation-Language/Statement-Syntax/LOCKING-Request-Modifier/LOCKING-Request-Modifier-Syntax\n",
+  "test_files": [
+    "tests/dialects/test_teradata.py"
+  ],
+  "other_files": [
+    "sqlglot/generator.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_teradata.TestTeradata::test_locking"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "bhuvan-uda",
+    "issue_created_at": "2026-10-17T06:53:54Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 45.7,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "cb1f7efa69a7"
+}

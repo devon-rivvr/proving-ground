@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 9397,
+  "title": "fix(clickhouse): parse ARRAY JOIN operands as expressions [CODEX]",
+  "merged_at": "2026-11-27T16:11:02Z",
+  "merge_sha": "f0c46bb219badeabfd0c31dfbd457973d67ffac5",
+  "base_head": "f0c46bb219badeabfd0c31dfbd457973d67ffac5",
+  "issue_number": 9387,
+  "issue_title": "ClickHouse: ARRAY JOIN operand with tuple element access or subscript fails to parse (`ARRAY JOIN (f(s)).2 AS x`)",
+  "issue_body": "**Before you file an issue**\n- read dialect: `clickhouse`, write dialect: `clickhouse`\n- reproduced on main (fb46cd7) and on 30.35.0\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nfor sql in [\n    \"SELECT x FROM t ARRAY JOIN (JSONExtractKeysAndValuesRaw(s)).2 AS x\",\n    \"SELECT x FROM t ARRAY JOIN JSONExtractKeysAndValuesRaw(s).2 AS x\",\n    \"SELECT x FROM t ARRAY JOIN tup.2 AS x\",\n    \"SELECT x FROM t ARRAY JOIN (f(s))[1] AS x\",\n    \"SELECT x FROM t ARRAY JOIN f(s).a AS x\",\n    \"SELECT x FROM t ARRAY JOIN arr[1] AS x\",\n    \"SELECT (JSONExtractKeysAndValuesRaw(s)).2 AS x FROM t\",\n    \"SELECT x FROM t ARRAY JOIN tupleElement(JSONExtractKeysAndValuesRaw(s), 2) AS x\",\n]:\n    try:\n        print(\"OK  \", sqlglot.parse_one(sql, read=\"clickhouse\").sql(dialect=\"clickhouse\"))\n    except Exception as e:\n        print(\"FAIL\", type(e).__name__, str(e).splitlines()[0])\n```\n\nOutput:\n\n```\nFAIL ParseError Invalid expression / Unexpected token. Line 1, Col: 60.\nFAIL ParseError Expected table name but got <Token token_type: TokenType.NUMBER, text: 2, line: 1, col: 59, start: 58, end: 58, comments: []>. Line 1, Col: 59.\nFAIL ParseError Expected table name but got <Token token_type: TokenType.NUMBER, text: 2, line: 1, col: 32, start: 31, end: 31, comments: []>. Line 1, Col: 32.\nFAIL ParseError Invalid expression / Unexpected token. Line 1, Col: 34.\nFAIL ValueError Name needs to be a string or an Identifier, got: <class 'sqlglot.expressions.core.Anonymous'>\nOK   SELECT x FROM t ARRAY JOIN arr[1]\nOK   SELECT (JSONExtractKeysAndValuesRaw(s)).2 AS x FROM t\nOK   SELECT x FROM t ARRAY JOIN tupleElement(JSONExtractKeysAndValuesRaw(s), 2) AS x\n```\n\nExpected: statements 1\u20136 parse and round-trip unchanged. ClickHouse accepts all of them (`formatQuery` on 26.3 parses each one).\n\nThree different symptoms:\n- 1\u20134: `ParseError`. The same expressions parse in the `SELECT` list (statement 7) and in `WHERE`.\n- 5: an uncaught `ValueError` instead of a `ParseError`.\n- 6: parses, but the alias is lost in the generated SQL (`ARRAY JOIN arr[1]`), so the query changes meaning.\n\nWhat I think happens: `ClickHouseParser._parse_join` parses the right-hand side with the table parser and turns the `Table` nodes into `Column` afterwards (#4254 / #4258). An operand that is not shaped like a table reference (tuple element access, subscript on a parenthesized expression) does not fit that path.\n\nHow we hit it: ClickHouse itself rewrites `ARRAY JOIN f(s).2 AS x` to `ARRAY JOIN (f(s)).2 AS x` in `SHOW CREATE` / `system.tables.create_table_query`. A `CREATE MATERIALIZED VIEW ... AS SELECT ... ARRAY JOIN (f(s)).2 AS x` therefore falls back to `Command` (\"contains unsupported syntax\"), and tools that parse view definitions read back from ClickHouse (DataHub's ingestion in our case) get no lineage from it.\n\n**Official Documentation**\n\nhttps://clickhouse.com/docs/sql-reference/statements/select/array-join: `[LEFT] ARRAY JOIN <array>` takes a list of expressions with optional aliases.\nhttps://clickhouse.com/docs/sql-reference/operators#access-operators: `a.N` is `tupleElement(a, N)`.\n\n**LLM disclosure**\n\nThis report was prepared with the help of an LLM (Claude). The snippets above were run on main (`fb46cd7`) and on 30.35.0 before filing, and the outputs shown come from those runs. Added after filing, as `CONTRIBUTING.md` asks to disclose LLM use.\n",
+  "test_files": [
+    "tests/dialects/test_clickhouse.py"
+  ],
+  "other_files": [
+    "sqlglot/parser.py",
+    "sqlglot/parsers/clickhouse.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_clickhouse.TestClickhouse::test_array_join"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-26T16:37:59Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 56.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "eb18a70b4b7b"
+}

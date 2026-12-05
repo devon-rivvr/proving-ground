@@ -1,0 +1,38 @@
+{
+  "target": "sqlglot",
+  "number": 9293,
+  "title": "fix(clickhouse): resolve dotted references to projection aliases [CODEX]",
+  "merged_at": "2026-11-20T17:47:12Z",
+  "merge_sha": "f95fca8a6a9b34faabc05f31109f6fb10d051f40",
+  "base_head": "f95fca8a6a9b34faabc05f31109f6fb10d051f40",
+  "issue_number": 9279,
+  "issue_title": "Clickhouse: alias references don't work with dot paths",
+  "issue_body": "**Before you file an issue**\n- [x] Make sure you specify the \"read\" dialect eg. `parse_one(sql, read=\"spark\")`\n- [x] Make sure you specify the \"write\" dialect eg. `ast.sql(dialect=\"duckdb\")`\n- [x] Check if the issue still exists on main\n\n**Fully reproducible code snippet**\n\n```python\nfrom sqlglot import parse_one\nfrom sqlglot.optimizer.qualify import qualify\n\n# clickhouse interprets both function_of_ambig and dot_of_ambig as referring to the first alias in the select, **not** to src.ambig.\n# sqlglot resolves inconsistently: the function_of_ambig to the alias (correct) and dot_of_ambig to src.ambig (incorrect)\nsql = \"\"\"\nselect\n  '{\"x\":1}'::JSON as ambig,\n  getSubcolumn(ambig, 'x') AS function_of_ambig,\n  ambig.x AS dot_of_ambig\nFROM src\n\"\"\"\nschema = {\"src\": {\"ambig\": \"UNKNOWN\"}}\n\nast = parse_one(sql, read=\"clickhouse\")\nast = qualify(ast, schema=schema, dialect=\"clickhouse\")\n\nprint(ast.sql(dialect=\"clickhouse\", pretty=True))\n```\n## actual result\n\n```sql\nSELECT\n  CAST('{\"x\":1}' AS JSON) AS \"ambig\",\n  getSubcolumn(CAST('{\"x\":1}' AS JSON), 'x') AS \"function_of_ambig\",\n  \"src\".\"ambig\".\"x\" AS \"dot_of_ambig\"\nFROM \"src\" AS \"src\"\n```\n\nThis is wrong. sqlglot's interpretation of dot_of_ambig is different to what clickhouse reads, so running this query through sqlglot has changed its meaning.\n\n## expected result\n```sql\nSELECT\n  CAST('{\"x\":1}' AS JSON) AS \"ambig\",\n  getSubcolumn(CAST('{\"x\":1}' AS JSON), 'x') AS \"function_of_ambig\",\n  CAST('{\"x\":1}' AS JSON).\"x\" AS \"dot_of_ambig\"\nFROM \"src\" AS \"src\"\n```\n\n**Official Documentation**\n- [x] Please include links to official SQL documentation related to your issue.\nhttps://clickhouse.com/docs/reference/syntax#:~:text=Be%20careful%20with%20aliases%20that%20are%20the%20same%20as%20column%20or%20table%20names%2E%20Let%E2%80%99s%20consider%20the%20following%20example\n\nThanks for persisting with all of Clickhouse's stuff.. putting the \"I see...\" in SQL... :)",
+  "test_files": [
+    "tests/fixtures/optimizer/qualify_columns.sql"
+  ],
+  "other_files": [
+    "sqlglot/dialects/clickhouse.py",
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/expressions/core.py",
+    "sqlglot/generators/clickhouse.py",
+    "sqlglot/optimizer/qualify_columns.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-20T09:58:46Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 60.2,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "04a419d5f00d"
+}

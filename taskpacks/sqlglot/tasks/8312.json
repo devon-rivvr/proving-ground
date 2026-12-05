@@ -1,0 +1,37 @@
+{
+  "target": "sqlglot",
+  "number": 8312,
+  "title": "fix(parser)!: preserve the order of CUBE, ROLLUP and GROUPING SETS in GROUP BY",
+  "merged_at": "2026-09-04T10:11:33Z",
+  "merge_sha": "97941935711779438b34e11edbed6a736d2ad0c6",
+  "base_head": "97941935711779438b34e11edbed6a736d2ad0c6",
+  "issue_number": 8311,
+  "issue_title": "Spark/Hive: `GROUP BY CUBE(...), cols` round-trip reorders items and can produce invalid SQL",
+  "issue_body": "\n## Summary\n\nFor Spark Mixed Analytics `GROUP BY`, when `CUBE` / `ROLLUP` appear **before** ordinary grouping expressions, sqlglot parses successfully but regenerates SQL with a fixed order:\n\n`expressions` first, then `GROUPING SETS` / `CUBE` / `ROLLUP`.\n\nThat changes the original item order. In some cases the regenerated SQL is also **syntactically invalid** (missing comma before `CUBE`).\n\n\n## Reproduce\n\n```python\nfrom sqlglot import parse\n\nsql = \"SELECT c1, c2, c3, c4 FROM t GROUP BY CUBE(c1, c2), c3, c4\"\nprint(parse(sql, dialect=\"spark\")[0].sql(dialect=\"spark\", pretty=True))\n```\n\n### Input\n\n```sql\nSELECT c1, c2, c3, c4 FROM t\nGROUP BY CUBE(c1, c2), c3, c4\n```\n\n### Actual output (sqlglot 25.32.0 and 30.18.0)\n\n```sql\nSELECT\n  c1,\n  c2,\n  c3,\n  c4\nFROM t\nGROUP BY\n  c3,\n  c4\n  CUBE (\n    c1,\n    c2\n  )\n```\n\nProblems:\n\n1. **Order changed**: `CUBE(...)` moved after ordinary columns.\n2. **Missing comma** between `c4` and `CUBE` \u2192 invalid Spark/Hive SQL.\n\nMore cases with the same reorder behavior:\n\n| Input | Output |\n|-------|--------|\n| `GROUP BY CUBE(a), b` | `GROUP BY b CUBE(a)` / `GROUP BY b, CUBE(a)` |\n| `GROUP BY c3, CUBE(c1,c2), c4` | `GROUP BY c3, c4, CUBE(c1, c2)` |\n| `GROUP BY ROLLUP(a), b, CUBE(c)` | `GROUP BY b, CUBE(c), ROLLUP(a)` |\n\nVerified on:\n\n- sqlglot **25.32.0**\n- sqlglot **30.18.0** (latest at time of filing)\n\n`group_sql` still always emits ordinary expressions first, then analytics constructs.\n\n## Expected\n\nRound-trip should preserve relative order of `GROUP BY` items, e.g.:\n\n```sql\nGROUP BY CUBE(c1, c2), c3, c4\n```\n\nand keep commas for Spark Mixed Analytics form.\n\nSpark docs allow:\n\n```text\nGROUP BY { expr | GROUPING SETS (...) | CUBE (...) | ROLLUP (...) } [, ...]\n```\n\nso `CUBE` / `ROLLUP` / `GROUPING SETS` may appear interleaved with ordinary expressions.\n\n## AST observation\n\n```text\nGroup(\n  expressions=[c3, c4],\n  cube=[Cube(expressions=[c1, c2])]\n)\n```\n\nThe AST stores ordinary columns and analytics in separate lists and does not record original interleaving order, so the generator cannot restore it.\n\n## Notes\n\n- `WITH CUBE` / `WITH ROLLUP` suffix form is fine.\n- `GROUP BY cols, CUBE(...)` (CUBE last) usually round-trips OK on 30.x when a comma is present.\n- 30.x improved Hive vs Mixed **separator** handling for `GROUPING SETS` (`grouping_sets_as_group_by_element`), but **item order** for `CUBE`/`ROLLUP` is still not preserved.\n\n## Suggested direction\n\nRecord ordered `GROUP BY` elements (and separators) at parse time\u2014similar in spirit to distinguishing Hive-compat vs mixed-analytics separators\u2014and have `group_sql` emit in that order.\n\nHappy to provide more fixtures if useful.\n",
+  "test_files": [
+    "tests/dialects/test_presto.py",
+    "tests/dialects/test_spark.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/query.py",
+    "sqlglot/generator.py",
+    "sqlglot/parser.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_spark.TestSpark::test_grouping_sets_as_group_by_element"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-09-04T07:05:39Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 29.2,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "08f571bc2ca1"
+}

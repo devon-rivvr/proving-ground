@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 9108,
+  "title": "fix(optimizer): keep parentheses for reversed DATE_TRUNC comparisons under NOT [CLAUDE]",
+  "merged_at": "2026-11-16T10:34:02Z",
+  "merge_sha": "361f808132984bedfdb42e0950b1298bdd66a427",
+  "base_head": "361f808132984bedfdb42e0950b1298bdd66a427",
+  "issue_number": 9107,
+  "issue_title": "Optimizer drops parentheses for `NOT (<date> = DATE_TRUNC(...))`, changing query results",
+  "issue_body": "The simplifier rewrites `NOT (DATE '2024-01-03' = DATE_TRUNC('day', x))` into\n`NOT x < ... AND x >= ...`. Because the AND isn't parenthesized, NOT only applies to the\nfirst comparison, so the optimized query returns different rows. It only happens when the\nliteral is on the left side; `NOT (DATE_TRUNC('day', x) = DATE '2024-01-03')` is fine.\n\nReproduced on main (b294f7fa8) with DuckDB 1.5.6:\n\n```python\nimport duckdb\nimport sqlglot\nfrom sqlglot.optimizer import optimize\n\ncon = duckdb.connect()\ncon.execute(\"CREATE TABLE t AS SELECT DATE '2024-01-01' + CAST(i AS INT) AS x FROM range(5) r(i)\")\n\nsql = \"SELECT COUNT(*) FROM t WHERE NOT (DATE '2024-01-03' = DATE_TRUNC('day', x))\"\noptimized = optimize(sqlglot.parse_one(sql, read=\"duckdb\"), schema={\"t\": {\"x\": \"DATE\"}}, dialect=\"duckdb\").sql(\"duckdb\")\n\nprint(optimized)\nprint(\"original: \", con.execute(sql).fetchone()[0])\nprint(\"optimized:\", con.execute(optimized).fetchone()[0])\n```\n\nOutput:\n\n```\nSELECT COUNT(*) AS \"_col_0\" FROM \"t\" AS \"t\" WHERE NOT \"t\".\"x\" < CAST('2024-01-04' AS DATE) AND \"t\".\"x\" >= CAST('2024-01-03' AS DATE)\noriginal:  4\noptimized: 2\n```\n\nExpected: `\"t\".\"x\" < CAST('2024-01-03' AS DATE) OR \"t\".\"x\" >= CAST('2024-01-04' AS DATE)`, i.e. 4 rows.\n\nIt happens for every unit (year, quarter, month, week, day, hour) and for `<>` as well.\n\nCause, as far as I can tell: the reversed comparison is only rewritten after `sort_comparison`\nmoves DATE_TRUNC to the left. When the enclosing Paren is processed, `simplify_parens` unwraps\nit and then `simplify_datetrunc` runs in the same step, but `expression.parent` is still the\nParen being removed, so `_parenthesize_nested_connector` decides no parens are needed.\n\nI found this by comparing query results in DuckDB before and after `optimize()`; I used Claude\nto help with the testing and investigation. I have a small fix with tests and can open a PR.\n",
+  "test_files": [
+    "tests/fixtures/optimizer/simplify.sql"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/simplify.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_simplify"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "parthdembla007",
+    "issue_created_at": "2026-11-15T10:33:26Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 66.1,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62114677be27"
+}

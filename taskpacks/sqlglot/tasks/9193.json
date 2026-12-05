@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 9193,
+  "title": "fix(optimizer): unnest membership in WHERE CASE conditions [CODEX]",
+  "merged_at": "2026-11-18T12:11:24Z",
+  "merge_sha": "d30884dc8521cf1f612ec37604b5091f78d37b30",
+  "base_head": "d30884dc8521cf1f612ec37604b5091f78d37b30",
+  "issue_number": 9190,
+  "issue_title": "unnest_subqueries: IN inside CASE WHEN condition under WHERE no longer unnested after #8990",
+  "issue_body": "After #8990 (preserve NULL semantics when unnesting IN subqueries), `unnest_subqueries` no longer unnests an uncorrelated `IN` subquery when it sits inside a `CASE WHEN` condition, even when the CASE result is compared in a `WHERE` clause.\n\nRepro:\n\n```python\nimport sqlglot\nfrom sqlglot.optimizer.qualify import qualify\nfrom sqlglot.optimizer.unnest_subqueries import unnest_subqueries\n\nsql = \"\"\"\nSELECT a.id FROM a\nWHERE CASE WHEN a.id IN (SELECT b.id FROM b GROUP BY b.id HAVING SUM(b.x) > 300) THEN 1 ELSE 0 END = 1\n\"\"\"\nschema = {\"a\": {\"id\": \"int\"}, \"b\": {\"id\": \"int\", \"x\": \"int\"}}\nprint(unnest_subqueries(qualify(sqlglot.parse_one(sql), schema=schema, validate_qualify_columns=False)).sql())\n```\n\nsqlglot 30.31.0:\n\n```sql\nSELECT \"a\".\"id\" AS \"id\" FROM \"a\" AS \"a\" LEFT JOIN (SELECT \"b\".\"id\" AS \"id\" FROM \"b\" AS \"b\" GROUP BY \"b\".\"id\" HAVING SUM(\"b\".\"x\") > 300) AS _u_0 ON \"a\".\"id\" = _u_0.id WHERE CASE WHEN NOT _u_0.id IS NULL THEN 1 ELSE 0 END = 1\n```\n\nsqlglot 30.33.0:\n\n```sql\nSELECT \"a\".\"id\" AS \"id\" FROM \"a\" AS \"a\" WHERE CASE WHEN \"a\".\"id\" IN (SELECT \"b\".\"id\" AS \"id\" FROM \"b\" AS \"b\" GROUP BY \"b\".\"id\" HAVING SUM(\"b\".\"x\") > 300) THEN 1 ELSE 0 END = 1\n```\n\nI understand why the stricter check exists: where an `IN` result is observable as NULL, the LEFT JOIN rewrite turns NULL into FALSE. In this shape, though, a CASE WHEN condition maps UNKNOWN to the ELSE branch exactly as FALSE would, and the CASE result then feeds a WHERE comparison, so the NULL/FALSE distinction cannot change which rows pass.\n\nWould it make sense to treat an `IN` that is the condition of a `CASE WHEN` whose value reaches a WHERE comparison as filter-like for this purpose? For us the practical effect is that a target engine that cannot evaluate a subquery inside a CASE condition (QuestDB reports \"cannot compare LONG with type CURSOR\") now receives the un-unnested form, where 30.31 produced a join. We have worked around it on our side by rewriting the CASE into a plain predicate before calling the optimizer, so this is not urgent, but I wanted to check whether the narrower behavior was intended here.\n",
+  "test_files": [
+    "tests/fixtures/optimizer/unnest_subqueries.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/unnest_subqueries.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_unnest_case_when_where",
+    "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-18T01:50:53Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 53.3,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62114677be27"
+}

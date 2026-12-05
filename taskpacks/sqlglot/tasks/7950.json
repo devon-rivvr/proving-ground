@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 7950,
+  "title": "feat: support \"replace using\" for insert DML",
+  "merged_at": "2026-08-03T14:10:32Z",
+  "merge_sha": "8a79d074b3ddf41f9b1e0467785db339ceff5991",
+  "base_head": "8a79d074b3ddf41f9b1e0467785db339ceff5991",
+  "issue_number": 7949,
+  "issue_title": "Support `REPLACE USING` for INSERT",
+  "issue_body": "**Is your feature request related to a problem? Please describe.**\nI am trying to parse a Databricks SQL as such\n```\nimport sqlglot\n\n# https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-dml-insert-into#replace-using\nsql = \"\"\"\nINSERT INTO TABLE students\n    REPLACE USING (country)\n    SELECT * FROM new_students;\n\"\"\"\nsqlglot.parse_one(sql, dialect=\"databricks\"\n```\n\nBut currently the core parser/generator does not handle such case, and are impossible to be overridden at dialect level.\n\n**Describe the solution you'd like**\n\nI would like the core parser/generator to support this `REPLACE USING` expression.\n\n**Describe alternatives you've considered**\n\nI think the most fundamental solution is change `where` in [dml.Insert](https://github.com/tobymao/sqlglot/blob/33de21fc21cdc05755a2de39318b292c10ccec0f/sqlglot/expressions/dml.py#L195) to something more general, like `replace`, and implement a method `parse_insert_replace` in the core parser, in this way, each dialect can implement their own \"insert replace\" parsing/generation.\nBut this solution introduces a breaking change.\n\nI am new to sqlglot so just came up with the two solutions. Would like to hear some feedback from the team.\n\n**Additional context**\nAdd any other context or screenshots about the feature request here.\n",
+  "test_files": [
+    "tests/dialects/test_databricks.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/dml.py",
+    "sqlglot/generator.py",
+    "sqlglot/parser.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_databricks.TestDatabricks::test_insert_replace_using"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "nlpersimon",
+    "issue_created_at": "2026-07-25T01:42:21Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 46.4,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "67c2067690e4"
+}

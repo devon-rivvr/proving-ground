@@ -1,0 +1,44 @@
+{
+  "target": "sqlglot",
+  "number": 9344,
+  "title": "fix(bigquery): translate ISO week and year extraction",
+  "merged_at": "2026-11-24T19:33:40Z",
+  "merge_sha": "e14b510233aa95c607cd2b892cc8ff114cc249b2",
+  "base_head": "e14b510233aa95c607cd2b892cc8ff114cc249b2",
+  "issue_number": 9341,
+  "issue_title": "bigquery -> duckdb/postgres/spark/trino: EXTRACT(ISOWEEK FROM ...) is passed through unchanged",
+  "issue_body": "**Before you file an issue**\n- read dialect: `bigquery`; write dialects: `duckdb` (verified by running it), also `postgres`, `spark`/`databricks`, `trino`\n- Still happens on main (b39bf826)\n\n**Fully reproducible code snippet**\n\nBigQuery's `EXTRACT(ISOWEEK FROM d)` is passed through unchanged to dialects that have no `ISOWEEK` date part, so the output doesn't run. Snowflake (`DATE_PART(WEEKISO, ...)`) and T-SQL (`DATEPART(ISOWEEK, ...)`) are already handled.\n\n```python\nimport duckdb\nimport sqlglot\n\nsql = \"SELECT EXTRACT(ISOWEEK FROM DATE '2017-01-01') AS w\"\nout = sqlglot.transpile(sql, read=\"bigquery\", write=\"duckdb\")[0]\nprint(out)\n# SELECT EXTRACT(ISOWEEK FROM CAST('2017-01-01' AS DATE)) AS w\nduckdb.sql(out)\n# Conversion Error: extract specifier \"ISOWEEK\" not recognized\n```\n\nExpected for DuckDB: `SELECT EXTRACT(WEEK FROM CAST('2017-01-01' AS DATE)) AS w`. DuckDB's `week` is the ISO week. Running it on the four dates from the BigQuery ISOWEEK example table (2017-01-01, 2017-01-02, 2017-12-31, 2018-01-01) gives 52, 1, 52, 1, which matches BigQuery's documented results.\n\npostgres, spark/databricks and trino get the same `EXTRACT(ISOWEEK FROM ...)` output. All three name the ISO week `WEEK` in `EXTRACT`, so the same mapping should apply. I only executed DuckDB; for the others I'm going by their docs below.\n\nFor DuckDB the fix is `\"ISOWEEK\": \"WEEK\"` in `DuckDB.DATE_PART_MAPPING`, plus a case in `tests/dialects/test_bigquery.py::test_week`. I have that change locally if it's useful.\n\n**Official Documentation**\n- BigQuery `EXTRACT` (ISOWEEK): https://cloud.google.com/bigquery/docs/reference/standard-sql/date_functions#extract\n- DuckDB date parts (`week`: ISO week number): https://duckdb.org/docs/stable/sql/functions/datepart\n- PostgreSQL `EXTRACT` (`week`: ISO 8601 week-numbering week): https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-EXTRACT\n- Spark `extract` (`WEEK`: ISO 8601 week-numbering week): https://spark.apache.org/docs/latest/api/sql/#extract\n- Trino `extract` / `week()` (ISO week of the year): https://trino.io/docs/current/functions/datetime.html\n\nFound with help from Claude Code; I reproduced it in DuckDB myself.\n",
+  "test_files": [
+    "tests/dialects/test_bigquery.py",
+    "tests/dialects/test_dialect.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/dialects/duckdb.py",
+    "sqlglot/dialects/postgres.py",
+    "sqlglot/dialects/presto.py",
+    "sqlglot/dialects/snowflake.py",
+    "sqlglot/dialects/spark.py",
+    "sqlglot/generator.py",
+    "sqlglot/generators/snowflake.py",
+    "sqlglot/generators/spark.py",
+    "sqlglot/generators/tsql.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_bigquery.TestBigQuery::test_week"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "treysp",
+    "issue_created_at": "2026-11-24T15:29:25Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 50.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "eb18a70b4b7b"
+}

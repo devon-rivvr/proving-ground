@@ -1,0 +1,52 @@
+{
+  "target": "sqlglot",
+  "number": 9367,
+  "title": "fix(trino): quote reserved keywords used as identifiers [CODEX]",
+  "merged_at": "2026-11-25T21:08:34Z",
+  "merge_sha": "8f5853c539dec75eb6f55ad79bf678ba4ee91a23",
+  "base_head": "8f5853c539dec75eb6f55ad79bf678ba4ee91a23",
+  "issue_number": 9366,
+  "issue_title": "Trino: identifiers named like Trino reserved keywords are generated unquoted",
+  "issue_body": "**Fully reproducible code snippet**\n\n```python\nfrom sqlglot import exp\n\nfor name in [\"current_date\", \"current_user\", \"unnest\", \"listagg\", \"execute\"]:\n    print(exp.select(exp.column(name)).from_(\"t\").sql(\"trino\"))\n```\n\nOutput on `main`:\n\n```\nSELECT current_date FROM t\nSELECT current_user FROM t\nSELECT unnest FROM t\nSELECT listagg FROM t\nSELECT \"execute\" FROM t\n```\n\nExpected:\n\n```\nSELECT \"current_date\" FROM t\nSELECT \"current_user\" FROM t\nSELECT \"unnest\" FROM t\nSELECT \"listagg\" FROM t\nSELECT execute FROM t\n```\n\n`TrinoGenerator.RESERVED_KEYWORDS` is Presto's set plus `current_schema`. Trino reserves 23 words that set lacks, and no longer reserves `execute`.\n\nChecked on Trino 483, unquoted, with `SELECT 1 AS <word>` and `SELECT <word> FROM (SELECT 42 AS \"<word>\") t`:\n\n- All 23 missing words fail as an unquoted alias.\n- 17 of them also fail as a column reference: `cube`, `current_role`, `grouping`, `json_array`, `json_exists`, `json_object`, `json_query`, `json_table`, `json_value`, `listagg`, `normalize`, `recursive`, `rollup`, `skip`, `trim`, `uescape`, `unnest`.\n- 6 are worse: the query runs but reads the niladic function instead of the column. `current_catalog`, `current_date`, `current_path`, `current_user`, `localtime` and `localtimestamp` return the session value or the current date/time instead of `42`, the same way `current_schema` did before #9356. So `SELECT current_date FROM t` silently returns today's date.\n- `execute` works unquoted in both positions.\n\n**Official Documentation**\n\nhttps://trino.io/docs/current/language/reserved.html\n\n",
+  "test_files": [
+    "tests/dialects/test_trino.py",
+    "tests/fixtures/optimizer/merge_subqueries.sql",
+    "tests/fixtures/optimizer/pushdown_projections.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/functions.py",
+    "sqlglot/generators/athena.py",
+    "sqlglot/generators/trino.py",
+    "sqlglot/optimizer/helpers.py",
+    "sqlglot/optimizer/merge_subqueries.py",
+    "sqlglot/optimizer/pushdown_projections.py",
+    "sqlglot/optimizer/unnest_subqueries.py",
+    "sqlglot/parser.py",
+    "sqlglot/parsers/athena.py",
+    "sqlglot/parsers/trino.py",
+    "sqlglot/typing/__init__.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_trino.TestTrino::test_current_path",
+    "tests.dialects.test_trino.TestTrino::test_group_by_auto",
+    "tests.dialects.test_trino.TestTrino::test_reserved_keyword_identifiers",
+    "tests.test_optimizer.TestOptimizer::test_merge_subqueries",
+    "tests.test_optimizer.TestOptimizer::test_pushdown_projection",
+    "tests.test_optimizer.TestOptimizer::test_unnest_trino_group_by_auto"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-25T17:27:40Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 51.3,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "eb18a70b4b7b"
+}

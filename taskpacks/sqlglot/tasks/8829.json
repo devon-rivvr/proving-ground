@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8829,
+  "title": "fix(spark): keep the separator out of LISTAGG(DISTINCT ...) [AGENT]",
+  "merged_at": "2026-10-29T10:35:24Z",
+  "merge_sha": "ab043477f777af312efc29b419eb14f0c385fef7",
+  "base_head": "ab043477f777af312efc29b419eb14f0c385fef7",
+  "issue_number": 8828,
+  "issue_title": "Spark/Databricks: LISTAGG(DISTINCT x, sep) swallows the separator into the DISTINCT expression list",
+  "issue_body": "## Bug\n\nSpark/Databricks mis-parse `LISTAGG` with `DISTINCT` + a separator: the separator is swallowed into the `DISTINCT` expression list, and transpiling the result both breaks round-trip stability and adds a bogus third argument:\n\n```python\n>>> import sqlglot\n>>> out = sqlglot.transpile(\"SELECT LISTAGG(DISTINCT x, '-') FROM t\", read='databricks', write='databricks')[0]\n>>> out\n\"SELECT LISTAGG(DISTINCT x, '-', ',') FROM t\"   # separator became an aggregate expression; bogus third arg\n```\n\nWith `WITHIN GROUP` the round-trip is unstable the same way:\n\n```python\n>>> s = \"SELECT LISTAGG(DISTINCT x, '-') WITHIN GROUP (ORDER BY x DESC) FROM t\"\n>>> sqlglot.transpile(s, read='databricks', write='databricks')[0]      # first pass (from a proper AST)\n\"SELECT LISTAGG(DISTINCT x, '-') WITHIN GROUP (ORDER BY x DESC) FROM t\"\n>>> sqlglot.transpile(out, read='databricks', write='databricks')[0]    # re-parse of that output\n\"SELECT LISTAGG(DISTINCT x, '-', ',') WITHIN GROUP (ORDER BY x DESC) FROM t\"\n```\n\n## Root cause\n\n`sqlglot/parsers/spark.py` maps `\"LISTAGG\": exp.GroupConcat.from_arg_list` (FUNCTIONS table). The generic function-args path folds everything after `DISTINCT` into the `exp.Distinct` node, so `LISTAGG(DISTINCT x, '-')` parses as `GroupConcat(this=Distinct(expressions=[x, '-']))` with **no** `separator` arg \u2014 the separator literal is now a second aggregate expression. The oracle, trino and exasol parsers already route LISTAGG through `_parse_string_agg()`, which parses `DISTINCT`, separator, `ON OVERFLOW` and `WITHIN GROUP` into their proper `GroupConcat` fields.\n\nTested on `main` @ e2a8b65, Python 3.13.\n\n## Expected\n\n`LISTAGG(DISTINCT x, '-')` should keep `-` as the separator, and `databricks -> databricks` round-trips should be stable.\n",
+  "test_files": [
+    "tests/dialects/test_spark.py"
+  ],
+  "other_files": [
+    "sqlglot/parsers/spark.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_spark.TestSpark::test_spark"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "Tyagiquamar",
+    "issue_created_at": "2026-10-29T06:56:29Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 47.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "ad571b7185e8"
+}

@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 9240,
+  "title": "fix(sqlite): preserve result types in interval arithmetic [CODEX]",
+  "merged_at": "2026-11-19T17:02:13Z",
+  "merge_sha": "2d2f1b9216c68b3c8f058f9b0648f03defea5c6e",
+  "base_head": "2d2f1b9216c68b3c8f058f9b0648f03defea5c6e",
+  "issue_number": 9235,
+  "issue_title": "SQLite: date arithmetic with + / - INTERVAL produces invalid SQL",
+  "issue_body": "SQLite has no `INTERVAL` syntax, but date/time arithmetic written with `+`/`-` and an interval is emitted unchanged, so the SQLite output is a syntax error:\n\n```python\nimport sqlglot\n\nsqlglot.transpile(\"SELECT CAST(d AS DATE) + INTERVAL '1 day'\", read=\"postgres\", write=\"sqlite\")\n# [\"SELECT DATE(d) + INTERVAL '1' DAY\"]\n# SQLite: near \"DAY\": syntax error\n\nsqlglot.transpile(\"SELECT d + INTERVAL 1 MONTH\", read=\"mysql\", write=\"sqlite\")\n# [\"SELECT d + INTERVAL '1' MONTH\"]\n```\n\nThe function form already works, e.g. `DATE_ADD(d, INTERVAL 1 MONTH)` from MySQL becomes `DATE(d, '1 MONTH')`. Since the right operand is an `INTERVAL`, the operator form is unambiguous, so I'd expect `x + INTERVAL n unit` / `x - INTERVAL n unit` to go through the same `DATE(...)` / `DATETIME(...)` modifier path in the SQLite generator.\n\nTested on main (`374f0e67`).\n\n**Official Documentation**\nhttps://www.sqlite.org/lang_datefunc.html#modifiers\n",
+  "test_files": [
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/sqlite.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_interval_arithmetic_execution",
+    "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-19T15:56:17Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 51.2,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62114677be27"
+}

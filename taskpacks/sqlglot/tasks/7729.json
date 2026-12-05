@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 7729,
+  "title": "Feat(lineage): add support for `UNPIVOT`",
+  "merged_at": "2026-06-10T14:00:13Z",
+  "merge_sha": "74bef2f4617f2fa25881dded12ae3851a7ddfa1f",
+  "base_head": "74bef2f4617f2fa25881dded12ae3851a7ddfa1f",
+  "issue_number": 7727,
+  "issue_title": "`lineage()` does not trace UNPIVOT value/name columns to their source columns (returns a phantom column on the input relation)",
+  "issue_body": "**Before you file an issue**\n- Read dialect: `snowflake` \u2014 `lineage(..., dialect=\"snowflake\")` (`parse_one(sql, read=\"snowflake\")`)\n- Write dialect: n/a \u2014 this is a `lineage()` issue; the AST round-trips fine via `.sql(dialect=\"snowflake\")`\n- Reproduced on **main** (`32ed149`, 2026-06-10) and on the latest release **30.10.0**\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\nfrom sqlglot import exp\nfrom sqlglot.lineage import lineage\n\nsql = \"\"\"\nWITH src AS (\n  SELECT id, jan, feb FROM sales\n)\nSELECT id, metric_name, score\nFROM src UNPIVOT (score FOR metric_name IN (jan, feb))\n\"\"\"\nschema = {\"sales\": {\"id\": \"int\", \"jan\": \"int\", \"feb\": \"int\"}}\n\nl = lineage(\"score\", sql, schema=schema, dialect=\"snowflake\")\nprint([n.name for n in l.walk()\n       if isinstance(n.expression, exp.Table) and not n.downstream])\n```\n\nOutput (30.10.0 and main):\n```\n['SRC.SCORE']\n```\n\n- **Actual:** the value column `score` resolves to `SRC.SCORE` \u2014 a column that does not exist on `src`/`sales`. The trace stops there.\n- **Expected:** lineage of `score` should reach `sales.jan` and `sales.feb` (the columns listed in `IN (jan, feb)`), since the unpivot value column is derived from them. (`metric_name` likewise should relate to the unpivoted column identifiers.)\n\nReproduces with a base table directly as well as via a CTE (shown above).\n\nRelated closed items: #5355 (closed as completed) still resolves the value column to a phantom `input_data.value`; #6239 (closed as not planned).\n\n**Official Documentation**\n- Snowflake UNPIVOT: https://docs.snowflake.com/en/sql-reference/constructs/unpivot",
+  "test_files": [
+    "tests/test_lineage.py"
+  ],
+  "other_files": [
+    "sqlglot/lineage.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_lineage.TestLineage::test_unpivot",
+    "tests.test_lineage.TestLineage::test_unpivot_with_cte"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-06-10T13:13:05Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 43.4,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "380f287da5c8"
+}

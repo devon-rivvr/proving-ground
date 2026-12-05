@@ -1,0 +1,42 @@
+{
+  "target": "sqlglot",
+  "number": 8246,
+  "title": "fix(parser, optimizer): support starrocks GENERATE_SERIES parse and qualify",
+  "merged_at": "2026-08-24T15:43:34Z",
+  "merge_sha": "d5e3f14b109ebe5decd66bc77bde38fd5b001bb1",
+  "base_head": "d5e3f14b109ebe5decd66bc77bde38fd5b001bb1",
+  "issue_number": 8244,
+  "issue_title": "qualify_columns fails on StarRocks TABLE() (table-valued functions) \u2014 Column could not be resolved",
+  "issue_body": "## Description\n\nWhen using `lineage()` with `validate_qualify_columns=True` on SQL containing StarRocks table-valued functions (TVF) like `TABLE(generate_series(...))`, `qualify_columns` raises `OptimizeError: Column 'xxx' could not be resolved`.\n\nThe root cause is that `TABLE(func(...))` is parsed as `Table(this=Anonymous('TABLE', [...]))`, resulting in an empty `Table.name`. This means:\n1. No schema can be registered for it in `MappingSchema` (no valid table name to use as key)\n2. `qualify_columns` recursively validates column sources and fails when it reaches columns from the TVF\n\n## Reproduce\n\n```python\nfrom sqlglot import parse, Dialect, exp\nfrom sqlglot.dialects.dialect import NormalizationStrategy\nfrom sqlglot.lineage import lineage\nfrom sqlglot.schema import MappingSchema\n\nsql = \"\"\"\nWITH t AS (\n  SELECT p.user_id, gs.n AS to_deposit_days\n  FROM tbl1 p\n  CROSS JOIN (\n    SELECT generate_series AS n FROM TABLE(generate_series(0, 8000))\n  ) gs\n),\nt2 AS (\n  SELECT t.* FROM t\n)\nSELECT user_id, to_deposit_days FROM t2\n\"\"\"\n\ndialect = Dialect.get_or_raise('starrocks')\ndialect.normalization_strategy = NormalizationStrategy.CASE_INSENSITIVE\nexpression = parse(sql, read='starrocks')[0]\n\nschema = MappingSchema(dialect=dialect)\nschema.add_table(\"default.tbl1\", column_mapping={\"user_id\": \"BIGINT\"}, match_depth=False)\n\n# This raises: OptimizeError: Column 'generate_series' could not be resolved\nlineage(column=None, sql=expression, schema=schema, dialect=dialect,\n        expand_stars=True, validate_qualify_columns=True)\nExpected Behavior\nTABLE(func(...)) should be recognized as a table-valued function source. Columns referencing TVF output should either:\n\nBe resolved against the TVF's known output schema (e.g., generate_series outputs a column named generate_series), or\nBe skipped during validation (not treated as unresolvable external columns)\nWorkaround\nSetting validate_qualify_columns=False allows lineage to complete, but loses strict column validation for the entire query.\n\nEnvironment\nsqlglot version: 30.12.0\nDialect: starrocks",
+  "test_files": [
+    "tests/dialects/test_starrocks.py",
+    "tests/fixtures/optimizer/qualify_tables.sql",
+    "tests/test_lineage.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/starrocks.py",
+    "sqlglot/optimizer/qualify_tables.py",
+    "sqlglot/parser.py",
+    "sqlglot/parsers/snowflake.py",
+    "sqlglot/parsers/starrocks.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_starrocks.TestStarrocks::test_table_function",
+    "tests.test_lineage.TestLineage::test_table_udtfs",
+    "tests.test_optimizer.TestOptimizer::test_qualify_tables"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "geooo109",
+    "issue_created_at": "2026-08-24T07:24:57Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 43.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "08f571bc2ca1"
+}

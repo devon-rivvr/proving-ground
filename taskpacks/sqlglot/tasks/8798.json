@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 8798,
+  "title": "fix(optimizer): avoid nested aggregates when unnesting scalar subqueries [CODEX]",
+  "merged_at": "2026-10-26T12:34:54Z",
+  "merge_sha": "114999ae6787cbdb7ea630710b82ad2849711e08",
+  "base_head": "114999ae6787cbdb7ea630710b82ad2849711e08",
+  "issue_number": 8790,
+  "issue_title": "optimizer: unnesting a scalar subquery inside an aggregate produces a nested aggregate",
+  "issue_body": "**Fully reproducible code snippet**\n\n`unnest_subqueries` converts a scalar subquery into a join and wraps the joined column in `MAX()` when the outer query aggregates. When the subquery is itself inside an aggregate function, this yields a nested aggregate, which engines reject.\n\n```python\nfrom sqlglot import parse_one\nfrom sqlglot.optimizer import optimize\n\nschema = {\"t\": {\"x\": \"INT\"}, \"c\": {\"id\": \"INT\", \"k\": \"TEXT\"}}\nsql = \"SELECT SUM(CASE WHEN x = (SELECT id FROM c WHERE k = 'a') THEN 1 ELSE 0 END) FROM t\"\nprint(optimize(parse_one(sql, read=\"sqlite\"), schema=schema, dialect=\"sqlite\").sql(dialect=\"sqlite\"))\n```\n\nActual (main at f0b4347):\n\n```\nSELECT SUM(CASE WHEN \"t\".\"x\" = MAX(\"c\".\"id\") THEN 1 ELSE 0 END) AS \"_col_0\" FROM \"t\" AS \"t\" JOIN \"c\" AS \"c\" ON \"c\".\"k\" = 'a'\n```\n\nSQLite: `misuse of aggregate function MAX()`; Postgres and DuckDB reject it as well.\n\nExpected: no `MAX()` around the joined column when the predicate is already inside an aggregate, e.g.\n\n```\nSELECT SUM(CASE WHEN \"c\".\"id\" = \"t\".\"x\" THEN 1 ELSE 0 END) AS \"_col_0\" FROM \"t\" AS \"t\" JOIN \"c\" AS \"c\" ON \"c\".\"k\" = 'a'\n```\n\nNotes: the `MAX()` wrapper is added in `unnest_subqueries.unnest` (the branch that checks for `GROUP BY` / aggregate projections). Skipping it when `predicate.find_ancestor(exp.AggFunc, exp.Select)` is an `AggFunc` fixes the four shapes I tried (with and without `GROUP BY`; `WHERE` and `HAVING` subqueries unchanged), verified by executing original and optimized SQL on SQLite. I have this on a branch with tests and can open a PR if that is preferred. Found while running the optimizer over the BIRD Mini-Dev queries, where the `SUM(CASE WHEN col = (SELECT id FROM dim WHERE ...) ...)` percentage pattern is common.\n\n**Official Documentation**\n\nAggregate functions cannot be nested: https://www.sqlite.org/lang_aggfunc.html (SQLite), https://www.postgresql.org/docs/current/sql-expressions.html#SYNTAX-AGGREGATES (PostgreSQL: \"aggregate function calls cannot be nested\").\n",
+  "test_files": [
+    "tests/fixtures/optimizer/unnest_subqueries.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/unnest_subqueries.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_optimize_subqueries_in_aggregates",
+    "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-10-26T10:43:59Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 55.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "568cffacfe94"
+}

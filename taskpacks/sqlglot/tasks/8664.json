@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 8664,
+  "title": "fix(transforms): don't hoist explodes from nested queries in explode_projection_to_unnest [CLAUDE]",
+  "merged_at": "2026-10-17T12:03:32Z",
+  "merge_sha": "9beb4ab2807839088f3439a2b937d222e598b617",
+  "base_head": "9beb4ab2807839088f3439a2b937d222e598b617",
+  "issue_number": 8242,
+  "issue_title": "Snowflake generator hoists nested FLATTEN out of scalar subquery",
+  "issue_body": "## Summary\n\nRound-tripping valid Snowflake SQL containing `TABLE(FLATTEN(...))` inside a scalar subquery changes the query structure and semantics.\n\nThe Snowflake generator hoists the nested `FLATTEN` into the outer query as generated `CROSS JOIN`s and replaces the original nested table source with `TABLE(IFF(...))`.\n\n## Reproduction\n\nTested with Python 3.14 and SQLGlot 30.17.0:\n\n```python\nimport sqlglot\n\nsql = \"\"\"\nSELECT (\n  SELECT 1\n  WHERE 1 IN (\n    SELECT value\n    FROM TABLE(FLATTEN(INPUT => PARSE_JSON('[1]')))\n  )\n) AS nested_value\n\"\"\"\n\nexpression = sqlglot.parse_one(sql, read=\"snowflake\")\nprint(expression.sql(dialect=\"snowflake\", pretty=True))\n```\n\n## Expected output\n\nFormatting and normalization may change, but the nested `FLATTEN` should remain within the scalar subquery:\n\n```sql\nSELECT (\n  SELECT 1\n  WHERE 1 IN (\n    SELECT value\n    FROM TABLE(FLATTEN(INPUT => PARSE_JSON('[1]')))\n  )\n) AS nested_value\n```\n\n## Actual output\n\n```sql\nSELECT\n  (\n    SELECT\n      1\n    WHERE\n      1 IN (\n        SELECT\n          value\n        FROM TABLE(IFF(_u.pos = _u_2.pos_2, _u_2.nested_value, NULL))\n      )\n  ) AS nested_value\nFROM TABLE(FLATTEN(INPUT => ARRAY_GENERATE_RANGE(0, (\n  GREATEST(ARRAY_SIZE(INPUT => PARSE_JSON('[1]'))) - 1\n) + 1))) AS _u(seq, key, path, index, pos, this)\nCROSS JOIN TABLE(FLATTEN(INPUT => PARSE_JSON('[1]'))) AS _u_2(seq, key, path, pos_2, nested_value, this)\nWHERE\n  _u.pos = _u_2.pos_2\n  OR (\n    _u.pos > (\n      ARRAY_SIZE(INPUT => PARSE_JSON('[1]')) - 1\n    )\n    AND _u_2.pos_2 = (\n      ARRAY_SIZE(INPUT => PARSE_JSON('[1]')) - 1\n    )\n  )\n```\n\nThis introduces outer query sources and predicates that were not present in the input. It also emits `TABLE(IFF(...))` inside the scalar subquery.\n\n## Version coverage\n\nI reproduced the same behavior with:\n\n- 30.12.0\n- 30.13.0\n- 30.14.0\n- 30.15.0\n- 30.16.0\n- 30.17.0\n- Current `main` at `40f285cb61edff4a40950fc708e79ae4e8ed583d`\n\n## Suspected cause\n\nThe Snowflake parser represents `TABLE(FLATTEN(...))` using an `exp.Explode` beneath `exp.TableFromRows`.\n\nThe Snowflake generator applies `explode_projection_to_unnest()` while preprocessing each `exp.Select`. That transform searches projections with `select.find(exp.Explode)`, which also descends into scalar subqueries. As a result, an `Explode` belonging to the nested `SELECT` is treated as if it belonged to the outer projection and is rewritten into outer query sources.\n\nRelevant code:\n\n- [`explode_projection_to_unnest`](https://github.com/tobymao/sqlglot/blob/main/sqlglot/transforms.py)\n- [Snowflake `exp.Select` generator transforms](https://github.com/tobymao/sqlglot/blob/main/sqlglot/generators/snowflake.py)\n\nIt appears the explode lookup should be limited to the current `SELECT` scope so nested query expressions are handled only when their own `SELECT` is generated.\n",
+  "test_files": [
+    "tests/dialects/test_snowflake.py",
+    "tests/dialects/test_spark.py"
+  ],
+  "other_files": [
+    "sqlglot/transforms.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_flatten",
+    "tests.dialects.test_spark.TestSpark::test_explode_projection_to_unnest"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "rob2244",
+    "issue_created_at": "2026-08-24T06:06:23Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 49.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "cb1f7efa69a7"
+}

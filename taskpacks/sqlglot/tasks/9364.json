@@ -1,0 +1,41 @@
+{
+  "target": "sqlglot",
+  "number": 9364,
+  "title": "fix(optimizer): preserve volatile projection values across rewrites [CODEX]",
+  "merged_at": "2026-11-25T17:35:36Z",
+  "merge_sha": "c6b4b85e8c470f071d5bf556511a2fcdafd3b172",
+  "base_head": "c6b4b85e8c470f071d5bf556511a2fcdafd3b172",
+  "issue_number": 9355,
+  "issue_title": "Optimizer: merge_subqueries and pushdown_predicates duplicate RANDOM() and UUID() projections, which changes the results",
+  "issue_body": "`merge_subqueries` inlines a projection into every place the outer query references it, and `pushdown_predicates` does the same when it pushes a filter into a subquery. For `RANDOM()`/`RAND()` and `UUID()` this turns one value per row into several independent ones, so the query returns different rows. Checked on main (240a0f14f), read and write dialect `duckdb`.\n\n```python\nimport duckdb\nfrom sqlglot.optimizer import optimize\n\nsql = \"SELECT r FROM (SELECT RANDOM() AS r FROM range(1000)) AS t WHERE r < 0.5\"\nopt = optimize(sql, dialect=\"duckdb\").sql(\"duckdb\")\nprint(opt)\n# SELECT RANDOM() AS \"r\" FROM RANGE(0, 1000) AS \"_0\" WHERE RANDOM() < 0.5\n\nprint(duckdb.sql(f\"SELECT MAX(r) FROM ({sql})\").fetchall())  # [(0.4979...,)]\nprint(duckdb.sql(f\"SELECT MAX(r) FROM ({opt})\").fetchall())  # [(0.9982...,)]\n```\n\nThe original query only returns values below 0.5. The optimized one returns values from the whole range, because the filter and the projection now call `RANDOM()` separately.\n\nThe same happens without a filter and with CTEs:\n\n```sql\n-- duckdb\nSELECT r, r AS r2 FROM (SELECT RANDOM() AS r FROM range(5)) AS t\n-- becomes SELECT RANDOM() AS \"r\", RANDOM() AS \"r2\" FROM RANGE(0, 5) AS \"_0\"\n\nWITH t AS (SELECT UUID() AS id FROM range(3)) SELECT id, id AS id2 FROM t\n-- becomes SELECT UUID() AS \"id\", UUID() AS \"id2\" FROM RANGE(0, 3) AS \"_0\"\n\n-- spark\nSELECT r FROM (SELECT rand() AS r FROM t0) AS t WHERE r < 0.1\n-- becomes SELECT RAND() AS `r` FROM `t0` AS `t0` WHERE RAND() < 0.1\n```\n\nRunning only `pushdown_predicates` on the qualified first query gives `... FROM (SELECT RANDOM() AS \"r\" FROM RANGE(0, 1000) AS \"_0\" WHERE RANDOM() < 0.5) AS \"t\"`, so both rules are involved.\n\nExpected: keep the subquery when inlining would evaluate a nondeterministic projection more than once. `simplify` already has a guard like this (`NONDETERMINISTIC = (exp.Rand, exp.Randn)`).\n\nPossible fix: in `_mergeable`, collect the aliases whose projection contains `exp.Rand`, `exp.Randn` or `exp.Uuid`, and return False when the outer scope references one of them more than once. In `nodes_for_predicate`, don't push a predicate that references such a projection. I tried this locally: the queries above keep their subquery, `SELECT x FROM (SELECT a AS x, RANDOM() AS r FROM t) AS s WHERE x > 1` still merges, and test_optimizer and test_executor show no new failures.\n",
+  "test_files": [
+    "tests/fixtures/optimizer/merge_subqueries.sql",
+    "tests/fixtures/optimizer/pushdown_predicates.sql",
+    "tests/fixtures/optimizer/simplify.sql"
+  ],
+  "other_files": [
+    "sqlglot/expressions/__init__.py",
+    "sqlglot/optimizer/merge_subqueries.py",
+    "sqlglot/optimizer/pushdown_predicates.py",
+    "sqlglot/optimizer/simplify.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_merge_subqueries",
+    "tests.test_optimizer.TestOptimizer::test_pushdown_predicates",
+    "tests.test_optimizer.TestOptimizer::test_simplify"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-25T12:36:57Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 51.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "eb18a70b4b7b"
+}

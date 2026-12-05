@@ -1,0 +1,57 @@
+{
+  "target": "sqlglot",
+  "number": 9365,
+  "title": "fix(duckdb): preserve day-of-week numbering across dialects [CODEX]",
+  "merged_at": "2026-11-25T21:59:32Z",
+  "merge_sha": "8da47dc5cad9aaae0377226de38d52e0fd364e6d",
+  "base_head": "8da47dc5cad9aaae0377226de38d52e0fd364e6d",
+  "issue_number": 9347,
+  "issue_title": "spark/mysql/bigquery <-> duckdb: DAYOFWEEK and EXTRACT(DAYOFWEEK ...) are off by one, DuckDB numbers Sunday as 0",
+  "issue_body": "**Before you file an issue**\n- read dialects: `spark`, `mysql`, `bigquery`; write dialect: `duckdb` (checked by running the output in DuckDB). The reverse direction (read `duckdb`) is affected too.\n- Still happens on main (c2a40c58)\n\n**Fully reproducible code snippet**\n\nMySQL, Spark and BigQuery number the weekday 1 = Sunday ... 7 = Saturday, while DuckDB's `dayofweek` is 0 = Sunday ... 6 = Saturday. sqlglot passes the function (and the `EXTRACT` part) through unchanged, so everything coming out of DuckDB is one too low:\n\n```python\nimport duckdb\nimport sqlglot\n\ncases = [\n    (\"mysql\", \"SELECT DAYOFWEEK('2007-02-03')\", 7),\n    (\"spark\", \"SELECT dayofweek('2009-07-30')\", 5),\n    (\"spark\", \"SELECT EXTRACT(DAYOFWEEK FROM DATE '2009-07-30')\", 5),\n    (\"bigquery\", \"SELECT EXTRACT(DAYOFWEEK FROM DATE '2009-07-30')\", 5),\n]\nfor read, sql, documented in cases:\n    out = sqlglot.transpile(sql, read=read, write=\"duckdb\")[0]\n    print(read, out, \"->\", duckdb.sql(out).fetchall()[0][0], \"documented:\", documented)\n# mysql    SELECT DAYOFWEEK(CAST('2007-02-03' AS DATE))               -> 6  documented: 7\n# spark    SELECT DAYOFWEEK(CAST('2009-07-30' AS DATE))               -> 4  documented: 5\n# spark    SELECT EXTRACT(DAYOFWEEK FROM CAST('2009-07-30' AS DATE))  -> 4  documented: 5\n# bigquery SELECT EXTRACT(DAYOFWEEK FROM CAST('2009-07-30' AS DATE))  -> 4  documented: 5\n```\n\nThe 7 and 5 are the examples from the MySQL and Spark docs (2009-07-30 is a Thursday, so BigQuery's Sunday-first [1,7] gives 5 too). It's not an edge case around particular dates either: I ran 82 dates around six year boundaries, every weekday included, and all of them come out exactly 1 lower in each of the four cases.\n\nGoing the other way has the same problem: `read=\"duckdb\"` `DAYOFWEEK(d)` becomes `DAYOFWEEK(d)` for spark/databricks/mysql and `EXTRACT(DAYOFWEEK FROM d)` for bigquery, which return 1..7 where DuckDB returned 0..6. I only executed DuckDB here, the other engines are going by their docs.\n\nsqlglot already treats `DayOfWeek` as Sunday = 1 for Presto (`((DAY_OF_WEEK(x) % 7) + 1)`) and BigQuery, and the BigQuery `LAST_DAY` tests already assume DuckDB's `EXTRACT(DAYOFWEEK ...)` is 0-based (#4024 mentions the difference), so it looks like only the DuckDB `DayOfWeek` conversion is missing. For the first case I'd expect `SELECT DAYOFWEEK(CAST('2007-02-03' AS DATE)) + 1`. I haven't looked at how the DuckDB parser side and `EXTRACT` should be represented, so I'll leave that to you.\n\n**Official Documentation**\n- MySQL `DAYOFWEEK` (1 = Sunday ... 7 = Saturday): https://dev.mysql.com/doc/refman/8.4/en/date-and-time-functions.html#function_dayofweek\n- Spark `dayofweek` and `extract` (`DAYOFWEEK`/`DOW`, Sunday(1) to Saturday(7)): https://spark.apache.org/docs/latest/api/sql/#dayofweek\n- BigQuery `EXTRACT` (`DAYOFWEEK`: [1,7] with Sunday first): https://cloud.google.com/bigquery/docs/reference/standard-sql/date_functions#extract\n- DuckDB `dayofweek` (Sunday = 0, Saturday = 6) and `isodow`: https://duckdb.org/docs/stable/sql/functions/datepart\n",
+  "test_files": [
+    "tests/dialects/test_clickhouse.py",
+    "tests/dialects/test_duckdb.py"
+  ],
+  "other_files": [
+    "sqlglot-integration-tests",
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/expressions/temporal.py",
+    "sqlglot/generator.py",
+    "sqlglot/generators/bigquery.py",
+    "sqlglot/generators/clickhouse.py",
+    "sqlglot/generators/duckdb.py",
+    "sqlglot/generators/exasol.py",
+    "sqlglot/generators/hive.py",
+    "sqlglot/generators/mysql.py",
+    "sqlglot/generators/postgres.py",
+    "sqlglot/generators/presto.py",
+    "sqlglot/generators/snowflake.py",
+    "sqlglot/generators/spark2.py",
+    "sqlglot/generators/teradata.py",
+    "sqlglot/generators/tsql.py",
+    "sqlglot/parser.py",
+    "sqlglot/parsers/bigquery.py",
+    "sqlglot/parsers/clickhouse.py",
+    "sqlglot/parsers/duckdb.py",
+    "sqlglot/parsers/snowflake.py",
+    "sqlglot/parsers/spark.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse",
+    "tests.dialects.test_duckdb.TestDuckDB::test_dayofweek"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-24T20:42:24Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 52.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "eb18a70b4b7b"
+}

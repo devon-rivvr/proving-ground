@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 8809,
+  "title": "fix(mysql): map TIMESTAMPADD and support transpilation",
+  "merged_at": "2026-10-27T14:15:25Z",
+  "merge_sha": "2d4b5a5b0aea46e7f5a4fbe09c1d60fcafad76b3",
+  "base_head": "2d4b5a5b0aea46e7f5a4fbe09c1d60fcafad76b3",
+  "issue_number": 8808,
+  "issue_title": "[bug]: MySQL TIMESTAMPADD is not parsed, so transpilation passes it through verbatim",
+  "issue_body": "### Description\n\nMySQL's `TIMESTAMPADD(unit, interval, datetime)` is not mapped in the MySQL parser, so it parses as an `Anonymous` node and is emitted verbatim for every target dialect, including dialects that do not have that function.\n\n### Repro\n\n```python\nimport sqlglot\nsqlglot.transpile(\"SELECT TIMESTAMPADD(MONTH, 1, '2024-01-31')\", read=\"mysql\", write=\"duckdb\")[0]\n# \"SELECT TIMESTAMPADD(MONTH, 1, CAST('2024-01-31' AS DATE))\"\n```\n\nDuckDB has no `TIMESTAMPADD` function, so the transpiled query fails there:\n\n```\nCatalog Error: Scalar Function with name timestampadd does not exist!\n```\n\nThe same passthrough happens for postgres, spark, and every other target.\n\n### Root cause\n\n`sqlglot/parsers/mysql.py` maps `TIMESTAMPDIFF` via `build_date_delta(exp.TimestampDiff)` but has no `TIMESTAMPADD` entry, and the base parser does not map it either. The generator side already handles `exp.TimestampAdd` for MySQL, DuckDB, Spark, Snowflake, and BigQuery, so only the parser mapping is missing for those dialects.\n\nAdding `\"TIMESTAMPADD\": build_date_delta(exp.TimestampAdd)` to the MySQL parser makes `mysql -> duckdb` produce `SELECT CAST('2024-01-31' AS DATE) + INTERVAL 1 MONTH` (verified locally, executes correctly in DuckDB) and round-trips `mysql -> mysql` to `DATE_ADD('2024-01-31', INTERVAL 1 MONTH)`.\n\n### Additional note\n\nThe postgres generator has no `TimestampAdd` transform, so even with the parser mapping, `mysql -> postgres` currently emits `TIMESTAMP_ADD('2024-01-31', 1, MONTH)`, which is not valid Postgres. That transform would be needed too for a complete fix.\n\n### Version\n\nTested against main (commit feb0e08).\n",
+  "test_files": [
+    "tests/dialects/test_mysql.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/generators/postgres.py",
+    "sqlglot/parsers/mysql.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_mysql.TestMySQL::test_mysql"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "pranaysb",
+    "issue_created_at": "2026-10-27T04:48:32Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 61.7,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "568cffacfe94"
+}

@@ -1,0 +1,39 @@
+{
+  "target": "sqlglot",
+  "number": 8223,
+  "title": "fix(parser): parse a list of tables in DROP TABLE [CLAUDE]",
+  "merged_at": "2026-08-20T09:17:24Z",
+  "merge_sha": "038f015992d31163bd16075b8508a0c1df0f28e2",
+  "base_head": "038f015992d31163bd16075b8508a0c1df0f28e2",
+  "issue_number": 8222,
+  "issue_title": "Mysql: \"DROP TABLE t1, t2\" parse error",
+  "issue_body": "```python\nsql = \"DROP TABLE t1, t2\"\nast = sqlglot.parse_one(sql, read = \"mysql\")\n```\nerror message:\n```\n  File \"/home/test/dbms_test/ehancer/sqlglot/sqlglot/__init__.py\", line 160, in parse_one\n    result = dialect.parse(sql, **opts)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/test/dbms_test/ehancer/sqlglot/sqlglot/dialects/dialect.py\", line 1169, in parse\n    return self.parser(**opts).parse(self.tokenize(sql), sql)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/test/dbms_test/ehancer/sqlglot/sqlglot/parser.py\", line 2092, in parse\n    return self._parse(\n           ^^^^^^^^^^^^\n  File \"/home/test/dbms_test/ehancer/sqlglot/sqlglot/parser.py\", line 2212, in _parse\n    return self._parse_batch_statements(parse_method=parse_method, sep_first_statement=False)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/test/dbms_test/ehancer/sqlglot/sqlglot/parser.py\", line 2182, in _parse_batch_statements\n    self.raise_error(\"Invalid expression / Unexpected token\")\n  File \"/home/test/dbms_test/ehancer/sqlglot/sqlglot/parser.py\", line 2049, in raise_error\n    raise error\nsqlglot.errors.ParseError: Invalid expression / Unexpected token. Line 1, Col: 14.\n  DROP TABLE t1, t2\n```",
+  "test_files": [
+    "tests/dialects/test_mysql.py",
+    "tests/fixtures/identity.sql"
+  ],
+  "other_files": [
+    "sqlglot/expressions/ddl.py",
+    "sqlglot/generator.py",
+    "sqlglot/parser.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_mysql.TestMySQL::test_ddl",
+    "tests.test_serde.TestSerde::test_serde",
+    "tests.test_transpile.TestTranspile::test_identity"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "sanket801036",
+    "issue_created_at": "2026-08-20T07:32:41Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 48.7,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "08f571bc2ca1"
+}

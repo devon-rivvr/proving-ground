@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 8940,
+  "title": "fix(teradata): set NORMALIZATION_STRATEGY to CASE_INSENSITIVE",
+  "merged_at": "2026-11-09T11:06:33Z",
+  "merge_sha": "ff1c85d05f90008582582209801e901a2bbbf394",
+  "base_head": "ff1c85d05f90008582582209801e901a2bbbf394",
+  "issue_number": 8932,
+  "issue_title": "Teradata dialect: Consider CASE_INSENSITIVE normalization strategy",
+  "issue_body": "IiI am using SQLGlot's Teradata dialect for column lineage analysis.\n\nI noticed that the Teradata dialect inherits the default `LOWERCASE` normalization strategy instead of explicitly defining `CASE_INSENSITIVE`.\n\nIn Teradata, quoted and unquoted identifiers are compared case-insensitively, while their original casing is preserved.\n\nFor example:\n\n```sql\nSELECT LN_NO\nFROM (\n    SELECT \"LN_NO\"\n    FROM LOAN_TABLE\n) T;\n```\n\nThe inner query references `\"LN_NO\"`, whereas the outer query references `LN_NO`.\n\nTeradata accepts this identifier usage, but SQLGlot's qualification stage while calling lineage() function fails with the default normalization strategy in my test.\n\nWhen I configure the dialect with:\n\n```python\ndialect = \"teradata, normalization_strategy=case_insensitive\"\n```\n\nthe same query succeeds.\n\nMy question:\n\nShould the Teradata dialect explicitly override its default `NORMALIZATION_STRATEGY` to `CASE_INSENSITIVE`, given Teradata's identifier-comparison behaviour?\n\nOr is there a specific reason why the current `LOWERCASE` strategy is intentional?\n",
+  "test_files": [
+    "tests/fixtures/optimizer/normalize_identifiers.sql",
+    "tests/test_lineage.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/teradata.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_lineage.TestLineage::test_lineage_normalize",
+    "tests.test_optimizer.TestOptimizer::test_normalize_identifiers"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "EduardoAndradeSLima",
+    "issue_created_at": "2026-11-07T15:57:05Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 60.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

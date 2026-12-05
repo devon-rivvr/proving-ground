@@ -1,0 +1,51 @@
+{
+  "target": "sqlglot",
+  "number": 7938,
+  "title": "feat(postgres)!: preserve x IS NOT NULL instead of normalizing to NOT x IS NULL",
+  "merged_at": "2026-07-27T08:33:11Z",
+  "merge_sha": "2aae7f7605ed38fe0950d004cb9defc1dd9621e5",
+  "base_head": "2aae7f7605ed38fe0950d004cb9defc1dd9621e5",
+  "issue_number": 7909,
+  "issue_title": "`x IS NOT NULL` normalized to `NOT x IS NULL` changes results for row-valued expressions (postgres round-trip)",
+  "issue_body": "`IS NOT NULL` and `NOT ... IS NULL` are equivalent for scalars, but **not** for row-valued\n(composite) expressions. sqlglot collapses both spellings into the same AST at parse time, so the\ndistinction cannot be recovered, and a **postgres \u2192 postgres** round-trip silently changes the\nresult set.\n\nThis is the assumption that #4209 was closed `not planned` on (\"`c IS NOT NULL` and `NOT c IS NULL`\nare the same thing\"). That holds for scalars; this issue is the case where it does not.\n\n### Postgres documents the non-equivalence\n\nFrom [\u00a79.2 Comparison Functions and Operators](https://www.postgresql.org/docs/16/functions-comparison.html):\n\n> If the `expression` is row-valued, then `IS NULL` is true when the row expression itself is null\n> or when all the row's fields are null, while `IS NOT NULL` is true when the row expression itself\n> is non-null and all the row's fields are non-null. Because of this behavior, `IS NULL` and\n> `IS NOT NULL` do not always return inverse results for row-valued expressions; in particular, a\n> row-valued expression that contains both null and non-null fields will return false for both\n> tests.\n\n### Reproduction \u2014 the sqlglot half\n\n```python\nimport sqlglot\nprint(sqlglot.__version__)                     # 30.12.0\n\nsql = \"SELECT r IS NOT NULL FROM t\"\nprint(sqlglot.parse_one(sql, read=\"postgres\").sql(dialect=\"postgres\"))\n# SELECT NOT r IS NULL FROM t                  <- same dialect in and out\n\n# the two spellings are indistinguishable after parsing:\na = sqlglot.parse_one(\"SELECT r IS NOT NULL FROM t\", read=\"postgres\")\nb = sqlglot.parse_one(\"SELECT NOT r IS NULL FROM t\", read=\"postgres\")\nprint(a == b)                                  # True\n```\n\nBoth parse to `Not(this=Is(this=Column(r), expression=Null()))`.\n\n### Reproduction \u2014 why it matters\n\n```sql\nCREATE SCHEMA sg_repro;\nCREATE TYPE sg_repro.ct AS (a int, b int);\nCREATE TABLE sg_repro.t (id int, r sg_repro.ct);\nINSERT INTO sg_repro.t VALUES (1, ROW(1,2)), (2, ROW(1,NULL)), (3, ROW(NULL,NULL));\n\nSELECT id,\n       (r IS NOT NULL) AS as_written,\n       (NOT r IS NULL) AS as_sqlglot_emits\nFROM sg_repro.t ORDER BY id;\n```\n\nPostgreSQL 16.13:\n\n```\n id | as_written | as_sqlglot_emits\n----+------------+------------------\n  1 | t          | t\n  2 | f          | t                 <-- differs\n  3 | f          | f\n```\n\nSo `SELECT ... WHERE r IS NOT NULL` and the SQL sqlglot emits for it return different rows. Row 2 is\nthe partially-null row; rows 1 and 3 agree, which is why the normalization survives casual testing.\n\n### Note on the fix\n\nAlways emitting `IS NOT NULL` for `Not(Is(x, Null))` would not be correct either \u2014 it would break the\nopposite direction, turning a user's `NOT (r IS NULL)` into `r IS NOT NULL`. Preserving the round\ntrip appears to require representing the two predicates distinctly (e.g. an `IsNotNull` node, or a\nflag on `Is`) rather than a generator-side change.\n\nWorth noting this needs no type inference to avoid: the parser currently discards information the\ninput had. Whether it's worth the AST change is your call \u2014 filing it because the closure rationale\non #4209 doesn't cover this case.\n\n### Environment\n\n- sqlglot 30.12.0 (also reproduces on 30.8.0)\n- PostgreSQL 16.13\n- read/write dialect both `postgres`\n",
+  "test_files": [
+    "tests/dialects/test_dialect.py",
+    "tests/dialects/test_postgres.py",
+    "tests/fixtures/optimizer/simplify.sql"
+  ],
+  "other_files": [
+    "sqlglot-integration-tests",
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/dialects/materialize.py",
+    "sqlglot/dialects/postgres.py",
+    "sqlglot/dialects/redshift.py",
+    "sqlglot/dialects/risingwave.py",
+    "sqlglot/expressions/core.py",
+    "sqlglot/generator.py",
+    "sqlglot/generators/python.py",
+    "sqlglot/generators/tsql.py",
+    "sqlglot/optimizer/simplify.py",
+    "sqlglot/parser.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_dialect.TestDialect::test_is_unknown",
+    "tests.dialects.test_dialect.TestDialect::test_is_with_dcolon",
+    "tests.dialects.test_postgres.TestPostgres::test_postgres",
+    "tests.dialects.test_postgres.TestPostgres::test_preserve_is_not_null",
+    "tests.test_optimizer.TestOptimizer::test_simplify"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "geooo109",
+    "issue_created_at": "2026-07-20T02:54:02Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 43.4,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "67c2067690e4"
+}

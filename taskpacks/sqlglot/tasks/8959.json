@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8959,
+  "title": "fix(duckdb): parse generated INITCAP SQL with the DuckDB dialect [WORKBUDDY]",
+  "merged_at": "2026-11-09T22:38:41Z",
+  "merge_sha": "0503702e2e183483ba6fc581c746f2eaf1ed3d46",
+  "base_head": "0503702e2e183483ba6fc581c746f2eaf1ed3d46",
+  "issue_number": 8955,
+  "issue_title": "DuckDB: transpiling nested INITCAP raises ParseError",
+  "issue_body": "Transpiling `INITCAP(INITCAP(x))` to DuckDB raises a `ParseError`, from any source dialect (postgres, snowflake, bigquery, duckdb). A single `INITCAP(x)`, `INITCAP(LOWER(x))` and `UPPER(INITCAP(x))` all work.\n\n```python\nimport sqlglot\n\nsqlglot.transpile(\"SELECT INITCAP(INITCAP(x))\", read=\"postgres\", write=\"duckdb\")\n# sqlglot.errors.ParseError: Expecting ). Line 4, Col: 85.\n```\n\nI think the cause is in `_build_capitalization_sql` (`sqlglot/generators/duckdb.py`): it passes the condition to `exp.case().when(...)` as a SQL string (`f\"REGEXP_MATCHES(LEFT({value_to_split}, 1), ...)\"`), so it gets re-parsed with the default dialect. When `value_to_split` is itself the generated DuckDB SQL of the inner `INITCAP` (which contains `LAMBDA seg, idx : ...` and the escaped delimiter string), that re-parse fails.",
+  "test_files": [
+    "tests/dialects/test_dialect.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/duckdb.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_dialect.TestDialect::test_initcap"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "inchang-ing",
+    "issue_created_at": "2026-11-09T16:43:11Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 62.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

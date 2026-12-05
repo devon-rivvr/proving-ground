@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8163,
+  "title": "fix(sqlite): render RegexpLike as the REGEXP operator [CLAUDE]",
+  "merged_at": "2026-08-14T16:08:24Z",
+  "merge_sha": "bf3410543fd15e983138311577b58455e41f9551",
+  "base_head": "bf3410543fd15e983138311577b58455e41f9551",
+  "issue_number": 8080,
+  "issue_title": "SQLite: `a REGEXP 'x'` is rewritten to `REGEXP_LIKE(a, 'x')`, which SQLite does not have \u2014 even on a sqlite\u2192sqlite round-trip",
+  "issue_body": "**Affects:** reproduces on `main` at `9e98d2ca` (2026-08-07) and on the 30.14.0 release. Engine behaviour verified on SQLite 3.53.x (CPython bundled build and sqlean 3.53.4).\n\n**Read/write dialects:** `read=\"sqlite\"` \u2192 `dialect=\"sqlite\"`.\n\n## Fully reproducible code example\n\n```python\nimport sqlglot\nprint(sqlglot.parse_one(\"SELECT a REGEXP 'x' FROM t\", read=\"sqlite\").sql(dialect=\"sqlite\"))\n# SELECT REGEXP_LIKE(a, 'x') FROM t\n```\n\n```\nsqlite> SELECT 'a' REGEXP 'a';        -- valid syntax; runs whenever a regexp() UDF is registered\nsqlite> SELECT REGEXP_LIKE('a','a');  -- no such function: REGEXP_LIKE (SQLite core does not define or document it)\n```\n\nNo `unsupported()` call is made, so `ErrorLevel.RAISE` does not catch it.\n\n**Documentation:**\n- SQLite [`REGEXP` operator](https://www.sqlite.org/lang_expr.html#regexp) \u2014 \"The REGEXP operator is a special syntax for the regexp() user function\"; the operator spelling is the canonical one, and works as soon as an application registers `regexp()` (as sqlean's `regexp` extension and many drivers do)\n\n## Where it happens\n\n`exp.RegexpLike` has no SQLite handling, so the base function fallback renders `REGEXP_LIKE(...)`. The caller's operator spelling \u2014 the only spelling SQLite documents \u2014 is destroyed on a same-dialect round-trip, replaced by a function SQLite core does not define.\n\nRequested fix: render `exp.RegexpLike` as the `REGEXP` binary operator for SQLite. A PR accompanies this issue.\n\n---\n\n*Investigated with LLM assistance; every engine result above was run against live SQLite.*\n\n\n\n",
+  "test_files": [
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/sqlite.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "nikolauspschuetz",
+    "issue_created_at": "2026-08-07T09:39:50Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 44.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "0b8e22913a4b"
+}

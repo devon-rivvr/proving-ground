@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8893,
+  "title": "fix(optimizer): preserve USING columns on qualified star expansion",
+  "merged_at": "2026-11-04T12:11:33Z",
+  "merge_sha": "38fe7c90bb35c35321037fa4a8df09b4625aa611",
+  "base_head": "38fe7c90bb35c35321037fa4a8df09b4625aa611",
+  "issue_number": 8890,
+  "issue_title": "qualify: t.* over a JOIN ... USING drops or coalesces the USING column",
+  "issue_body": "I found this inconsistency while replaying DuckDB's sqllogictest suite (`test/sql/join/empty_joins.test`) through SQLGlot's `qualify` and comparing the results against a [formalization](https://github.com/AlexanderNenninger/substrait-lean) of parts of DuckDB's SQL semantics.\n\nIn DuckDB, only the unqualified `*` merges the USING columns into one. A qualified `b.*` keeps all of `b`'s columns, the USING column included, and takes them from `b` itself. `qualify` instead expands the first qualified star's USING column as `COALESCE(a.i, b.i)` and leaves it out of every later star.\n\n## Fully reproducible code snippet\n\nRead and write dialect: `duckdb`.\n\n```python\nimport duckdb, sqlglot\nfrom sqlglot.optimizer.qualify import qualify\n\nprint(\"sqlglot\", sqlglot.__version__, \"duckdb\", duckdb.__version__)\ncon = duckdb.connect()\ncon.execute(\"CREATE TABLE a AS SELECT * FROM (VALUES (1, 10), (2, 20)) v(i, x)\")\ncon.execute(\"CREATE TABLE b AS SELECT * FROM (VALUES (1, 100)) v(i, y)\")\nschema = {\"a\": {\"i\": \"INT\", \"x\": \"INT\"}, \"b\": {\"i\": \"INT\", \"y\": \"INT\"}}\n\nfor sql in [\n    \"SELECT a.*, b.* FROM a JOIN b USING (i)\",\n    \"SELECT b.* FROM a LEFT JOIN b USING (i) ORDER BY ALL\",\n]:\n    q = qualify(sqlglot.parse_one(sql, read=\"duckdb\"), schema=schema, dialect=\"duckdb\").sql(\"duckdb\")\n    r1 = con.execute(sql); c1 = [c[0] for c in r1.description]; v1 = r1.fetchall()\n    r2 = con.execute(q); c2 = [c[0] for c in r2.description]; v2 = r2.fetchall()\n    print(sql)\n    print(\"  DuckDB, original: \", c1, v1)\n    print(\"  qualified:        \", q)\n    print(\"  DuckDB, qualified:\", c2, v2)\n```\n\nOutput with sqlglot 30.29.0 (same with 30.22.0), DuckDB 1.4.1 (same with 2.0.0), Python 3.13:\n\n```\nsqlglot 30.29.0 duckdb 1.4.1\nSELECT a.*, b.* FROM a JOIN b USING (i)\n  DuckDB, original:  ['i', 'x', 'i', 'y'] [(1, 10, 1, 100)]\n  qualified:         SELECT COALESCE(\"a\".\"i\", \"b\".\"i\") AS \"i\", \"a\".\"x\" AS \"x\", \"b\".\"y\" AS \"y\" FROM \"a\" AS \"a\" JOIN \"b\" AS \"b\" ON \"a\".\"i\" = \"b\".\"i\"\n  DuckDB, qualified: ['i', 'x', 'y'] [(1, 10, 100)]\nSELECT b.* FROM a LEFT JOIN b USING (i) ORDER BY ALL\n  DuckDB, original:  ['i', 'y'] [(1, 100), (None, None)]\n  qualified:         SELECT COALESCE(\"a\".\"i\", \"b\".\"i\") AS \"i\", \"b\".\"y\" AS \"y\" FROM \"a\" AS \"a\" LEFT JOIN \"b\" AS \"b\" ON \"a\".\"i\" = \"b\".\"i\" ORDER BY ALL\n  DuckDB, qualified: ['i', 'y'] [(1, 100), (2, None)]\n```\n\nExpected, following DuckDB:\n\n```sql\nSELECT \"a\".\"i\" AS \"i\", \"a\".\"x\" AS \"x\", \"b\".\"i\" AS \"i\", \"b\".\"y\" AS \"y\" FROM \"a\" AS \"a\" JOIN \"b\" AS \"b\" ON \"a\".\"i\" = \"b\".\"i\"\nSELECT \"b\".\"i\" AS \"i\", \"b\".\"y\" AS \"y\" FROM \"a\" AS \"a\" LEFT JOIN \"b\" AS \"b\" ON \"a\".\"i\" = \"b\".\"i\" ORDER BY ALL\n```\n\nThe first query should keep four columns. The second should give `NULL` for `i` on the unmatched row, which the `COALESCE` replaces with `a.i`.\n\n## Official Documentation\n\n- DuckDB's test that exercises this: https://github.com/duckdb/duckdb/blob/v1.4.1/test/sql/join/empty_joins.test\n- DuckDB's FROM and JOIN clause: https://duckdb.org/docs/stable/sql/query_syntax/from\n\n## Where it comes from\n\nIn `_expand_stars` (`sqlglot/optimizer/qualify_columns.py`), the branch `if name in using_column_tables and table in using_column_tables[name]` applies to qualified stars as well as to `*`, and `coalesced_columns` is shared across all the stars of the select, so the second star skips the column. Limiting the COALESCE and the de-duplication to an unqualified `exp.Star` matches DuckDB on the queries above.",
+  "test_files": [
+    "tests/fixtures/optimizer/qualify_columns.sql"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/qualify_columns.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "ansh-rohilla",
+    "issue_created_at": "2026-11-03T21:51:35Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 46.6,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "e698f154e3d1"
+}

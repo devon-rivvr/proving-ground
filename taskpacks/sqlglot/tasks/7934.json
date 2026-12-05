@@ -1,0 +1,40 @@
+{
+  "target": "sqlglot",
+  "number": 7934,
+  "title": "feat(trino): parse WITH FUNCTION ... RETURNS ... RETURN inline UDFs [CLAUDE]",
+  "merged_at": "2026-07-28T11:15:44Z",
+  "merge_sha": "c1475e7997ac1561d073cf5816e39b61eada70bc",
+  "base_head": "c1475e7997ac1561d073cf5816e39b61eada70bc",
+  "issue_number": 5178,
+  "issue_title": "Trino: CTE User-Defined Function Parse Error",
+  "issue_body": "We are using a CTE UDF in a complex Trino query. Parsing that CTE UDF with SQLGlot (26.25.3)  results in a ParseError exception. A normal UDF and a normal CTE query parses as expected.\n\n```\nWITH FUNCTION f(num int)\n    RETURNS int\n    RETURN num\nSELECT f(1);\n```\n`sqlglot.parse_one(sql, dialect=\"trino\")`\n\n```\nsqlglot.errors.ParseError: Expecting (. Line 1, Col: 15.\n  WITH FUNCTION f(num int)\n    RETURNS int\n    RETURN num\nSELECT f(1);\n```\n",
+  "test_files": [
+    "tests/dialects/test_trino.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/query.py",
+    "sqlglot/generator.py",
+    "sqlglot/generators/trino.py",
+    "sqlglot/parser.py",
+    "sqlglot/parsers/clickhouse.py",
+    "sqlglot/parsers/trino.py",
+    "sqlglot/transforms.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_trino.TestTrino::test_inline_udf"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "rusackas",
+    "issue_created_at": "2025-06-05T21:35:04Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 58.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "67c2067690e4"
+}

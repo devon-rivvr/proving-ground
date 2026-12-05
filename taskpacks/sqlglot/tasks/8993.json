@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 8993,
+  "title": "fix(optimizer): preserve uncorrelated EXISTS subqueries",
+  "merged_at": "2026-11-11T11:56:31Z",
+  "merge_sha": "9738cfbb22378bb94aa6b9ac26bd0dc3a8692ff0",
+  "base_head": "9738cfbb22378bb94aa6b9ac26bd0dc3a8692ff0",
+  "issue_number": 8987,
+  "issue_title": "unnest_subqueries: uncorrelated EXISTS rewritten to LEFT JOIN ON TRUE multiplies rows and is FALSE when the first column is NULL",
+  "issue_body": "An uncorrelated `EXISTS` in a projection or aggregate is rewritten by `unnest_subqueries` into `LEFT JOIN (subquery) ON TRUE` plus `NOT <first column> IS NULL`. That changes results in two ways:\n\n1. If the subquery returns more than one row, the join multiplies the outer rows, so aggregates like `COUNT(*)` are wrong.\n2. If the subquery's first column is NULL, `EXISTS` becomes FALSE even though rows exist.\n\n**Repro** (sqlglot `main` at 466a644, read and write dialect duckdb):\n\n```python\nfrom sqlglot.optimizer import optimize\n\nschema = {\"x\": {\"a\": \"INT\"}, \"y\": {\"b\": \"INT\", \"c\": \"INT\"}}\nsql = \"SELECT x.a, COUNT(*) AS n, EXISTS (SELECT y.b FROM y) AS e FROM x GROUP BY x.a\"\nprint(optimize(sql, schema=schema, dialect=\"duckdb\").sql(\"duckdb\"))\n# SELECT \"x\".\"a\" AS \"a\", COUNT(*) AS \"n\", NOT MAX(\"y\".\"b\") IS NULL AS \"e\"\n# FROM \"x\" AS \"x\" LEFT JOIN \"y\" AS \"y\" ON TRUE GROUP BY \"x\".\"a\"\n```\n\nWith `x(a) = 1, 1, 2` and `y(b, c) = (NULL, 1), (NULL, 2)` in DuckDB:\n\n- original: `[(1, 2, True), (2, 1, True)]`\n- optimized: `[(1, 4, False), (2, 2, False)]`\n\nBoth `n` (doubled) and `e` (FALSE) are wrong. Also without `GROUP BY`: `SELECT COUNT(*), SUM(CASE WHEN EXISTS (SELECT y.b FROM y) THEN 1 ELSE 0 END) FROM x` gives `(3, 3)` originally and `(6, 3)` optimized, with `y = (NULL, 1), (7, 2)`.\n\n**Expected**: the rewrite keeps the outer row count and tests for row existence, not for a non-NULL value. For example, join against `SELECT TRUE AS e FROM y LIMIT 1` (or a `COUNT(*) > 0` aggregate) instead of the full subquery.\n\nI found this with differential testing against DuckDB and used Claude (an AI assistant) to help narrow it down; I checked the repro and results myself.\n",
+  "test_files": [
+    "tests/fixtures/optimizer/unnest_subqueries.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/unnest_subqueries.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_optimize_uncorrelated_exists",
+    "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-11T07:49:19Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 61.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

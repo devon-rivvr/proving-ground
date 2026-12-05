@@ -1,0 +1,48 @@
+{
+  "target": "sqlglot",
+  "number": 9289,
+  "title": "fix(postgres): decode Unicode-escaped identifiers [CODEX]",
+  "merged_at": "2026-11-20T17:29:54Z",
+  "merge_sha": "1e2ef67a93528584c3643bb87ec545311e6a3e20",
+  "base_head": "1e2ef67a93528584c3643bb87ec545311e6a3e20",
+  "issue_number": 9273,
+  "issue_title": "postgres: Unicode-escaped identifiers `U&\"...\"` parse as bitwise AND",
+  "issue_body": "**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nsql = 'SELECT U&\"\\\\0062ases\" FROM t'\nprint(sqlglot.__version__)                                     # 30.33.0\nprint(repr(sqlglot.parse_one(sql, dialect=\"postgres\").selects[0]))\nprint(sqlglot.transpile(sql, read=\"postgres\", write=\"postgres\")[0])\n```\n\n**Expected:** `SELECT bases FROM t`\n\n**Actual:** the projection parses as `BitwiseAnd(this=Column(U), expression=Column(\"\\0062ases\"))`, and the round trip yields `SELECT U & \"\\0062ases\" FROM t`.\n\nPostgres decodes `U&\"...\"` the same way it decodes `U&'...'` strings: `\\XXXX` and `\\+XXXXXX` code points, with an optional `UESCAPE 'c'` clause. ([Postgres docs, 4.1.1](https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-IDENTIFIERS-UESCAPE))\n\n#7898/#7904 added `U&'...'` string literals (`UNICODE_STRINGS`), but the tokenizer has no counterpart for identifiers.\n\nThanks!",
+  "test_files": [
+    "tests/dialects/test_postgres.py",
+    "tests/test_anonymize.py"
+  ],
+  "other_files": [
+    "sqlglot/anonymize.py",
+    "sqlglot/dialects/materialize.py",
+    "sqlglot/dialects/postgres.py",
+    "sqlglot/dialects/redshift.py",
+    "sqlglot/dialects/risingwave.py",
+    "sqlglot/generators/duckdb.py",
+    "sqlglot/helper.py",
+    "sqlglot/parser.py",
+    "sqlglot/tokenizer_core.py",
+    "sqlglot/tokens.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_postgres.TestPostgres::test_unicode_identifier",
+    "tests.dialects.test_postgres.TestPostgres::test_unicode_identifier_continued_uescape",
+    "tests.test_anonymize.TestAnonymize::test_tokenize_error_keeps_delimiter",
+    "tests.test_anonymize.TestAnonymize::test_unicode_identifier_references",
+    "tests.test_anonymize.TestAnonymize::test_unicode_identifier_uescape"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-19T22:32:22Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 57.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "04a419d5f00d"
+}

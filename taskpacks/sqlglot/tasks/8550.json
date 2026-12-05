@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8550,
+  "title": "fix(duckdb): generate USING SAMPLE before ORDER BY and LIMIT [CLAUDE]",
+  "merged_at": "2026-10-07T15:23:44Z",
+  "merge_sha": "022bb41fc5f9b35ab303a5989edd1f9544ec11bb",
+  "base_head": "022bb41fc5f9b35ab303a5989edd1f9544ec11bb",
+  "issue_number": 8546,
+  "issue_title": "DuckDB: USING SAMPLE is generated after ORDER BY / LIMIT, which DuckDB rejects",
+  "issue_body": "When a DuckDB query has both a `USING SAMPLE` clause and an `ORDER BY` or `LIMIT`, sqlglot moves the sample to the end of the query on generation, and DuckDB then fails to parse the output.\n\n```python\nimport sqlglot\nsqlglot.transpile(\"SELECT * FROM t USING SAMPLE 10 ORDER BY a LIMIT 5\", read=\"duckdb\", write=\"duckdb\")[0]\n# 'SELECT * FROM t ORDER BY a LIMIT 5 USING SAMPLE RESERVOIR (10 ROWS)'\n```\n\nRunning that output in DuckDB gives `Parser Error: syntax error at or near \"USING\"`. Expected output: `SELECT * FROM t USING SAMPLE RESERVOIR (10 ROWS) ORDER BY a LIMIT 5`.\n\nSame thing with only a `LIMIT` (`SELECT * FROM t USING SAMPLE 10 LIMIT 5`) or only an `ORDER BY`. Reproduced on 30.21.0 and on main (e1e0d2e), with DuckDB 1.1.3 through 1.5.6.\n\nThe DuckDB docs say the clause goes after `WHERE`, `GROUP BY`, `HAVING` and `QUALIFY`, and before `ORDER BY` and `LIMIT`: https://duckdb.org/docs/preview/sql/query_syntax/sample. I checked every position against DuckDB and that matches.\n\nThe cause seems to be that `Generator.after_limit_modifiers` returns `[locks, sample]`, so the sample always lands after the limit, and the DuckDB generator doesn't override it. This change in `sqlglot/generators/duckdb.py` fixes it (ClickHouse already overrides `after_limit_modifiers` in a similar way):\n\n```diff\n-    AFTER_HAVING_MODIFIER_TRANSFORMS = generator.AFTER_HAVING_MODIFIER_TRANSFORMS\n+    AFTER_HAVING_MODIFIER_TRANSFORMS = {\n+        **generator.AFTER_HAVING_MODIFIER_TRANSFORMS,\n+        \"sample\": lambda self, e: self.sql(e, \"sample\"),\n+    }\n@@\n+    def after_limit_modifiers(self, expression: exp.Expr) -> list[str]:\n+        locks = self.expressions(expression, key=\"locks\", sep=\" \")\n+        return [f\" {locks}\" if locks else \"\"]\n```\n\nWith it, the full test suite passes, and the output for the cases above, plus `WHERE`/`GROUP BY`/`HAVING`, `QUALIFY`, `WINDOW`, a sampled subquery, `BERNOULLI (10 PERCENT) REPEATABLE (42)` and `TABLESAMPLE`, runs fine in DuckDB.\n\nI have the PR ready with this change and tests in `tests/dialects/test_duckdb.py`, but I saw in CONTRIBUTING.md that you prefer new contributors to open an issue first, so I'm starting here. Happy to open it if you'd like. I used an AI assistant to help investigate this.\n",
+  "test_files": [
+    "tests/dialects/test_duckdb.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/duckdb.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_sample"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "Fcabla",
+    "issue_created_at": "2026-10-07T12:14:43Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 60.2,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a657e99b058a"
+}

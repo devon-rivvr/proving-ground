@@ -1,0 +1,37 @@
+{
+  "target": "sqlglot",
+  "number": 8434,
+  "title": "fix(duckdb)!: preserve TIMESTAMP_FROM_PARTS time zones",
+  "merged_at": "2026-09-25T17:53:21Z",
+  "merge_sha": "d2fbb215ff6bd548547a151e8838c277aad076c1",
+  "base_head": "d2fbb215ff6bd548547a151e8838c277aad076c1",
+  "issue_number": 8422,
+  "issue_title": "DuckDB: TIMESTAMP_FROM_PARTS with a time zone generates MAKE_TIMESTAMP(..., tz), which DuckDB rejects",
+  "issue_body": "**Before you file an issue**\n\nReproduced on main, commit `a3884168f639633fa8f64334bf63e4b343bedfe2` (version `30.19.1.dev8`). Read dialect `snowflake`, write dialect `duckdb`.\n\n**Fully reproducible code snippet**\n\n```python\nimport duckdb\nfrom sqlglot import transpile\n\nfor sql in [\n    \"SELECT TIMESTAMP_FROM_PARTS(2019, 1, 10, 2, 3, 4, 0, 'America/Los_Angeles')\",\n    \"SELECT TIMESTAMP_TZ_FROM_PARTS(2019, 1, 10, 2, 3, 4, 0, 'America/Los_Angeles')\",\n]:\n    out = transpile(sql, read=\"snowflake\", write=\"duckdb\")[0]\n    print(sql)\n    print(\"  ->\", out)\n    try:\n        print(\"  duckdb:\", duckdb.sql(out).fetchall())\n    except Exception as e:\n        print(\"  duckdb:\", type(e).__name__, str(e).splitlines()[0])\n```\n\nOutput:\n\n```\nSELECT TIMESTAMP_FROM_PARTS(2019, 1, 10, 2, 3, 4, 0, 'America/Los_Angeles')\n  -> SELECT MAKE_TIMESTAMP(2019, 1, 10, 2, 3, 4 + (0 / 1000000000.0), 'America/Los_Angeles')\n  duckdb: BinderException Binder Error: No function matches the given name and argument types 'make_timestamp(INTEGER_LITERAL, INTEGER_LITERAL, INTEGER_LITERAL, INTEGER_LITERAL, INTEGER_LITERAL, DOUBLE, STRING_LITERAL)'. You might need to add explicit type casts.\n\nSELECT TIMESTAMP_TZ_FROM_PARTS(2019, 1, 10, 2, 3, 4, 0, 'America/Los_Angeles')\n  -> SELECT MAKE_TIMESTAMP(2019, 1, 10, 2, 3, 4) AT TIME ZONE 'America/Los_Angeles'\n  duckdb: [(datetime.datetime(2019, 1, 10, 8, 3, 4, tzinfo=...),)]\n```\n\nDuckDB's `make_timestamp` only has the 1 argument and 6 argument overloads:\n\n```\nSELECT function_name, parameters FROM duckdb_functions() WHERE function_name ILIKE 'make_timestamp%';\n[('make_timestamp', ['year','month','day','hour','minute','seconds']),\n ('make_timestamp', ['year']),\n ('make_timestamptz', ['col0','col1','col2','col3','col4','col5']),\n ('make_timestamptz', ['col0','col1','col2','col3','col4','col5','col6']),\n ('make_timestamptz', ['col0']), ...]\n```\n\nThe 7 argument `make_timestamptz` is the one that takes a time zone, and `MAKE_TIMESTAMP(...) AT TIME ZONE tz` also works, which is what the TZ variant already emits.\n\n`timestampfromparts_sql` in `sqlglot/generators/duckdb.py` folds `milli` and `nano` into `sec` and then hands the whole node to `rename_func(\"MAKE_TIMESTAMP\")`, so `zone` is still in `args` and gets appended as a seventh argument. The two sibling methods right below it in the same file handle exactly this. `timestampltzfromparts_sql` pops `nano` with the comment \"Pop nano so rename_func only passes args that MAKE_TIMESTAMP accepts\", and `timestamptzfromparts_sql` pops `zone` and re-applies it as `AT TIME ZONE`. `timestampfromparts_sql` does neither.\n\n`TIMESTAMP_FROM_PARTS` with a time zone is also emitted unchanged for postgres and spark, where the function takes 6 arguments as well, so the same question may apply there. DuckDB is the case I verified against a running engine.\n\n**Official Documentation**\n\nSnowflake `TIMESTAMP_FROM_PARTS`, whose signature includes `[, <time_zone> ]`: https://docs.snowflake.com/en/sql-reference/functions/timestamp_from_parts\n\nDuckDB timestamp functions: https://duckdb.org/docs/stable/sql/functions/timestamp\n",
+  "test_files": [
+    "tests/dialects/test_duckdb.py",
+    "tests/fixtures/optimizer/annotate_types.sql"
+  ],
+  "other_files": [
+    "sqlglot/generators/duckdb.py",
+    "sqlglot/typing/duckdb.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_timestamp_from_parts",
+    "tests.test_optimizer.TestOptimizer::test_annotate_types"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-09-25T05:54:10Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 31.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62f854b6239b"
+}

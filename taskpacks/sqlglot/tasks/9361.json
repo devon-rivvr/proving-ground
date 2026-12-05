@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 9361,
+  "title": "fix(doris): generate native null ordering in ORDER BY [CODEX]",
+  "merged_at": "2026-11-25T17:21:55Z",
+  "merge_sha": "785366d6d18421914385bfb78acbd6f87fa1d4b2",
+  "base_head": "785366d6d18421914385bfb78acbd6f87fa1d4b2",
+  "issue_number": 9351,
+  "issue_title": "Doris: NULLS FIRST / NULLS LAST rewritten as a CASE emulation though Doris supports them",
+  "issue_body": "Doris supports `NULLS FIRST` / `NULLS LAST` in `ORDER BY`, but the Doris generator inherits MySQL's `NULL_ORDERING_SUPPORTED = None`, so it rewrites them as an emulation:\n\n```python\nimport sqlglot\n\nsqlglot.transpile(\"SELECT x FROM t ORDER BY x ASC NULLS LAST\", read=\"doris\", write=\"doris\")\n# ['SELECT x FROM t ORDER BY CASE WHEN x IS NULL THEN 1 ELSE 0 END, x ASC']\n\nsqlglot.transpile(\"SELECT x FROM t ORDER BY x DESC NULLS FIRST\", read=\"doris\", write=\"doris\")\n# ['SELECT x FROM t ORDER BY CASE WHEN x IS NULL THEN 1 ELSE 0 END DESC, x DESC']\n```\n\n**Expected:** the input is kept as written. Doris runs it natively:\n`SELECT x FROM (SELECT 1 AS x UNION ALL SELECT NULL) t ORDER BY x ASC NULLS LAST` returns `1, NULL`.\n\nThe default placement already matches Doris: without a modifier, `ORDER BY x ASC` returns `NULL, 1`.\n\nDocs: https://doris.apache.org/docs/4.x/sql-manual/sql-functions/scalar-functions/other-functions/field/ has a `SELECT \u2026 ORDER BY \u2026 NULLS FIRST` example (\"You can also use NULLS FIRST / NULLS LAST to control NULL placement independently of the sort direction\").\n\nChecked on `main` (240a0f1). I used an LLM (Claude) to help narrow this down and write it up; I checked the reproductions against SQLGlot and Doris myself.\n",
+  "test_files": [
+    "tests/dialects/test_doris.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/doris.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_doris.TestDoris::test_doris",
+    "tests.dialects.test_doris.TestDoris::test_identity"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-25T08:40:57Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 53.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "eb18a70b4b7b"
+}

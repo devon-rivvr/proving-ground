@@ -1,0 +1,41 @@
+{
+  "target": "sqlglot",
+  "number": 9231,
+  "title": "fix(optimizer): preserve inferred result types when simplifying conditionals [CODEX]",
+  "merged_at": "2026-11-19T14:04:31Z",
+  "merge_sha": "534375c62cffff607953f7ca69f4a5d6ad74e7be",
+  "base_head": "534375c62cffff607953f7ca69f4a5d6ad74e7be",
+  "issue_number": 9216,
+  "issue_title": "simplify/optimize: collapsing a constant CASE/IF to one branch drops the CASE's result type and changes query results",
+  "issue_body": "\n**Fully reproducible code snippet**\n\nRead dialect `postgres` (and `duckdb`), write dialect the same. Reproduces on 30.33.0 and on `main` (83622a5).\n\n```python\nimport sqlglot\nfrom sqlglot.optimizer import optimize\nfrom sqlglot.optimizer.simplify import simplify\n\nschema = {\"t\": {\"qty\": \"INT\", \"price\": \"NUMERIC\"}}\n\nsql = \"SELECT (CASE WHEN 1 = 0 THEN price ELSE qty END) / 2 AS v FROM t\"\nprint(optimize(sql, schema=schema, dialect=\"postgres\").sql(\"postgres\"))\n# SELECT \"t\".\"qty\" / 2 AS \"v\" FROM \"t\" AS \"t\"\n\nsql = \"SELECT (CASE WHEN 1 = 0 THEN 0.5 ELSE 7 END) / 2 AS v\"\nprint(simplify(sqlglot.parse_one(sql, read=\"postgres\"), dialect=\"postgres\").sql(\"postgres\"))\n# SELECT 7 / 2 AS v\n\nsql = \"SELECT CAST(IF(TRUE, 7, 1.5) AS VARCHAR) AS v\"\nprint(simplify(sqlglot.parse_one(sql, read=\"duckdb\"), dialect=\"duckdb\").sql(\"duckdb\"))\n# SELECT CAST(7 AS TEXT) AS v\n```\n\nA `CASE` (or `IF`) expression has one result type, which the database unifies across all branches. Postgres resolves `CASE ... THEN numeric ELSE int END` to `numeric`. When `simplify_conditionals` replaces the CASE with the surviving branch, that type is lost, so the expression around it is evaluated differently:\n\n| Query | Before simplify | After simplify |\n|---|---|---|\n| Postgres 18: `SELECT (CASE WHEN 1 = 0 THEN price ELSE qty END) / 2 FROM t` with `qty=7` | `3.5000000000000000` | `3` (integer division) |\n| Postgres 18: `SELECT (CASE WHEN 1 = 0 THEN 0.5 ELSE 7 END) / 2` | `3.5000000000000000` | `3` |\n| DuckDB 2.0: `SELECT CAST(CASE WHEN 1 = 0 THEN 1.5 ELSE 7 END AS VARCHAR)` | `'7.0'` | `'7'` |\n| DuckDB 2.0: `SELECT CAST(IF(TRUE, 7, 1.5) AS VARCHAR)` | `'7.0'` | `'7'` |\n| DuckDB 2.0: `SELECT (CASE WHEN FALSE THEN CAST(0 AS BIGINT) ELSE CAST(2147483647 AS INT) END) + 1` | `2147483648` | `Out of Range Error: Overflow in addition of INT32` |\n\n(Postgres results are from PGlite 0.5.16 / PostgreSQL 18.6. DuckDB results are from duckdb 2.0.0.)\n\nIn the first row, `optimize` has the schema and knows `price` is NUMERIC and `qty` is INT, yet it still emits plain `qty / 2`. This happens in practice with templated SQL (dbt/Jinja), where constant-folded conditions like `'prod' = 'dev'` are common.\n\n**Expected output**\n\nWhen the surviving branch's type differs from the CASE's unified type, it should be wrapped in a cast to that type (`CAST(\"t\".\"qty\" AS DECIMAL) / 2`). Alternatively, the CASE should not be collapsed when the branch types differ or are unknown. COALESCE is already left alone here (`COALESCE(7, 1.5)` is not simplified).\n\nThis is related to, but separate from, #8380 / #8384, which fixed operator precedence when collapsing CASE/IF. That fix does not cover the result type.\n\n**Official Documentation**\n\n- PostgreSQL, \"UNION, CASE, and Related Constructs\" (CASE branches are resolved to a single common type): https://www.postgresql.org/docs/current/typeconv-union-case.html\n- PostgreSQL math operators (`/` on integers truncates): https://www.postgresql.org/docs/current/functions-math.html\n- DuckDB CASE expression: https://duckdb.org/docs/stable/sql/expressions/case\n\n---\nFound with help from Claude (differential testing against Postgres/DuckDB); I re-ran the repro and checked the results.\n",
+  "test_files": [
+    "tests/dialects/test_duckdb.py",
+    "tests/dialects/test_snowflake.py",
+    "tests/fixtures/optimizer/simplify.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot-integration-tests",
+    "sqlglot/optimizer/simplify.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_duckdb",
+    "tests.dialects.test_snowflake.TestSnowflake::test_snowflake",
+    "tests.test_optimizer.TestOptimizer::test_simplify",
+    "tests.test_optimizer.TestOptimizer::test_simplify_conditional_result_type"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-19T08:56:14Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 53.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62114677be27"
+}

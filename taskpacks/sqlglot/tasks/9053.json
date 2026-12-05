@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 9053,
+  "title": "fix(optimizer): preserve single-row joins with USING, NATURAL, or outer sides [GEMINI]",
+  "merged_at": "2026-11-13T14:21:04Z",
+  "merge_sha": "f7e901a6fc848587ff461135ac7175984b6167d3",
+  "base_head": "f7e901a6fc848587ff461135ac7175984b6167d3",
+  "issue_number": 9052,
+  "issue_title": "eliminate_joins drops JOIN ... USING, NATURAL JOIN, and POSITIONAL/RIGHT joins on single-row subqueries",
+  "issue_body": "### Summary\n\n`_should_eliminate_join` in `sqlglot/optimizer/eliminate_joins.py` treats any unused join without an `ON` clause against a single-output-row subquery (`not join.args.get(\"on\") and _has_single_output_row(inner_source)`) as an unconditional cross join and removes it.\n\nWhen `eliminate_joins` is applied to joins whose condition or row-producing behavior is carried outside `join.args[\"on\"]` \u2014 such as `JOIN ... USING (...)`, `NATURAL JOIN`, `RIGHT`/`FULL` joins with `USING`, or DuckDB `POSITIONAL JOIN` \u2014 removing the join changes query results:\n\n### Reproduction\n\n```python\nimport duckdb\nimport sqlglot\nfrom sqlglot.optimizer.eliminate_joins import eliminate_joins\n\ncon = duckdb.connect(\":memory:\")\ncon.execute(\"CREATE TABLE t1 (id INT, k INT); INSERT INTO t1 VALUES (1, 10), (2, 20), (3, 30), (4, NULL);\")\ncon.execute(\"CREATE TABLE t2 (k INT); INSERT INTO t2 VALUES (10), (30);\")\n\nfor sql in [\n    \"SELECT t1.id FROM t1 JOIN (SELECT MAX(t2.k) AS k FROM t2) AS sub USING (k) ORDER BY t1.id\",\n    \"SELECT t1.id FROM t1 NATURAL JOIN (SELECT MAX(t2.k) AS k FROM t2) AS sub ORDER BY t1.id\",\n]:\n    opt_sql = eliminate_joins(sqlglot.parse_one(sql, read=\"duckdb\")).sql(\"duckdb\")\n    print(\"OPT SQL:\", opt_sql)\n    print(\"expected:\", con.execute(sql).fetchall(), \"actual:\", con.execute(opt_sql).fetchall())\n```\n\n### Expected vs. Actual\n\n- **Expected:** `[(3,)]` (join preserved).\n- **Actual:** `OPT SQL: SELECT t1.id FROM t1 ORDER BY t1.id` -> `[(1,), (2,), (3,), (4,)]` (and on an empty left input, `RIGHT JOIN ... USING` or `POSITIONAL JOIN (SELECT 1 AS b)` returns `[]` instead of `[(None,)]`).\n",
+  "test_files": [
+    "tests/fixtures/optimizer/eliminate_joins.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/eliminate_joins.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_eliminate_joins"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "xgbtxy",
+    "issue_created_at": "2026-11-13T00:00:26Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 49.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

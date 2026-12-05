@@ -1,0 +1,42 @@
+{
+  "target": "sqlglot",
+  "number": 9119,
+  "title": "fix(generator): concatenate CHR calls for multi-argument CHAR [CLAUDE]",
+  "merged_at": "2026-11-16T10:29:14Z",
+  "merge_sha": "14b69001c86abfbcf821ade0706749af23c18937",
+  "base_head": "14b69001c86abfbcf821ade0706749af23c18937",
+  "issue_number": 8542,
+  "issue_title": "SQLite CHAR() with several arguments loses characters when transpiled (CHR takes one argument)",
+  "issue_body": "**Fully reproducible code snippet**\n\n  SQLite's `char(X1, X2, ..., XN)` returns a string made of all the code points. When writing other dialects only the first one survives, or an\n  invalid call is produced:\n\n  ```python\n  import sqlglot\n  for d in [\"duckdb\", \"postgres\", \"bigquery\"]:\n      print(d, sqlglot.parse_one(\"SELECT CHAR(72, 105)\", read=\"sqlite\").sql(dialect=d))\n  # duckdb   SELECT CHR(72)         -> 'H' (SQLite gives 'Hi')\n  # postgres SELECT CHR(72, 105)    -> error, chr takes one argument\n  # bigquery SELECT CHR(72, 105)    -> error, CHR takes one argument\n  ```\n\n  The parsed `Chr` node has both arguments, so the DuckDB generator is dropping the rest. Something like `CHR(72) || CHR(105)` for dialects whose\n  CHR is single-argument would keep the meaning.\n\n  **Official Documentation**\n  - SQLite char(): https://www.sqlite.org/lang_corefunc.html#char\n  - DuckDB chr(code_point): https://duckdb.org/docs/stable/sql/functions/text (see `chr(code_point)`)\n  - Postgres chr(integer): https://www.postgresql.org/docs/current/functions-string.html\n\n  (I used an LLM to help find this; I checked the results against SQLite and DuckDB myself.)",
+  "test_files": [
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/generator.py",
+    "sqlglot/generators/bigquery.py",
+    "sqlglot/generators/duckdb.py",
+    "sqlglot/generators/hive.py",
+    "sqlglot/generators/oracle.py",
+    "sqlglot/generators/postgres.py",
+    "sqlglot/generators/presto.py",
+    "sqlglot/generators/snowflake.py",
+    "sqlglot/generators/tsql.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "EnesSoydan",
+    "issue_created_at": "2026-10-06T20:35:43Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 60.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62114677be27"
+}

@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 8360,
+  "title": "fix(sqlite): evaluate dynamic date-add amounts [COPILOT]",
+  "merged_at": "2026-09-15T12:35:09Z",
+  "merge_sha": "338bb0699385f8a35f76c98954c58b920da679b5",
+  "base_head": "338bb0699385f8a35f76c98954c58b920da679b5",
+  "issue_number": 8359,
+  "issue_title": "SQLite DATE_ADD quotes column interval amounts and returns NULL",
+  "issue_body": "`DATE_ADD` with a column as the interval amount is translated to a literal SQLite modifier, so a valid date becomes `NULL`.\n\nReproduced on `main` at `3ca824895ef423f7895fb13d72357548c0f1f367`, with Python 3.13.15, DuckDB 1.5.5 and SQLite 3.53.1.\n\n```python\nimport sqlite3\n\nimport duckdb\nimport sqlglot\n\nsource = \"\"\"\nSELECT CAST(DATE_ADD(d, INTERVAL (n) DAY) AS DATE)\nFROM (SELECT DATE '2024-01-15' AS d, 3 AS n) AS t\n\"\"\"\noutput = sqlglot.transpile(source, read=\"duckdb\", write=\"sqlite\")[0]\nprint(output)\nprint(\"DuckDB:\", duckdb.sql(source).fetchall())\nwith sqlite3.connect(\":memory:\") as connection:\n    print(\"SQLite:\", connection.execute(output).fetchall())\n```\n\nOutput:\n\n```text\nSELECT DATE(DATE(d, '(n) DAY')) FROM (SELECT DATE('2024-01-15') AS d, 3 AS n) AS t\nDuckDB: [(datetime.date(2024, 1, 18),)]\nSQLite: [(None,)]\n```\n\nExpected SQLite result: `[('2024-01-18',)]`. The modifier needs the value of `n`, e.g. `n || ' DAY'`, rather than the text `'(n) DAY'`. Positive, negative and zero column values all exhibit the problem; literal `INTERVAL 3 DAY` works.\n\nThis concerns function-form `DATE_ADD`, not the binary `DATE + INTERVAL` proposal in #8347. The explicit outer date cast keeps timestamp representation outside this reproduction.\n\nReferences: [DuckDB variable interval amounts](https://duckdb.org/docs/current/sql/data_types/interval.html), [SQLite date modifiers](https://www.sqlite.org/lang_datefunc.html#modifiers).\n\nReproduction and report prepared with GitHub Copilot.",
+  "test_files": [
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/sqlite.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "PhuocOng",
+    "issue_created_at": "2026-09-14T18:55:25Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 32.4,
+    "failing_at_base": [],
+    "github_merge_commit": "e65b853f1d69bc780f94b96f6bb17e929880a0ab"
+  },
+  "spec": null,
+  "env": "6be81e98469a"
+}

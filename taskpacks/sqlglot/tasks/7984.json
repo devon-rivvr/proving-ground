@@ -1,0 +1,43 @@
+{
+  "target": "sqlglot",
+  "number": 7984,
+  "title": "fix(postgres): transpile DAY/MONTH/YEAR to EXTRACT [CLAUDE]",
+  "merged_at": "2026-07-30T15:04:20Z",
+  "merge_sha": "646295528c953311540fe2175999ac0231a25b71",
+  "base_head": "646295528c953311540fe2175999ac0231a25b71",
+  "issue_number": 6220,
+  "issue_title": "No conversion on Date functions when going from SQL Server to PostgreSQL.",
+  "issue_body": "**Fully reproducible code snippet**\n\n```\nimport sqlglot\nsql=sqlglot.parse_one('SELECT DAY(FieldDate) FROM t', read='tsql')\nsql.sql(dialect='postgres')\n```\nResults:\n'SELECT DAY(FieldDate) FROM t'\n\nExpected results:\n'SELECT EXTRACT(DAY FROM FieldDate) FROM t'\n\n\n**Official Documentation**\nhttps://www.postgresql.org/docs/18/functions-datetime.html#FUNCTIONS-DATETIME-EXTRACT\n",
+  "test_files": [
+    "tests/dialects/test_databricks.py",
+    "tests/dialects/test_postgres.py",
+    "tests/dialects/test_tsql.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/generators/mysql.py",
+    "sqlglot/generators/postgres.py",
+    "sqlglot/generators/singlestore.py",
+    "sqlglot/generators/tsql.py",
+    "sqlglot/parsers/tsql.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_databricks.TestDatabricks::test_databricks",
+    "tests.dialects.test_postgres.TestPostgres::test_extract_date_parts",
+    "tests.dialects.test_tsql.TestTSQL::test_day_month_year"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "vjpovlitz",
+    "issue_created_at": "2025-10-30T15:22:53Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 46.3,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "67c2067690e4"
+}

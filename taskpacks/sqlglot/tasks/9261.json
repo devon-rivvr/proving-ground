@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 9261,
+  "title": "fix(postgres): parse LISTEN, NOTIFY, UNLISTEN, DEALLOCATE and DISCARD as commands [CLAUDE]",
+  "merged_at": "2026-11-19T17:47:08Z",
+  "merge_sha": "8196308d406ac2ad2dec0b212f7395c6130679e1",
+  "base_head": "8196308d406ac2ad2dec0b212f7395c6130679e1",
+  "issue_number": 9260,
+  "issue_title": "Postgres: LISTEN, NOTIFY, UNLISTEN, DEALLOCATE and DISCARD are parsed as aliased columns",
+  "issue_body": "Postgres' `LISTEN`, `UNLISTEN`, `NOTIFY`, `DEALLOCATE` and `DISCARD` statements are parsed as a column with an alias. Some come back as invalid SQL, and others don't parse at all.\n\n```python\nfrom sqlglot import transpile\nfor sql in [\"LISTEN c\", \"NOTIFY c\", \"DEALLOCATE p\", \"DISCARD ALL\"]:\n    print(transpile(sql, read=\"postgres\", write=\"postgres\"))\n# ['LISTEN AS c']\n# ['NOTIFY AS c']\n# ['DEALLOCATE AS p']\n# ['DISCARD AS ALL']\n\ntranspile(\"UNLISTEN *\", read=\"postgres\")             # ParseError: Required keyword: 'expression' missing\ntranspile(\"NOTIFY c, 'hi'\", read=\"postgres\")         # ParseError: Invalid expression / Unexpected token\ntranspile(\"DEALLOCATE PREPARE p\", read=\"postgres\")   # ParseError: Invalid expression / Unexpected token\n```\n\nPostgres 17 runs all of the original statements. Each rewritten one fails with `syntax error at or near \"AS\"`.\n\nThe Postgres tokenizer already maps similar statements (`DECLARE`, `DO`, `REINDEX`, `RESET`) to `TokenType.COMMAND`. Presto does the same for `DEALLOCATE PREPARE` (#4423).\n\nDocs: https://www.postgresql.org/docs/current/sql-listen.html, https://www.postgresql.org/docs/current/sql-notify.html, https://www.postgresql.org/docs/current/sql-unlisten.html, https://www.postgresql.org/docs/current/sql-deallocate.html, https://www.postgresql.org/docs/current/sql-discard.html\n",
+  "test_files": [
+    "tests/dialects/test_postgres.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/postgres.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_postgres.TestPostgres::test_postgres"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "Pratik-Kumar-Dhakar",
+    "issue_created_at": "2026-11-19T17:33:16Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 53.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62114677be27"
+}

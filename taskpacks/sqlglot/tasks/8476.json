@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8476,
+  "title": "fix(builders): allow None table name in table_ for sqlglotc",
+  "merged_at": "2026-10-01T12:08:44Z",
+  "merge_sha": "ac084c5bdb2f188ff878687000273ae2247db24b",
+  "base_head": "ac084c5bdb2f188ff878687000273ae2247db24b",
+  "issue_number": 8475,
+  "issue_title": "sqlglotc table(None, ...) rejects input accepted by pure-Python sqlglot",
+  "issue_body": "There seems to be an API mismatch between the pure-python version of sqlglot, and the compiled version.\nThe following causes a TypeError in the compiled version:\n```python\nfrom sqlglot import table\n\ntable(None, db=\"dataset\", catalog=\"project\", quoted=False)\n```\n```\nTypeError: union[sqlglot.expressions.core.Identifier, str] object expected; got None\n```\nThe pure-python version does not raise this. I ran into this issue while using `ibis v12.0.0` and its BigQuery connector, which passes a `None`. Using it in an environment with sqlglotc failed. (ibis itself only specifies sqlglot as a dependency, not the  compiled version)\n\n\n**Fully reproducible code snippet**\nWorking example using pure python:\n```python\n# /// script\n# requires-python = \">=3.14\"\n# dependencies = [\n#   \"sqlglot==30.21.0\",\n# ]\n# ///\n\nimport sqlglot.expressions.builders as builders\nfrom sqlglot import table\nfrom sqlglot.tokens import SQLGLOTC_INSTALLED\n\nprint(f\"sqlglotc: {SQLGLOTC_INSTALLED}\")\nprint(f\"builders: {builders.__file__}\")\nprint(table(None, db=\"dataset\", catalog=\"project\", quoted=False))\n```\n\nFailing example using compiled sqlglot:\n```python\n# /// script\n# requires-python = \">=3.14\"\n# dependencies = [\n#   \"sqlglot[c]==30.21.0\",\n# ]\n# ///\n\nimport sqlglot.expressions.builders as builders\nfrom sqlglot import table\nfrom sqlglot.tokens import SQLGLOTC_INSTALLED\n\nprint(f\"sqlglotc: {SQLGLOTC_INSTALLED}\")\nprint(f\"builders: {builders.__file__}\")\nprint(table(None, db=\"dataset\", catalog=\"project\", quoted=False))\n```\nBoth examples can be run by saving to a file and running with `uv run <FILENAME>",
+  "test_files": [
+    "tests/test_build.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/builders.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "no_fail_to_pass"
+  ],
+  "details": {
+    "author": "VaggelisD",
+    "issue_created_at": "2026-10-01T08:50:28Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 33.1,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "4c9ed7a84835"
+}

@@ -1,0 +1,40 @@
+{
+  "target": "sqlglot",
+  "number": 8564,
+  "title": "fix(trino): preserve precision for all temporal literals",
+  "merged_at": "2026-10-08T15:32:59Z",
+  "merge_sha": "862fd55467e09527e07240725c6e78c793099ff1",
+  "base_head": "862fd55467e09527e07240725c6e78c793099ff1",
+  "issue_number": 8562,
+  "issue_title": "Trino: Consider explicit precision parameterization for temporal literals with 0\u20133 fractional digits",
+  "issue_body": "In Trino, temporal literal precision is determined by the number of fractional second digits (e.g. `typeof(TIMESTAMP '2020-01-01 00:00:00')` is `timestamp(0)`).\n\nPR #8538 attached precision to the datatype when fractional digits > 3 to avoid truncation, leaving <= 3 digits unparameterized.\n\nShould the Trino parser set explicit precision for all temporal literals (including `TIMESTAMP(0)` for whole seconds), or keep <= 3 unparameterized so generated SQL remains unadorned `TIMESTAMP`?",
+  "test_files": [
+    "tests/dialects/test_presto.py",
+    "tests/dialects/test_trino.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/presto.py",
+    "sqlglot/generators/trino.py",
+    "sqlglot/parsers/trino.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_presto.TestPresto::test_cast",
+    "tests.dialects.test_presto.TestPresto::test_temporal_precision",
+    "tests.dialects.test_trino.TestTrino::test_temporal_literal_precision",
+    "tests.dialects.test_trino.TestTrino::test_trino"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-10-08T12:32:50Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 59.7,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a657e99b058a"
+}

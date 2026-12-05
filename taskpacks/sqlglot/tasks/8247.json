@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8247,
+  "title": "fix(optimizer): apply qualified star exclusions only to the referenced source",
+  "merged_at": "2026-08-24T15:43:56Z",
+  "merge_sha": "a60171e8f73257a3917f2a95b308183460fb159d",
+  "base_head": "a60171e8f73257a3917f2a95b308183460fb159d",
+  "issue_number": 8245,
+  "issue_title": "Databricks: qualified star exclusions are applied to every source during qualification",
+  "issue_body": "## Summary\n\nWhen qualifying Databricks SQL, a table-qualified exclusion in an unqualified star is applied to every source table. This removes a same-named column that should remain and can cause a downstream `OptimizeError`.\n\nI searched the existing open and closed issues. #3082 is related to star exclusions, but concerns DuckDB-to-Spark transpilation rather than qualified exclusions during column qualification.\n\n## Reproduction\n\nReproduced with SQLGlot 30.17.0, using the Databricks dialect for both parsing and qualification:\n\n```python\nimport sqlglot\nfrom sqlglot import parse_one\nfrom sqlglot.optimizer.qualify import qualify\n\nsql = \"\"\"\nWITH source_a AS (\n  SELECT 1 AS left_id, 'keep' AS visit_id\n),\nsource_b AS (\n  SELECT 1 AS right_id, 'drop' AS visit_id\n),\njoined AS (\n  SELECT * EXCEPT (source_b.visit_id)\n  FROM source_a\n  JOIN source_b ON source_a.left_id = source_b.right_id\n)\nSELECT joined.visit_id\nFROM joined\n\"\"\"\n\nprint(sqlglot.__version__)\nprint(qualify(parse_one(sql, read=\"databricks\"), dialect=\"databricks\"))\n```\n\nActual result:\n\n```text\n30.17.0\nsqlglot.errors.OptimizeError: Unknown column: visit_id\n```\n\n## Expected behavior\n\nQualification should exclude only `source_b.visit_id`. The `visit_id` projected by `source_a` should remain available to the outer query.\n\nDatabricks supports `* EXCEPT` and resolves its exclusion list against the columns expanded by the star: https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-qry-star\n\n## Likely cause\n\nThe current `_add_except_columns` implementation reduces every exclusion to `e.name`, discarding its source qualifier, and then assigns the resulting name set to every table participating in the star expansion:\n\nhttps://github.com/tobymao/sqlglot/blob/main/sqlglot/optimizer/qualify_columns.py#L1083-L1092\n\nFor `source_b.visit_id`, this effectively excludes `visit_id` from both `source_a` and `source_b`.\n\nThe relevant implementation remains unchanged on the current `main` branch at the time of filing.\n\n",
+  "test_files": [
+    "tests/fixtures/optimizer/qualify_columns.sql"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/qualify_columns.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "geooo109",
+    "issue_created_at": "2026-08-24T09:41:02Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 40.6,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "08f571bc2ca1"
+}

@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8320,
+  "title": "fix(sqlite): preserve GREATEST/LEAST NULL semantics",
+  "merged_at": "2026-09-10T11:35:12Z",
+  "merge_sha": "9f604b3de5967c0107404676690c82e3c3552593",
+  "base_head": "9f604b3de5967c0107404676690c82e3c3552593",
+  "issue_number": 8315,
+  "issue_title": "GREATEST/LEAST \u2192 SQLite MAX/MIN silently changes NULL semantics",
+  "issue_body": "\n`GREATEST`/`LEAST` ignore NULL arguments in Postgres and DuckDB. SQLite's multi-argument\n`max()`/`min()` return NULL if *any* argument is NULL. sqlglot renames one to the other with\nno compensation, so the translated query runs successfully and returns different values.\n\nThis is the same bug class as #8283 (`CONCAT` \u2192 `||`), which was fixed by routing through\n`convert_concat_args`. `GREATEST`/`LEAST` have no equivalent path.\n\n**Read dialect:** `postgres` (also reproduces from `duckdb`)\n**Write dialect:** `sqlite`\n**Still on main:** yes \u2014 `sqlglot/generators/sqlite.py` `least_sql`/`greatest_sql` are a bare\n`rename_func(\"MIN\")`/`rename_func(\"MAX\")`. Verified on 30.18.0.\n\n### Fully reproducible code snippet\n\n```python\nimport sqlite3, sqlglot\n\nsql = \"SELECT GREATEST(a, b) AS hi, LEAST(a, b) AS lo FROM t\"\nout = sqlglot.transpile(sql, read=\"postgres\", write=\"sqlite\")[0]\nprint(out)          # SELECT MAX(a, b) AS hi, MIN(a, b) AS lo FROM t\n\ncon = sqlite3.connect(\":memory:\")\ncon.execute(\"CREATE TABLE t (a INTEGER, b INTEGER)\")\ncon.execute(\"INSERT INTO t VALUES (NULL, 1)\")\nprint(con.execute(out).fetchall())   # [(None, None)]\n                                     # Postgres/DuckDB give [(1, 1)]\n```\n\n| | `GREATEST(a, b)` | `LEAST(a, b)` |\n|---|---|---|\n| Postgres / DuckDB | `1` | `1` |\n| sqlglot's SQLite output | `NULL` | `NULL` |\n\n### Official documentation\n\n- Postgres, [GREATEST and LEAST](https://www.postgresql.org/docs/current/functions-conditional.html#FUNCTIONS-GREATEST-LEAST):\n  > NULL values in the argument list are ignored. The result will be NULL only if all the\n  > expressions evaluate to NULL. (This is a deviation from the SQL standard. According to the\n  > standard, the return value is NULL if any argument is NULL. Some other databases behave this way.)\n- SQLite, [max()](https://www.sqlite.org/lang_corefunc.html#max_scalar):\n  > The multi-argument max() function returns the argument with the maximum value, or return\n  > NULL if any argument is NULL.\n\n  `min()` behaves symmetrically.\n\n### Possible emission\n\n`max()`/`min()` in *aggregate* position skip NULLs, but that form can't be used here \u2014 a\nsubquery in `FROM` can't reference the outer row's columns. Replacing each argument with a\nrotation of `COALESCE` over the argument list does work, and needs no new SQLite features:\n\n```sql\n-- LEAST(a, b)\nMIN(COALESCE(a, b), COALESCE(b, a))\n-- GREATEST(a, b, c)\nMAX(COALESCE(a, b, c), COALESCE(b, c, a), COALESCE(c, a, b))\n```",
+  "test_files": [
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/sqlite.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "Kunal8954",
+    "issue_created_at": "2026-09-08T09:54:43Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 26.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "db10df923b86"
+}

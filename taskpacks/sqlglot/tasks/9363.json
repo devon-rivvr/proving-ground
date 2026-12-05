@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 9363,
+  "title": "fix(optimizer): preserve comparison strictness when merging equal bounds [CODEX]",
+  "merged_at": "2026-11-25T17:42:53Z",
+  "merge_sha": "729afd969ae43a94fda0e56275cdf3506b7d1fe6",
+  "base_head": "729afd969ae43a94fda0e56275cdf3506b7d1fe6",
+  "issue_number": 9349,
+  "issue_title": "simplify drops comparison strictness when merging equal bounds",
+  "issue_body": "**Read / Write dialect**\nDefault dialect (verified on `main`, `240a0f1`).\n\n**Fully reproducible code snippet**\n\n```python\nfrom sqlglot import parse_one\nfrom sqlglot.optimizer.simplify import simplify\n\nfor sql in (\n    \"5 >= x AND x < 5\",\n    \"5 >= x OR x < 5\",\n    \"5 <= x AND x > 5\",\n    \"5 <= x OR x > 5\",\n    \"NOT x > 5 AND x < 5\",\n    \"NOT x < 5 OR x > 5\",\n):\n    print(f\"{sql:22} -> {simplify(parse_one(sql)).sql()}\")\n```\n\n**Actual output**\n\n```text\n5 >= x AND x < 5       -> x <= 5\n5 >= x OR x < 5        -> x < 5\n5 <= x AND x > 5       -> x >= 5\n5 <= x OR x > 5        -> x > 5\nNOT x > 5 AND x < 5    -> x <= 5\nNOT x < 5 OR x > 5     -> x > 5\n```\n\n**Expected output**\n\n```text\n5 >= x AND x < 5       -> x < 5\n5 >= x OR x < 5        -> x <= 5\n5 <= x AND x > 5       -> x > 5\n5 <= x OR x > 5        -> x >= 5\nNOT x > 5 AND x < 5    -> x < 5\nNOT x < 5 OR x > 5     -> x >= 5\n```\n\n**Cause**\n\nIn `sqlglot/optimizer/simplify.py` (`Simplifier._simplify_comparison`), merging two same-direction comparisons (`LT_LTE` or `GT_GTE`) compares only `av` and `bv` (`av > bv if or_ else av <= bv`) without checking strictness when `l == r`. Canonical order (`x <= 5 AND x < 5`) only worked because `uniq_sort` sorted `<` before `<=`; flipped (`5 >= x`) or negated (`NOT x > 5`) comparisons leave the inclusive operand in `left`, so `AND` keeps the inclusive bound and `OR` keeps the strict one. Also affects floats and `DATE` literals, and reproduces through `optimize()`.\n",
+  "test_files": [
+    "tests/fixtures/optimizer/simplify.sql"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/simplify.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_simplify"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-25T01:36:53Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 52.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "eb18a70b4b7b"
+}

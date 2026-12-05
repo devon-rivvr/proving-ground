@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 9001,
+  "title": "fix(optimizer): preserve parenthesized joins",
+  "merged_at": "2026-11-12T10:02:36Z",
+  "merge_sha": "715c4e32d9bf349cab789f2e03b99b319563644d",
+  "base_head": "715c4e32d9bf349cab789f2e03b99b319563644d",
+  "issue_number": 9000,
+  "issue_title": "optimize generates invalid SQL for parenthesized joins",
+  "issue_body": "**Before you file an issue**\nRead dialect: duckdb\nWrite dialect: duckdb \nVersion tested: 30.24.0 (PyPI) and main\n\n### optimize_joins drops parenthesized join operand but leaves dangling column refs\n\nThis issue is specfic to SQLGlot's optimize. Issue is not dialect specific.\n\n**Fully reproducible code snippet**\n\n``` python\nfrom sqlglot import parse_one\nfrom sqlglot.optimizer.optimize_joins import optimize_joins\nfrom sqlglot.optimizer.qualify import qualify\nSQL = \"\"\"\nSELECT a.id AS aid, b.id AS bid, c.id AS cid, d.id AS did\nFROM (a LEFT JOIN b ON a.id = b.a_id)\nINNER JOIN (c LEFT JOIN d ON c.id = d.c_id)\nON b.id = c.b_id\n\"\"\"\nSCHEMA = {\n    \"a\": {\"id\": \"INT\"},\n    \"b\": {\"id\": \"INT\", \"a_id\": \"INT\"},\n    \"c\": {\"id\": \"INT\", \"b_id\": \"INT\"},\n    \"d\": {\"id\": \"INT\", \"c_id\": \"INT\"},\n}\nqualified = qualify(\n    parse_one(SQL, read=\"duckdb\"),\n    schema=SCHEMA,\n    dialect=\"duckdb\",\n)\nbefore = qualified.sql(dialect=\"duckdb\")\nafter = optimize_joins(qualified.copy()).sql(dialect=\"duckdb\")\nprint(\"BEFORE:\\n\", before)\nprint(\"AFTER:\\n\", after)\nprint(\"still references c/d:\", '\"c\"' in after and '\"d\"' in after)\nprint(\"right join present:\", '(\"c\"' in after or 'JOIN \"c\"' in after)\n\n```\n\nInput SQL (read: duckdb):\n\n``` sql\nSELECT a.id AS aid, b.id AS bid, c.id AS cid, d.id AS did\nFROM (a LEFT JOIN b ON a.id = b.a_id)\nINNER JOIN (c LEFT JOIN d ON c.id = d.c_id)\nON b.id = c.b_id\n\n```\nActual output (write: duckdb) \u2014 after optimize_joins:\n \n``` sql\nSELECT \"a\".\"id\" AS \"aid\", \"b\".\"id\" AS \"bid\", \"c\".\"id\" AS \"cid\", \"d\".\"id\" AS \"did\"\nFROM (\"a\" AS \"a\" LEFT JOIN \"b\" AS \"b\" ON \"a\".\"id\" = \"b\".\"a_id\")\n```\n\n**ERROR** The INNER JOIN (c LEFT JOIN d ...) clause is gone; c.id and d.id remain in the projection.\n\nExpected: Join structure preserved (or rewritten to an equivalent flat join, e.g. a LEFT JOIN b ... JOIN c ... LEFT JOIN d ... with the same ON clauses), with all projected columns still bound.\n\nControl: flat equivalent is not broken\n\n``` sql\nSELECT a.id AS aid, b.id AS bid, c.id AS cid, d.id AS did\nFROM a\nLEFT JOIN b ON a.id = b.a_id\nJOIN c ON b.id = c.b_id\nLEFT JOIN d ON c.id = d.c_id\n```\nAfter qualify + optimize_joins, all four joins remain.\n\n\n\n**Official Documentation**\nPlease include links to official SQL documentation related to your issue.\n",
+  "test_files": [
+    "tests/fixtures/optimizer/optimize_joins.sql",
+    "tests/fixtures/optimizer/optimizer.sql"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/optimize_joins.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_optimize",
+    "tests.test_optimizer.TestOptimizer::test_optimize_joins"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-11T15:56:51Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 48.2,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

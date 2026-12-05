@@ -1,0 +1,38 @@
+{
+  "target": "sqlglot",
+  "number": 8285,
+  "title": "fix(parser): stop GROUP BY from consuming query modifiers [CLAUDE]",
+  "merged_at": "2026-08-31T13:38:14Z",
+  "merge_sha": "67cf1ec91dfe2658f41c049130ab242a40bf4789",
+  "base_head": "67cf1ec91dfe2658f41c049130ab242a40bf4789",
+  "issue_number": 8279,
+  "issue_title": "GROUP BY GROUPING SETS / ROLLUP / CUBE followed by LIMIT, OFFSET or WINDOW fails to parse in every dialect",
+  "issue_body": "- Read dialect: any \u2014 reproduced on `postgres`, `duckdb`, `mysql`, `sqlite`, `snowflake`, `bigquery`, `trino`, `spark`, `redshift` and `tsql`\n- Write dialect: n/a, the statement never parses\n- Still reproduces on `main` at `45158c35c`\n\n`GROUP BY GROUPING SETS (...)` followed by `LIMIT` raises `ParseError`, so the statement is lost. `ROLLUP`, `CUBE`, `OFFSET` and `WINDOW` are affected the same way. PostgreSQL accepts the input.\n\n```\ninput:  SELECT a FROM t GROUP BY GROUPING SETS ((a)) LIMIT 5\ngot:    ParseError: Invalid expression / Unexpected token. Line 1, Col: 52.\n          SELECT a FROM t GROUP BY GROUPING SETS ((a)) LIMIT 5\n                                                             ^\n```\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nsqlglot.parse_one(\"SELECT a FROM t GROUP BY GROUPING SETS ((a)) LIMIT 5\", read=\"postgres\")\n# sqlglot.errors.ParseError: Invalid expression / Unexpected token. Line 1, Col: 52.\n```\n\nNot dialect-specific:\n\n```python\nimport sqlglot\n\nSQL = \"SELECT a FROM t GROUP BY GROUPING SETS ((a)) LIMIT 5\"\nfor d in [\"postgres\", \"duckdb\", \"mysql\", \"sqlite\", \"snowflake\",\n          \"bigquery\", \"trino\", \"spark\", \"redshift\", \"tsql\"]:\n    try:\n        sqlglot.parse_one(SQL, read=d)\n    except Exception as e:\n        print(d, type(e).__name__)\n# every dialect prints ParseError\n```\n\n**What isolates it**\n\nThe grouping construct and the trailing clause are each fine alone. Only the combination fails, and only for trailing clauses that can also be identifiers:\n\n| statement (postgres) | result |\n|---|---|\n| `GROUP BY a LIMIT 5` | parses |\n| `GROUP BY GROUPING SETS ((a))` | parses |\n| `GROUP BY GROUPING SETS ((a)) HAVING a > 1` | parses |\n| `GROUP BY GROUPING SETS ((a)) ORDER BY a` | parses |\n| `GROUP BY GROUPING SETS ((a)) FETCH FIRST 5 ROWS ONLY` | parses |\n| `GROUP BY GROUPING SETS ((a)) LIMIT 5` | **ParseError** |\n| `GROUP BY GROUPING SETS ((a)) OFFSET 5` | **ParseError** |\n| `GROUP BY ROLLUP(a) LIMIT 5` | **ParseError** |\n| `GROUP BY CUBE(a) OFFSET 5` | **ParseError** |\n| `GROUP BY GROUPING SETS ((a)) WINDOW w AS (ORDER BY a)` | **ParseError** |\n\n`LIMIT`, `OFFSET` and `WINDOW` are in `Parser.ID_VAR_TOKENS`; `HAVING`, `ORDER_BY` and `FETCH` are not. That split is exactly the split above.\n\n**On PostgreSQL 17.10**\n\n| statement | result |\n|---|---|\n| `SELECT a FROM (VALUES (1),(2),(3)) v(a) GROUP BY GROUPING SETS ((a)) LIMIT 2` | 2 rows |\n| `SELECT a FROM (VALUES (1),(2),(3)) v(a) GROUP BY ROLLUP(a) LIMIT 2` | 2 rows |\n| `SELECT a FROM (VALUES (1),(2),(3)) v(a) GROUP BY CUBE(a) OFFSET 1` | 3 rows |\n\n**Where it happens**\n\n`Parser._parse_group` (`sqlglot/parser.py:5554`) checks for a following query modifier once, before its loop:\n\n```python\nif self._match_set(self.QUERY_MODIFIER_TOKENS, advance=False):\n    return self.expression(exp.Group(**elements), comments=comments)\n\nwhile True:\n    index = self._index\n\n    elements[\"expressions\"].extend(\n        self._parse_csv(\n            lambda: (\n                None\n                if self._match_set((TokenType.CUBE, TokenType.ROLLUP), advance=False)\n                else self._parse_disjunction()\n            )\n        )\n    )\n    ...\n```\n\nA plain `GROUP BY a` consumes its expressions, matches no grouping construct, and breaks on the first iteration, so the guard is never needed again. `GROUPING SETS` / `ROLLUP` / `CUBE` advances the index, so the loop runs a second time and re-enters `_parse_csv(self._parse_disjunction)` with the cursor on `LIMIT`. Since `LIMIT` is in `ID_VAR_TOKENS`, it is read as a column reference; the parser then finds the integer `5` where it expects an operator or end of statement. The caret points at `5`, one token past the clause actually misread.\n\nRe-checking the guard at the top of each iteration fixes it:\n\n```python\nwhile True:\n    if self._match_set(self.QUERY_MODIFIER_TOKENS, advance=False):\n        break\n\n    index = self._index\n    ...\n```\n\nWith that change on `main` at `45158c35c`, every statement in the table above parses, and `GROUP BY a WITH ROLLUP`, `GROUP BY ROLLUP(a), CUBE(b)` and `GROUP BY a, b HAVING a > 1 LIMIT 3` are unchanged. `tests/test_parser.py` and `tests/dialects/` pass \u2014 843 tests, 11545 subtests \u2014 with one pre-existing environment failure (`TestDialect::test_lazy_load`, which shells out to a `python` executable) that fails identically without the change.\n\n**Official Documentation**\n\n- PostgreSQL [SELECT](https://www.postgresql.org/docs/current/sql-select.html) \u2014 clause order: `GROUP BY` \u2026 `HAVING` \u2026 `WINDOW` \u2026 `ORDER BY` \u2026 `LIMIT`/`OFFSET`.\n- PostgreSQL [GROUPING SETS, CUBE, and ROLLUP](https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-GROUPING-SETS).\n\n---\n\n*Investigated with LLM assistance. The reproductions, the patched test-suite run, and the PostgreSQL 17.10 results were run against `main` at `45158c35c`.*\n",
+  "test_files": [
+    "tests/fixtures/identity.sql"
+  ],
+  "other_files": [
+    "sqlglot/parser.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_serde.TestSerde::test_serde",
+    "tests.test_transpile.TestTranspile::test_identity"
+  ],
+  "status": "invalid",
+  "problems": [
+    "oracle_differs_from_main"
+  ],
+  "details": {
+    "author": "Kunal8954",
+    "issue_created_at": "2026-08-28T21:45:49Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 33.2,
+    "failing_at_base": [],
+    "github_merge_commit": "17bcbbd4ba4cb187dbc8edbe08ffe0f96c0d27e1"
+  },
+  "spec": null,
+  "env": "08f571bc2ca1"
+}

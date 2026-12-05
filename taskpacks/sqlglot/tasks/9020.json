@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 9020,
+  "title": "fix(postgres): avoid duplicate function parameter modes",
+  "merged_at": "2026-11-12T11:53:23Z",
+  "merge_sha": "8e9f43a9919ef702ce478fad39ffac3ecef301ef",
+  "base_head": "8e9f43a9919ef702ce478fad39ffac3ecef301ef",
+  "issue_number": 9008,
+  "issue_title": "Postgres: transpile writes a function parameter mode twice",
+  "issue_body": "Read dialect: postgres\nWrite dialect: postgres\nThe issue still exists on main (539d7b9). Reproduced on 30.31.0.\n\n**Fully reproducible code snippet**\n```python\nimport sqlglot\n\nsql = \"CREATE FUNCTION foo(IN a INT)\"\n\nprint(sqlglot.transpile(sql, read=\"postgres\", write=\"postgres\"))\n\nast = sqlglot.parse_one(sql, read=\"postgres\")\nprint(ast.sql(dialect=\"postgres\", copy=False))\nprint(ast.sql(dialect=\"postgres\"))\n```\n\nActual output:\n```\n['CREATE FUNCTION foo(IN a INT IN)']\nCREATE FUNCTION foo(IN a INT IN)\nCREATE FUNCTION foo(IN a INT)\n```\nExpected output:\n```\n['CREATE FUNCTION foo(IN a INT)']\nCREATE FUNCTION foo(IN a INT)\nCREATE FUNCTION foo(IN a INT)\n```\n\nOnly the default copy=True gives the correct output. The same happens with OUT, INOUT and VARIADIC.\n\n**Official Documentation**\nhttps://www.postgresql.org/docs/current/sql-createfunction.html\n",
+  "test_files": [
+    "tests/dialects/test_postgres.py"
+  ],
+  "other_files": [
+    "sqlglot/parsers/postgres.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_postgres.TestPostgres::test_function_parameter_mode_without_copy"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-11T23:28:50Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 50.6,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

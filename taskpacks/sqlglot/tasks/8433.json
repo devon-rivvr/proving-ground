@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 8433,
+  "title": "fix(optimizer): preserve grouping when simplifying negated comparisons",
+  "merged_at": "2026-09-25T17:48:38Z",
+  "merge_sha": "87b14027372c3820cbf6c89bc8adc2cbf8963404",
+  "base_head": "87b14027372c3820cbf6c89bc8adc2cbf8963404",
+  "issue_number": 8421,
+  "issue_title": "simplify: complementing NOT (x = y) drops the grouping, so the output re-parses to a different tree",
+  "issue_body": "**Before you file an issue**\n\nReproduced on main, commit `a3884168f639633fa8f64334bf63e4b343bedfe2` (version `30.19.1.dev8`). The rule lives in the dialect independent optimizer, so read and write dialects do not matter: the same output comes out of postgres, duckdb, bigquery, snowflake, spark and mysql.\n\n#8380 and #8389 fixed the CASE/IF collapse. This is the comparison complement rule, which still rebuilds the node unparenthesized.\n\n**Fully reproducible code snippet**\n\n```python\nimport duckdb\nfrom sqlglot import parse_one\nfrom sqlglot.optimizer.simplify import simplify\n\nsql = \"SELECT c = NOT (a = b) FROM t\"\nout = simplify(parse_one(sql)).sql()\nprint(\"simplified:\", out)\nprint(\"input  tree:\", parse_one(sql).selects[0].sql(), \"->\", type(parse_one(sql).selects[0]).__name__)\nprint(\"output tree:\", parse_one(out).selects[0].sql(), \"->\", type(parse_one(out).selects[0]).__name__)\n\ncon = duckdb.connect()\ncon.execute(\"CREATE TABLE t AS SELECT * FROM (VALUES (1,1,TRUE),(1,2,TRUE),(1,1,FALSE),(1,2,FALSE)) v(a,b,c)\")\nprint(\"duckdb original  :\", con.execute(sql).fetchall())\ntry:\n    print(\"duckdb simplified:\", con.execute(out).fetchall())\nexcept Exception as e:\n    print(\"duckdb simplified:\", type(e).__name__, str(e).splitlines()[0])\n```\n\nOutput:\n\n```\nsimplified: SELECT c = a <> b FROM t\ninput  tree: c = NOT (a = b) -> EQ\noutput tree: c = a <> b -> NEQ\nduckdb original  : [(False,), (True,), (True,), (False,)]\nduckdb simplified: ParserException Parser Error: syntax error at or near \"<>\"\n```\n\nTwo things go wrong. SQLGlot's own parser reads the simplified SQL back as `NEQ(EQ(c, a), b)`, that is `(c = a) <> b`, while the input was `EQ(c, Not(EQ(a, b)))`, that is `c = (a <> b)`, so the optimizer output does not round trip through SQLGlot itself. DuckDB then refuses the output outright, since chained comparisons are not valid there.\n\n`optimize()` carries it through as well:\n\n```python\nfrom sqlglot import parse_one\nfrom sqlglot.optimizer import optimize\nprint(optimize(parse_one(\"SELECT c = NOT (a = b) FROM t\"),\n               schema={\"t\": {\"a\": \"int\", \"b\": \"int\", \"c\": \"boolean\"}}).sql())\n# SELECT \"t\".\"c\" = \"t\".\"a\" <> \"t\".\"b\" AS \"_col_0\" FROM \"t\" AS \"t\"\n```\n\nThe same shape shows up under arithmetic and string operators: `1 - NOT (b = b)` becomes `1 - b <> b`, and `2 || NOT (b = 2)` becomes `2 || b <> 2`.\n\n`Simplifier.simplify_not` in `sqlglot/optimizer/simplify.py` returns the complement at line 844:\n\n```python\nreturn self.COMPLEMENT_COMPARISONS[this.__class__](this=this.this, expression=right)\n```\n\nThe De Morgan branches a few lines below, in the same method, wrap their result with `exp.paren(...)` before returning, and the `is_null` branch goes through `_parenthesize_nested_connector`. Only this branch returns bare, so whenever the parent binds at least as tightly as the new comparison the grouping is gone.\n\n**Official Documentation**\n\nPostgreSQL operator precedence, which does not allow chained comparisons: https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-PRECEDENCE\n",
+  "test_files": [
+    "tests/fixtures/optimizer/simplify.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/simplify.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_simplify"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-09-25T05:53:46Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 32.1,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62f854b6239b"
+}

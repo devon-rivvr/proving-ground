@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 8917,
+  "title": "Parse ignore grants on Snowflake sql",
+  "merged_at": "2026-11-06T11:53:54Z",
+  "merge_sha": "70315ab81b2c3d14f0e14e6abfb81ca47731e070",
+  "base_head": "70315ab81b2c3d14f0e14e6abfb81ca47731e070",
+  "issue_number": 8916,
+  "issue_title": "Snowflake: support IGNORE GRANTS in CREATE OR REPLACE",
+  "issue_body": "**Fully reproducible code snippet**\n\n```sql\nCREATE OR REPLACE VIEW v IGNORE GRANTS AS SELECT 1 AS a\n```\n\nfalls back to exp.Command:\n'CREATE OR REPLACE VIEW v IGNORE GRANTS AS SELECT 1 AS a' contains unsupported syntax.\nFalling back to parsing as a 'Command'.\n\n`COPY GRANTS` already works, so this is specifically the new `IGNORE GRANTS` variant.\n\n```python\nfrom sqlglot.dialects import snowflake\n\nsql = \"CREATE OR REPLACE VIEW v IGNORE GRANTS AS SELECT 1 AS a\"\ndialect = snowflake.Snowflake()\nparsed = dialect.parser().parse(dialect.tokenizer().tokenize(sql), sql)\n\nprint([type(p).__name__ for p in parsed])\n# Actual:   ['Command']\n# Expected: ['Create']\n```\n\nMinimal testcase\n\n```python\nimport sqlglot\nfrom sqlglot import exp\n\ndef test_snowflake_ignore_grants():\n    parsed = sqlglot.parse_one(\n        \"CREATE OR REPLACE VIEW v IGNORE GRANTS AS SELECT 1 AS a\",\n        read=\"snowflake\",\n    )\n    assert isinstance(parsed, exp.Create)\n    assert \"IGNORE GRANTS\" in parsed.sql(\"snowflake\")\n    assert \"COPY GRANTS\" not in parsed.sql(\"snowflake\")\n```\n\nSnowflake BCR 2433 (2026_08 bundle) makes CREATE OR REPLACE copy grants from the replaced object by default and adds IGNORE GRANTS as the opt-out:\n- https://docs.snowflake.com/en/release-notes/bcr-bundles/2026_08/bcr-2433\n\nWill work on a fix",
+  "test_files": [
+    "tests/dialects/test_snowflake.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/properties.py",
+    "sqlglot/generator.py",
+    "sqlglot/parsers/snowflake.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_create_view_ignore_grants"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "asarama",
+    "issue_created_at": "2026-11-06T04:25:51Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 66.7,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

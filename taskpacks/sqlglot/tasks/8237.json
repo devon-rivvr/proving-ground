@@ -1,0 +1,39 @@
+{
+  "target": "sqlglot",
+  "number": 8237,
+  "title": "fix!(postgres, duckdb): preserve JSON extraction RHS grouping [CODEX]",
+  "merged_at": "2026-08-22T03:51:59Z",
+  "merge_sha": "930f1a32f788867a02868512eda2371fd1cac4da",
+  "base_head": "930f1a32f788867a02868512eda2371fd1cac4da",
+  "issue_number": 8211,
+  "issue_title": "Postgres/DuckDB: JSON operator's right operand is not parenthesised by the generator, so output re-parses to a different tree",
+  "issue_body": "The generator never parenthesises the right operand of a JSON operator, so a tree whose operand binds looser than the operator is emitted as SQL that re-parses to a different tree.\n\nStill reproduces on `main` at `a5804178a` (import reports `30.17.1.dev2`).\n\n[#8035](https://github.com/tobymao/sqlglot/issues/8035), fixed by [#8063](https://github.com/tobymao/sqlglot/pull/8063) in v30.16.0, was the parser half of this precedence mismatch. This is the generator half: the parser now builds the tree PostgreSQL means, and the generator still prints it ambiguously.\n\n**Read/write dialects:** `read=\"postgres\"` \u2192 `dialect=\"postgres\"` (and `duckdb` \u2192 `duckdb`).\n\n## Reproduction\n\n```python\nimport sqlglot\n\nsql = \"SELECT json_extract(a, 'x' || 'y') FROM t\"\ntree = sqlglot.parse_one(sql, read=\"postgres\")\nout = tree.sql(dialect=\"postgres\")\nprint(out)\nprint(tree == sqlglot.parse_one(out, read=\"postgres\"))\n```\n\n```\nSELECT a -> 'x' || 'y' FROM t\nFalse\n```\n\nExpected: SQL that re-parses to the same tree, e.g. `SELECT a -> ('x' || 'y') FROM t`.\nActual: `SELECT a -> 'x' || 'y' FROM t`, which means `(a -> 'x') || 'y'`.\n\nIt is not an artefact of the function spelling \u2014 constructing the node directly reproduces it, so any code that builds a `JSONExtract` and generates SQL is affected:\n\n```python\nfrom sqlglot import exp\n\ntree = exp.select(\n    exp.JSONExtract(\n        this=exp.column(\"a\"),\n        expression=exp.DPipe(this=exp.Literal.string(\"x\"), expression=exp.Literal.string(\"y\")),\n    )\n).from_(\"t\")\nprint(tree.sql(dialect=\"postgres\"))\n```\n\n```\nSELECT a -> 'x' || 'y' FROM t\n```\n\n## Which operands are affected\n\nComparing the whole tree across `parse \u2192 generate \u2192 parse`, postgres:\n\n| operand | emitted | round-trips |\n|---|---|---|\n| `'x' \\|\\| 'y'` | `a -> 'x' \\|\\| 'y'` | **no** |\n| `b ->> 'k'` | `a -> b ->> 'k'` | **no** |\n| `b -> 'k'` | `a -> b -> 'k'` | **no** |\n| `n BETWEEN 1 AND 2` | `a -> n BETWEEN 1 AND 2` | **no** |\n| `n IN (1, 2)` | `a -> n IN (1, 2)` | **no** |\n| `x = y` | `a -> x = y` | **no** |\n| `x AND y` | `a -> x AND y` | **no** |\n| `1 + 2` | `a -> 1 + 2` | yes |\n| `upper('a')` | `a -> UPPER('a')` | yes |\n| `CASE WHEN x THEN 'a' END` | `a -> CASE WHEN x THEN 'a' END` | yes |\n| `CAST(x AS TEXT)` | `a -> CAST(x AS TEXT)` | yes |\n| `k.key` | `a -> k.key` | yes |\n\nThis tracks PostgreSQL's precedence table: operands binding tighter than the \"any other operator\" tier are safe; operands in that tier (`||`, the JSON operators themselves) or looser (comparison, `BETWEEN`, `IN`, `AND`) need parentheses and do not get them.\n\n`#>` / `#>>` (`exp.JSONBExtract`) behave identically \u2014 `SELECT a #> 'x' || 'y' FROM t`.\n\nDuckDB shares the generator helper and is affected the same way. SQLite renders the function form, whose arguments cannot regroup, so it is unaffected.\n\n```python\nfor d in [\"postgres\", \"duckdb\", \"sqlite\"]:\n    t = sqlglot.parse_one(\"SELECT json_extract(a, 'x' || 'y') FROM t\", read=d)\n    print(d, \"|\", t.sql(dialect=d))\n```\n\n```\npostgres | SELECT a -> 'x' || 'y' FROM t\nduckdb   | SELECT a -> 'x' || 'y' FROM t\nsqlite   | SELECT JSON_EXTRACT(a, 'x' || 'y') FROM t\n```\n\n## PostgreSQL 17\n\n`->` and `||` are both in the \"any other operator\" tier and are left associative, so the unparenthesised form groups as `(jsonb -> 'x') || 'y'`.\n\n| statement | PostgreSQL 17 |\n|---|---|\n| `'{\"xy\":1}'::jsonb -> ('x' \\|\\| 'y')` \u2014 what the tree means | `1` |\n| `'{\"xy\":1}'::jsonb -> 'x' \\|\\| 'y'` \u2014 what SQLGlot emits | `ERROR: invalid input syntax for type json` |\n\nThe failure is loud only when the regrouped expression happens to be invalid. When it is valid the statement runs and returns a different value. For `SELECT json_extract(a, 'x' || '\"y\"') FROM t` SQLGlot emits `SELECT a -> 'x' || '\"y\"' FROM t`, and against the document `{\"x\":\"a\",\"xy\":\"b\"}`:\n\n| | PostgreSQL 17 |\n|---|---|\n| `-> ('x' \\|\\| '\"y\"')` \u2014 what the tree means | `NULL` |\n| `-> 'x' \\|\\| '\"y\"'` \u2014 what SQLGlot emits | `[\"a\", \"y\"]` |\n\n**Documentation**\n\n- [Operator Precedence](https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-PRECEDENCE) \u2014 \"any other operator\" tier, left associative; `||` and the JSON operators share it, and `+`/`-` bind tighter.\n- [JSON Functions and Operators](https://www.postgresql.org/docs/current/functions-json.html) \u2014 `->`, `->>`, `#>`, `#>>`.\n\n## Where it happens\n\n`arrow_json_extract_sql` (`sqlglot/dialects/dialect.py:1265`) renders the node with `Generator.binary`:\n\n```python\ndef arrow_json_extract_sql(self: Generator, expression: JSON_EXTRACT_TYPE) -> str:\n    this = expression.this\n    if self.JSON_TYPE_REQUIRED_FOR_EXTRACTION and isinstance(this, exp.Literal) and this.is_string:\n        this.replace(exp.cast(this, exp.DType.JSON))\n\n    return self.binary(expression, \"->\" if isinstance(expression, exp.JSONExtract) else \"->>\")\n```\n\n`Generator.binary` (`sqlglot/generator.py:4642`) concatenates `this`, the operator and `expression` with no precedence comparison, so an operand binding looser than the operator is printed bare.\n\n## Suggested direction\n\nParenthesise the operand when it binds looser than, or level with, the JSON operator. Since #8063 made the parser follow PostgreSQL's tiers, the generator needs the matching rule for `parse \u2192 generate \u2192 parse` to be stable. Wrapping only when required leaves existing output unchanged for the common literal, column, cast and function-call operands.\n\n---\n\n*Investigated with LLM assistance. The reproductions above were run against `main` at `a5804178a` and against PostgreSQL 17 live.*\n",
+  "test_files": [
+    "tests/dialects/test_duckdb.py",
+    "tests/dialects/test_postgres.py"
+  ],
+  "other_files": [
+    "sqlglot-integration-tests",
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/generators/duckdb.py",
+    "sqlglot/generators/postgres.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_duckdb",
+    "tests.dialects.test_postgres.TestPostgres::test_json_extract"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "fivetran-amrutabhimsenayachit",
+    "issue_created_at": "2026-08-18T08:30:08Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 47.4,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "08f571bc2ca1"
+}

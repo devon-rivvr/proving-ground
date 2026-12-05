@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8592,
+  "title": "fix(optimizer): qualify bare USING columns after SEMI/ANTI JOIN",
+  "merged_at": "2026-10-12T11:40:02Z",
+  "merge_sha": "09481cec085106bc77fb584e4d322f7e179a5a11",
+  "base_head": "09481cec085106bc77fb584e4d322f7e179a5a11",
+  "issue_number": 8590,
+  "issue_title": "qualify_columns: bare USING column after a SEMI/ANTI JOIN raises \"Required keyword: 'this' missing for Coalesce\"",
+  "issue_body": "**Before you file an issue**\n- Read dialect: `duckdb`. Write dialect: `duckdb`.\n- Still reproduces on `main` (a00dc2e5c4, 2026-10-09), 30.22.0 and 30.8.0.\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\nfrom sqlglot.optimizer.qualify import qualify\n\nschema = {\"x\": {\"a\": \"int\", \"b\": \"int\"}, \"y\": {\"b\": \"int\", \"c\": \"int\"}}\nsql = \"SELECT b FROM x SEMI JOIN y USING (b)\"\nqualify(sqlglot.parse_one(sql, read=\"duckdb\"), schema=schema, dialect=\"duckdb\").sql(dialect=\"duckdb\")\n```\n\nRaises:\n\n```\nValueError: Required keyword: 'this' missing for <class 'sqlglot.expressions.functions.Coalesce'>\n```\n\nExpected:\n\n```sql\nSELECT \"x\".\"b\" AS \"b\" FROM \"x\" AS \"x\" SEMI JOIN \"y\" AS \"y\" ON \"x\".\"b\" = \"y\".\"b\"\n```\n\nDuckDB runs the input query fine. The same error occurs:\n- with `ANTI JOIN`,\n- wherever the `USING` column appears unqualified: `WHERE b > 0`, `ORDER BY b`, `DISTINCT ON (b)`, `GROUP BY ALL`,\n- with several `USING` columns, and with aliased tables.\n\nIt doesn't occur with `SELECT *` or `SELECT x.b`, or when a regular join in the same query also has `USING (b)`.\n\nWe hit this through SQLMesh 0.236.2 (sqlglot 30.8.0), which reports it as `ConfigError: Failed to optimize query`.\n\n**Cause**\n\nIn `_expand_using`, `column_tables.setdefault(identifier, {})` runs for every `USING` column. Since #4622, tables are only added to that dict for joins that aren't SEMI or ANTI. So a SEMI/ANTI `USING` column gets an empty dict. Any unqualified reference to it is then replaced with `exp.func(\"coalesce\")` with no arguments:\n\nhttps://github.com/tobymao/sqlglot/blob/a00dc2e5c4/sqlglot/optimizer/qualify_columns.py#L316-L325\n\n**Suggested fix**\n\nOnly create the entry for joins that add tables to it:\n\n```diff\n-            # Set all values in the dict to None, because we only care about the key ordering\n-            tables = column_tables.setdefault(identifier, {})\n-\n             # Do not update the dict if this was a SEMI/ANTI join in\n             # order to avoid generating COALESCE columns for this join pair\n             if not is_semi_or_anti_join:\n+                # Set all values in the dict to None, because we only care about the key ordering\n+                tables = column_tables.setdefault(identifier, {})\n                 if table not in tables:\n                     tables[table] = None\n```\n\nThe bare column then goes through normal qualification and resolves to the left-hand table.\n\nI applied this to a copy of 30.22.0 and ran 7 failing queries, covering the cases above and a SEMI join mixed with a `LEFT JOIN \u2026 USING`. All 7 now qualify, and in DuckDB 1.5.5 each optimized query returns the same rows as the original. I haven't run the full test suite.\n\nPossible fixtures for `tests/fixtures/optimizer/qualify_columns.sql`, next to the existing `SELECT * FROM x SEMI JOIN y USING (b)` cases. The output lines come from the patched code:\n\n```sql\n# title: bare USING column after SEMI JOIN resolves to the left table\nSELECT b FROM x SEMI JOIN y USING (b);\nSELECT x.b AS b FROM x AS x SEMI JOIN y AS y ON x.b = y.b;\n\n# title: bare USING column in WHERE after ANTI JOIN resolves to the left table\nSELECT a FROM x ANTI JOIN y USING (b) WHERE b > 0;\nSELECT x.a AS a FROM x AS x ANTI JOIN y AS y ON x.b = y.b WHERE x.b > 0;\n```\n\n**Official Documentation**\n\nDuckDB semi and anti joins: https://duckdb.org/docs/current/sql/query_syntax/from#semi-and-anti-joins\n",
+  "test_files": [
+    "tests/fixtures/optimizer/qualify_columns.sql"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/qualify_columns.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "ansh-rohilla",
+    "issue_created_at": "2026-10-11T02:44:41Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 55.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "fbb984668e7c"
+}

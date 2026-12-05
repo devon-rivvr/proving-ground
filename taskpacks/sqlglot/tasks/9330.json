@@ -1,0 +1,37 @@
+{
+  "target": "sqlglot",
+  "number": 9330,
+  "title": "fix(expressions): preserve grouping in Python binary operators [CODEX]",
+  "merged_at": "2026-11-23T14:19:22Z",
+  "merge_sha": "d3a2eafd171021d269e06b5f7a370451d6e9f04c",
+  "base_head": "d3a2eafd171021d269e06b5f7a370451d6e9f04c",
+  "issue_number": 9329,
+  "issue_title": "Python operators drop needed parentheses when one operand is the same operator",
+  "issue_body": "Expressions built with Python operators can render to SQL with a different meaning. `Expression._binop` wraps the operands in `Paren` only when neither of them is an instance of the operator class. As soon as one side is, the other side is not wrapped either.\n\nMinimal example :\n\n```python\nfrom sqlglot import exp\n\na, b, c, d = (exp.column(name) for name in \"abcd\")\n\nprint(((a + b) * c).sql())  # (a + b) * c\nprint(((a + b) * (c * d)).sql())  # a + b * c * d, expected (a + b) * (c * d)\nprint((a - (b - c)).sql())  # a - b - c, expected a - (b - c)\nprint((a / (b / c)).sql())  # a / b / c, expected a / (b / c)\n```\n\nThe tree is right, but an engine that reads the generated SQL computes something else: `a + (b * c * d)` instead of `(a + b) * (c * d)`. Nothing fails, so the wrong result goes unnoticed.",
+  "test_files": [
+    "tests/dialects/test_snowflake.py",
+    "tests/test_build.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/core.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_regexp_functions",
+    "tests.dialects.test_snowflake.TestSnowflake::test_snowflake",
+    "tests.test_build.TestBuild::test_build"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-23T13:47:58Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 62.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "04a419d5f00d"
+}

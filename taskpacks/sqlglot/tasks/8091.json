@@ -1,0 +1,41 @@
+{
+  "target": "sqlglot",
+  "number": 8091,
+  "title": "fix(clickhouse): parse MODIFY COLUMN as AlterColumn",
+  "merged_at": "2026-08-10T11:36:44Z",
+  "merge_sha": "66ecca33975e06fc862d3b159f8c4c1418fc04e9",
+  "base_head": "66ecca33975e06fc862d3b159f8c4c1418fc04e9",
+  "issue_number": 8019,
+  "issue_title": "ClickHouse MODIFY COLUMN falls back to Command instead of Alter",
+  "issue_body": "**Before you file an issue**\n- read dialect: `clickhouse`\n- write dialect: `clickhouse`\n- Confirmed the issue still exists on current `main` (ea95f80).\n\n**Fully reproducible code snippet**\n```python\nimport sqlglot\n\nfor sql in [\n    \"ALTER TABLE t MODIFY COLUMN c Int64\",\n    \"ALTER TABLE t MODIFY COLUMN c Int64 DEFAULT 0\",\n    \"ALTER TABLE t ALTER COLUMN c TYPE Int64\",\n]:\n    ast = sqlglot.parse_one(sql, read=\"clickhouse\")\n    print(type(ast).__name__, \"->\", ast.sql(dialect=\"clickhouse\"))\n```\n\nActual:\n```\nCommand -> ALTER TABLE t MODIFY COLUMN c Int64\nCommand -> ALTER TABLE t MODIFY COLUMN c Int64 DEFAULT 0\nAlter -> ALTER TABLE t ALTER COLUMN c TYPE Int64\n```\n\n`MODIFY COLUMN` also logs the unsupported-syntax fallback warning. `ALTER COLUMN ... TYPE` already parses as a structured `Alter`.\n\nExpected:\n`MODIFY COLUMN` should parse as a structured `Alter` as well (not `Command`). That is the usual ClickHouse form for type/default/codec changes:\nhttps://clickhouse.com/docs/sql-reference/statements/alter/column#modify-column\n\nRelated: #7793 / #7968 made ClickHouse type changes generate valid `ALTER COLUMN ... TYPE`. The native `MODIFY COLUMN` parse path still falls back to `Command`.\n\n**Official Documentation**\n- ClickHouse ALTER TABLE ... MODIFY COLUMN: https://clickhouse.com/docs/sql-reference/statements/alter/column#modify-column",
+  "test_files": [
+    "tests/dialects/test_clickhouse.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/ddl.py",
+    "sqlglot/generator.py",
+    "sqlglot/generators/clickhouse.py",
+    "sqlglot/generators/hive.py",
+    "sqlglot/generators/mysql.py",
+    "sqlglot/generators/spark2.py",
+    "sqlglot/parser.py",
+    "sqlglot/parsers/clickhouse.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "dgvj-work",
+    "issue_created_at": "2026-08-01T08:18:27Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 45.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "0b8e22913a4b"
+}

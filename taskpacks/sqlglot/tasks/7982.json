@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 7982,
+  "title": "feat(clickhouse): support quantileExactInclusive agg func",
+  "merged_at": "2026-07-29T08:46:20Z",
+  "merge_sha": "8c20564ab957a527a3da3178f3a6a9d4e884a7c3",
+  "base_head": "8c20564ab957a527a3da3178f3a6a9d4e884a7c3",
+  "issue_number": 7972,
+  "issue_title": "ClickHouse quantilesExactExclusive with an alias throws an error",
+  "issue_body": "**Fully reproducible code snippet**\n```python\nfrom sqlglot import parse\nparse('SELECT quantileExactInclusive(0.25)(number) as x FROM numbers(5)', read='clickhouse')\n```\n\n**Official Documentation**\nhttps://clickhouse.com/docs/reference/functions/aggregate-functions/quantileExactInclusive\n",
+  "test_files": [
+    "tests/dialects/test_clickhouse.py"
+  ],
+  "other_files": [
+    "sqlglot/parsers/clickhouse.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_clickhouse.TestClickhouse::test_agg_functions"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "treysp",
+    "issue_created_at": "2026-07-27T15:13:20Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 44.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "67c2067690e4"
+}

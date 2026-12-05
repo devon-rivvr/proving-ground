@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 9317,
+  "title": "fix(sqlite): flag interval arithmetic on unknown temporal types [CODEX]",
+  "merged_at": "2026-11-23T11:54:04Z",
+  "merge_sha": "b503505dc36e9ba9c3baad7425428d94eabc0c97",
+  "base_head": "b503505dc36e9ba9c3baad7425428d94eabc0c97",
+  "issue_number": 9303,
+  "issue_title": "SQLite: day intervals on an expression of unknown type drop the time",
+  "issue_body": "For an interval added to an expression of unknown type, the SQLite generator picks `DATE()` for day, week, month and year units, which drops the time of a value that holds a timestamp:\n\n```python\nimport sqlglot\nsqlglot.transpile(\"SELECT ts + INTERVAL 1 DAY FROM t\", read=\"duckdb\", write=\"sqlite\")\n# [\"SELECT DATE(ts, '1 DAY') FROM t\"]\n```\n\nWith `t.ts` holding `'2024-01-15 23:30:00'`, SQLite returns `'2024-01-16'`, while DuckDB (with `ts TIMESTAMP`) returns `2024-01-16 23:30:00`. Hour, minute and second units already use `DATETIME()`, which keeps the time.\n\nWithout type information the generator can't tell date text from timestamp text, so either choice is wrong for one of them. It may be safer to flag the unknown-type case as unsupported, unless the caller annotates types with a schema, in which case DATE and TIMESTAMP columns are already handled correctly.\n\nI found this while running BenchBox benchmarks on SQLite. The issue was drafted with Claude.\n",
+  "test_files": [
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/sqlite.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_interval_arithmetic_text_column",
+    "tests.dialects.test_sqlite.TestSQLite::test_interval_arithmetic_unknown_type"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-21T15:41:43Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 60.4,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "04a419d5f00d"
+}

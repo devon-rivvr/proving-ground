@@ -1,0 +1,37 @@
+{
+  "target": "sqlglot",
+  "number": 8992,
+  "title": "fix(optimizer): preserve merged keys in chained USING joins [CODEX]",
+  "merged_at": "2026-11-11T13:25:13Z",
+  "merge_sha": "14f79fe818bd5a2dbe5743fcc88ab05acb9a1055",
+  "base_head": "14f79fe818bd5a2dbe5743fcc88ab05acb9a1055",
+  "issue_number": 8986,
+  "issue_title": "qualify_columns: single-column USING after FULL/RIGHT JOIN joins on the left table's column instead of the merged key",
+  "issue_body": "When a single-column `USING` follows a FULL or RIGHT join, `qualify_columns` expands it against the first table's column rather than the merged key. Rows that only exist on the right side of the outer join then lose their match in the next join.\n\n**Repro** (sqlglot `main` at 466a644, read and write dialect duckdb):\n\n```python\nfrom sqlglot.optimizer import optimize\n\nschema = {\n    \"a\": {\"k\": \"INT\", \"va\": \"VARCHAR\"},\n    \"b\": {\"k\": \"INT\", \"vb\": \"VARCHAR\"},\n    \"c\": {\"k\": \"INT\", \"vc\": \"VARCHAR\"},\n}\nsql = \"SELECT k, a.va, b.vb, c.vc FROM a FULL JOIN b USING (k) JOIN c USING (k)\"\nprint(optimize(sql, schema=schema, dialect=\"duckdb\").sql(\"duckdb\"))\n# SELECT COALESCE(\"a\".\"k\", \"b\".\"k\", \"c\".\"k\") AS \"k\", ... FROM \"a\" AS \"a\"\n# FULL JOIN \"b\" AS \"b\" ON \"a\".\"k\" = \"b\".\"k\" JOIN \"c\" AS \"c\" ON \"a\".\"k\" = \"c\".\"k\"\n```\n\nWith `a = (1, 'a1')`, `b = (1, 'b1'), (2, 'b2')`, `c = (1, 'c1'), (2, 'c2')` in DuckDB:\n\n- original: `[(1, 'a1', 'b1', 'c1'), (2, None, 'b2', 'c2')]`\n- optimized: `[(1, 'a1', 'b1', 'c1')]`\n\nSame with `a RIGHT JOIN b USING (k) LEFT JOIN c USING (k)`: the original gives `(2, 'b2', 'c2')`, the optimized query gives `(2, 'b2', None)`.\n\n**Expected**: the second join condition uses the merged key, `COALESCE(a.k, b.k) = c.k`. That's what `USING` means after an outer join, and what the multi-column `USING` path in `_expand_using` already does.\n\nI found this with differential testing against DuckDB and used Claude (an AI assistant) to help narrow it down; I checked the repro and results myself.\n",
+  "test_files": [
+    "tests/fixtures/optimizer/qualify_columns.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot-integration-tests",
+    "sqlglot/optimizer/qualify_columns.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns",
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns_using_after_outer_join"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-11T07:48:53Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 61.2,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

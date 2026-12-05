@@ -1,0 +1,40 @@
+{
+  "target": "sqlglot",
+  "number": 9170,
+  "title": "fix(optimizer): apply star REPLACE / RENAME to USING join columns [CLAUDE]",
+  "merged_at": "2026-11-17T11:52:29Z",
+  "merge_sha": "88972576a2d84ccdd9dcff25279a016d4e08071c",
+  "base_head": "88972576a2d84ccdd9dcff25279a016d4e08071c",
+  "issue_number": 9169,
+  "issue_title": "qualify_columns: star REPLACE / RENAME is dropped for a JOIN ... USING column",
+  "issue_body": "When a star with `REPLACE` or `RENAME` is expanded over a `JOIN ... USING`, the modifier is dropped for the USING column.\n\n```python\nfrom sqlglot.optimizer import optimize\n\nschema = {\"x\": {\"a\": \"int\", \"b\": \"int\"}, \"y\": {\"b\": \"int\", \"c\": \"int\"}}\n\noptimize(\"SELECT * REPLACE (b * 2 AS b) FROM x JOIN y USING (b)\", schema=schema, dialect=\"duckdb\").sql(\"duckdb\")\n# SELECT \"x\".\"a\" AS \"a\", COALESCE(\"x\".\"b\", \"y\".\"b\") AS \"b\", \"y\".\"c\" AS \"c\" FROM ...\n\noptimize(\"SELECT * RENAME (b AS new_b) FROM x FULL JOIN y USING (b)\", schema=schema, dialect=\"duckdb\").sql(\"duckdb\")\n# SELECT \"x\".\"a\" AS \"a\", COALESCE(\"x\".\"b\", \"y\".\"b\") AS \"b\", \"y\".\"c\" AS \"c\" FROM ...\n```\n\nWith `x = (1, 10)` and `y = (10, 100)`, DuckDB returns `b = 20` for the first query, but the optimized one returns `b = 10`. For the second, the column should be called `new_b` but comes out as `b`.\n\nVersion: main (30.32.0)\n",
+  "test_files": [
+    "tests/fixtures/optimizer/qualify_columns.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/qualify_columns.py",
+    "sqlglot/optimizer/scope.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns",
+    "tests.test_optimizer.TestOptimizer::test_qualify_star_rename_quoted",
+    "tests.test_optimizer.TestOptimizer::test_qualify_star_rename_unexpanded",
+    "tests.test_optimizer.TestOptimizer::test_qualify_star_replace_rename_unexpanded",
+    "tests.test_optimizer.TestOptimizer::test_scope_star_rename"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "arpangupta1805",
+    "issue_created_at": "2026-11-17T06:41:52Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 54.1,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62114677be27"
+}

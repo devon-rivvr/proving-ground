@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 8573,
+  "title": "fix(optimizer): allow simplification to scalar subqueries",
+  "merged_at": "2026-10-09T01:41:15Z",
+  "merge_sha": "56910fd955e62d8e20ba85c1264123656698c178",
+  "base_head": "56910fd955e62d8e20ba85c1264123656698c178",
+  "issue_number": 8568,
+  "issue_title": "optimizer: TypeError , case expression",
+  "issue_body": "code:\n\n```\nfrom sqlglot.optimizer import optimize\nselect = \"\"\"select CASE WHEN TRUE THEN (SELECT 1) ELSE (SELECT 2) END \"\"\"\noptimize(select)\n```\n\nraise TypeError: sqlglot.expressions.core.Condition object expected; got sqlglot.expressions.query.Subquery\n\non the sqlglot[c] build only",
+  "test_files": [
+    "tests/fixtures/optimizer/optimizer.sql",
+    "tests/fixtures/optimizer/simplify.sql"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/simplify.py"
+  ],
+  "fail_to_pass": [],
+  "status": "invalid",
+  "problems": [
+    "no_fail_to_pass"
+  ],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-10-08T19:06:32Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 67.2,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a657e99b058a"
+}

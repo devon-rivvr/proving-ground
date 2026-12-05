@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 7760,
+  "title": "fix(parser): more robust ON CONFLICT",
+  "merged_at": "2026-06-17T16:36:15Z",
+  "merge_sha": "4ada15a4291c110a6bd7c42cfa298fff0cfd4c6d",
+  "base_head": "4ada15a4291c110a6bd7c42cfa298fff0cfd4c6d",
+  "issue_number": 7759,
+  "issue_title": "sqlite: fail to parse 'ON CONFLICT' clause with complex expr",
+  "issue_body": "Reproducible in main branch:\n```bash\n.venv $ python -m pip show sqlglot\nName: sqlglot\nVersion: 30.11.1.dev24\nSummary: An easily customizable SQL parser and transpiler\nHome-page: https://sqlglot.com/\nAuthor:\nAuthor-email: Toby Mao <toby.mao@gmail.com>\nLicense-Expression: MIT\nLocation: /mnt/d/libs/sqlglot/.venv/lib/python3.14/site-packages\nEditable project location: /mnt/d/libs/sqlglot\nRequires:\nRequired-by:\n```\n\n**Fully reproducible code snippet**\n```py\nimport sqlglot\n\nsql = \"\"\"\nCREATE TABLE IF NOT EXISTS tbl_a (\n    col_x INTEGER,\n    col_y VARCHAR,\n    col_z INTEGER\n);\n\nCREATE UNIQUE INDEX IF NOT EXISTS col_x_lower_col_y_tbl_a ON tbl_a (col_x, lower(col_y));\n\nWITH src AS (select 42 as x, 'hello world' as y, 123 as z)\nINSERT INTO tbl_a (col_x, col_y, col_z)\nSELECT x, y, z FROM src\nWHERE true\nON CONFLICT (col_x, lower(col_y))\nDO UPDATE SET col_z = excluded.col_z;\n\"\"\"\n\nsqlglot.parse_one(sql, read=\"sqlite\")\n```\n\n**Actual result**:\n\n```py\nTraceback (most recent call last):\n  File \"<python-input-1>\", line 21, in <module>\n    sqlglot.parse_one(sql, read=\"sqlite\")\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\n  File \"/mnt/d/libs/sqlglot/sqlglot/__init__.py\", line 160, in parse_one\n    result = dialect.parse(sql, **opts)\n  File \"/mnt/d/libs/sqlglot/sqlglot/dialects/dialect.py\", line 1124, in parse\n    return self.parser(**opts).parse(self.tokenize(sql), sql)\n           ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/mnt/d/libs/sqlglot/sqlglot/parser.py\", line 2045, in parse\n    return self._parse(\n           ~~~~~~~~~~~^\n        parse_method=self.__class__._parse_statement, raw_tokens=raw_tokens, sql=sql\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/mnt/d/libs/sqlglot/sqlglot/parser.py\", line 2165, in _parse\n    return self._parse_batch_statements(parse_method=parse_method, sep_first_statement=False)\n           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/mnt/d/libs/sqlglot/sqlglot/parser.py\", line 2132, in _parse_batch_statements\n    expressions.append(parse_method(self))\n                       ~~~~~~~~~~~~^^^^^^\n  File \"/mnt/d/libs/sqlglot/sqlglot/parser.py\", line 2295, in _parse_statement\n    expression = self._parse_set_operations(expression) if expression else self._parse_select()\n                                                                           ~~~~~~~~~~~~~~~~~~^^\n  File \"/mnt/d/libs/sqlglot/sqlglot/parser.py\", line 3825, in _parse_select\n    query = self._parse_select_query(\n        nested=nested,\n    ...<2 lines>...\n        parse_set_operation=parse_set_operation,\n    )\n  File \"/mnt/d/libs/sqlglot/sqlglot/parser.py\", line 3851, in _parse_select_query\n    this = self._parse_statement()\n  File \"/mnt/d/libs/sqlglot/sqlglot/parser.py\", line 2284, in _parse_statement\n    stmt = self.STATEMENT_PARSERS[self._prev.token_type](self)\n  File \"/mnt/d/libs/sqlglot/sqlglot/parser.py\", line 1097, in <lambda>\n    TokenType.INSERT: lambda self: self._parse_insert(),\n                                   ~~~~~~~~~~~~~~~~~~^^\n  File \"/mnt/d/libs/sqlglot/sqlglot/parser.py\", line 3512, in _parse_insert\n    conflict=self._parse_on_conflict(),\n             ~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/mnt/d/libs/sqlglot/sqlglot/parser.py\", line 3548, in _parse_on_conflict\n    self._match_r_paren()\n    ~~~~~~~~~~~~~~~~~~~^^\n  File \"/mnt/d/libs/sqlglot/sqlglot/parser.py\", line 9414, in _match_r_paren\n    self.raise_error(\"Expecting )\")\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\n  File \"/mnt/d/libs/sqlglot/sqlglot/parser.py\", line 2002, in raise_error\n    raise error\nsqlglot.errors.ParseError: Expecting ). Line 14, Col: 26.\n```\n\n**Official Documentation**\n\nSQLite syntax definitions state that the conflict target consists of a list of **indexed column** elements:\n\n- **[upsert-clause](https://sqlite.org/syntax/upsert-clause.html)**  \n  `ON CONFLICT ( indexed-column [, ...] ) ...`\n\n- **[indexed-column](https://sqlite.org/syntax/indexed-column.html)**  \n  Can be:\n  - `expr`\n  - `expr COLLATE collation-name`\n\n- **[expr](https://sqlite.org/syntax/expr.html)**  \n  Includes function calls like `lower(name)`, arithmetic, etc.\n\nBecause `indexed-column` allows any `expr`, a statement like\n```sql\nON CONFLICT (chat_id, lower(name))\n```\nis legal SQL.\n\n\n",
+  "test_files": [
+    "tests/dialects/test_postgres.py",
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/parser.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_postgres.TestPostgres::test_ddl",
+    "tests.dialects.test_sqlite.TestSQLite::test_ddl"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "geooo109",
+    "issue_created_at": "2026-06-17T12:13:51Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 47.1,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "3512e5b6300f"
+}

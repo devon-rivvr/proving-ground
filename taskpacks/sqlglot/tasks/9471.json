@@ -1,0 +1,39 @@
+{
+  "target": "sqlglot",
+  "number": 9471,
+  "title": "fix: correct ISO weekday numbering in Spark and SingleStore [CODEX]",
+  "merged_at": "2026-12-02T17:07:55Z",
+  "merge_sha": "471d31dd99afd3be76fcfc4292939615a979c8d6",
+  "base_head": "471d31dd99afd3be76fcfc4292939615a979c8d6",
+  "issue_number": 9466,
+  "issue_title": "Spark/Databricks/SingleStore: DAYOFWEEK_ISO is generated with the inverse formula",
+  "issue_body": "```python\nsqlglot.transpile(\"SELECT DAYOFWEEKISO(DATE '2009-07-27')\", read=\"snowflake\", write=\"databricks\")\n# [\"SELECT ((DAYOFWEEK(CAST('2009-07-27' AS DATE)) % 7) + 1)\"]\n```\n\n2009-07-27 is a Monday: ISO is `1`, but Databricks returns `3`. `(DAYOFWEEK(d) % 7) + 1` converts ISO to Sunday-based numbering (the Presto generator uses it correctly), but Spark2 and SingleStore apply it in the other direction.\n\nThe ISO form is `((DAYOFWEEK(d) + 5) % 7) + 1`. On Databricks it matches `EXTRACT(DAYOFWEEK_ISO FROM d)` for all seven weekdays.\n\nSuggested fix (2 lines, plus 2 test expectations): https://github.com/honeydew-ai/sqlglot/pull/4\n\nRelated: #9365, #8021.\n",
+  "test_files": [
+    "tests/dialects/test_presto.py",
+    "tests/dialects/test_singlestore.py",
+    "tests/dialects/test_snowflake.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/singlestore.py",
+    "sqlglot/generators/spark2.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_presto.TestPresto::test_time",
+    "tests.dialects.test_singlestore.TestSingleStore::test_date_parts_functions",
+    "tests.dialects.test_snowflake.TestSnowflake::test_snowflake"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-12-02T08:05:00Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 60.1,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "c05cd254768a"
+}

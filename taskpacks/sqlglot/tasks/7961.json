@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 7961,
+  "title": "fix(executor): preserve SQL three-valued boolean logic [CODEX]",
+  "merged_at": "2026-07-27T15:53:29Z",
+  "merge_sha": "bb3825f0209ceb8a5e823d4597e15d92941160d1",
+  "base_head": "bb3825f0209ceb8a5e823d4597e15d92941160d1",
+  "issue_number": 7960,
+  "issue_title": "Python executor treats NOT NULL as true",
+  "issue_body": "**Before you file an issue**\n\n- The defect is reproduced on current `main` commit `33de21fc21cdc05755a2de39318b292c10ccec0f`.\n- The relevant path is SQLGlot's dialect-independent Python executor, so separate read and write dialect settings do not apply.\n- Open and closed issue, pull-request, source-history, and release searches found no exact duplicate.\n\n**Fully reproducible code snippet**\n\n```python\nfrom sqlglot.executor import execute\n\ntables = {\"policy\": [\n    {\"id\": 1, \"flag\": True},\n    {\"id\": 2, \"flag\": False},\n    {\"id\": 3, \"flag\": None},\n]}\nschema = {\"policy\": {\"id\": \"INT\", \"flag\": \"BOOLEAN\"}}\nprint(execute(\"SELECT id FROM policy WHERE NOT flag\", schema=schema, tables=tables).rows)\n```\n\nThe result contains IDs 2 and 3. SQL three-valued logic requires only ID 2: `NOT NULL` is UNKNOWN, and a WHERE clause retains only TRUE. The control `WHERE flag IS FALSE` correctly returns only ID 2.\n\n**Expected behavior**\n\nSQL UNKNOWN must remain UNKNOWN and filters must retain only exact TRUE.\n\n**Root cause**\n\nPythonGenerator uses Python two-valued truthiness for SQL three-valued operators.\n\n**Proposed correction**\n\nGenerate SQL-aware three-valued helpers while preserving compatible boolean scalars and decisive short-circuit behavior.\n\n**Validation**\n\nThe isolated local correction has a positive regression, nearby negative/adversarial controls for compatible boolean scalars and evaluation count, and a passing relevant broader suite. No source branch or report has been pushed.\n\n**Official Documentation**\n\n- SQLGlot optimizer and executor API: https://sqlglot.com/sqlglot.html\n- Repository contribution guide: https://github.com/tobymao/sqlglot/blob/main/CONTRIBUTING.md\r\n",
+  "test_files": [
+    "tests/test_executor.py"
+  ],
+  "other_files": [
+    "sqlglot/executor/env.py",
+    "sqlglot/generators/python.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_executor.TestExecutor::test_sql_three_valued_boolean_logic"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "wb1936",
+    "issue_created_at": "2026-07-26T09:18:42Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 44.1,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "67c2067690e4"
+}

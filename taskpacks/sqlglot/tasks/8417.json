@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 8417,
+  "title": "fix(mysql)!: Fix mysql roundtrip for DATE_ADD and DATE_SUB",
+  "merged_at": "2026-09-22T21:24:36Z",
+  "merge_sha": "1d0e3f34864037c54cf6bdf45af594db62ad7319",
+  "base_head": "1d0e3f34864037c54cf6bdf45af594db62ad7319",
+  "issue_number": 8392,
+  "issue_title": "MySQL round-trip silently changes semantics: DATE() stripped from DATE_ADD argument",
+  "issue_body": "**Fully reproducible code snippet**\nPlease include a fully reproducible code snippet or the input sql, dialect, and expected output.\n\n`print(sqlglot.transpile(\n    \"SELECT DATE_ADD(DATE(dt), INTERVAL HOUR(dt) HOUR) FROM t\",\n    read=\"mysql\", write=\"mysql\")[0])`\n\noutput: SELECT DATE_ADD(dt, INTERVAL (HOUR(dt)) HOUR) FROM t\nexpected output: the same as input\n\nSo in executing the query, when dt is 2026-09-16T02:23:00, we expect 2026-09-16T02:00:00 however, we got 2026-09-16T04:00:00 \n\nI tested versions on 28+, all the same.\nThis has a huge impact on Apache Superset users when using MySQL backend. \n\n**Official Documentation**\nMySQL doesn't have `date_trunc` function, so using `date()` instead is a common practice. however, in https://github.com/tobymao/sqlglot/blob/main/sqlglot/dialects/dialect.py#L2035, the DATE() was stripped. My suggestion is that if the read dialect == write dialect, no stripping happens.\n",
+  "test_files": [
+    "tests/dialects/test_tsql.py"
+  ],
+  "other_files": [
+    "sqlglot-integration-tests",
+    "sqlglot/generators/mysql.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_tsql.TestTSQL::test_eomonth"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "fivetran-amrutabhimsenayachit",
+    "issue_created_at": "2026-09-18T02:42:33Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 32.4,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "7a050d062eb2"
+}

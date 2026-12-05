@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 9326,
+  "title": "fix(snowflake): parse casts on positional bind parameters [CODEX]",
+  "merged_at": "2026-11-23T12:00:56Z",
+  "merge_sha": "8806f8e4e4cb71b61841119175a35b2a986a3561",
+  "base_head": "8806f8e4e4cb71b61841119175a35b2a986a3561",
+  "issue_number": 9313,
+  "issue_title": "Snowflake: positional bind followed by cast fails to parse",
+  "issue_body": "**Environment**\n\n- SQLGlot 30.33.0 and upstream `main` at `089891f2521780e2c5b243005017af9db62f25a6`\n- Python 3.11.16\n- Read dialect: Snowflake\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\ntry:\n    sqlglot.parse_one(\"SELECT ?::NUMBER(10,2)\", read=\"snowflake\")\nexcept sqlglot.errors.ParseError as exc:\n    print(f\"{type(exc).__name__}: {str(exc)!r}\")\n```\n\nActual output:\n\n```text\nParseError: 'Invalid expression / Unexpected token. Line 1, Col: 10.\\n  SELECT \\x1b[4m?::\\x1b[0mNUMBER(10,2)'\n```\n\nThe escape sequences are SQLGlot's underline formatting, shown by `repr()`.\n\nExpected: parse the placeholder followed by a cast. The equivalent spaced query works:\n\n```python\nsqlglot.parse_one(\"SELECT ? :: NUMBER(10,2)\", read=\"snowflake\")\n# SELECT CAST(? AS DECIMAL(10, 2))\n```\n\nThe Snowflake tokenizer currently emits `?::` as a single `QDCOLON` token. With Snowflake's Python connector using `paramstyle=\"qmark\"`, `SELECT ?::NUMBER(10,2)` with a `Decimal(\"12.50\")` binding returns `Decimal(\"12.50\")`.\n\n**Official documentation**\n\n- [Python connector qmark bindings](https://docs.snowflake.com/en/developer-guide/python-connector/python-connector-example#qmark-or-numeric-binding)\n- [CAST and `::`](https://docs.snowflake.com/en/sql-reference/functions/cast)\n\nThere is also a [Snowflake JDBC example](https://stackoverflow.com/questions/61648537/snowflake-jdbc-batch-insert-fails-with-bind-variable-not-set-when-specifying) where the author reports that `?::TIMESTAMP_NTZ` works for ordinary inserts, while describing a separate batch issue.\n",
+  "test_files": [
+    "tests/dialects/test_snowflake.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/databricks.py",
+    "sqlglot/tokens.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_parameter"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-22T09:30:32Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 61.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "04a419d5f00d"
+}

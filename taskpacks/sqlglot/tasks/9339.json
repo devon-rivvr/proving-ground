@@ -1,0 +1,39 @@
+{
+  "target": "sqlglot",
+  "number": 9339,
+  "title": "fix(optimizer): don't treat window functions as aggregates when unnesting scalar subqueries",
+  "merged_at": "2026-11-24T20:05:23Z",
+  "merge_sha": "d1db7a9e8b76b0bf6146087cbea5b460cbcaad83",
+  "base_head": "d1db7a9e8b76b0bf6146087cbea5b460cbcaad83",
+  "issue_number": 9314,
+  "issue_title": "unnest_subqueries: a scalar subquery next to a window function is wrapped in MAX(), so the optimized query fails or returns one row",
+  "issue_body": "When `unnest_subqueries` hoists an uncorrelated scalar subquery into a CROSS JOIN, it wraps the column in `MAX()` if the outer query looks aggregated. That check looks for any `exp.AggFunc` in the projections, and window functions (`RANK`, `LAG`, `COUNT(*) OVER ()`, ...) are `AggFunc`s, so an ungrouped query with a window function gets `MAX()`. A query whose only aggregate is in `HAVING` doesn't get it.\n\n**Fully reproducible code snippet**\n\nRead and write dialect `duckdb` (Postgres gives the same SQL); main at 089891f2.\n\n```python\nfrom sqlglot import parse_one\nfrom sqlglot.optimizer import optimize\n\nschema = {\"t1\": {\"a\": \"int\", \"b\": \"int\"}, \"t2\": {\"b\": \"int\"}}\nsql = \"SELECT t1.a, t1.b * 1.0 / (SELECT SUM(b) FROM t2) AS pct, RANK() OVER (ORDER BY t1.b DESC) AS rnk FROM t1\"\noptimize(parse_one(sql, read=\"duckdb\"), schema=schema, dialect=\"duckdb\").sql(\"duckdb\")\n# WITH \"_u_0\" AS (SELECT SUM(\"t2\".\"b\") AS \"_col_0\" FROM \"t2\" AS \"t2\") SELECT \"t1\".\"a\" AS \"a\", \"t1\".\"b\" * 1.0 / MAX(\"_u_0\".\"_col_0\") AS \"pct\", RANK() OVER (ORDER BY \"t1\".\"b\" DESC) AS \"rnk\" FROM \"t1\" AS \"t1\" CROSS JOIN \"_u_0\" AS \"_u_0\"\n```\n\nExpected: the same query with `\"_u_0\".\"_col_0\"` instead of `MAX(\"_u_0\".\"_col_0\")`.\n\nResults of the query as written and of its `optimize()` output, on DuckDB 2.0.0 and PostgreSQL 14.25 (both agree):\n\n| query | as written | optimized |\n|---|---|---|\n| the query above | 5 rows | `column \"a\" must appear in the GROUP BY clause` |\n| `SELECT t1.c, COALESCE((SELECT MAX(e) FROM t3), 0) AS m, LAG(t1.a) OVER (ORDER BY t1.a) AS prev FROM t1` | 5 rows | same GROUP BY error |\n| `SELECT COUNT(*) OVER () * 1.0 / (SELECT COUNT(*) FROM t2) AS ratio FROM t1` | 5 rows of 1.25 | 1 row of 0.25 |\n| `SELECT (SELECT MAX(e) FROM t3) + 1 AS m FROM t1 HAVING COUNT(*) > 1` | 1 row | `column \"_col_0\" must appear in the GROUP BY clause` (no `MAX()` added) |\n\n**Suggested fix**\n\nThe guard at the top of `unnest_subqueries()` already decides \"is this an aggregate query\" correctly: an aggregate projection ignoring windows, an aggregate `ORDER BY`, `HAVING`, or an aggregate `QUALIFY`. Moving that test into a helper and using it in the scalar branch of `unnest()` fixes all four queries above; grouped queries and windows over aggregates (`SUM(SUM(b)) OVER ()`, `RANK() OVER (ORDER BY SUM(b))`) still get `MAX()`.\n\n```diff\n--- a/sqlglot/optimizer/unnest_subqueries.py\n+++ b/sqlglot/optimizer/unnest_subqueries.py\n@@ -57,15 +57,7 @@ def unnest_subqueries(expression: E) -> E:\n             and scope.parent.expression is parent\n             and scope.parent.is_correlated_subquery\n             and not _has_plain_explicit_group(parent)\n-            and (\n-                _has_aggregate_projection(parent)\n-                or _has_order_aggregate(parent)\n-                or parent.args.get(\"having\")\n-                or (\n-                    (qualify := parent.args.get(\"qualify\"))\n-                    and projection_has_aggregate(qualify, parent.args.get(\"windows\"))\n-                )\n-            )\n+            and _has_aggregate(parent)\n             and _is_post_aggregation(select, parent)\n         ):\n             continue\n@@ -140,10 +132,7 @@ def unnest(select, parent_select, next_alias_name):\n \n         if (isinstance(clause, exp.Having) and clause_parent_select is parent_select) or (\n             (not clause or clause_parent_select is not parent_select)\n-            and (\n-                parent_select.args.get(\"group\")\n-                or any(find_in_scope(select, exp.AggFunc) for select in parent_select.selects)\n-            )\n+            and (parent_select.args.get(\"group\") or _has_aggregate(parent_select))\n         ):\n             if _is_post_aggregation(select, parent_select):\n                 column = exp.Max(this=column)\n@@ -645,6 +634,18 @@ def _has_order_aggregate(select: exp.Select) -> bool:\n     return order is not None and projection_has_aggregate(order, select.args.get(\"windows\"))\n \n \n+def _has_aggregate(select: exp.Select) -> bool:\n+    return bool(\n+        _has_aggregate_projection(select)\n+        or _has_order_aggregate(select)\n+        or select.args.get(\"having\")\n+        or (\n+            (qualify := select.args.get(\"qualify\"))\n+            and projection_has_aggregate(qualify, select.args.get(\"windows\"))\n+        )\n+    )\n+\n+\n def _other_operand(expression: object) -> exp.Expr | None:\n     if isinstance(expression, (exp.Any, exp.All)):\n         expression = expression.parent\n```\n\n<details><summary>Fixtures for tests/fixtures/optimizer/unnest_subqueries.sql (both fail on main)</summary>\n\n```sql\n# title: Scalar subquery next to a window function in an ungrouped query\n# execute: true\nSELECT x.a, x.a + (SELECT MAX(y.b) AS b FROM y) AS c, RANK() OVER (ORDER BY x.a) AS r FROM x ORDER BY x.a;\nSELECT x.a, x.a + _u_0.b AS c, RANK() OVER (ORDER BY x.a) AS r FROM x CROSS JOIN (SELECT MAX(y.b) AS b FROM y) AS _u_0 ORDER BY x.a;\n\n# title: Scalar subquery in a query whose only aggregate is in HAVING\n# execute: true\nSELECT (SELECT MAX(y.b) AS b FROM y) + 1 AS c FROM x HAVING COUNT(*) > 1;\nSELECT MAX(_u_0.b) + 1 AS c FROM x CROSS JOIN (SELECT MAX(y.b) AS b FROM y) AS _u_0 HAVING COUNT(*) > 1;\n```\n\n</details>\n\nWith the patch, all four queries above return the same rows as the input on DuckDB and Postgres, and so do 29 more variations (window kinds, named windows, FILTER, QUALIFY, windows over aggregates, grouped queries); `make unit`, `make style` and `make unitc` pass.\n\n**Official Documentation**\n\n- PostgreSQL: \"window functions do not cause rows to become grouped into a single output row like non-window aggregate calls would.\" https://www.postgresql.org/docs/current/tutorial-window.html\n- DuckDB window functions: https://duckdb.org/docs/stable/sql/functions/window_functions\n\nFound by comparing `optimize()` output with the input query on DuckDB and Postgres. Written with Claude Code; the agent ran the engine checks and wrote the patch, and I reviewed it before filing.\n",
+  "test_files": [
+    "tests/fixtures/optimizer/tpc-ds/tpc-ds.sql",
+    "tests/fixtures/optimizer/unnest_subqueries.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot-integration-tests",
+    "sqlglot/optimizer/unnest_subqueries.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_tpcds",
+    "tests.test_optimizer.TestOptimizer::test_unnest_scalar_cardinality",
+    "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "geooo109",
+    "issue_created_at": "2026-11-23T10:28:17Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 54.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "eb18a70b4b7b"
+}

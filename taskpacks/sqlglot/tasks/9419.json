@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 9419,
+  "title": "fix(sqlite): compare dates with interval arithmetic results as datetimes",
+  "merged_at": "2026-11-30T14:17:59Z",
+  "merge_sha": "a4c3e5e5b90e994b3a3fb7e1eb73a88940de3f9a",
+  "base_head": "a4c3e5e5b90e994b3a3fb7e1eb73a88940de3f9a",
+  "issue_number": 9391,
+  "issue_title": "SQLite: comparing a DATE column with DATE - INTERVAL drops boundary rows after annotate_types",
+  "issue_body": "Thanks for the pointer in #9384 about running `qualify` and `annotate_types` first. With that done, the warning is gone, but the SQLite output returns different rows than the source query.\n\nIn PostgreSQL and DuckDB, `DATE - INTERVAL` is a timestamp, and sqlglot now types it that way, writing `DATETIME(...)` for SQLite. When the other side of the comparison is a DATE column, PostgreSQL and DuckDB promote the DATE to a timestamp before comparing. SQLite stores both as text and compares them as strings, so `'2024-02-05' >= '2024-02-05 00:00:00'` is false and the boundary row is dropped:\n\n```python\nimport sqlite3\n\nimport sqlglot\nfrom sqlglot.optimizer.annotate_types import annotate_types\nfrom sqlglot.optimizer.qualify import qualify\n\nschema = {\"t\": {\"d\": \"DATE\"}}\nsql = \"SELECT COUNT(*) FROM t WHERE d >= DATE '2024-03-05' - INTERVAL '1' MONTH\"\n\nexpression = qualify(sqlglot.parse_one(sql, read=\"postgres\"), schema=schema, dialect=\"postgres\")\nexpression = annotate_types(expression, schema=schema, dialect=\"postgres\")\nsqlite_sql = expression.sql(\"sqlite\")\nprint(sqlite_sql)\n# SELECT COUNT(*) AS \"_col_0\" FROM \"t\" AS \"t\" WHERE \"t\".\"d\" >= DATETIME(DATE('2024-03-05'), '-1 MONTH', 'floor')\n\nconnection = sqlite3.connect(\":memory:\")\nconnection.execute(\"CREATE TABLE t (d DATE)\")\nconnection.executemany(\"INSERT INTO t VALUES (?)\", [(\"2024-02-04\",), (\"2024-02-05\",), (\"2024-02-06\",)])\nprint(connection.execute(sqlite_sql).fetchone())\n# (1,)\n```\n\nThe source query returns 2 on PostgreSQL 16.2 and on DuckDB 2.0.1; the SQLite output returns 1 on SQLite 3.53.1 (main at ba065108). The same happens when reading DuckDB, and with day intervals (`INTERVAL '29' DAY`). MySQL is not affected, because there `DATE - INTERVAL` stays a DATE.\n\nExpected: the same count as the source. One option is for the SQLite generator to wrap the DATE side of a comparison between a DATE and a timestamp in `DATETIME()`, which matches how PostgreSQL and DuckDB compare them:\n\n```sql\nWHERE DATETIME(\"t\".\"d\") >= DATETIME(DATE('2024-03-05'), '-1 MONTH', 'floor')\n```\n\nI found this while running BenchBox benchmarks; TPC-DS has predicates of this shape. The issue was drafted with Claude.\n",
+  "test_files": [
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/sqlite.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_date_timestamp_comparison"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-26T23:49:09Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 58.2,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "eb18a70b4b7b"
+}

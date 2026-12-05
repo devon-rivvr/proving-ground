@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8116,
+  "title": "fix(postgres): re-escape apostrophes in Unicode string generation",
+  "merged_at": "2026-08-10T00:47:41Z",
+  "merge_sha": "c25225d9ac7390ef87bd02a3d2ac005073a1e27d",
+  "base_head": "c25225d9ac7390ef87bd02a3d2ac005073a1e27d",
+  "issue_number": 8110,
+  "issue_title": "PostgreSQL Unicode string generation does not re-escape apostrophes",
+  "issue_body": "\ufeff## Bug description\n\nSQLGlot parses a PostgreSQL Unicode escape string containing an escaped apostrophe, but the PostgreSQL generator can emit the decoded apostrophe without doubling it again. The generated SQL is then invalid or no longer represents the same AST.\n\nThis is a generated-SQL correctness defect. The reproduction uses only a benign literal and does not execute SQL or claim a security boundary.\n\n## Environment\n\n- SQLGlot: upstream `main@5258f24934a0f68cb42c6698db6e4992eedeb1c9`\n- Python: CPython 3.12.10 on Windows\n- Surface: PostgreSQL parse -> generate -> reparse\n\n## Reproduction\n\n```python\nfrom sqlglot import parse_one\n\nexpression = parse_one(\"SELECT U&'can''t'\", read=\"postgres\")\ngenerated = expression.sql(dialect=\"postgres\")\nprint(generated)\nparse_one(generated, read=\"postgres\")\n```\n\nAt the affected base, the output is:\n\n```text\nSELECT U&'can't'\n```\n\nReparsing the generated output raises `TokenError` because the apostrophe terminates the Unicode string early. The expected output keeps the escaped delimiter, for example `SELECT U&'can''t'`, and reparses to the same expression.\n\n## Expected behavior\n\nThe generator should re-escape apostrophes after Unicode escape substitution so that generated PostgreSQL remains valid and preserves the parsed expression.\n\n## Negative controls\n\n- A Unicode string without an apostrophe round-trips normally.\n- The ordinary bitwise expression `SELECT u & 5 FROM t` remains a bitwise expression.\n- The local validation fix reparses the apostrophe case to an equal AST and preserves backslash and custom `UESCAPE` controls.\n\n## Root cause and suggested fix\n\nThe shared `Generator.unicodestring_sql` method inserted decoded text between Unicode delimiters without escaping the target delimiter. The validated local fix calls the existing string escaper with `escape_backslash=False` and the selected right delimiter. This preserves Unicode escape backslashes while doubling the delimiter.\n\n## Documentation\n\n- PostgreSQL lexical structure and string constants: https://www.postgresql.org/docs/current/sql-syntax-lexical.html\n- SQLGlot generator source: https://github.com/tobymao/sqlglot/blob/main/sqlglot/generator.py\n\n## Local verification\n\n- Exact-base output/reparse failure reproduced deterministically.\n- Local fix commit: `322423a0c7e2f7b6682d5442dd57b2ad5fabcb77`.\n- Focused PostgreSQL test, PostgreSQL module (29 tests), relevant PostgreSQL/Presto/Oracle/generator suite (82 tests), and no-`UNICODE_START` control (26 tests) passed locally.\n- Full repository CI was not run in the local worker; please run the normal project checks.\r\n",
+  "test_files": [
+    "tests/dialects/test_postgres.py"
+  ],
+  "other_files": [
+    "sqlglot/generator.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_postgres.TestPostgres::test_unicode_string"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "dgvj-work",
+    "issue_created_at": "2026-08-09T02:50:49Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 44.1,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "0b8e22913a4b"
+}

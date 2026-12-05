@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8342,
+  "title": "fix(optimizer): preserve precedence when replacing aliases in predicate pushdown [GLM]",
+  "merged_at": "2026-09-12T11:01:25Z",
+  "merge_sha": "5cfb5997a99010940138670adf3d6b34ac5a0a08",
+  "base_head": "5cfb5997a99010940138670adf3d6b34ac5a0a08",
+  "issue_number": 8341,
+  "issue_title": "Predicate pushdown substitutes boolean expressions without parentheses, changing query results",
+  "issue_body": "Predicate pushdown substitutes boolean projections without preserving parentheses, silently changing query results.\n\nReproduced on SQLGlot 30.18.0 and main commit a8719ad6425579b8becd9434b93c9a9f0d28b05e. Both read and write dialects: trino.\n\n## Reproduction\n```python\nimport duckdb\nimport sqlglot\nfrom sqlglot.optimizer import optimize\n\nsql = \"SELECT a, b FROM (SELECT a, b, a OR b AS d FROM t) s WHERE d = FALSE\"\nrewritten = optimize(sqlglot.parse_one(sql, dialect=\"trino\")).sql(dialect=\"trino\")\ncon = duckdb.connect()\ncon.execute(\"CREATE TABLE t (a BOOLEAN, b BOOLEAN)\")\ncon.execute(\"INSERT INTO t VALUES (TRUE, FALSE)\")\nprint(rewritten)\nprint(con.execute(sql).fetchall())        # []\nprint(con.execute(rewritten).fetchall())  # [(True, False)]\n```\nTested with DuckDB 1.0.0.\n\nActual filter: `a OR b = FALSE`. Expected: `(a OR b) = FALSE`.\n\nRelated failures on 30.18.0:\n- `a AND b AS d`, filtered with `d = FALSE`, becomes `a AND b = FALSE`.\n- `a OR b AS d`, filtered with `NOT d`, becomes `NOT a OR b`.\n\nAll three change results in truth-table tests including NULLs. Parenthesizing the inner projection `(a OR b) AS d` avoids the bug; parenthesizing only the outer alias `(d) = FALSE` does not.\n\nTracing optimizer rules shows the incorrect predicate first appears in pushdown_predicates. Its replace_aliases function returns aliases[column.name].copy() without a Paren node.\n\nOfficial documentation:\nhttps://trino.io/docs/current/functions/logical.html\nhttps://duckdb.org/docs/stable/sql/expressions/logical_operators.html\n",
+  "test_files": [
+    "tests/fixtures/optimizer/pushdown_predicates.sql"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/pushdown_predicates.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_pushdown_predicates"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "tobymao",
+    "issue_created_at": "2026-09-11T20:12:07Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 31.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "db10df923b86"
+}

@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8905,
+  "title": "fix(databricks): drop timestamp precision Databricks doesn't support [CLAUDE]",
+  "merged_at": "2026-11-05T12:26:19Z",
+  "merge_sha": "8a0b36a1229d40e67b42f2c4627bca5306077c02",
+  "base_head": "8a0b36a1229d40e67b42f2c4627bca5306077c02",
+  "issue_number": 8903,
+  "issue_title": "Databricks: timestamp precision 0-5 is now emitted (since 30.25.0), which Databricks rejects",
+  "issue_body": "**Before you file an issue**\n- read dialects: `trino` and `snowflake`; write dialect: `databricks`\n- Reproduced on 30.29.0 and on `main` (11bb075340): `DatabricksGenerator.SUPPORTS_TEMPORAL_PRECISION = True` is still set. 30.24.0 is not affected.\n\n**Summary**\n\nSince 092e29a8 (\"fix(databricks): preserve timestamp precision during SQL generation\", released in 30.25.0), the Databricks generator emits any timestamp precision it is given. Databricks only accepts a parameterless `TIMESTAMP`, `TIMESTAMP(6)`, or 7 to 9 when nanosecond timestamps are enabled. So a precision of 0 to 5, which other dialects produce routinely, now becomes SQL Databricks rejects. The most common source is a Trino timestamp literal without a fractional part, which parses as precision 0.\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\nfrom sqlglot import transpile\n\nprint(sqlglot.__version__)\n\n# 1. A Trino timestamp literal without a fractional part\nprint(transpile(\"SELECT TIMESTAMP '2024-01-01 00:00:00'\", read=\"trino\", write=\"databricks\")[0])\n\n# 2. An explicit low precision from another dialect\nprint(transpile(\"SELECT CAST(x AS TIMESTAMP(3))\", read=\"snowflake\", write=\"databricks\")[0])\n\n# 3. Databricks to Databricks keeps a bare TIMESTAMP\nprint(transpile(\"SELECT CAST(x AS TIMESTAMP)\", read=\"databricks\", write=\"databricks\")[0])\n```\n\nOutput on 30.29.0:\n\n```\n30.29.0\nSELECT CAST('2024-01-01 00:00:00' AS TIMESTAMP(0))\nSELECT CAST(x AS TIMESTAMP(3))\nSELECT CAST(x AS TIMESTAMP)\n```\n\nOutput on 30.24.0, which Databricks accepts:\n\n```\n30.24.0\nSELECT CAST('2024-01-01 00:00:00' AS TIMESTAMP)\nSELECT CAST(x AS TIMESTAMP)\nSELECT CAST(x AS TIMESTAMP)\n```\n\nExpected: a precision Databricks cannot represent is dropped, giving `TIMESTAMP` as in 30.24.0, while 6 and 7 to 9 are kept.\n\n**What Databricks does with the generated SQL** (run on a Databricks SQL warehouse, 2026-11-04)\n\n```sql\nSELECT CAST('2024-01-01 00:00:00' AS TIMESTAMP(0)) AS t\n-- [INVALID_TIMESTAMP_PRECISION] The seconds precision 0 of TIMESTAMP_LTZ is invalid. Expected an\n-- integer in [7, 9] for nanosecond precision; use precision 6 or parameterless TIMESTAMP_LTZ for the\n-- standard microsecond type. SQLSTATE: 22023\n\nSELECT CAST('2024-01-01 00:00:00' AS TIMESTAMP(3)) AS t\n-- same error, precision 3\n\nSELECT CAST('2024-01-01 00:00:00' AS TIMESTAMP(6)) AS t   -- runs\nSELECT CAST('2024-01-01 00:00:00' AS TIMESTAMP) AS t      -- runs\n\nSELECT CAST('2024-01-01 00:00:00' AS TIMESTAMP(9)) AS t\n-- [FEATURE_NOT_ENABLED] ... spark.sql.timestampNanosTypes.enabled\n```\n\nThe flag that unlocks 7 to 9 does not help with 0 to 5, and on a SQL warehouse it cannot be set: `SET spark.sql.timestampNanosTypes.enabled = true` fails with `CONFIG_NOT_AVAILABLE`.\n\n**Official Documentation**\n\n- [TIMESTAMP type](https://docs.databricks.com/en/sql/language-manual/data-types/timestamp-type.html)\n- [INVALID_TIMESTAMP_PRECISION error class](https://docs.databricks.com/en/error-messages/error-classes.html)\n\n**Context**\n\nOne shape for a fix: keep `SUPPORTS_TEMPORAL_PRECISION` for the precisions Databricks accepts and drop the parameter otherwise, for example in the Databricks `datatype_sql`. Happy to open a PR if that shape works for you.\n\n*Drafted with Claude; the output above was produced by running the snippet and the queries.*\n",
+  "test_files": [
+    "tests/dialects/test_databricks.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/databricks.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_databricks.TestDatabricks::test_timestamp_precision"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "ksaiharshavinay",
+    "issue_created_at": "2026-11-04T21:32:40Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 49.1,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

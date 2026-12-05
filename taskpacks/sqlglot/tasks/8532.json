@@ -1,0 +1,57 @@
+{
+  "target": "sqlglot",
+  "number": 8532,
+  "title": "fix!: truncate integer division towards zero instead of rounding",
+  "merged_at": "2026-10-07T12:37:04Z",
+  "merge_sha": "f5dd70bff7ebce048d6bdd3f782328104c6c119d",
+  "base_head": "f5dd70bff7ebce048d6bdd3f782328104c6c119d",
+  "issue_number": 8531,
+  "issue_title": "Wrong transpilation of integer divisions (at least Trino -> DuckDB).",
+  "issue_body": "Trino's division between two integers is integer division and truncates towards zero. `sqlglot` parses it as `Div(typed=True)`, which is correct. Because DuckDB has `TYPED_DIVISION = False`, `sqlglot` writes that node as `CAST(a / b AS BIGINT)`. But this does not take into account the cast semantics. In DuckDB, `a / b` is a float division and casting a `double` to `BIGINT` rounds instead of truncating. I'm not sure if this affects more dialects.\n\nBy the way, DuckDB has an integer division operator that truncates (`//`), which could be used instead. Again, I do not know what is the proper way to handle this cross-language.\n\n```python\nimport duckdb\nimport sqlglot\n\ntrino_sql = \"\"\"\n  SELECT CAST(a AS INTEGER) / CAST(b AS INTEGER) AS d\n  FROM (VALUES (7, 2), (-7, 2), (7, -2)) AS t(a, b)\n\"\"\"\nduckdb_sql = sqlglot.parse_one(trino_sql, read=\"trino\").sql(\"duckdb\")\nprint(f\"trino_sql\\n{trino_sql}\\nduckdb_sql\\n{duckdb_sql}\\n\")\n\noutput = duckdb.sql(duckdb_sql).fetchall()\nassert output == [(3,), (-3,), (-3,)]\n```",
+  "test_files": [
+    "tests/dialects/test_hive.py",
+    "tests/dialects/test_oracle.py",
+    "tests/dialects/test_snowflake.py",
+    "tests/test_build.py",
+    "tests/test_executor.py"
+  ],
+  "other_files": [
+    "sqlglot-integration-tests",
+    "sqlglot/executor/env.py",
+    "sqlglot/generator.py",
+    "sqlglot/generators/bigquery.py",
+    "sqlglot/generators/dremio.py",
+    "sqlglot/generators/drill.py",
+    "sqlglot/generators/duckdb.py",
+    "sqlglot/generators/materialize.py",
+    "sqlglot/generators/mysql.py",
+    "sqlglot/generators/oracle.py",
+    "sqlglot/generators/postgres.py",
+    "sqlglot/generators/presto.py",
+    "sqlglot/generators/redshift.py",
+    "sqlglot/generators/risingwave.py",
+    "sqlglot/generators/snowflake.py",
+    "sqlglot/generators/starrocks.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_hive.TestHive::test_hive",
+    "tests.dialects.test_oracle.TestOracle::test_trunc",
+    "tests.dialects.test_snowflake.TestSnowflake::test_trunc",
+    "tests.test_build.TestBuild::test_build",
+    "tests.test_executor.TestExecutor::test_integer_division_truncates_towards_zero"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-10-06T10:14:49Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 66.7,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a657e99b058a"
+}

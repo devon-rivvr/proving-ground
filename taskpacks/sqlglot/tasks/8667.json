@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8667,
+  "title": "fix(optimizer): register CTE reference alias when pivoted",
+  "merged_at": "2026-10-17T11:33:38Z",
+  "merge_sha": "7af2aa8db5e9b9df0afea07201574ceeb9e66098",
+  "base_head": "7af2aa8db5e9b9df0afea07201574ceeb9e66098",
+  "issue_number": 8663,
+  "issue_title": "qualify: \"Ambiguous column\" for UNPIVOT over an aliased CTE that also has an UNPIVOT alias",
+  "issue_body": "**Fully reproducible code snippet**\n\n```python\nimport sqlglot\nfrom sqlglot.optimizer.qualify import qualify\n\nschema = {\"sales\": {\"product_id\": \"INT\", \"revenue\": \"INT\", \"cost\": \"INT\"}}\nsql = \"\"\"\nWITH base AS (SELECT product_id, revenue, cost FROM sales)\nSELECT p.amount\nFROM base AS m UNPIVOT(amount FOR metric IN (revenue, cost)) AS p\n\"\"\"\nqualify(sqlglot.parse_one(sql, read=\"snowflake\"), schema=schema, dialect=\"snowflake\")\n```\n\nOn sqlglot 30.23.0 this raises:\n\n```\nsqlglot.errors.OptimizeError: Ambiguous column 'REVENUE' (Line: 4, Col: 52)\n```\n\nThe same query qualifies when only one of the two aliases is present, or when the UNPIVOT input is a table or a derived table instead of a CTE:\n\n| `FROM ...` | Result |\n|---|---|\n| `base AS m UNPIVOT(...) AS p` (CTE, both aliases) | `Ambiguous column 'REVENUE'` |\n| `base UNPIVOT(...) AS p` (CTE, UNPIVOT alias only) | qualifies |\n| `sales AS s UNPIVOT(...) AS p` (table, both aliases) | qualifies |\n| `(SELECT product_id, revenue, cost FROM sales) AS m UNPIVOT(...) AS p` (derived table, both aliases) | qualifies |\n\nSo it looks like, for a CTE source, the table alias `m` and the UNPIVOT alias `p` are registered as two sources that both expose `revenue`, and the column in the `IN (...)` list then resolves to both. #1216 and #1281 fixed the table and derived-table forms.\n\nSnowflake accepts the query: with inline data, `WITH base AS (SELECT product_id, revenue::INT AS revenue, cost::INT AS cost FROM VALUES (1, 10, 3), (2, 20, 4) AS v(product_id, revenue, cost)) SELECT p.amount FROM base AS m UNPIVOT(amount FOR metric IN (revenue, cost)) AS p ORDER BY 1` returns `3, 4, 10, 20`.\n\n**Official Documentation**\n\n- Snowflake UNPIVOT: https://docs.snowflake.com/en/sql-reference/constructs/unpivot (the syntax is `SELECT ... FROM ... UNPIVOT [ { INCLUDE | EXCLUDE } NULLS ] ( <value_column> FOR <name_column> IN ( <column_list> ) ) [ ... ]`, and a table alias may follow both the source and the UNPIVOT clause).\n",
+  "test_files": [
+    "tests/fixtures/optimizer/qualify_columns.sql"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/scope.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "ansh-rohilla",
+    "issue_created_at": "2026-10-17T04:27:16Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 44.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "cb1f7efa69a7"
+}

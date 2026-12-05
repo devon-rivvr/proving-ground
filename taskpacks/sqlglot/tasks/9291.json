@@ -1,0 +1,46 @@
+{
+  "target": "sqlglot",
+  "number": 9291,
+  "title": "fix(bigquery): parse TABLE arguments in table function calls [CODEX]",
+  "merged_at": "2026-11-24T13:08:35Z",
+  "merge_sha": "54f9d5d6ec17f91a79322cc41891d7fc4787a758",
+  "base_head": "54f9d5d6ec17f91a79322cc41891d7fc4787a758",
+  "issue_number": 9275,
+  "issue_title": "BigQuery: table function call with a TABLE argument fails to parse",
+  "issue_body": "**Fully reproducible code snippet**\n\n```python\nfrom sqlglot import parse_one\n\nparse_one(\"SELECT * FROM mydataset.f(1950)\", read=\"bigquery\")  # works\n\nparse_one(\"SELECT * FROM mydataset.f(TABLE mydataset.my_table)\", read=\"bigquery\")\n# sqlglot.errors.ParseError: Expecting ). Line 1, Col: 41.\n\nparse_one(\"WITH t AS (SELECT 1 AS x) SELECT * FROM mydataset.f(TABLE t)\", read=\"bigquery\")\n# sqlglot.errors.ParseError: Expecting ). Line 1, Col: 59.\n```\n\nExpected: both statements parse and round-trip unchanged with `.sql(dialect=\"bigquery\")`.\n\nBigQuery table functions can take table parameters (`CREATE TABLE FUNCTION f(t TABLE<x INT64>) ...`), and a call passes the table with the `TABLE` keyword: `f(TABLE name)`, where the name is a table or a CTE.\n\nTested with sqlglot 30.33.0.\n\n**Official Documentation**\n\n- Table functions: https://docs.cloud.google.com/bigquery/docs/table-functions\n",
+  "test_files": [
+    "tests/dialects/test_bigquery.py",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/query.py",
+    "sqlglot/generator.py",
+    "sqlglot/optimizer/eliminate_ctes.py",
+    "sqlglot/optimizer/eliminate_subqueries.py",
+    "sqlglot/optimizer/merge_subqueries.py",
+    "sqlglot/optimizer/pushdown_projections.py",
+    "sqlglot/optimizer/scope.py",
+    "sqlglot/parser.py",
+    "sqlglot/parsers/bigquery.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_bigquery.TestBigQuery::test_gap_fill",
+    "tests.dialects.test_bigquery.TestBigQuery::test_ml_functions",
+    "tests.dialects.test_bigquery.TestBigQuery::test_table_function_arguments",
+    "tests.test_optimizer.TestOptimizer::test_table_argument_sources"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-19T23:15:16Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 60.7,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "eb18a70b4b7b"
+}

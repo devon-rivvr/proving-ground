@@ -1,0 +1,38 @@
+{
+  "target": "sqlglot",
+  "number": 9421,
+  "title": "fix(optimizer): preserve date and interval arithmetic order [CODEX]",
+  "merged_at": "2026-12-01T11:25:25Z",
+  "merge_sha": "85dcfab5b2af3b101d55f09c72bd7ede3f6895b9",
+  "base_head": "85dcfab5b2af3b101d55f09c72bd7ede3f6895b9",
+  "issue_number": 9403,
+  "issue_title": "simplify re-associates date + interval arithmetic, which changes month-end results",
+  "issue_body": "`simplify` re-associates `+` when a date and intervals are involved. Month arithmetic isn't associative because of month-end clamping, so the result changes. Checked on main (c891883), read and write dialect `duckdb`, results from DuckDB 1.5.6.\n\n```python\nimport duckdb\nfrom sqlglot import parse_one\nfrom sqlglot.optimizer.simplify import simplify\n\ncon = duckdb.connect()\ncon.execute(\"CREATE TABLE t AS SELECT DATE '2024-01-31' AS d\")\n\nfor sql in (\n    \"SELECT d + (INTERVAL '1' MONTH + INTERVAL '1' MONTH) AS x FROM t\",\n    \"SELECT CAST('2024-01-31' AS DATE) + (INTERVAL '1' MONTH + INTERVAL '1' MONTH) AS x\",\n    \"SELECT INTERVAL '1' MONTH + INTERVAL '1' MONTH + CAST('2024-01-31' AS DATE) AS x\",\n):\n    out = simplify(parse_one(sql, read=\"duckdb\")).sql(\"duckdb\")\n    print(out)\n    print(con.sql(sql).fetchone()[0], \"->\", con.sql(out).fetchone()[0])\n```\n\n```\nSELECT d + INTERVAL '1' MONTH + INTERVAL '1' MONTH AS x FROM t\n2024-03-31 00:00:00 -> 2024-03-29 00:00:00\nSELECT CAST('2024-03-29' AS DATE) AS x\n2024-03-31 00:00:00 -> 2024-03-29\nSELECT CAST('2024-03-29' AS DATE) AS x\n2024-03-31 00:00:00 -> 2024-03-29\n```\n\nExpected 2024-03-31 in all three: the engine adds the two intervals first (2 months), while the simplified query adds one month twice (2024-02-29, then 2024-03-29).\n\nTwo things cause this. `simplify_parens` unwraps `x + (a + b)` into `x + a + b`. And `_flat_simplify` flattens the `Add` chain, so `_simplify_binary` can fold the date with an interval that isn't next to it, which is what happens in the third query (no parentheses there).\n\nThe same applies to interval columns. `test_date_interval_timestamp` in `tests/dialects/test_postgres.py` expects `t.i + DATE '2024-01-01' + INTERVAL '1 day'` to become `t.i + CAST('2024-01-02' AS TIMESTAMP)`. With `DATE '2024-01-30'` and `t.i = INTERVAL '1' MONTH`, the simplified form gives 2024-02-29 and the original gives 2024-03-01.\n\nPossible fix: in `simplify_parens`, keep the parentheses when the inner `Add` has an `exp.Interval` operand, and in `_simplify_binary`, only fold date + interval for `exp.Add` when both operands have the same parent (like the existing `Sub`/`Div` check). I tried this locally: the queries above match DuckDB, plain `DATE + INTERVAL + INTERVAL` chains still fold, and the only new test failure is the `test_date_interval_timestamp` case above, which then stays `t.i + CAST('2024-01-01' AS DATE) + INTERVAL '1 DAY'`.\n",
+  "test_files": [
+    "tests/dialects/test_postgres.py",
+    "tests/fixtures/optimizer/simplify.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/simplify.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_postgres.TestPostgres::test_date_interval_timestamp",
+    "tests.test_optimizer.TestOptimizer::test_simplify",
+    "tests.test_optimizer.TestOptimizer::test_simplify_interval_addition_without_types"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-28T15:09:31Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 60.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "c05cd254768a"
+}

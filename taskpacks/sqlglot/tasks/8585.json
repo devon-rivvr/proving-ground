@@ -1,0 +1,37 @@
+{
+  "target": "sqlglot",
+  "number": 8585,
+  "title": "feat(doris): parse full-text search operators [CLAUDE]",
+  "merged_at": "2026-10-12T11:15:32Z",
+  "merge_sha": "f3a6eb95e424ef03bf20fca05a0431a666946e90",
+  "base_head": "f3a6eb95e424ef03bf20fca05a0431a666946e90",
+  "issue_number": 8584,
+  "issue_title": "Doris: full-text search operators (MATCH_ANY, MATCH_PHRASE, ...) fail to parse",
+  "issue_body": "Doris' full-text search operators fail to parse in the Doris dialect:\n\n```python\n>>> import sqlglot\n>>> sqlglot.parse_one(\"SELECT * FROM t WHERE c MATCH_ANY 'word1 word2'\", read=\"doris\")\nsqlglot.errors.ParseError: Invalid expression / Unexpected token. Line 1, Col: 33.\n```\n\nThe same happens for `MATCH`, `MATCH_ALL`, `MATCH_PHRASE`, `MATCH_PHRASE_PREFIX`, `MATCH_PHRASE_EDGE` and `MATCH_REGEXP`. All of them are infix, the right operand has to be a string literal, and each can take a trailing `USING ANALYZER <name>`:\nhttps://doris.apache.org/docs/sql-manual/basic-element/operators/conditional-operators/full-text-search-operators\n\nFound through apache/superset#36770, where SQL Lab rejects these queries before they reach Doris. I'm opening a PR with a fix.\n",
+  "test_files": [
+    "tests/dialects/test_doris.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/core.py",
+    "sqlglot/generator.py",
+    "sqlglot/generators/doris.py",
+    "sqlglot/parsers/doris.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_doris.TestDoris::test_match"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "kaya-abdullah",
+    "issue_created_at": "2026-10-10T14:26:38Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 61.3,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "fbb984668e7c"
+}

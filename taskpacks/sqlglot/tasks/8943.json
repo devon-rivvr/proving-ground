@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8943,
+  "title": "fix(clickhouse): parenthesize multi-row VALUES relations [CLAUDE]",
+  "merged_at": "2026-11-09T11:13:45Z",
+  "merge_sha": "5197166a2aeee4dfd9aa62ed59f9962eb070dead",
+  "base_head": "5197166a2aeee4dfd9aa62ed59f9962eb070dead",
+  "issue_number": 8942,
+  "issue_title": "ClickHouse: multi-row VALUES used as a relation is generated without parentheses and fails to parse",
+  "issue_body": "**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nprint(sqlglot.__version__)  # 30.30.0 (also reproduces on main @ b99f5d58b)\n\n# 1. CTE whose body is VALUES, from any source dialect\nq = \"WITH t(a, b) AS (VALUES (1, 'x'), (2, 'y')) SELECT * FROM t\"\nfor d in (\"trino\", \"postgres\", \"duckdb\", \"clickhouse\"):\n    print(d, \"->\", sqlglot.transpile(q, read=d, write=\"clickhouse\")[0])\n\n# 2. Derived table, ClickHouse -> ClickHouse\nq2 = \"SELECT * FROM (VALUES (1, 'x'), (2, 'y')) AS t(a, b)\"\nprint(sqlglot.transpile(q2, read=\"clickhouse\", write=\"clickhouse\")[0])\n```\n\nOutput:\n\n```\ntrino      -> WITH t(a, b) AS (SELECT * FROM VALUES (1, 'x'), (2, 'y') AS _values) SELECT * FROM t\npostgres   -> WITH t(a, b) AS (SELECT * FROM VALUES (1, 'x'), (2, 'y') AS _values) SELECT * FROM t\nduckdb     -> WITH t(a, b) AS (SELECT * FROM VALUES (1, 'x'), (2, 'y') AS _values) SELECT * FROM t\nclickhouse -> WITH t(a, b) AS (SELECT * FROM VALUES ((1), ('x')), ((2), ('y')) AS _values) SELECT * FROM t\nSELECT * FROM VALUES ((1), ('x')), ((2), ('y')) AS t(a, b)\n```\n\nNone of the generated statements runs on ClickHouse (checked on 26.6.1 and 26.10.2):\n\n```\nWITH t(a, b) AS (SELECT * FROM VALUES (1, 'x'), (2, 'y') AS _values) SELECT * FROM t\n-- Syntax error: failed at position 50 (2): 2, 'y') AS _values) SELECT * FROM t.\n--   Expected one of: ... VALUES, table, table function, subquery ...\n\nSELECT * FROM VALUES ((1), ('x')), ((2), ('y')) AS t(a, b)\n-- Syntax error: failed at position 38 (2): 2), ('y')) AS t(a, b) ...\n```\n\nIn a larger query ClickHouse can also read the first form as the table function `VALUES(r1)` comma-joined with `(r2) AS _values`, which fails with `no alias for subquery or table function VALUES(1, 'x')` instead of a syntax error.\n\nThe ClickHouse inputs above are valid ClickHouse SQL, so the ClickHouse -> ClickHouse round trip turns a working query into a failing one.\n\n**Expected output**\n\nThe VALUES relation in parentheses. All of these return `(1, 'x'), (2, 'y')` on ClickHouse:\n\n```sql\nWITH t(a, b) AS (SELECT * FROM (VALUES (1, 'x'), (2, 'y')) AS _values) SELECT * FROM t\nWITH t(a, b) AS (SELECT * FROM (VALUES ((1), ('x')), ((2), ('y'))) AS _values) SELECT * FROM t\nSELECT * FROM (VALUES ((1), ('x')), ((2), ('y'))) AS t(a, b)\n```\n\n**Cause**\n\n`ClickHouse.Generator.WRAP_DERIVED_VALUES = False` (from #4930, to keep the `values('structure', ...)` table function round-tripping). With it off, `values_sql` emits `VALUES (r1), (r2) AS alias` without parentheses. ClickHouse treats an unparenthesized `VALUES` after `FROM` as the table function `VALUES(<structure>?, row, ...)`, which takes a single argument list, so `VALUES (r1), (r2)` is read as `VALUES(r1)` followed by `, (r2)`. A parenthesized `(VALUES (r1), (r2))` is standard row semantics and works.\n\nThe tuple canonicalization in the ClickHouse parser (`((1), ('x'))` per row) is harmless once the relation is parenthesized: ClickHouse reads `(1)` as a plain parenthesized value there.\n\nSingle-row VALUES is out of scope here: `VALUES (1, 2, 3)` and `(VALUES (1, 2, 3))` mean different things in ClickHouse (three rows vs one row) but parse to the same AST, so the current unparenthesized output is kept for that case.\n\n**Official documentation**\n\n- `values` table function: https://clickhouse.com/docs/sql-reference/table-functions/values\n- `WITH` clause: https://clickhouse.com/docs/sql-reference/statements/select/with\n",
+  "test_files": [
+    "tests/dialects/test_clickhouse.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/clickhouse.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse_values"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "yzhu-liftoff",
+    "issue_created_at": "2026-11-09T03:47:23Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 61.4,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8138,
+  "title": "fix(executor): only truncate typed division when both operands are integers [CLAUDE]",
+  "merged_at": "2026-08-12T17:48:50Z",
+  "merge_sha": "1dae76b5833a47c9e2bc0a72a93d94d829377a0c",
+  "base_head": "1dae76b5833a47c9e2bc0a72a93d94d829377a0c",
+  "issue_number": 8132,
+  "issue_title": "Python executor truncates all division to int for TYPED_DIVISION dialects (postgres, sqlite), ignoring operand types",
+  "issue_body": "**Before you file an issue**\n\n- Read dialect: `postgres`\n- Executed with: `sqlglot.executor.execute(..., dialect=\"postgres\")`\n- Still exists on main: yes \u2014 `_div_sql` in [`sqlglot/generators/python.py#L61-L72`](https://github.com/tobymao/sqlglot/blob/main/sqlglot/generators/python.py#L61-L72) is unchanged. Tested on 30.13.0.\n\n**Summary**\n\nIn the Python executor, any division parsed from a `TYPED_DIVISION` dialect (`postgres`, `sqlite`) is truncated to an integer regardless of operand types, so `n / 3.0` returns `3` instead of `3.3333...`. It fails silently \u2014 a plausible wrong number, no exception.\n\n**Fully reproducible code snippet**\n\n```python\nfrom sqlglot.executor import execute\n\nschema = {\"t\": {\"n\": \"INT\"}}\ntables = {\"t\": [{\"n\": 10}]}\n\nfor dialect in (\"postgres\", \"sqlite\", \"mysql\", \"duckdb\", None):\n    r = execute(\"SELECT n / 3.0 AS x FROM t\", schema=schema, tables=tables, dialect=dialect)\n    print(f\"{str(dialect):9} -> {[tuple(row) for row in r.rows]}\")\n```\n\n```\npostgres  -> [(3,)]        # expected [(3.3333333333333335,)]\nsqlite    -> [(3,)]        # expected [(3.3333333333333335,)]\nmysql     -> [(3.3333333333333335,)]\nduckdb    -> [(3.3333333333333335,)]\nNone      -> [(3.3333333333333335,)]\n```\n\nAn explicit cast does not help \u2014 `SELECT n::float / 3 FROM t` also returns `3`, as does `SELECT n * 1.0 / 3 FROM t`.\n\nTwo literals work, because `simplify` constant-folds them before codegen and no `Div` node survives: `SELECT 10 / 3.0 FROM t` correctly returns `3.3333333333333335`. The bug needs one non-literal operand.\n\n**Cause**\n\n`Postgres.TYPED_DIVISION = True`, so the parser sets `typed=True` on the `Div`. The Python executor registers `exp.Div` in `PythonGenerator.TRANSFORMS`, which bypasses `Generator.div_sql` and its operand-type guard:\n\n```python\n# sqlglot/generator.py \u2014 div_sql, the guard that is bypassed\nelif not self.dialect.TYPED_DIVISION and expression.args.get(\"typed\"):\n    if l.is_type(*exp.DataType.INTEGER_TYPES) and r.is_type(*exp.DataType.INTEGER_TYPES):\n        return self.sql(exp.cast(l / r, to=exp.DType.BIGINT))\n```\n\n```python\n# sqlglot/generators/python.py \u2014 _div_sql, unconditional\nif e.args.get(\"typed\"):\n    sql = f\"int({sql})\"\n```\n\nTypes are annotated correctly by the time codegen runs, so the guard would work if it were consulted:\n\n```python\nimport sqlglot\nfrom sqlglot import exp\nfrom sqlglot.executor.python import Python\nfrom sqlglot.optimizer import optimize\n\no = optimize(sqlglot.parse_one(\"SELECT n / 3.0 FROM t\", dialect=\"postgres\"),\n             schema={\"t\": {\"n\": \"INT\"}}, dialect=\"postgres\")\nd = next(o.find_all(exp.Div))\nprint(d.left.type, d.right.type, d.right.is_type(*exp.DataType.INTEGER_TYPES))\n# INT DOUBLE False\nprint(Python().generate(o))\n# SELECT int(DIV(scope[\"t\"][\"n\"], 3.0)) FROM \"t\" AS \"t\"\n```\n\nApplying the same `INTEGER_TYPES` check in `_div_sql` looks like it would fix this while preserving genuine `int / int` truncation. Happy to open a PR if that's the direction you'd want.\n\n**Official Documentation**\n\n- [Mathematical Functions and Operators](https://www.postgresql.org/docs/current/functions-math.html) \u2014 `numeric / numeric \u2192 numeric`, `double precision / double precision \u2192 double precision`; only `integer / integer` truncates.\n- [Operator Type Resolution](https://www.postgresql.org/docs/current/typeconv-oper.html) \u2014 `integer / numeric` resolves to `numeric`, not `integer`.\n",
+  "test_files": [
+    "tests/test_executor.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/python.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_executor.TestExecutor::test_typed_division"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "jbylund",
+    "issue_created_at": "2026-08-12T01:44:39Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 43.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "0b8e22913a4b"
+}

@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 9067,
+  "title": "fix(oracle): eliminate SEMI/ANTI joins, map VAR_POP and APPROX_COUNT_DISTINCT",
+  "merged_at": "2026-11-13T14:35:08Z",
+  "merge_sha": "4c0e538fdd93d14d8f29a987fc1b8dc4d7c552e7",
+  "base_head": "4c0e538fdd93d14d8f29a987fc1b8dc4d7c552e7",
+  "issue_number": 9061,
+  "issue_title": "Oracle: VAR_POP, APPROX_COUNT_DISTINCT and SEMI/ANTI joins generate SQL Oracle rejects",
+  "issue_body": "The Oracle generator emits names and join syntax that Oracle doesn't have (checked on main):\n\n```python\nfrom sqlglot import parse_one\n\nparse_one(\"SELECT VAR_POP(x) FROM t\", read=\"oracle\").sql(\"oracle\")\n# 'SELECT VARIANCE_POP(x) FROM t'\n# expected: 'SELECT VAR_POP(x) FROM t'\n\nparse_one(\"SELECT APPROX_COUNT_DISTINCT(x) FROM t\", read=\"oracle\").sql(\"oracle\")\n# 'SELECT APPROX_DISTINCT(x) FROM t'\n# expected: 'SELECT APPROX_COUNT_DISTINCT(x) FROM t'\n\nparse_one(\"SELECT a FROM t LEFT SEMI JOIN u ON t.id = u.id\", read=\"spark\").sql(\"oracle\")\n# 'SELECT a FROM t LEFT SEMI JOIN u ON t.id = u.id'\n# expected: 'SELECT a FROM t WHERE EXISTS(SELECT 1 FROM u WHERE t.id = u.id)'\n```\n\n`LEFT ANTI JOIN` behaves the same way (expected `NOT EXISTS`). On Oracle 23ai Free the current output fails with ORA-00904 (`VARIANCE_POP`, `APPROX_DISTINCT`) and ORA-03049 (`SEMI`), and the expected output runs and returns the right rows.\n\nPostgres already handles all three: `VAR_POP` since #2371, and `transforms.eliminate_semi_and_anti_joins` in its `Select` preprocess. The SEMI/ANTI matrix in `tests/dialects/test_duckdb.py` currently pins Oracle's output as `SEMI JOIN`.\n\n#2810 tried the `VAR_POP` part together with `VARIANCE` / `VAR_SAMP`, which is a separate semantic question (#9060).\n\nI have a small patch with tests (`exp.VariancePop: rename_func(\"VAR_POP\")`, `exp.ApproxDistinct: approx_count_distinct_sql`, and `eliminate_semi_and_anti_joins` in Oracle's `Select` preprocess) and can open a PR if that helps.\n\n**Official Documentation**\n- https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/VAR_POP.html\n- https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/APPROX_COUNT_DISTINCT.html\n- https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Joins.html (semijoins and antijoins are written with `EXISTS` / `NOT EXISTS`)\n\nI used Claude Code to help investigate this and write it up.",
+  "test_files": [
+    "tests/dialects/test_duckdb.py",
+    "tests/dialects/test_oracle.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/oracle.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_duckdb",
+    "tests.dialects.test_oracle.TestOracle::test_oracle"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "imsurya26",
+    "issue_created_at": "2026-11-13T11:06:19Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 55.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

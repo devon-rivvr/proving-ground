@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 9386,
+  "title": "fix(sqlite): translate EXTRACT for calendar date parts [CODEX]",
+  "merged_at": "2026-11-26T16:19:50Z",
+  "merge_sha": "fb46cd784028f4c980b825245cfbdea41461ef86",
+  "base_head": "fb46cd784028f4c980b825245cfbdea41461ef86",
+  "issue_number": 9385,
+  "issue_title": "SQLite: EXTRACT(YEAR/MONTH/DAY FROM date) is written as EXTRACT, which SQLite does not support",
+  "issue_body": "SQLite has no `EXTRACT` function. Date parts come from `strftime`; see the [SQLite date and time functions](https://www.sqlite.org/lang_datefunc.html). sqlglot's SQLite generator has no `extract_sql`, so it writes `EXTRACT(... FROM ...)` unchanged:\n\n```python\nimport sqlglot\nsqlglot.transpile(\"SELECT EXTRACT(YEAR FROM CAST(d AS DATE)) FROM t\", read=\"postgres\", write=\"sqlite\")\n# ['SELECT EXTRACT(YEAR FROM DATE(d)) FROM t']\nsqlglot.transpile(\"SELECT EXTRACT(MONTH FROM DATE '2024-03-05')\", read=\"postgres\", write=\"sqlite\")\n# [\"SELECT EXTRACT(MONTH FROM DATE('2024-03-05'))\"]\n```\n\nThe source queries run on PostgreSQL and DuckDB (checked with DuckDB 2.0.1, which returns `(2024, 3, 5)` for the year, month and day of `2024-03-05`). The output fails on SQLite 3.53.1 with `OperationalError: near \"FROM\": syntax error`. Expected output:\n\n```sql\nSELECT CAST(STRFTIME('%Y', DATE(d)) AS INTEGER) FROM t\nSELECT CAST(STRFTIME('%m', DATE('2024-03-05')) AS INTEGER)\n```\n\nSuggested fix: add `SQLiteGenerator.extract_sql`, with tests in `tests/dialects/test_sqlite.py`: https://github.com/BenchBox-dev/benchbox-sqlglot/commit/82a5da789d837cf9776026c10f6a0be7ee4e9795. It writes `CAST(STRFTIME('%Y' | '%m' | '%d', value) AS INTEGER)` for YEAR, MONTH and DAY when the value is a known DATE, so the result stays an integer. It leaves other shapes as they are today: values of unknown type, other parts, timestamps, and PostgreSQL `DATE_PART` (which returns a double). With it, SQLite 3.53.1 returns the same values as DuckDB for `2024-03-05`, `2000-02-29`, `1999-12-31` and `2021-01-09` (single-digit months and days included). The full test suite has no new failures against main.\n\nI can't open a pull request here because the repository accepts them only from collaborators, so the fix is linked above in case it helps. I found this while running BenchBox benchmarks. The issue and fix were drafted with Claude.\n\n",
+  "test_files": [
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/sqlite.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_extract_date_parts",
+    "tests.dialects.test_sqlite.TestSQLite::test_extract_quarter_and_day_of_year"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-26T15:08:34Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 53.3,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "eb18a70b4b7b"
+}

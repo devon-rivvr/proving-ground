@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 8670,
+  "title": "fix(teradata): transpile SAMPLE row counts and fractions [CLAUDE]",
+  "merged_at": "2026-10-19T09:36:08Z",
+  "merge_sha": "f8c314c449080860604b9ddd716d6bc75c89155f",
+  "base_head": "f8c314c449080860604b9ddd716d6bc75c89155f",
+  "issue_number": 8669,
+  "issue_title": "Teradata: SAMPLE clause is transpiled to an empty TABLESAMPLE ()",
+  "issue_body": "**Before you file an issue**\n- Read dialect: `teradata`\n- Write dialect: any non-Teradata dialect (`snowflake`, `duckdb`, ...)\n- Reproduced on `main` @ `9beb4ab28`\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nfor sql in (\"SELECT * FROM t SAMPLE 100\", \"SELECT * FROM t SAMPLE 0.25\"):\n    print(sqlglot.transpile(sql, read=\"teradata\", write=\"snowflake\")[0])\n```\n\n```\nSELECT * FROM t TABLESAMPLE ()\nSELECT * FROM t TABLESAMPLE ()\n```\n\nThe Teradata parser stores the sample in `TableSample.expressions`, which other generators ignore, so the output is an empty `TABLESAMPLE ()` that doesn't parse. The same happens with `write=\"duckdb\"`.\n\nIn Teradata an integer is a row count and a fraction is a proportion of rows, so the expected Snowflake output is:\n\n| Teradata | Expected Snowflake |\n|---|---|\n| `SELECT * FROM t SAMPLE 100` | `SELECT * FROM t TABLESAMPLE (100 ROWS)` |\n| `SELECT * FROM t SAMPLE 0.25` | `SELECT * FROM t TABLESAMPLE (25)` |\n\n**Official Documentation**\n- https://docs.teradata.com/r/Enterprise_IntelliFlex_VMware/SQL-Data-Manipulation-Language/SELECT-Statements/SAMPLE-Clause/SAMPLE-Clause-Syntax\n- https://docs.snowflake.com/en/sql-reference/constructs/sample\n",
+  "test_files": [
+    "tests/dialects/test_teradata.py"
+  ],
+  "other_files": [
+    "sqlglot/generator.py",
+    "sqlglot/generators/teradata.py",
+    "sqlglot/parsers/teradata.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_teradata.TestTeradata::test_teradata"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "bhuvan-uda",
+    "issue_created_at": "2026-10-17T15:25:33Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 41.4,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "cb1f7efa69a7"
+}

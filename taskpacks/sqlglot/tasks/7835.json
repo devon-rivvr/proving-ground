@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 7835,
+  "title": "fix(tsql): parse EXEC return status parameter (CLAUDE)",
+  "merged_at": "2026-07-08T09:05:54Z",
+  "merge_sha": "bcc8b1cd48593a7b8dfbabf43a5d9710eae19117",
+  "base_head": "bcc8b1cd48593a7b8dfbabf43a5d9710eae19117",
+  "issue_number": 7834,
+  "issue_title": "tsql: EXECUTE @return_status = proc @args fails to parse (regression since v29.0.0)",
+  "issue_body": "**Before you file an issue**\n- [x] `read` dialect specified: `parse_one(sql, read=\"tsql\")`\n- [x] N/A \u2014 this is a parse-only issue, no `write`/`ast.sql(...)` involved\n- [x] Confirmed still broken on latest release (30.12.0) and traced the regression back to v29.0.0 (see below)\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nsqlglot.parse(\"EXEC @RC = dbo.MyProc @a, @b;\", read=\"tsql\")\n\nRaises:\n\nsqlglot.errors.ParseError: Required keyword: 'this' missing for <class 'sqlglot.expressions.core.EQ'>. Line 1, Col: 23.\nEXEC @RC = dbo.MyProc @a, @b;\n\nThe plain form without the return-status assignment parses fine:\n\nsqlglot.parse(\"EXEC dbo.MyProc @a, @b;\", read=\"tsql\")  # OK\n\nAlso fails with no arguments at all, and with the unabbreviated keyword:\n\nsqlglot.parse(\"EXEC @RC = dbo.MyProc;\", read=\"tsql\")            # ParseError\nsqlglot.parse(\"EXECUTE @RC = dbo.MyProc @a, @b;\", read=\"tsql\")  # ParseError\n\n**Official Documentation**\n\n[EXECUTE (Transact-SQL)](https://learn.microsoft.com/en-us/sql/t-sql/language-elements/execute-transact-sql?view=sql-server-ver17) \u2014 EXEC/EXECUTE supports an optional @return_status =  prefix that captures the stored procedure's return code:\n\n[ [ EXEC [ UTE ] ]\n    {\n      [ @return_status = ]\n      { module_name [ ;number ] | @module_name_var }\n      ...\n\nThis is standard, widely used syntax, and sqlglot's tsql dialect fails to parse it.",
+  "test_files": [
+    "tests/dialects/test_tsql.py"
+  ],
+  "other_files": [
+    "sqlglot/expressions/ddl.py",
+    "sqlglot/generators/tsql.py",
+    "sqlglot/parsers/tsql.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_tsql.TestTSQL::test_tsql"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "AnayGarodia",
+    "issue_created_at": "2026-07-08T00:38:59Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 49.8,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "867bbe27a810"
+}

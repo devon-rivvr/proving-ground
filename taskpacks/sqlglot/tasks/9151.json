@@ -1,0 +1,35 @@
+{
+  "target": "sqlglot",
+  "number": 9151,
+  "title": "fix(optimizer): preserve NULL semantics when decorrelating IN subqueries",
+  "merged_at": "2026-11-16T15:55:36Z",
+  "merge_sha": "34ac378866650d732a1de72c96058078938c95f3",
+  "base_head": "34ac378866650d732a1de72c96058078938c95f3",
+  "issue_number": 9122,
+  "issue_title": "unnest_subqueries changes results for correlated IN that is not a plain filter",
+  "issue_body": "`unnest_subqueries` rewrites a correlated `IN` into a LEFT JOIN plus `ARRAY_ANY`. When the join finds no match the result is NULL, but `x IN (<empty subquery>)` is FALSE. That only makes no difference when the predicate is used directly as a filter, so other uses return wrong results.\n\n```python\nimport duckdb\nfrom sqlglot.optimizer import optimize\n\ncon = duckdb.connect()\ncon.execute(\"CREATE TABLE t1(a INT, b INT); INSERT INTO t1 VALUES (1,2),(2,3),(NULL,NULL)\")\ncon.execute(\"CREATE TABLE t2(a INT, x INT); INSERT INTO t2 VALUES (1,10),(2,3)\")\nschema = {\"t1\": {\"a\": \"INT\", \"b\": \"INT\"}, \"t2\": {\"a\": \"INT\", \"x\": \"INT\"}}\n\nsql = \"SELECT a, b FROM t1 WHERE (a IN (SELECT a FROM t2 WHERE t2.x = t1.b)) = FALSE\"\nprint(con.execute(sql).fetchall())                                                    # [(1, 2), (None, None)]\nprint(con.execute(optimize(sql, schema=schema, dialect=\"duckdb\").sql(\"duckdb\")).fetchall())  # []\n```\n\nSame thing with `SELECT a IN (<correlated>)` (NULL instead of FALSE), `COALESCE(a IN (<correlated>), TRUE)`, `NOT (a IN (<correlated>) AND a > 0)` and `(a = ANY (<correlated>)) = FALSE`. A `NOT` directly on the `IN` is already skipped by `_is_negated`, but anything else that looks at the FALSE/NULL difference isn't.\n\nChecked on main at b294f7fa8. I have a fix with tests on a branch (only unnest IN / = ANY when it reaches WHERE, HAVING or JOIN ON through AND/OR) if that's useful.\n",
+  "test_files": [
+    "tests/fixtures/optimizer/unnest_subqueries.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/unnest_subqueries.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_optimize_in_nulls"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "geooo109",
+    "issue_created_at": "2026-11-16T07:31:18Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 62.2,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62114677be27"
+}

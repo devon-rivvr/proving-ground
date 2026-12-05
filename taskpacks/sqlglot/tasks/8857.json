@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8857,
+  "title": "fix(sqlite): parse multi-argument DATE with modifiers as Anonymous (#8854)",
+  "merged_at": "2026-10-31T10:08:04Z",
+  "merge_sha": "f70f4e5be5acc50058f4d4ac1ee0f250e203916b",
+  "base_head": "f70f4e5be5acc50058f4d4ac1ee0f250e203916b",
+  "issue_number": 8854,
+  "issue_title": "sqlite: DATE(x, modifier) is read as a time zone, and further modifiers are dropped",
+  "issue_body": "**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\ne = sqlglot.parse_one(\"SELECT DATE('2020-01-31', '+1 month')\", read=\"sqlite\")\nrepr(e.selects[0])\n# Date(this=Literal(this='2020-01-31', is_string=True), zone=Literal(this='+1 month', is_string=True))\n\nsqlglot.transpile(\"SELECT DATE('2020-01-31', '+1 month'), DATE('2020-03-15', 'start of month', '+1 day')\",\n                  read=\"sqlite\", write=\"duckdb\")[0]\n# SELECT CAST(CAST('2020-01-31' AS TIMESTAMP) AT TIME ZONE 'UTC' AT TIME ZONE '+1 month' AS DATE),\n#        CAST(CAST('2020-03-15' AS TIMESTAMP) AT TIME ZONE 'UTC' AT TIME ZONE 'start of month' AS DATE)\n```\n\nIn SQLite the arguments after the first are modifiers applied in order, not a time zone: the query returns `2020-03-02` and `2020-03-02`. The SQLite reader builds `exp.Date` with the second argument as `zone`, so DuckDB gets `AT TIME ZONE '+1 month'` (which fails with `Unknown TimeZone '+1 month'`), and the third argument, `'+1 day'`, is gone from the output. The SQLite \u2192 SQLite round trip keeps the text, so this only shows when writing another dialect.\n\n`DATETIME(x, ...)` and `TIME(x, ...)` are parsed as `exp.Anonymous` and passed through as they are, which fails in DuckDB too, but at least nothing is dropped.\n\nExpected: modifiers are not taken as a time zone. Parsing them into date arithmetic where the modifier is a literal (`'+N day|month|year|hour|minute|second'`, `'start of month'`, ...) would let other dialects run it; otherwise passing the call through or reporting it as unsupported would avoid the silently wrong output.\n\nSeen on main (30.27.1.dev1, 5c101a2); SQLite 3.53.1, DuckDB 2.0.0.\n",
+  "test_files": [
+    "tests/dialects/test_sqlite.py"
+  ],
+  "other_files": [
+    "sqlglot/parsers/sqlite.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "ansh-rohilla",
+    "issue_created_at": "2026-10-31T04:14:12Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 46.6,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "ad571b7185e8"
+}

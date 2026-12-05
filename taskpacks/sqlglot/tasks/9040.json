@@ -1,0 +1,53 @@
+{
+  "target": "sqlglot",
+  "number": 9040,
+  "title": "fix(optimizer): preserve filters around special joins",
+  "merged_at": "2026-11-13T13:11:05Z",
+  "merge_sha": "573e3cca4d5fe701a6451bf1f04f0c8b5be4fe1c",
+  "base_head": "573e3cca4d5fe701a6451bf1f04f0c8b5be4fe1c",
+  "issue_number": 9036,
+  "issue_title": "pushdown_predicates pushes WHERE filters into ASOF / POSITIONAL / ANY JOIN ON, returning wrong rows",
+  "issue_body": "### Summary\n\n`sqlglot.optimizer.pushdown_predicates` pushes `WHERE` filters on the right-hand table into the `ON` clause of `ASOF JOIN`, `POSITIONAL JOIN`, and `ANY` / `PASTE` / `NEAREST` joins because `nodes_for_predicate` only guards against `node.side` (not `node.kind`, `node.method`, or `node.args.get(\"nearest\")`).\n\nFor `ASOF JOIN`, pushing a post-join filter into `ON` changes which row matches from the right-hand table and produces **wrong rows** (and in Snowflake, also violates Snowflake's rule that `ASOF JOIN ... ON` only accepts equality predicates). For `POSITIONAL JOIN`, pushing a predicate into `ON` produces invalid SQL (`Parser Error: syntax error at or near \"ON\"` in DuckDB).\n\n### Fully reproducible code snippet\n\n```python\nimport duckdb\nimport sqlglot\nfrom sqlglot.optimizer import optimize\n\ncon = duckdb.connect(\":memory:\")\ncon.execute(\"\"\"\n    CREATE TABLE a (id INT, ts INT);\n    INSERT INTO a VALUES (1, 20), (2, 20);\n    CREATE TABLE b (id INT, ts INT, val INT);\n    INSERT INTO b VALUES (1, 10, 100), (1, 15, 5), (2, 10, 50);\n\"\"\")\n\nschema = {\n    \"a\": {\"id\": \"INT\", \"ts\": \"INT\"},\n    \"b\": {\"id\": \"INT\", \"ts\": \"INT\", \"val\": \"INT\"},\n}\nsql = \"\"\"\nSELECT a.id, a.ts, b.ts AS b_ts, b.val\nFROM a\nASOF JOIN b ON a.id = b.id AND a.ts >= b.ts\nWHERE b.val > 10\nORDER BY a.id\n\"\"\"\n\nopt = optimize(sqlglot.parse_one(sql, read=\"duckdb\"), schema=schema, dialect=\"duckdb\").sql(\"duckdb\")\nprint(\"Optimized:\", opt)\nprint(\"Unoptimized:\", con.execute(sql).fetchall())\nprint(\"Optimized:  \", con.execute(opt).fetchall())\n```\n\n**Output on `main` (`3f22a0eef`) with DuckDB 1.5.5:**\n```text\nOptimized: SELECT \"a\".\"id\" AS \"id\", \"a\".\"ts\" AS \"ts\", \"b\".\"ts\" AS \"b_ts\", \"b\".\"val\" AS \"val\" FROM \"a\" AS \"a\" ASOF JOIN \"b\" AS \"b\" ON \"a\".\"id\" = \"b\".\"id\" AND \"a\".\"ts\" >= \"b\".\"ts\" AND \"b\".\"val\" > 10 ORDER BY \"a\".\"id\"\nUnoptimized: [(2, 20, 10, 50)]\nOptimized:   [(1, 20, 10, 100), (2, 20, 10, 50)]\n```\n\nFor `(id=1, ts=20)`, the `ASOF JOIN` first matches `(1, 15, val=5)`, which is then filtered out by `WHERE b.val > 10`. Pushing `b.val > 10` into `ON` causes `ASOF JOIN` to skip `(1, 15, 5)` and match `(1, 10, 100)` instead.\n\nThe same issue occurs with:\n- **Snowflake `ASOF JOIN`:** `SELECT a.id, b.val FROM a ASOF JOIN b MATCH_CONDITION (a.ts >= b.ts) ON a.id = b.id WHERE b.val > 10` pushes `\"B\".\"VAL\" > 10` into `ON`.\n- **DuckDB `POSITIONAL JOIN`:** `SELECT a.id, b.val FROM a POSITIONAL JOIN b WHERE b.val > 10` emits `POSITIONAL JOIN \"b\" AS \"b\" ON \"b\".\"val\" > 10` (`Parser Error: syntax error at or near \"ON\"`).\n- **ClickHouse `ANY JOIN`:** `SELECT a.id, b.val FROM a ANY JOIN b ON a.id = b.id WHERE b.val > 10` pushes `b.val > 10` into `ON`, altering which arbitrary row is picked per key.\n\n### Root Cause\n\nIn `sqlglot/optimizer/pushdown_predicates.py` (`nodes_for_predicate`, lines 258\u2013271):\n\n```python\nif isinstance(node, exp.Join):\n    if node.side:\n        ...\n    else:\n        nodes[table] = node\n```\n\nJoins whose match semantics depend on row selection/ordering rather than pure relational filtering (`method == \"ASOF\"`, `kind in (\"ASOF\", \"POSITIONAL\", \"ANY\", \"PASTE\")`, or `args.get(\"nearest\")`) have `node.side == \"\"`, so `WHERE` filters on the right-hand table are pushed into `node.on(...)` instead of remaining in `WHERE`. (Note: pushing into a non-table `source` subquery is also unsafe for these joins because filtering the right-hand table before `ASOF` / `POSITIONAL` / `ANY` matching alters which row gets paired.)\n",
+  "test_files": [
+    "tests/dialects/test_clickhouse.py",
+    "tests/fixtures/optimizer/merge_subqueries.sql",
+    "tests/fixtures/optimizer/optimizer.sql",
+    "tests/fixtures/optimizer/pushdown_predicates.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/generators/clickhouse.py",
+    "sqlglot/optimizer/eliminate_joins.py",
+    "sqlglot/optimizer/merge_subqueries.py",
+    "sqlglot/optimizer/optimize_joins.py",
+    "sqlglot/optimizer/pushdown_predicates.py",
+    "sqlglot/optimizer/unnest_subqueries.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse",
+    "tests.test_optimizer.TestOptimizer::test_eliminate_positional_joins",
+    "tests.test_optimizer.TestOptimizer::test_merge_any_join_inputs",
+    "tests.test_optimizer.TestOptimizer::test_merge_asof_join_inputs",
+    "tests.test_optimizer.TestOptimizer::test_merge_positional_join_inputs",
+    "tests.test_optimizer.TestOptimizer::test_optimize",
+    "tests.test_optimizer.TestOptimizer::test_optimize_match_selecting_joins",
+    "tests.test_optimizer.TestOptimizer::test_optimize_snowflake_asof_without_on",
+    "tests.test_optimizer.TestOptimizer::test_optimize_special_joins",
+    "tests.test_optimizer.TestOptimizer::test_pushdown_predicates",
+    "tests.test_optimizer.TestOptimizer::test_unnest_positional_join_predicates"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-12T14:42:22Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 51.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "a0c85dc259e2"
+}

@@ -1,0 +1,36 @@
+{
+  "target": "sqlglot",
+  "number": 8514,
+  "title": "fix(generator): only resolve a query's own ORDER BY aliases in NULLS simulation",
+  "merged_at": "2026-10-05T14:24:07Z",
+  "merge_sha": "c7957e8c867e42654d91b1d9c20d5e9b77ddf5b9",
+  "base_head": "c7957e8c867e42654d91b1d9c20d5e9b77ddf5b9",
+  "issue_number": 8489,
+  "issue_title": "NULLS FIRST/LAST simulation resolves aggregate ORDER BY names against SELECT aliases \u2192 RecursionError / wrong ordering (MySQL, T-SQL)",
+  "issue_body": "**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\n# 1. Alias equal to the aggregate's ORDER BY column -> infinite recursion\nsqlglot.transpile(\"SELECT array_agg(v ORDER BY v) AS v FROM t\", read=\"trino\", write=\"mysql\")\n# RecursionError: maximum recursion depth exceeded\n\n# Same for write=\"tsql\", and for other ordered aggregates:\n#   SELECT listagg(v, ',') WITHIN GROUP (ORDER BY v) AS v FROM t           (read=\"trino\")\n#   SELECT string_agg(v, ',' ORDER BY v) AS v FROM t                       (read=\"postgres\")\n#   SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY v) AS v FROM t      (read=\"postgres\")\n\n# 2. Alias equal to the column but on a different projection -> silently wrong ordering\nsqlglot.transpile(\"SELECT x AS v, array_agg(v ORDER BY v) AS w FROM t\", read=\"trino\", write=\"mysql\")[0]\n# 'SELECT x AS v, GROUP_CONCAT(v ORDER BY CASE WHEN x IS NULL THEN 1 ELSE 0 END, x) AS w FROM t'\n```\n\nExpected (what v30.8.0 produces):\n\n```sql\nSELECT GROUP_CONCAT(v ORDER BY CASE WHEN v IS NULL THEN 1 ELSE 0 END, v) AS v FROM t\nSELECT x AS v, GROUP_CONCAT(v ORDER BY CASE WHEN v IS NULL THEN 1 ELSE 0 END, v) AS w FROM t\n```\n\nInside an aggregate's `ORDER BY` (or `WITHIN GROUP (ORDER BY ...)`), `v` refers to the input column, not to a SELECT alias. Case 2 orders by `x` instead of `v`.\n\n**Versions**\n\n- Works in 30.8.0. Broken from 30.9.0 through 30.21.0, and still broken on `main` (954503e4c6).\n- It looks like the regression came with #7641 (`fix(mysql)!: qualify column reference in NULLS LAST CASE simulation`). That PR added `Generator._resolve_ordered_for_null_ordering_simulation`.\n\n**Possible fix**\n\nIn `_resolve_ordered_for_null_ordering_simulation`, stop the ancestor walk at aggregates:\n\n```python\nancestor = expression.find_ancestor(exp.Select, exp.Window, exp.AggFunc, exp.WithinGroup)\nif not isinstance(ancestor, exp.Select):\n    return None\n```\n\nI patched this into `main` locally. All of the cases above then produce the 30.8.0 output. `SELECT a + 1 AS v FROM t ORDER BY v` (the case #7641 targets) still resolves to `ORDER BY CASE WHEN a + 1 IS NULL THEN 1 ELSE 0 END, a + 1`. A stricter alternative would be to resolve only when the `Ordered` sits directly in the `Select`'s `order` arg.\n\n**Official Documentation**\n\n- MySQL, `GROUP_CONCAT(... ORDER BY ...)`: the ORDER BY operates on the aggregated rows' columns \u2014 https://dev.mysql.com/doc/refman/8.4/en/aggregate-functions.html#function_group-concat\n- SQL Server, `STRING_AGG ... WITHIN GROUP (ORDER BY ...)` \u2014 https://learn.microsoft.com/en-us/sql/t-sql/functions/string-agg-transact-sql\n",
+  "test_files": [
+    "tests/dialects/test_mysql.py",
+    "tests/dialects/test_tsql.py"
+  ],
+  "other_files": [
+    "sqlglot/generator.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_mysql.TestMySQL::test_null_ordering_simulation_resolves_ordered_against_projection",
+    "tests.dialects.test_tsql.TestTSQL::test_null_ordering_simulation_resolves_ordered_against_projection"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "geooo109",
+    "issue_created_at": "2026-10-02T06:49:54Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 59.2,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "2fe5c38adeef"
+}

@@ -1,0 +1,44 @@
+{
+  "target": "sqlglot",
+  "number": 9286,
+  "title": "fix(sqlite): omit empty GROUP BY from global aggregates [CODEX]",
+  "merged_at": "2026-11-20T14:59:36Z",
+  "merge_sha": "d4bc0349170b37a55fcbe640692144314e288645",
+  "base_head": "d4bc0349170b37a55fcbe640692144314e288645",
+  "issue_number": 9270,
+  "issue_title": "SQLite: GROUP BY () produces a syntax error",
+  "issue_body": "SQLite has no empty grouping set, so a global aggregate written with `GROUP BY ()` fails:\n\n```python\nimport sqlglot\nsqlglot.transpile(\"SELECT COUNT(*) FROM t GROUP BY ()\", read=\"duckdb\", write=\"sqlite\")\n# ['SELECT COUNT(*) FROM t GROUP BY ()']\n```\n\nSQLite reports `near \")\": syntax error`. Expected: `SELECT COUNT(*) FROM t`, which returns the same single row, including `0` on an empty table.\n\nSuggested fix: a `SUPPORTS_EMPTY_GROUP_BY` generator flag, off for SQLite. With it off, `GROUP BY ()` is dropped when the select is a global aggregate (an aggregate outside a window, or a `HAVING`), and any other `GROUP BY ()` is kept and reported as unsupported so the row count never changes silently: https://github.com/BenchBox-dev/benchbox-sqlglot/commit/2eb247ef19dd5cb84b87ba4986cdd764a86c1557. I compared results with DuckDB on SQLite 3.54 for both empty and non-empty tables. `HAVING` without `GROUP BY` needs SQLite 3.39 or later; the fix does not rewrite that for older versions.\n\nI can't open a pull request here because the repository now accepts them only from collaborators, so the fix is linked above in case it helps. I found this while running BenchBox benchmarks. The issue and fix were drafted with Claude.",
+  "test_files": [
+    "tests/dialects/test_sqlite.py",
+    "tests/fixtures/optimizer/qualify_columns.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot-integration-tests",
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/dialects/duckdb.py",
+    "sqlglot/generators/sqlite.py",
+    "sqlglot/optimizer/helpers.py",
+    "sqlglot/optimizer/qualify_columns.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_sqlite.TestSQLite::test_empty_group_by",
+    "tests.dialects.test_sqlite.TestSQLite::test_empty_group_by_min_max",
+    "tests.test_optimizer.TestOptimizer::test_group_by_all_having_with_unexpanded_star",
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-19T20:44:40Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 53.5,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "04a419d5f00d"
+}

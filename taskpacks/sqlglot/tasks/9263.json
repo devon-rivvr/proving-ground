@@ -1,0 +1,41 @@
+{
+  "target": "sqlglot",
+  "number": 9263,
+  "title": "fix(optimizer): compare date literals at midnight with timestamps [CODEX]",
+  "merged_at": "2026-11-20T15:30:05Z",
+  "merge_sha": "271fc0b60a24b638b7312f35a6a49a33d5121557",
+  "base_head": "271fc0b60a24b638b7312f35a6a49a33d5121557",
+  "issue_number": 9247,
+  "issue_title": "simplify: TIMESTAMP vs DATE literal comparisons fold to FALSE or raise TypeError",
+  "issue_body": "`simplify` folds a comparison between a `DATE` and a `TIMESTAMP` literal using a Python `date` and `datetime`. `=` is therefore always `FALSE`, and `<` / `>` raise.\n\n```python\nfrom sqlglot import parse_one\nfrom sqlglot.optimizer.simplify import simplify\n\nsimplify(parse_one(\"TIMESTAMP '2024-02-01 00:00:00' = DATE '2024-02-01'\")).sql()\n# 'FALSE'   expected 'TRUE'\nsimplify(parse_one(\"DATE '2024-01-31' + INTERVAL 1 DAY = DATE '2024-02-01'\")).sql()\n# 'FALSE'   expected 'TRUE'\nsimplify(parse_one(\"TIMESTAMP '2024-01-01 10:00' > DATE '2024-01-01'\")).sql()\n# TypeError: can't compare datetime.datetime to datetime.date\n```\n\nThe full optimizer drops rows because of this. In DuckDB,\n\n```sql\nSELECT x FROM (SELECT DATE '2024-01-31' AS x) WHERE x + INTERVAL 1 DAY = DATE '2024-02-01'\n```\n\nreturns one row, but `optimize(..., dialect=\"duckdb\")` turns the filter into `FALSE` and returns none.\n\nPostgres 17 gives `t|t|t` for `SELECT TIMESTAMP '2024-02-01 00:00:00' = DATE '2024-02-01', TIMESTAMP '2024-01-01 10:00' > DATE '2024-01-01', DATE '2024-01-31' + INTERVAL '1 day' = DATE '2024-02-01'`.\n\nThe `DATE + INTERVAL = DATE` case folded to `TRUE` before #9070, where the sum started keeping a timestamp type. The `TypeError` on `<` / `>` happened before that commit too. The comparison is in the `_is_date_literal(a) and _is_date_literal(b)` branch of `_simplify_binary` in `optimizer/simplify.py`.\n\nDocs: https://www.postgresql.org/docs/current/functions-datetime.html, https://duckdb.org/docs/stable/sql/data_types/timestamp\n",
+  "test_files": [
+    "tests/dialects/test_bigquery.py",
+    "tests/fixtures/optimizer/simplify.sql",
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/dialect.py",
+    "sqlglot/dialects/sqlite.py",
+    "sqlglot/optimizer/simplify.py",
+    "sqlglot/typing/bigquery.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_bigquery.TestBigQuery::test_annotate_datetime_arithmetic",
+    "tests.test_optimizer.TestOptimizer::test_simplify",
+    "tests.test_optimizer.TestOptimizer::test_simplify_temporal_comparison_without_types"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-11-19T16:51:03Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 52.7,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "04a419d5f00d"
+}

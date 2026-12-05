@@ -1,0 +1,38 @@
+{
+  "target": "sqlglot",
+  "number": 7735,
+  "title": "feat(snowflake): add UNDROP support for all Snowflake Time Travel obj\u2026",
+  "merged_at": "2026-06-15T11:37:28Z",
+  "merge_sha": "2e7f8b7e6eea5301a902bacf09e00f853e6c77b5",
+  "base_head": "2e7f8b7e6eea5301a902bacf09e00f853e6c77b5",
+  "issue_number": 7734,
+  "issue_title": "Snowflake's UNDROP statement",
+  "issue_body": "**Is your feature request related to a problem? Please describe.**\nSQLGlot currently throws a ParseError on Snowflake's UNDROP statement - a Time Travel command for restoring dropped objects\n\n**Describe the solution you'd like**\nSupport UNDROP qurey type:\nhttps://docs.snowflake.com/en/sql-reference/sql/undrop\n\nThank you!\n",
+  "test_files": [
+    "tests/dialects/test_snowflake.py"
+  ],
+  "other_files": [
+    "sqlglot/dialects/snowflake.py",
+    "sqlglot/expressions/ddl.py",
+    "sqlglot/generators/snowflake.py",
+    "sqlglot/parsers/snowflake.py",
+    "sqlglot/tokenizer_core.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_undrop"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "Danielhaiman",
+    "issue_created_at": "2026-06-11T09:07:43Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 75.6,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "095193a1448b"
+}

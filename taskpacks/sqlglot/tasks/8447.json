@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8447,
+  "title": "fix(transforms): avoid projecting window-only columns in eliminate_qualify [WORKBUDDY]",
+  "merged_at": "2026-09-28T11:49:49Z",
+  "merge_sha": "b3b6c57cea516bf8f76c6262b308d86dff82ca1b",
+  "base_head": "b3b6c57cea516bf8f76c6262b308d86dff82ca1b",
+  "issue_number": 8446,
+  "issue_title": "eliminate_qualify selects the columns inside a moved window, and replaces a table-qualified column with a same-named alias",
+  "issue_body": "Read dialect `snowflake`, write dialect `postgres`. Reproduced on 30.17.0; `transforms.eliminate_qualify` on `main` (8bd7686) is the same code. Every dialect whose generator runs `eliminate_qualify` is affected, including T-SQL, MySQL, Oracle, Trino, Presto, Hive, Spark and SQLite.\n\n`eliminate_qualify` moves each window function in QUALIFY into a subquery's SELECT as `_w`, and filters on `_w` outside. Two of its steps go wrong when the window reads columns:\n\n1. It also adds each column found inside the window to the subquery's SELECT. The subquery already computes the window, so those columns aren't needed, and adding them breaks the query when:\n   - the query is grouped and the window aggregates the column, like `s` in `ORDER BY SUM(s)`: the column is selected ungrouped;\n   - the window holds a subquery: its columns, like `y.s`, are selected where their table isn't in scope.\n2. Before moving the window, it replaces each column inside it whose name matches a SELECT alias with that alias's expression. It checks only the name, so a column that names its table, like `x.s`, is replaced too, though it reads the table and not the alias. Beside `SUM(x.s) AS s`, `SUM(x.s)` becomes `SUM(SUM(x.s))`.\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nfor sql in [\n    \"SELECT d, c, SUM(s) AS t FROM x GROUP BY d, c QUALIFY RANK() OVER (PARTITION BY d ORDER BY SUM(s) DESC) <= 3\",\n    \"SELECT x.c, SUM(x.s) AS s FROM x GROUP BY x.c QUALIFY RANK() OVER (ORDER BY SUM(x.s) DESC) <= 3\",\n    \"SELECT x.c, SUM(x.s) AS t FROM x GROUP BY x.c QUALIFY RANK() OVER (ORDER BY (SELECT SUM(y.s) FROM y WHERE y.c = x.c) DESC) <= 3\",\n]:\n    print(sqlglot.transpile(sql, read=\"snowflake\", write=\"postgres\")[0])\n```\n\nOutput:\n\n```\nSELECT d, c, t FROM (SELECT d, c, SUM(s) AS t, RANK() OVER (PARTITION BY d ORDER BY SUM(s) DESC) AS _w, s FROM x GROUP BY d, c) AS _t WHERE _w <= 3\nSELECT c, s FROM (SELECT x.c, SUM(x.s) AS s, RANK() OVER (ORDER BY SUM(SUM(x.s)) DESC) AS _w FROM x GROUP BY x.c) AS _t WHERE _w <= 3\nSELECT c, t FROM (SELECT x.c, SUM(x.s) AS t, RANK() OVER (ORDER BY (SELECT SUM(y.s) FROM y WHERE y.c = x.c) DESC) AS _w, y.s FROM x GROUP BY x.c) AS _t WHERE _w <= 3\n```\n\nExpected:\n\n```\nSELECT d, c, t FROM (SELECT d, c, SUM(s) AS t, RANK() OVER (PARTITION BY d ORDER BY SUM(s) DESC) AS _w FROM x GROUP BY d, c) AS _t WHERE _w <= 3\nSELECT c, s FROM (SELECT x.c, SUM(x.s) AS s, RANK() OVER (ORDER BY SUM(x.s) DESC) AS _w FROM x GROUP BY x.c) AS _t WHERE _w <= 3\nSELECT c, t FROM (SELECT x.c, SUM(x.s) AS t, RANK() OVER (ORDER BY (SELECT SUM(y.s) FROM y WHERE y.c = x.c) DESC) AS _w FROM x GROUP BY x.c) AS _t WHERE _w <= 3\n```\n\nI ran both in DuckDB over the same tables `x (d INT, c VARCHAR, s INT)` and `y (c VARCHAR, s INT)`, with Postgres's null order (`SET default_null_order = 'nulls_last_on_asc_first_on_desc'`). DuckDB refuses each current output:\n\n| Query | Error |\n| --- | --- |\n| 1 | `Binder Error: column \"s\" must appear in the GROUP BY clause or must be part of an aggregate function.` |\n| 2 | `Binder Error: aggregate function calls cannot be nested` |\n| 3 | `Binder Error: Referenced table \"y\" not found!` |\n\nEach expected output returns the same rows as `sqlglot.transpile(sql, read=\"snowflake\", write=\"duckdb\")`, which keeps QUALIFY.\n\n**A possible fix**\n\n```diff\n             if isinstance(select_candidate, exp.Window):\n                 if expression_by_alias:\n                     for column in select_candidate.find_all(exp.Column):\n                         expr = expression_by_alias.get(column.name)\n-                        if expr:\n+                        if expr and not column.table:\n                             column.replace(expr)\n@@\n-            elif select_candidate.name not in expression.named_selects:\n+            elif select_candidate.name not in expression.named_selects and not select_candidate.find_ancestor(exp.Window):\n                 expression.select(select_candidate.copy(), copy=False)\n```\n\nWith it, the queries above print as expected, and:\n\n- A column outside any window is still selected, since the outer WHERE reads it: `QUALIFY ROW_NUMBER() OVER (PARTITION BY d ORDER BY e) = 1 AND f > 0` still adds `f`. It no longer adds `e`, which only the window reads.\n- An unqualified alias inside the window is still replaced: `ORDER BY t DESC` beside `SUM(x.s) AS t` still becomes `ORDER BY SUM(x.s) DESC`.\n\n**Official Documentation**\n\n[QUALIFY](https://docs.snowflake.com/en/sql-reference/constructs/qualify): \"In a SELECT statement, the QUALIFY clause filters the results of window functions.\" Its evaluation order puts QUALIFY after GROUP BY, HAVING and WINDOW, so a window in QUALIFY is computed over the grouped rows, as it would be in the SELECT list. Computing it in the subquery's SELECT needs no other column from inside it.\n",
+  "test_files": [
+    "tests/test_transforms.py"
+  ],
+  "other_files": [
+    "sqlglot/transforms.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_transforms.TestTransforms::test_eliminate_qualify"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "inchang-ing",
+    "issue_created_at": "2026-09-27T05:53:15Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 34.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "62f854b6239b"
+}

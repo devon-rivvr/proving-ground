@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 8196,
+  "title": "Feat(bigquery): support digit-prefixed field names",
+  "merged_at": "2026-08-16T20:55:25Z",
+  "merge_sha": "20f2f7035df0bda3b8a8e2c25e211a6fa0eb6b77",
+  "base_head": "20f2f7035df0bda3b8a8e2c25e211a6fa0eb6b77",
+  "issue_number": 8175,
+  "issue_title": "BigQuery: data.144A_FLAG silently mis-parses to data.144 AS A_FLAG; compiled build raises bare TypeError",
+  "issue_body": "BigQuery allows JSON/STRUCT field names that begin with digits. `sqlglot` mis-tokenizes the leading digits as a numeric literal, which produces a structurally invalid `Column` node. The two distribution builds then diverge: the pure-Python wheel returns the bad AST silently, while `sqlglot[c]` raises a bare `TypeError` that is not a `SqlglotError`.\n\nBoth behaviours reproduce on 30.17.0.\n\n## Reproduction\n\n```python\nimport sqlglot\nsqlglot.parse_one(\"SELECT data.144A_FLAG FROM t\", dialect=\"bigquery\")\n```\n\n| input (dialect=`bigquery`) | `sqlglot` 30.17.0 | `sqlglot[c]` 30.17.0 |\n|---|---|---|\n| `SELECT data.144A_FLAG FROM t` | parses, wrong AST | `TypeError` |\n| `SELECT t.1a FROM t` | parses, wrong AST | `TypeError` |\n| `SELECT STRING(data.144A_FLAG) FROM t` | `ParseError` | `TypeError` |\n\n## 1. Silent mis-parse (pure-Python build)\n\nThe field access is reinterpreted as a float projection plus an implicit alias:\n\n```python\n>>> p = sqlglot.parse_one(\"SELECT data.144A_FLAG FROM t\", dialect=\"bigquery\")\n>>> p.sql(dialect=\"bigquery\")\n'SELECT data.144 AS A_FLAG FROM t'\n\n>>> repr(p.expressions[0])\nAlias(\n  this=Column(\n    this=Literal(this=144, is_string=False),\n    table=Identifier(this=data, quoted=False)),\n  alias=Identifier(this=A_FLAG, quoted=False))\n```\n\n`Column.this` is a `Literal`, so `Column.parts` returns `['Identifier', 'Literal']` \u2014 but it is annotated `-> list[Identifier | Star]` (`sqlglot/expressions/core.py:1730`). The round-tripped SQL is not equivalent to the input, and nothing signals that.\n\n## 2. Bare `TypeError` on the compiled build\n\n`sqlglot[c]` type-checks arguments at runtime, so the same invalid node raises before the parser's own error handling can turn it into a `ParseError`:\n\n```\n  File \"sqlglot/parser.py\", line 6791, in _parse_atom\n  File \"sqlglot/parsers/bigquery.py\", line 524, in _parse_column\nTypeError: union[sqlglot.expressions.core.Identifier, sqlglot.expressions.core.Star] object expected; got sqlglot.expressions.core.Literal\n```\n\n`sqlglot/parsers/bigquery.py:524` is `parts = column.parts`.\n\nThis is the part with the wider blast radius: `except SqlglotError` is the documented way to handle untrusted SQL, and it does not catch this. Installing the `[c]` extra therefore changes the exception contract \u2014 code that is correct against the pure wheel crashes against the compiled one, on identical input and an identical version. We hit this in production: a single unparseable view aborted an entire warehouse metadata crawl for a month, because our handler caught `SqlglotError`.\n\n## The input is valid BigQuery\n\nConfirmed with a BigQuery dry run (`Valid: True`):\n\n```sql\nWITH t AS (SELECT JSON '{\"144A_FLAG\":\"Y\"}' AS data)\nSELECT STRING(data.144A_FLAG) AS is_144a FROM t\n```\n\nDigit-leading keys are common in financial reference data (`144A_FLAG` is the Rule 144A marker in Bloomberg feeds), and BigQuery emits such expressions unquoted in the `view_definition` it stores in `INFORMATION_SCHEMA.VIEWS` \u2014 so they arrive in tooling whether or not the author quoted them.\n\n## Suggested direction\n\n1. In the BigQuery dialect, treat `<identifier> . <digit-leading token>` as field access rather than a numeric literal, so the example parses to a `Column`/`Dot` over `144A_FLAG`.\n2. Independently of (1): whatever the parser cannot model should surface as a `ParseError`, not a `TypeError`. Since the compiled build's runtime checks can fire before the parser's own validation, it would help to guarantee that `parse_one` only ever raises `SqlglotError` \u2014 otherwise every caller of `sqlglot[c]` needs a bare `except Exception`.\n\n## Environment\n\n- sqlglot 30.17.0 (also reproduces on 30.11.0), both `sqlglot` and `sqlglot[c]`\n- Python 3.13, macOS (arm64)\n- dialect: `bigquery`\n",
+  "test_files": [
+    "tests/dialects/test_bigquery.py"
+  ],
+  "other_files": [
+    "sqlglot/parsers/bigquery.py"
+  ],
+  "fail_to_pass": [
+    "tests.dialects.test_bigquery.TestBigQuery::test_bigquery"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "georgesittas",
+    "issue_created_at": "2026-08-14T14:55:33Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 46.0,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "0b8e22913a4b"
+}

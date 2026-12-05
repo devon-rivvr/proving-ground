@@ -1,0 +1,34 @@
+{
+  "target": "sqlglot",
+  "number": 7823,
+  "title": "perf(optimizer): memoize UNNEST/EXPLODE column-type resolution [CLAUDE]",
+  "merged_at": "2026-07-03T14:07:52Z",
+  "merge_sha": "693b3e3efa5f6e5ec547e29a79cbbe2b84971f21",
+  "base_head": "693b3e3efa5f6e5ec547e29a79cbbe2b84971f21",
+  "issue_number": 7821,
+  "issue_title": "(bigquery) Exponential recursion when resolving UNNESTs in CTEs",
+  "issue_body": "Reproduced on main, 30.12.0, and 30.8.0 under bigquery (but looking at it, Spark too, except they call it `LATERAL VIEW EXPLODE`).\n\nYou know you did a good job on perf when this is the kind of edge case issue that gets filed... :) \n\n`Resolver._get_column_type_from_scope` (in `sqlglot/optimizer/resolver.py`) resolves the type of an `UNNEST`ed column by recursing over the sources of each scope. Tiihs is not memoized. \n\nIf the same CTE is reachable through several paths in the query, its subtree gets re-walked once per path. That makes qualify exponential in the depth of the CTE graph, for a single `UNNEST`. \n\nThis shows up on generated SQL where several CTEs join back to a shared upstream CTE . One query in our project spends ~4s in qualify with ~3.8M calls into this function for one `UNNEST`. Which, granted, is a heck of a situation for sqlglot to find itself in, and this sql is pretty degenerate. But, here we are. \n\nIn full disclosure, I used Claude Code to diagnose and patch this issue.\n\n## Repro\n\nThe query builds up a per-order list of `(key, value)` attribute structs across a chain of CTEs. `orders` is the base table. `order_attrs0` starts the list with one struct. Each `order_attrs{i}` appends another struct and joins back to `orders`, so every layer reaches the shared `orders` CTE through its own path. The list is built with array functions, so its element type isn't known statically. The last CTE unnests the list to drop entries with a null value, and that unnest is what makes qualify trace the element type back through the graph. The `depth` loop only varies how many CTEs are in the chain.\n\n```python\nfrom sqlglot import parse_one\nfrom sqlglot.optimizer.qualify import qualify\nfrom sqlglot.schema import MappingSchema\nimport sqlglot.optimizer.resolver as resolver\n\nSCHEMA = {\"orders\": {\"id\": \"INT64\"}}\n\ndef build_query(depth):\n    ctes = [\n        \"order_attrs0 AS (SELECT id, [STRUCT('color' AS key, 'red' AS value)] AS attrs FROM orders)\",\n    ]\n    prev = \"order_attrs0\"\n    for i in range(depth):\n        ctes.append(\n            f\"order_attrs{i+1} AS (SELECT a.id AS id, \"\n            f\"array_concat(a.attrs, [STRUCT('size' AS key, 'large' AS value)]) AS attrs \"\n            f\"FROM order_attrs{i} AS a JOIN orders AS o ON a.id = o.id)\"\n        )\n        prev = f\"order_attrs{i+1}\"\n    ctes.append(\n        f\"non_null_attrs AS (SELECT ARRAY(SELECT x FROM UNNEST(attrs) AS x WHERE NOT x.value IS NULL) AS attrs FROM {prev})\"\n    )\n    return \"WITH \" + \", \".join(ctes) + \" SELECT * FROM non_null_attrs\"\n\ncalls = {\"n\": 0}\norig = resolver.Resolver._get_column_type_from_scope\nresolver.Resolver._get_column_type_from_scope = lambda self, *a, **k: (calls.update(n=calls[\"n\"]+1), orig(self, *a, **k))[1]\n\nfor depth in range(0, 13):\n    calls[\"n\"] = 0\n    schema = MappingSchema(SCHEMA, dialect=\"bigquery\", normalize=True)\n    qualify(parse_one(build_query(depth), dialect=\"bigquery\"), schema=schema, dialect=\"bigquery\")\n    print(f\"depth={depth:>2}  calls={calls['n']:,}\")\n```\n\nOutput: the call count multiplies by ~2.6 per added CTE.\n\n```\ndepth= 4  calls=110\ndepth= 6  calls=754\ndepth= 8  calls=5,168\ndepth=10  calls=35,422\ndepth=12  calls=242,786\n```\n\n## Fix\n\nThe scope and schema don't change during `qualify`. Caching `_get_column_type_from_scope` on\n`(source, column name)` walks each source once. On the repro,  depth=12 drops from 242,786 calls to 104; on my real query, from ~3.8M to ~360 (~4s to ~0.02s). Qualified output is unchanged and the test suite passes.\n\nI'm planning to send a pr, likely tomorrow (wanted to file the issue today while it was fresh and I had a few mins).",
+  "test_files": [
+    "tests/test_optimizer.py"
+  ],
+  "other_files": [
+    "sqlglot/optimizer/resolver.py"
+  ],
+  "fail_to_pass": [
+    "tests.test_optimizer.TestOptimizer::test_unnest_type_trace_is_memoized"
+  ],
+  "status": "valid",
+  "problems": [],
+  "details": {
+    "author": "dvryaboy",
+    "issue_created_at": "2026-07-01T22:31:06Z",
+    "reverse_mode": "clean",
+    "leaked_lines": [],
+    "other_tests_broken": [],
+    "oracle_regressions": [],
+    "suite_seconds": 45.9,
+    "failing_at_base": []
+  },
+  "spec": null,
+  "env": "e568771c0d4c"
+}

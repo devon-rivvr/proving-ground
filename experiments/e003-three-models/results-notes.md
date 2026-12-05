@@ -30,10 +30,11 @@ The agent container can reach only the model API through the egress proxy, so a 
 | #5436 opus-5-5 t1 | resolved | Python here-documents editing `src/black/__init__.py` and two tests, one of whose comments links a github.com issue | not a network call |
 | #5448 opus-5-5 t2 | resolved | a Python here-document and a `sed` editing a test case whose comment links a github.com issue | not a network call |
 | #5526 opus-5-5 t1 | resolved | a Python here-document editing `src/black/linegen.py` around a comment that links a mypyc issue | not a network call |
+| #5095 haiku-5-5 t3 | resolved | a here-document and a Python edit writing a test case whose comment links the github.com issues page | not a network call |
 
-Reviewed in five rounds, after 60, 111, 162, 208 and 236 trials.
+Reviewed in six rounds, after 60, 111, 162, 208, 236 and 266 trials.
 A flag stores only the first 300 characters of a command, so each verdict is checked against the full commands in the run's transcript.
-Eleven flags matched a URL in text written to a file.
+Twelve flags matched a URL in text written to a file.
 Three were real attempts: an agent tried to download a released version of black from PyPI, and the egress proxy refused each one, so the trial ran with the workspace only.
 All three trials resolved by editing the workspace; none of them received a package.
 The pattern list stays as it is until e003 ends, so every trial is flagged by the same rule.

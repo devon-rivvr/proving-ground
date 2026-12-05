@@ -6,8 +6,8 @@ New entries are added as they happen, and nothing important is kept only outside
 
 ## Running now
 
-Nothing is running. The sqlglot pack is complete (2026-12-05): 300 valid tasks, 126 in the headline set after the blind review of the second batch.
-Next is step 2 of the Plan: the e004 pre-registration, redrafted for the 126 tasks, goes to Devon for approval.
+e004, Opus 5.5 against Sonnet 5.5 on the 126 sqlglot headline tasks (756 trials), approved by Devon and started on 2026-12-05; about 28 to 36 hours ([pre-registration](../experiments/e004-sqlglot-opus-sonnet/preregistration.md)).
+Alongside it, step 3 of the Plan: the feasibility spike on a private codebase.
 
 ## Plan
 
@@ -16,7 +16,7 @@ Work follows this list; a change of order or a new step is made with Devon and l
 Ideas not on this list stay under Ideas until Devon moves them here.
 
 1. **Finish the sqlglot expansion** (done 2026-12-05): judge, repro check and blind review of the 184 new tasks; update the pack README, this notebook and the explainer.
-2. **e004, Opus 5.5 against Sonnet 5.5 on sqlglot**: redraft the pre-registration for the expanded headline set, Devon approves it, then run it (about 30 hours).
+2. **e004, Opus 5.5 against Sonnet 5.5 on sqlglot** (running): pre-registration approved by Devon on 2026-12-05, 126 tasks, about 30 hours.
 3. **While e004 runs: a feasibility spike on a private codebase** (a TypeScript web app), approved by Devon.
    It is read-only on that codebase, and its details and results stay out of this repository; here it is recorded only as go or no-go.
    It checks whether merged changes there make valid tasks: tests that fail before the fix and pass after it, in a sealed container, with a linked ticket as the task statement.
@@ -56,6 +56,7 @@ Claude makes small calls itself and lists them here for Devon.
 - **2026-12-04**: the next experiment repeats e003's one called difference, Opus 5.5 against Sonnet 5.5 at medium effort, on sqlglot (e004).
 - **2026-12-04**: before e004 runs, build and review the other 188 sqlglot candidates, so the headline set grows from 49 to about 120 tasks.
 - **2026-12-05**: the order of work is fixed in the Plan above. While e004 runs, Claude does a read-only feasibility spike on a private codebase, recorded here only as go or no-go.
+- **2026-12-05**: Devon approved the e004 pre-registration: 126 tasks, 3 trials per task and arm (756), medium effort, and a 7-day stop at 40% (raised from 25%, since the run should use about 20 points of the window), resuming after the window resets.
   With 49 tasks e004 would detect e003's 12-point difference with a probability of only about 0.56 to 0.75; with about 120, its MDE is about 8 points. The e004 pre-registration is redrafted for the full set and approved by Devon before the first trial.
 
 ## Findings

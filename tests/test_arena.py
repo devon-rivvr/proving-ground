@@ -87,8 +87,31 @@ def test_classify() -> None:
 
 
 def test_network_flags() -> None:
-    commands = ["pytest -q tests/test_black.py", "git clone https://github.com/psf/black /tmp/b", "pip install black"]
-    assert network_flags(commands) == commands[1:]
+    fetching = [
+        "git clone https://github.com/psf/black /tmp/b",
+        "pip install black",
+        "cd /tmp && pip download black==25.1.0 --no-deps 2>&1 | tail -3",
+        "curl -sL https://pypi.org/pypi/black/json",
+        "uv pip install -e .",
+        "python -c 'import urllib.request; urllib.request.urlopen(\"https://pypi.org\")'",
+    ]
+    quiet = [
+        "pytest -q tests/test_black.py",
+        "cat > tests/data/cases/x.py <<'EOF'\n# Regression test for https://github.com/psf/black/issues/3438\nEOF",
+        "sed -i 's|https://github.com/psf/black/issues/4033|issue 4033|' src/black/__init__.py",
+        "grep -rn 'requests' docs/",
+        "git diff --stat",
+        'python -c "import aiohttp" 2>&1',
+    ]
+    assert network_flags(fetching + quiet) == fetching
+
+
+def test_network_flags_keep_the_match_in_long_commands() -> None:
+    command = "python - <<'EOF'\n" + "x = 1\n" * 200 + "EOF\npip download black==23.10.0 --no-deps\n" + "y = 2\n" * 200
+    [flag] = network_flags([command])
+    assert "pip download black==23.10.0" in flag
+    assert flag.startswith("...") and flag.endswith("...")
+    assert len(flag) < 400
 
 
 def test_bootstrap_diff_unpaired() -> None:

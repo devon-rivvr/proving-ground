@@ -41,15 +41,6 @@ Resolve this GitHub issue by changing the code in /work:
 Do not modify {changelog}. When you are done, the fix should be in the files in /work."""
 
 
-# Commands that could fetch the upstream fix. The container has network access because
-# the agent must reach the model, so every transcript is audited for these.
-NETWORK_PATTERNS = (
-    "github.com", "githubusercontent", "pypi.org", "files.pythonhosted",
-    "git clone", "git fetch", "git pull", "git remote", "pip install", "pip download",
-    "uv pip", "curl ", "wget ", "urllib.request", "requests.get", "http://", "https://",
-)  # fmt: skip
-
-
 def bash_commands(stdout: str) -> list[str]:
     commands = []
     for line in stdout.splitlines():
@@ -62,9 +53,34 @@ def bash_commands(stdout: str) -> list[str]:
     return commands
 
 
+# Commands that fetch from the network. A URL on its own is not one: agents often write a
+# link to an issue into a comment or a test case. Every flagged trial is reviewed by hand,
+# and under network mode api_only none of these can reach anything but the model API.
+NETWORK_PATTERN = re.compile(
+    r"\b(?:curl|wget|pipx|npx)\b|\baiohttp\.ClientSession\b|\bhttpx\.(?:get|post|put|head|request|Client|AsyncClient)\b"
+    r"|\bgit\s+(?:clone|fetch|pull|push|ls-remote|remote\s+add|submodule\s+update)\b"
+    r"|\bpip3?\s+(?:install|download|wheel)\b"
+    r"|\buv\s+(?:pip\s+install|add|sync|lock|tool\s+(?:install|run)|run\s+--with)\b|\buvx\b"
+    r"|\bnpm\s+(?:install|i|ci)\b"
+    r"|\burllib\.request\b|\burlopen\(|\brequests\.(?:get|post|put|head|request|Session)\b"
+    r"|\bhttp\.client\b|\bsocket\.(?:socket|create_connection)\b"
+)
+FLAG_CONTEXT = 150  # characters kept on each side of the first match
+
+
 def network_flags(commands: list[str]) -> list[str]:
-    """Commands that match a network pattern. Flagged trials are reviewed by hand."""
-    return [c[:300] for c in commands if any(p in c for p in NETWORK_PATTERNS)]
+    """Each command that runs a fetching tool, cut to the text around its first match.
+
+    The excerpt keeps the match itself, which a cut at the start of a long command can lose.
+    """
+    flags = []
+    for command in commands:
+        match = NETWORK_PATTERN.search(command)
+        if match is None:
+            continue
+        start, end = max(0, match.start() - FLAG_CONTEXT), min(len(command), match.end() + FLAG_CONTEXT)
+        flags.append(("..." if start else "") + command[start:end] + ("..." if end < len(command) else ""))
+    return flags
 
 
 def classify(agent: dict[str, Any], grade: dict[str, Any] | None) -> tuple[str, str]:

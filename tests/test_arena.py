@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from proving_ground.arena import compare, regrade, report, stats
+from proving_ground.arena import compare, recheck, regrade, report, stats
 from proving_ground.arena.batch import window_share
 from proving_ground.arena.experiment import Arm, Experiment, final_rows
 from proving_ground.arena.regrade import edited_other_tests
@@ -233,3 +233,43 @@ def test_window_line_reports_first_last_and_peak() -> None:
         "Subscription use: the 7-day window stood at 2% after the first attempt and 5% after the last; "
         "the 5-hour window peaked at 30%."
     )
+
+
+def test_recheck_selects_trials_that_failed_only_by_breaking_another_test() -> None:
+    # trials.jsonl stores counts; regraded rows store test names: both work.
+    assert recheck.broke_only_other_tests(
+        {"outcome": "agent_failure", "fail_to_pass_failed": 0, "pass_to_pass_failed": 2}
+    )
+    assert recheck.broke_only_other_tests(
+        {"outcome": "agent_failure", "fail_to_pass_failed": [], "pass_to_pass_failed": ["t"]}
+    )
+    assert not recheck.broke_only_other_tests(
+        {"outcome": "agent_failure", "fail_to_pass_failed": 1, "pass_to_pass_failed": 2}
+    )
+    assert not recheck.broke_only_other_tests(
+        {"outcome": "agent_failure", "fail_to_pass_failed": 0, "pass_to_pass_failed": 0}
+    )
+    assert not recheck.broke_only_other_tests(
+        {"outcome": "resolved", "fail_to_pass_failed": 0, "pass_to_pass_failed": 0}
+    )
+    assert not recheck.broke_only_other_tests(
+        {"outcome": "excluded", "fail_to_pass_failed": 0, "pass_to_pass_failed": 1}
+    )
+
+
+def test_recheck_line_appears_only_after_a_recheck(monkeypatch) -> None:
+    e = experiment()
+    monkeypatch.setattr(recheck, "load_recheck", lambda _: None)
+    assert report.recheck_line(e) is None
+
+    rows = [
+        {"task": 1, "arm": "a", "trial": 1, "reproduced": True},
+        {"task": 2, "arm": "b", "trial": 3, "reproduced": False},
+    ]
+    monkeypatch.setattr(recheck, "load_recheck", lambda _: rows)
+    line = report.recheck_line(e)
+    assert line is not None
+    assert "1 of 2 failed the same way" in line
+    assert "Did not reproduce: #2 b t3." in line
+    monkeypatch.setattr(recheck, "load_recheck", lambda _: rows[:1])
+    assert report.recheck_line(e).endswith("1 of 1 failed the same way.")

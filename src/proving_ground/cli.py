@@ -12,6 +12,7 @@ from proving_ground import env as envs
 from proving_ground import github
 from proving_ground.arena import batch as arena_batch
 from proving_ground.arena import compare as arena_compare
+from proving_ground.arena import recheck as arena_recheck
 from proving_ground.arena import regrade as arena_regrade
 from proving_ground.arena import report as arena_report
 from proving_ground.arena import units
@@ -217,6 +218,12 @@ def cmd_arena_regrade(target: Target, args: argparse.Namespace) -> None:
     print(arena_report.write_report(experiment))
 
 
+def cmd_arena_recheck(target: Target, args: argparse.Namespace) -> None:
+    experiment = load_experiment(args.name)
+    rows = arena_recheck.recheck_experiment(experiment, log=lambda m: print(m, flush=True))
+    print(arena_recheck.summary(rows).removeprefix("- "))
+
+
 def cmd_arena_compare(target: Target, args: argparse.Namespace) -> None:
     print(arena_compare.write_comparison(load_experiment(args.a), load_experiment(args.b)))
 
@@ -280,6 +287,8 @@ def main(argv: list[str] | None = None) -> None:
 
     p = sub.add_parser("arena-regrade", help="grade again, with tests/ reset, trials that edited other tests")
     p.add_argument("name")
+    p = sub.add_parser("arena-recheck", help="grade again trials that failed only by breaking another test")
+    p.add_argument("name")
 
     p = sub.add_parser("arena-compare", help="compare the same arms across two experiments on different tasks")
     p.add_argument("a")
@@ -308,6 +317,7 @@ def main(argv: list[str] | None = None) -> None:
         "arena-run": cmd_arena_run,
         "arena-report": cmd_arena_report,
         "arena-regrade": cmd_arena_regrade,
+        "arena-recheck": cmd_arena_recheck,
         "arena-compare": cmd_arena_compare,
     }
     commands[args.command](target, args)

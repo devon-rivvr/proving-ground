@@ -11,7 +11,7 @@ import statistics
 from collections import Counter
 from typing import Any
 
-from proving_ground.arena import regrade, stats, units
+from proving_ground.arena import recheck, regrade, stats, units
 from proving_ground.arena.experiment import Experiment, load_trials
 
 
@@ -21,6 +21,11 @@ def pct(x: float) -> str:
 
 def signed_pts(x: float) -> str:
     return "n/a" if x != x else f"{x * 100:+.0f} pts"  # noqa: PLR0124
+
+
+def recheck_line(experiment: Experiment) -> str | None:
+    checked = recheck.load_recheck(experiment)
+    return None if checked is None else recheck.summary(checked)
 
 
 def grading_line(experiment: Experiment, settled: list[dict[str, Any]]) -> str:
@@ -154,6 +159,7 @@ def render(experiment: Experiment) -> str:
         + (" (only the model API is reachable)." if experiment.network == "api_only" else " (open internet).")
         + f" Trials with a network command flagged for review: {len(flagged)}.",
         f"- Trials that broke tests outside the task: {len(p2p)}.",
+        *filter(None, [recheck_line(experiment)]),
         grading_line(experiment, settled),
         f"- API key source across attempts: {dict(keys)} (must be only `none`: the subscription, never an API key).",
         *filter(None, [effort_line(experiment, rows)]),

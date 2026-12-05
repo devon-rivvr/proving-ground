@@ -34,6 +34,7 @@ Verdict: opus-5-5 resolves more tasks: the interval excludes zero. The observed 
 - Infrastructure failures: 1 of 325 attempts; 0 trials excluded after retries. Reasons: {'no_result_exit_137': 1}.
 - Network: api_only (only the model API is reachable). Trials with a network command flagged for review: 16.
 - Trials that broke tests outside the task: 50.
+- Trials that failed only by breaking another test, graded again in a fresh workspace (`recheck.jsonl`): 39 of 39 failed the same way.
 - Grading reset the whole tests folder for every trial, so no edit to a test can count.
 - API key source across attempts: {'none': 325} (must be only `none`: the subscription, never an API key).
 - Effort: haiku-5-5 medium, sonnet-5-5 medium, opus-5-5 medium. Attempts whose transcript reports any other level: 0 of 325.

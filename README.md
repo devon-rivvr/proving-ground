@@ -44,7 +44,8 @@ Phase 1: the first task pack and the first experiments.
 - [x] A better judge ([spike](spikes/judge-v3/README.md)): showing it each test's failure before the fix, and letting it read the code, raised agreement with the reviewed labels on held-out tasks from 73% to 81% of units
 - [x] A second repository, [tobymao/sqlglot](https://github.com/tobymao/sqlglot) ([taskpacks/sqlglot](taskpacks/sqlglot/README.md)): 116 valid tasks from a sample of 120, 49 in the headline set.
   Its labels went through the same blind review, and the judge agreed with it on 181 of 199 units (91%)
-- [ ] e003: Haiku, Sonnet and Opus 5.5, all at medium effort, on the 36 headline tasks of the second pack
+- [x] [e003-three-models](experiments/e003-three-models/): Haiku, Sonnet and Opus 5.5, all at medium effort, on the 36 headline tasks of the second pack, 324 trials.
+  Opus resolves 12 points more than Sonnet (76% against 64%, 97.5% interval +1 to +24), a called but fragile difference; Haiku (61%) and Sonnet still cannot be told apart ([notes](experiments/e003-three-models/results-notes.md))
 
 ## Usage
 

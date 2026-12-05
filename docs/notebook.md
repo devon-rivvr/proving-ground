@@ -6,7 +6,7 @@ New entries are added as they happen, and nothing important is kept only outside
 
 ## Running now
 
-- **e003-three-models** ([pre-registration](../experiments/e003-three-models/preregistration.md)), started 2026-12-04: Haiku, Sonnet and Opus 5.5 at medium effort, 3 trials each on the 36 headline tasks of the black-at-merge pack, 324 trials.
+Nothing is running. e003 finished on 2026-12-05 (below).
 
 ## Decisions
 
@@ -43,8 +43,20 @@ Claude makes small calls itself and lists them here for Devon.
 - **Unclear issues cost about 40 points** (e002, black).
   Within the same trials, tests the issue specifies pass about 75 to 83% of the time, and tests it does not specify about 30% ([notes](../experiments/e002-unspecified/results-notes.md)).
   This is a correlation on one repository; a causal test is in the ideas below.
-- **Haiku and Sonnet 5.5 could not be told apart** on black so far (e001: 73% and 67% on 11 tasks; e002: 27% each on 16 tasks), with intervals about 30 points wide.
-  e003 has the power to see a 21-point difference.
+- **Opus 5.5 resolves more black tasks than Sonnet 5.5, by 12 points, and the call is fragile** (e003, 36 headline tasks, all at medium effort: Opus 76%, Sonnet 64%, Haiku 61%; [results](../experiments/e003-three-models/results.md), [notes](../experiments/e003-three-models/results-notes.md)).
+  The 97.5% interval is +1 to +24 points, below the planned 21-point MDE; Opus wins 8 tasks and loses 1, and leaving out any one of the 8 puts zero in the interval.
+  Its list-price estimate is about 3.6 times Sonnet's.
+- **Haiku and Sonnet 5.5 still cannot be told apart** on black, now in three experiments (e001: 73% and 67% on 11 tasks; e002: 27% each on 16; e003: 61% and 64% on 36, difference -3 points, 97.5% interval -15 to +9).
+  Haiku costs about a fifth of Sonnet's list-price estimate and takes about twice the turns.
+- **A third of failures fixed the bug and broke something else** (e003: 39 of 107 failed trials passed every hidden test).
+  26 of them had edited the test that then broke, mostly rewriting an existing case's expected output to fit the new behavior; grading restores the tests, so they fail.
+  On #5170, every Haiku and Sonnet trial changed black's stable style, while every Opus trial put the change behind `--preview`, as black's contributing guide asks and as the real pull request did.
+- **Tests a pull request adds that already pass are never labeled.**
+  The task statement check labels FAIL_TO_PASS tests only, but a test the pull request adds that passes before the fix is graded as one that must keep passing, unseen by the agent.
+  In e003 such tests alone failed 8 trials on 2 tasks; both were checked by hand and are fair (#5170 follows the contributing guide; #5471 guards behavior the pre-fix code has).
+- **Agents work around a missing generated file.**
+  black's `src/_black_version.py` is written at install time, and the agent's workspace has none, so 309 of 324 e003 trials wrote a stub before black would import, and one test (`test_schema_entrypoint`) fails for every agent.
+  It is the same for every arm and every experiment so far, so it biases no comparison, but it costs turns and teaches agents that a failing test is normal.
 - **The task statement judge is right about 4 units in 5**, and wrong in both directions.
   Showing it each test's failure before the fix, and letting it read the code, raised held-out agreement from 73% to 81% ([spike](../spikes/judge-v3/README.md)).
 - **What makes an issue specified.**
@@ -91,10 +103,12 @@ None of these is approved yet.
    Devon called the underlying finding one to use in the future.
 2. **The project's own context file.**
    sqlglot ships `CLAUDE.md` and `AGENTS.md`: compare agents with and without them on the same tasks.
-3. **Repeat e003's most interesting comparison on sqlglot**, to see whether it holds on a second repository.
+3. **Repeat e003's most interesting comparison on sqlglot**, to see whether it holds on a second repository: Opus against Sonnet, the only called difference, and a fragile one.
 4. **Effort**: Opus at medium against Opus at high.
 5. **Judge cost**: `spec-v3` did as well as `spec-v4` without reading the code; use it if judging cost matters, and record the judge's time per unit next time.
 6. **The rest of sqlglot**: 188 candidates beyond the first sample.
+7. **A realistic checkout**: give the agent's workspace the generated files an install writes (black's `_black_version.py`), as the grading image already does; a change to the agent's environment, so it starts with a new experiment and is stated in its pre-registration.
+8. **Label pull-request-added tests that already pass**: extend the task statement check to them, so a hidden test that decides a task is always judged.
 
 ## Open questions
 

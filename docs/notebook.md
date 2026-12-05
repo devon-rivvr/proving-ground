@@ -6,7 +6,7 @@ New entries are added as they happen, and nothing important is kept only outside
 
 ## Running now
 
-Nothing is running. e003 finished late on 2026-12-04 (below); e004 is drafted and waits for Devon's approval.
+Nothing is running. e003 finished late on 2026-12-04 (below); the other 188 sqlglot candidates are being built for e004.
 
 ## Decisions
 
@@ -35,7 +35,9 @@ Claude makes small calls itself and lists them here for Devon.
 - **2026-12-04** (Claude): #7957 of sqlglot stays invalid: main's rewritten copy of its merge commit also adds tests that the pull request on GitHub does not have, so the copy is a different change. #8523 and #8709 built on main's copies, which match their pull requests, and are valid.
 - **2026-12-04** (Claude): build a repro probe for sqlglot (backlog idea 6), so its headline set leaves out stale issues as black's does. A Python block runs as an interactive session; a SQL block is parsed, written and optimized in each dialect the issue names; the pre-fix tree is compared with the merge commit. On the first three tasks it shows the bug for #7717 and #7737 and no difference for #7702, whose example optimizes the same on both trees; no-difference cases get a hand check, as on black.
 - **2026-12-04** (Claude): when a sqlglot pull request's merge commit is no longer on main (history was rewritten for 3 of the 120 sampled), build the task at main's copy of that commit, found by the `(#N)` in its subject; the task records GitHub's commit as `details.github_merge_commit`.
-- **2026-12-04**: the next experiment repeats e003's one called difference, Opus 5.5 against Sonnet 5.5 at medium effort, on sqlglot's 49 headline tasks (e004, drafted for approval).
+- **2026-12-04**: the next experiment repeats e003's one called difference, Opus 5.5 against Sonnet 5.5 at medium effort, on sqlglot (e004).
+- **2026-12-04**: before e004 runs, build and review the other 188 sqlglot candidates, so the headline set grows from 49 to about 120 tasks.
+  With 49 tasks e004 would detect e003's 12-point difference with a probability of only about 0.56 to 0.75; with about 120, its MDE is about 8 points. The e004 pre-registration is redrafted for the full set and approved by Devon before the first trial.
 
 ## Findings
 

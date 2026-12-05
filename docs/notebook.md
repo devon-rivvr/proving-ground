@@ -10,6 +10,23 @@ The `spec-v4` judge, then the repro check, on the 184 new sqlglot tasks (started
 The build of the other 188 candidates finished on 2026-12-05: 184 are valid, so the pack has 300 valid tasks of 308.
 Of the 4 invalid, #8476, #8573 and #8908 have no test that fails after reversal (a fix for the compiled extension the suite leaves out, new cases that already pass in pure Python, and a speed fix), and main's copy of #8285 adds tests in `test_clickhouse.py` and `test_mysql.py` that the pull request on GitHub does not have, as #7957's did.
 
+## Plan
+
+The order of work, agreed with Devon on 2026-12-05.
+Work follows this list; a change of order or a new step is made with Devon and logged under Decisions with its reason.
+Ideas not on this list stay under Ideas until Devon moves them here.
+
+1. **Finish the sqlglot expansion** (running): judge, repro check and blind review of the 184 new tasks; update the pack README, this notebook and the explainer.
+2. **e004, Opus 5.5 against Sonnet 5.5 on sqlglot**: redraft the pre-registration for the expanded headline set, Devon approves it, then run it (about 30 hours).
+3. **While e004 runs: a feasibility spike on a private codebase** (a TypeScript web app), approved by Devon.
+   It is read-only on that codebase, and its details and results stay out of this repository; here it is recorded only as go or no-go.
+   It checks whether merged changes there make valid tasks: tests that fail before the fix and pass after it, in a sealed container, with a linked ticket as the task statement.
+4. **Rewrite the issue** (idea 1) on black and sqlglot: the causal test of e002's finding that unclear issues cost about 40 points.
+5. **If the spike says go**: a private task pack on that codebase, then the same rewrite experiment on its own tickets.
+6. **A public TypeScript web-app target** (for example Next.js with Postgres), scouted as sqlglot was, so the results cover more than Python libraries.
+
+Later, unordered: the project's own context file (idea 2), effort (idea 4), a realistic checkout (idea 7), and labeling pull-request-added tests (idea 8).
+
 ## Decisions
 
 Decisions are Devon's unless marked as Claude's.
@@ -34,11 +51,12 @@ Claude makes small calls itself and lists them here for Devon.
 - **2026-12-04**: sqlglot becomes the second target, in addition to black, not instead.
 - **2026-12-04** (Claude): build a seeded random sample of 120 of sqlglot's 308 candidates first, to keep review manageable; the rest can be added later.
 - **2026-12-04** (Claude): flag #5544 and #5646 of black-at-merge as stale after a hand check, extending Devon's stale-issue rule.
-- **2026-12-04** (Claude): #7957 of sqlglot stays invalid: main's rewritten copy of its merge commit also adds tests that the pull request on GitHub does not have, so the copy is a different change. #8523 and #8709 built on main's copies, which match their pull requests, and are valid.
+- **2026-12-04** (Claude): #7957 of sqlglot stays invalid: main's rewritten copy of its merge commit also adds tests that the pull request on GitHub does not have, so the copy is a different change. #8523 and #8709 built on main's copies, which match their pull requests, and are valid. (Corrected 2026-12-05: main's copies are amended commits with different content, not the same change; see Findings.)
 - **2026-12-04** (Claude): build a repro probe for sqlglot (backlog idea 6), so its headline set leaves out stale issues as black's does. A Python block runs as an interactive session; a SQL block is parsed, written and optimized in each dialect the issue names; the pre-fix tree is compared with the merge commit. On the first three tasks it shows the bug for #7717 and #7737 and no difference for #7702, whose example optimizes the same on both trees; no-difference cases get a hand check, as on black.
 - **2026-12-04** (Claude): when a sqlglot pull request's merge commit is no longer on main (history was rewritten for 3 of the 120 sampled), build the task at main's copy of that commit, found by the `(#N)` in its subject; the task records GitHub's commit as `details.github_merge_commit`.
 - **2026-12-04**: the next experiment repeats e003's one called difference, Opus 5.5 against Sonnet 5.5 at medium effort, on sqlglot (e004).
 - **2026-12-04**: before e004 runs, build and review the other 188 sqlglot candidates, so the headline set grows from 49 to about 120 tasks.
+- **2026-12-05**: the order of work is fixed in the Plan above. While e004 runs, Claude does a read-only feasibility spike on a private codebase, recorded here only as go or no-go.
   With 49 tasks e004 would detect e003's 12-point difference with a probability of only about 0.56 to 0.75; with about 120, its MDE is about 8 points. The e004 pre-registration is redrafted for the full set and approved by Devon before the first trial.
 
 ## Findings

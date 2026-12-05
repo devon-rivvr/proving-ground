@@ -82,7 +82,16 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_spark.py::TestSpark.test_grouping_sets_as_group_by_element": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "08f571bc2ca1"
 }

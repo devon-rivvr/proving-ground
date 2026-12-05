@@ -47,7 +47,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
     "judged_at": "2026-12-05T15:13:56+00:00",
-    "fully_specified": false,
+    "fully_specified": true,
     "units": [
       {
         "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_case_when_where",
@@ -93,7 +93,22 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_optimizer.py::TestOptimizer.test_unnest_case_when_where": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Pre-fix unnest maps ANY to its EQ parent and climbs And/Or/Paren before the WHERE check. A simulated fix that also climbs through CASE WHEN and a comparison passed all three conditions (IN, empty IN, ANY with AND/OR), both in shape and in DuckDB results.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "62114677be27"
 }

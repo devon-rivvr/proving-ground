@@ -70,7 +70,16 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_expressions.py::TestExprs.test_literal_number_decimal": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "c05cd254768a"
 }

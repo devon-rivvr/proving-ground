@@ -115,7 +115,28 @@
       "tests/dialects/test_postgres.py::TestPostgres.test_date_interval_timestamp",
       "tests/test_optimizer.py::TestOptimizer.test_simplify_interval_addition_without_types"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_postgres.py::TestPostgres.test_date_interval_timestamp": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the judge: With the issue's suggested fix applied to a copy (keep parens around Interval operands, fold Add only when operands share a parent), the Add cases pass. 'TIMESTAMP - DATE - INTERVAL' still folds to CAST(...) - DATE. That subtraction chain is not in the issue.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_simplify_interval_addition_without_types": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: With the issue's suggested fix applied to a copy, untyped 'd + (i + i)' still becomes 'd + i + i' and returns 2024-03-29 instead of 03-31. The issue keeps parens only for exp.Interval operands, so untyped columns fall outside it.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "c05cd254768a"
 }

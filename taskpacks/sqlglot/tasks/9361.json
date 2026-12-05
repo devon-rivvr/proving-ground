@@ -91,7 +91,22 @@
     "needs_review": [
       "tests/dialects/test_doris.py::TestDoris.test_doris"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_doris.py::TestDoris.test_doris": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_doris.py::TestDoris.test_identity": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "eb18a70b4b7b"
 }

@@ -49,7 +49,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
     "judged_at": "2026-12-05T14:17:44+00:00",
-    "fully_specified": true,
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_unreserved_keywords_as_identifiers",
@@ -72,7 +72,16 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_snowflake.py::TestSnowflake.test_unreserved_keywords_as_identifiers": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Pre-fix, SELECT 1 returning/glob/using/lateral (implicit alias) and DESCRIBE TABLE unpivot fail. Snowflake keeps ALIAS_TOKENS separate from ID_VAR_TOKENS, so a fix covering the issue's column/table positions can miss implicit aliases, which the issue never mentions.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "568cffacfe94"
 }

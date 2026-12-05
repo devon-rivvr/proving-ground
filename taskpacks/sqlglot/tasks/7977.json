@@ -44,7 +44,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
     "judged_at": "2026-12-05T13:21:07+00:00",
-    "fully_specified": true,
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql",
@@ -68,7 +68,16 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Before the fix, the RIGHT and FULL JOIN ON-origin cases already change: the predicate is pushed into (SELECT b FROM y WHERE b = 3) and ON becomes AND TRUE. The fixture expects them unchanged, and the issue says these ON-origin variants are out of scope and not claimed fixed.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "67c2067690e4"
 }

@@ -89,7 +89,16 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_trino.py::TestTrino.test_inline_udf": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "67c2067690e4"
 }

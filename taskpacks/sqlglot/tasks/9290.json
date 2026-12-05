@@ -74,7 +74,16 @@
     "needs_review": [
       "tests/dialects/test_postgres.py::TestPostgres.test_current_time_precision"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_postgres.py::TestPostgres.test_current_time_precision": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "04a419d5f00d"
 }

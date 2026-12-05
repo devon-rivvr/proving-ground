@@ -48,7 +48,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
     "judged_at": "2026-12-05T15:55:01+00:00",
-    "fully_specified": true,
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/dialects/test_spark.py::TestSpark.test_predicate_precedence",
@@ -99,7 +99,16 @@
     "needs_review": [
       "tests/dialects/test_spark.py::TestSpark.test_predicate_precedence"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_spark.py::TestSpark.test_predicate_precedence": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Pre-fix Spark generator writes ILike(EQ(1,2)) as 1 = 2 ILIKE 'FALSE' with no parentheses, and the issue says the round trip is fine. The test's validate_identity cases need new generator parenthesization, including LIKE()/ILIKE() function forms, which the issue does not ask for.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "c05cd254768a"
 }

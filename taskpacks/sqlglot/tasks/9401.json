@@ -127,7 +127,28 @@
       "tests/dialects/test_duckdb.py::TestDuckDB.test_parameter_token",
       "tests/dialects/test_postgres.py::TestPostgres.test_postgres"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_duckdb.py::TestDuckDB.test_parameter_token": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_materialize.py::TestMaterialize.test_heredoc": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "eb18a70b4b7b"
 }

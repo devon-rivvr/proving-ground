@@ -86,7 +86,16 @@
     "needs_review": [
       "tests/dialects/test_mysql.py::TestMySQL.test_bitwise_precedence"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_mysql.py::TestMySQL.test_bitwise_precedence": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "cb1f7efa69a7"
 }

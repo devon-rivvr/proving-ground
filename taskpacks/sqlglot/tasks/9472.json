@@ -175,7 +175,34 @@
     "needs_review": [
       "tests/dialects/test_oracle.py::TestOracle.test_pseudocolumns"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_oracle.py::TestOracle.test_merge_ora_rowscn": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_oracle.py::TestOracle.test_ora_rowscn_source": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_oracle.py::TestOracle.test_pseudocolumns": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_oracle.py::TestOracle.test_user_and_uid": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "c05cd254768a"
 }

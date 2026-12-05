@@ -83,7 +83,16 @@
     "needs_review": [
       "tests/test_transforms.py::TestTransforms.test_eliminate_qualify"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_transforms.py::TestTransforms.test_eliminate_qualify": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "62f854b6239b"
 }

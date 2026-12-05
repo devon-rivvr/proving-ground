@@ -130,7 +130,28 @@
     "needs_review": [
       "tests/dialects/test_sqlite.py::TestSQLite.test_unannotated_integer_division_targets"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_sqlite.py::TestSQLite.test_unannotated_integer_division_does_not_mutate_expression": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the judge: Before the fix, repeated sql('duckdb', copy=False) gives NULLIF(NULLIF(2, 0), 0), because nullif_zero_divisor calls replace. The typed-cast path mutates the same way. The test requires no mutation, which the issue never mentions.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_sqlite.py::TestSQLite.test_unannotated_integer_division_targets": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_sqlite.py::TestSQLite.test_unannotated_integer_literal_division": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "62114677be27"
 }

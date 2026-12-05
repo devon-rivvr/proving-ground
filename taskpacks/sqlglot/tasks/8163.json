@@ -69,7 +69,16 @@
     "needs_review": [
       "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "0b8e22913a4b"
 }

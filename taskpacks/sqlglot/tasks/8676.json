@@ -289,7 +289,52 @@
     "needs_review": [
       "tests/dialects/test_mysql.py::TestMySQL.test_is_null"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_duckdb.py::TestDuckDB.test_is_precedence": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_hive.py::TestHive.test_is_precedence": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_mysql.py::TestMySQL.test_is_null": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Before the fix, ISNULL(NULL = NULL) and ISNULL(NOT TRUE) give '(NULL = NULL IS NULL)' and '(NOT TRUE IS NULL)'. A parser fix alone would not add the inner parens the test requires in 5 dialects. The NOT case and MySQL ISNULL generation are not in the Postgres parser issue.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_postgres.py::TestPostgres.test_is_precedence": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_sqlite.py::TestSQLite.test_is_precedence": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_parser.py::TestParser.test_is_precedence": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "cb1f7efa69a7"
 }

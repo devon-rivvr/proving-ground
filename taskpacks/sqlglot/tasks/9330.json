@@ -118,7 +118,28 @@
       "tests/dialects/test_snowflake.py::TestSnowflake.test_regexp_functions",
       "tests/test_build.py::TestBuild.test_build"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_snowflake.py::TestSnowflake.test_regexp_functions": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: A simulated natural fix (keep a same-class left chain bare, always wrap a Binary right operand) yields exactly (12 * 3600) + (34 * 60) + (56 + (987654321 / 1000000000.0)). Wrapping the left chain is ruled out by the visible 1 + x + 2 + 3 case.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_build.py::TestBuild.test_build": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: The same simulated fix passes every arithmetic case but gives x = 1 = TRUE for x.eq(1).eq(True). The expected (x = 1) = TRUE needs a comparison-specific rule for left chains that the arithmetic-only issue does not state.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "04a419d5f00d"
 }

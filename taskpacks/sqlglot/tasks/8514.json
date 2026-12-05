@@ -114,7 +114,22 @@
     "needs_review": [
       "tests/dialects/test_tsql.py::TestTSQL.test_null_ordering_simulation_resolves_ordered_against_projection"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_mysql.py::TestMySQL.test_null_ordering_simulation_resolves_ordered_against_projection": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_tsql.py::TestTSQL.test_null_ordering_simulation_resolves_ordered_against_projection": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "2fe5c38adeef"
 }

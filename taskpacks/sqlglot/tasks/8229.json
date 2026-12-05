@@ -140,7 +140,34 @@
       "tests/dialects/test_mysql.py::TestMySQL.test_analyze",
       "tests/dialects/test_postgres.py::TestPostgres.test_analyze"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_mysql.py::TestMySQL.test_analyze": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_postgres.py::TestPostgres.test_analyze": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_tsql.py::TestTSQL.test_tsql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_parser.py::TestParser.test_parse_drop_schema": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "08f571bc2ca1"
 }

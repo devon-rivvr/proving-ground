@@ -211,7 +211,34 @@
     "needs_review": [
       "tests/dialects/test_mysql.py::TestMySQL.test_table_query_identifier"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_dialect.py::TestDialect.test_table_query": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_mysql.py::TestMySQL.test_table_query_identifier": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: _parse_paren calls _parse_select first. So a TABLE-query branch there would capture MySQL '(table.x)' unless it checks for a following dot. That identifier guard and the INSERT ... TABLE rewrite (already round-tripped as TABLE u before the fix) are not in the issue.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_postgres.py::TestPostgres.test_table_query": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_trino.py::TestTrino.test_table_query_function": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "a0c85dc259e2"
 }

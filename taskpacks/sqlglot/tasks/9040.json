@@ -340,7 +340,76 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_eliminate_positional_joins": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_merge_any_join_inputs": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_merge_asof_join_inputs": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_merge_positional_join_inputs": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_optimize + tests/fixtures/optimizer/optimizer.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_optimize_match_selecting_joins": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_optimize_snowflake_asof_without_on": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_optimize_special_joins": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Pre-fix pushdown already moves x.a = 3 into a left-side subquery for POSITIONAL/PASTE joins and y.b = 3 into an inner-joined source before POSITIONAL. A fix guarding the right-hand join node, as the issue's root cause describes, leaves those pushes in place.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_unnest_positional_join_predicates": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "a0c85dc259e2"
 }

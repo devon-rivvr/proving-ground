@@ -45,7 +45,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
     "judged_at": "2026-12-05T13:20:13+00:00",
-    "fully_specified": true,
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/test_executor.py::TestExecutor.test_sql_three_valued_boolean_logic",
@@ -77,7 +77,16 @@
     "needs_review": [
       "tests/test_executor.py::TestExecutor.test_sql_three_valued_boolean_logic"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_executor.py::TestExecutor.test_sql_three_valued_boolean_logic": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Pre-fix, NOT NULL and the AND/OR literal cases already pass. NULL IN (1, 2) returns False and 3 NOT IN (1, 2, NULL) returns True because the generator emits Python 'in'. NULL-aware IN is a separate operator the issue never mentions.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "67c2067690e4"
 }

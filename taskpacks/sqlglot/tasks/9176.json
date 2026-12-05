@@ -172,7 +172,40 @@
     "needs_review": [
       "tests/dialects/test_dialect.py::TestDialect.test_format"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_dialect.py::TestDialect.test_format": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_duckdb.py::TestDuckDB.test_format": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_duckdb.py::TestDuckDB.test_format_literal": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_duckdb.py::TestDuckDB.test_format_uppercase": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "62114677be27"
 }

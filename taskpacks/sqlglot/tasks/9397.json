@@ -47,7 +47,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
     "judged_at": "2026-12-05T15:48:46+00:00",
-    "fully_specified": true,
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_array_join",
@@ -77,7 +77,16 @@
     "needs_review": [
       "tests/dialects/test_clickhouse.py::TestClickhouse.test_array_join"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_clickhouse.py::TestClickhouse.test_array_join": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Before the fix, 'INNER ARRAY JOIN arr' round-trips as 'ARRAY INNER JOIN arr', a separate generator bug. The test's INNER ARRAY JOIN case needs that fixed too, and the issue never mentions INNER ARRAY JOIN.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "eb18a70b4b7b"
 }

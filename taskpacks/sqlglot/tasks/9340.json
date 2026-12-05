@@ -94,7 +94,22 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_build.py::TestBuild.test_build": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_optimize_built_is_not": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Simulated with the issue's own suggested fix (skip the right-hand Not wrap for Is): build output is right, but optimize simplifies the Not operand and returns wrong DuckDB rows for all three cases (x IS NULL, IS FALSE, IS TRUE). The issue never mentions the optimizer.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "eb18a70b4b7b"
 }

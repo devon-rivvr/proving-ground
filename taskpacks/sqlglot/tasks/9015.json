@@ -48,7 +48,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
     "judged_at": "2026-12-05T14:48:59+00:00",
-    "fully_specified": true,
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
@@ -98,7 +98,22 @@
     "needs_review": [
       "tests/dialects/test_postgres.py::TestPostgres.test_postgres"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Before the fix, '+ 1 * 2' gives 'INTERVAL '1'' and \"'2024-01-01' dt\" gives 'INTERVAL '2024-01-01 DT''. A fix keyed on the following '::' cast, or that checks for a unit word after the string, still fails these cases. The issue never mentions them.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_parser.py::TestParser.test_parse_intervals": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "a0c85dc259e2"
 }

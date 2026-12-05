@@ -72,7 +72,16 @@
     "needs_review": [
       "tests/dialects/test_tsql.py::TestTSQL.test_tsql"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_tsql.py::TestTSQL.test_tsql": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "ad571b7185e8"
 }

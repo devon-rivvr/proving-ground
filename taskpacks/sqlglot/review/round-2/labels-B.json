@@ -1,0 +1,866 @@
+{
+ "7735": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_undrop": {
+   "specified": true,
+   "reason": "The issue asks for Snowflake UNDROP support and links the docs that list these object kinds; round-tripping each UNDROP statement unchanged is what any reasonable fix produces."
+  }
+ },
+ "7802": {
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns": {
+   "specified": false,
+   "reason": "Beyond the issue's pos case, the new assertions require star expansion through an aliased LATERAL subquery and partial column aliases x(c) yielding c and b, which fail before the fix and are separate behaviors the issue never mentions."
+  }
+ },
+ "7835": {
+  "tests/dialects/test_tsql.py::TestTSQL.test_tsql": {
+   "specified": true,
+   "reason": "Round-tripping EXEC/EXECUTE @rc = proc with arguments is exactly the issue's request, and EXEC normalizing to EXECUTE is existing behavior."
+  }
+ },
+ "7880": {
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+   "specified": true,
+   "reason": "The issue states NATURAL JOIN should behave as USING over the schema-derived common columns via the existing coalescing path; chained joins, no-common-column and unknown-schema cases fall out of that approach by leaving NATURAL alone when there is nothing to expand."
+  }
+ },
+ "7921": {
+  "tests/test_optimizer.py::TestOptimizer.test_pushdown_projection + tests/fixtures/optimizer/pushdown_projections.sql": {
+   "specified": false,
+   "reason": "The fixture changes only unquoted Snowflake aliases (a AS A becomes a AS a), while the issue hedges that case preservation is needed at least for quoted sources, so a quoted-only fix is reasonable and fails here."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns": {
+   "specified": false,
+   "reason": "The quoted cases follow from the issue, but the Snowflake assertion requires an unquoted derived alias to keep its case (Cc AS Cc), which the issue leaves optional with 'at least when the source is quoted'."
+  }
+ },
+ "7938": {
+  "tests/dialects/test_dialect.py::TestDialect.test_is_unknown": {
+   "specified": true,
+   "reason": "Postgres x IS NOT UNKNOWN goes through the same IS NOT parse path, so once Postgres keeps IS NOT distinct, the default generator emitting x IS NOT NULL follows directly."
+  },
+  "tests/dialects/test_dialect.py::TestDialect.test_is_with_dcolon": {
+   "specified": true,
+   "reason": "Postgres col IS NOT NULL::BOOLEAN keeping IS NOT NULL inside the cast is the direct consequence of preserving the IS NOT NULL predicate the issue asks for."
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+   "specified": true,
+   "reason": "Postgres NOTNULL is the same predicate as IS NOT NULL, so rendering it as IS NOT NULL instead of NOT x IS NULL is part of fixing the round-trip bug the issue describes."
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_preserve_is_not_null": {
+   "specified": false,
+   "reason": "The round-trip assertions are specified, but the test also requires the AST to be exp.Is with a 'negate' arg, while the issue only offers an IsNotNull node or some flag as options without naming it."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+   "specified": false,
+   "reason": "The fixture checks simplifier behavior (constant folding, complement law, dedup, range simplifier) with the new predicate plus a specific operand ordering in the output, none of which the issue mentions."
+  }
+ },
+ "7950": {
+  "tests/dialects/test_databricks.py::TestDatabricks.test_insert_replace_using": {
+   "specified": true,
+   "reason": "Round-tripping INSERT INTO ... REPLACE USING (cols) SELECT ... in Databricks is exactly the requested support."
+  }
+ },
+ "7961": {
+  "tests/test_executor.py::TestExecutor.test_sql_three_valued_boolean_logic": {
+   "specified": false,
+   "reason": "Besides NOT/AND/OR and the WHERE NOT flag repro, the test requires NULL-aware IN and NOT IN (NULL IN (1, 2) and 3 NOT IN (1, 2, NULL) yielding NULL), which fail before the fix and are not mentioned in the issue."
+  }
+ },
+ "7982": {
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_agg_functions": {
+   "specified": true,
+   "reason": "The issue's exact query must parse and round-trip, and being a ParameterizedAgg is how the existing parser already represents parameterized aggregates without an alias."
+  }
+ },
+ "7984": {
+  "tests/dialects/test_databricks.py::TestDatabricks.test_databricks": {
+   "specified": false,
+   "reason": "The change drops the DATE cast from Databricks-to-T-SQL YEAR generation, a T-SQL output-format detail in another direction that the issue (T-SQL to Postgres DAY) never mentions."
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_extract_date_parts": {
+   "specified": false,
+   "reason": "The test expects EXTRACT(DAY FROM CAST(x AS DATE)) while the issue states the expected output as EXTRACT(DAY FROM FieldDate) with no cast, and it also requires an UnsupportedError for a non-date typed argument."
+  },
+  "tests/dialects/test_tsql.py::TestTSQL.test_day_month_year": {
+   "specified": false,
+   "reason": "It requires T-SQL DAY/MONTH/YEAR to carry an implicit CAST(x AS DATE) in the default dialect while round-tripping without it in T-SQL, a representation choice the issue does not give."
+  }
+ },
+ "8091": {
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse": {
+   "specified": false,
+   "reason": "The issue only asks MODIFY COLUMN to parse as an Alter; the test also fixes the write form to ALTER COLUMN ... TYPE (instead of preserving MODIFY COLUMN), adds IF EXISTS handling, and requires REMOVE DEFAULT to stay a Command."
+  }
+ },
+ "8138": {
+  "tests/test_executor.py::TestExecutor.test_typed_division": {
+   "specified": true,
+   "reason": "Truncating only when both operands are integer types is the fix the issue proposes, and every case (float, cast, decimal, int, negative int, inferred schema) follows from it with the existing int() truncation."
+  }
+ },
+ "8196": {
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_bigquery": {
+   "specified": false,
+   "reason": "Besides the issue's 144A_FLAG case, the test requires purely numeric and exponent field names (data.144, data.1e10, t.144 A_FLAG) to become quoted identifiers, which already round-tripped unquoted before the fix and are not discussed in the issue."
+  }
+ },
+ "8267": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+   "specified": true,
+   "reason": "The issue states the rule: keep the BETWEEN form whenever an end bound is set, which yields all three new SQLite identities, including BETWEEN CURRENT ROW AND CURRENT ROW."
+  }
+ },
+ "8223": {
+  "tests/dialects/test_mysql.py::TestMySQL.test_ddl": {
+   "specified": true,
+   "reason": "Parsing and round-tripping a comma-separated DROP TABLE list in MySQL is the issue's request, and the TEMPORARY/IF EXISTS/CASCADE variant only combines existing DROP modifiers with that list."
+  },
+  "tests/test_serde.py::TestSerde.test_serde + tests/fixtures/identity.sql": {
+   "specified": true,
+   "reason": "The new identity lines are multi-table DROP TABLE round-trips; DROP parsing lives in the shared base parser that MySQL inherits, so a natural fix covers the default dialect and serializes like any other AST."
+  },
+  "tests/test_transpile.py::TestTranspile.test_identity + tests/fixtures/identity.sql": {
+   "specified": true,
+   "reason": "The new identity lines are multi-table DROP TABLE round-trips, which a fix in the shared DROP parser and generator produces in the default dialect as well."
+  }
+ },
+ "8281": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_locks": {
+   "specified": false,
+   "reason": "The test uses check_command_warning, so LOCK must fall back to a generic Command with the unsupported-syntax warning; a fix that parses LOCK into a structured expression, as the issue's request reasonably invites, fails it."
+  }
+ },
+ "8312": {
+  "tests/dialects/test_spark.py::TestSpark.test_grouping_sets_as_group_by_element": {
+   "specified": false,
+   "reason": "Order preservation follows from the title, but the test also asserts a new AST shape (a 'grouping_sets' arg for the suffix form and GroupingSets inside expressions for the element form), an internal representation the issue never gives."
+  }
+ },
+ "8329": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake": {
+   "specified": true,
+   "reason": "The issue states Table.name should return the bare name for IDENTIFIER(:tbl), $tbl and 'literal' payloads, which is exactly what the new assertions check."
+  }
+ },
+ "8360": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+   "specified": false,
+   "reason": "The exact outputs pick among valid forms the issue leaves open: parentheses are kept ((n) || ' DAY' rather than the issue's n || ' DAY'), while a parenthesized negative literal (-1) must fold into the string '-1 DAY'."
+  }
+ },
+ "8400": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_put_to_stage": {
+   "specified": true,
+   "reason": "The issue asks that unquoted PUT parse as exp.Put with the same source and target as the quoted form, so the source is a string literal and regenerates quoted."
+  },
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_staged_files": {
+   "specified": true,
+   "reason": "Same requirement: the unquoted PUT source becomes the same string literal as the quoted form, so it regenerates with quotes instead of falling back to a Command."
+  }
+ },
+ "8433": {
+  "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+   "specified": false,
+   "reason": "The parenthesized comparison complements are specified, but the fixture also adds COALESCE comparison rewrites (e.g. COALESCE(a, NULL, 1) = 1 becoming COALESCE(a, NULL) = 1 OR ... IS NULL) that the pre-fix code does not produce and the issue never mentions."
+  }
+ },
+ "8434": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_timestamp_from_parts": {
+   "specified": false,
+   "reason": "The issue offers both the 7-argument MAKE_TIMESTAMPTZ and MAKE_TIMESTAMP(...) AT TIME ZONE as valid outputs without choosing, and the test also requires type annotation (TIMESTAMPTZ for the Snowflake call with a zone and for the DuckDB AT TIME ZONE form), which the issue never asks for."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_annotate_types + tests/fixtures/optimizer/annotate_types.sql": {
+   "specified": false,
+   "reason": "The fixture adds DuckDB AT TIME ZONE type-annotation rules (DATE/TIMESTAMP variants to TIMESTAMPTZ, TIMESTAMPTZ to TIMESTAMP, TIMETZ stays TIMETZ), which the generation-only issue never mentions."
+  }
+ },
+ "8486": {
+  "tests/test_parser.py::TestParser.test_drop_multiple_columns": {
+   "specified": false,
+   "reason": "The issue's expected AST has two separate Drop actions, one per column, while the test requires a single Drop whose tables list holds both columns."
+  }
+ },
+ "8544": {
+  "tests/dialects/test_mysql.py::TestMySQL.test_weight_string": {
+   "specified": false,
+   "reason": "Round-tripping WEIGHT_STRING(... AS CHAR(1)) is specified, but the test requires a new expression class named exp.WeightString and that the 4-argument form stays Anonymous, neither of which the issue gives."
+  }
+ },
+ "8564": {
+  "tests/dialects/test_presto.py::TestPresto.test_cast": {
+   "specified": false,
+   "reason": "The issue is an open question about Trino literal precision; dropping the precision from Presto TIME/TIMESTAMP WITH TIME ZONE casts is a separate Presto generation change it never asks for."
+  },
+  "tests/dialects/test_presto.py::TestPresto.test_temporal_precision": {
+   "specified": false,
+   "reason": "It requires Presto to drop non-millisecond precision with the exact unsupported message 'Presto only supports millisecond precision for temporal types', none of which the issue states."
+  },
+  "tests/dialects/test_trino.py::TestTrino.test_temporal_literal_precision": {
+   "specified": false,
+   "reason": "The issue asks whether to parameterize all literals or keep up to 3 digits unparameterized without choosing; the test picks explicit precision (including TIMESTAMP(0)) and also fixes Presto output."
+  },
+  "tests/dialects/test_trino.py::TestTrino.test_trino": {
+   "specified": false,
+   "reason": "The updated outputs depend on choosing explicit TIMESTAMP(0)/TIME(3) precision, one of the two options the issue leaves open."
+  }
+ },
+ "8585": {
+  "tests/dialects/test_doris.py::TestDoris.test_match": {
+   "specified": false,
+   "reason": "Parsing the operators is specified, but the test pins an AST interface (exp.Match with a 'kind' arg valued ANY, PHRASE_PREFIX, etc.), SQLite generation with UnsupportedError for MATCH_ALL, NOT normalization and backtick-quoting of match_any as an alias, none of which the issue gives."
+  }
+ },
+ "8642": {
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_order_by_expression_uncache": {
+   "specified": false,
+   "reason": "The title names only _separate_pseudocolumns, while this test checks uncaching when an ORDER BY expression is replaced by its alias, a different replacement site, and inspects the annotator's private _visited set."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_positional_references_uncache": {
+   "specified": false,
+   "reason": "It checks uncaching of replaced positional ORDER BY/GROUP BY ordinals via the annotator's private _visited set, a replacement site beyond the _separate_pseudocolumns path the title-only issue names."
+  }
+ },
+ "8666": {
+  "tests/dialects/test_teradata.py::TestTeradata.test_locking": {
+   "specified": true,
+   "reason": "The issue states the expected output: drop the LOCKING modifier for other dialects and keep SELECT * FROM t, while Teradata keeps it."
+  }
+ },
+ "8670": {
+  "tests/dialects/test_teradata.py::TestTeradata.test_teradata": {
+   "specified": false,
+   "reason": "The two Snowflake outputs come from the issue, but the test also requires reading Snowflake TABLESAMPLE (25) back into Teradata SAMPLE 0.25, dropping a multi-sample SAMPLE 0.6, 0.25 to plain SELECT, and raising UnsupportedError for SAMPLE 10, 20."
+  }
+ },
+ "8688": {
+  "tests/dialects/test_mysql.py::TestMySQL.test_bitwise_precedence": {
+   "specified": true,
+   "reason": "The title asks for MySQL's bitwise operator tiers to be grouped correctly, and every case follows MySQL's documented precedence (^ above * /, shifts below + -, then &, then |) with existing Snowflake BIT* rendering."
+  }
+ },
+ "8742": {
+  "tests/test_optimizer.py::TestOptimizer.test_optimize + tests/fixtures/optimizer/optimizer.sql": {
+   "specified": true,
+   "reason": "The issue's proposed fix is to skip the unnest rewrite unless the IN is an inner-join AND conjunct, so the LEFT JOIN query keeps its IN subquery in the ON clause as the fixture expects."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_subqueries_in_join_on": {
+   "specified": true,
+   "reason": "It only checks that optimized queries return the same rows as the originals for the LEFT JOIN IN, OR-ed IN and correlated scalar shapes the issue lists, which any correct fix satisfies."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql": {
+   "specified": false,
+   "reason": "Beyond the issue's shapes, the fixture pins exact outputs for cases it never mentions, such as keeping an inner-join IN when a later RIGHT/FULL JOIN follows, unnesting a parenthesized conjunct to (TRUE), and placing a decorrelated left-source join before the JOIN."
+  }
+ },
+ "8756": {
+  "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins_preserves_cardinality": {
+   "specified": false,
+   "reason": "Beyond the issue's five cases, the test requires joins to be kept for FETCH FIRST ROW ONLY (which still yields one row, so removing it would be correct) and for QUALIFY-filtered inputs, choices and constructs the issue never mentions."
+  }
+ },
+ "8769": {
+  "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins + tests/fixtures/optimizer/eliminate_joins.sql": {
+   "specified": false,
+   "reason": "The no-op DISTINCT ON case is specified, but the fixture also requires removing joins on DISTINCT ON subqueries proven unique by GROUP BY or LIMIT 1, which the issue's suggested 'for DISTINCT ON, bail out' fix would get wrong."
+  }
+ },
+ "8780": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake": {
+   "specified": true,
+   "reason": "The assertions are the issue's own reproducer and expected output: distinct DataType nodes per cast and both casts becoming BIGINT after an in-place transform."
+  }
+ },
+ "8792": {
+  "tests/dialects/test_oracle.py::TestOracle.test_create_table_tablespace": {
+   "specified": true,
+   "reason": "Making Postgres generate the TABLESPACE property, which the issue requires for round-tripping, directly turns the Oracle-to-Postgres UnsupportedError into CREATE TABLE ... TABLESPACE ts."
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_create_tablespace": {
+   "specified": false,
+   "reason": "Besides the issue's seven statements, the test round-trips CREATE ... USING heap and ON COMMIT clause placement (and CTAS with them), which fail before the fix even without TABLESPACE and are not mentioned in the issue."
+  }
+ },
+ "8797": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_merge_all_by_name": {
+   "specified": true,
+   "reason": "The issue asks that Snowflake UPDATE/INSERT ALL BY NAME parse and round-trip, and map to and from Databricks UPDATE SET * / INSERT *, which is what the assertions check."
+  }
+ },
+ "8813": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake": {
+   "specified": true,
+   "reason": "Treating Snowflake LOCALTIMESTAMP as an alias of CURRENT_TIMESTAMP, as the issue states, parses it to CurrentTimestamp, giving DuckDB CURRENT_TIMESTAMP and the existing CURRENT_TIMESTAMP() rendering in Snowflake, Postgres and Spark."
+  }
+ },
+ "8823": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_listagg": {
+   "specified": true,
+   "reason": "Since generators cannot see the source dialect, the fix sets an empty-string separator when Snowflake parses LISTAGG without a delimiter, which yields the DuckDB and Postgres '' outputs, the Snowflake round-trip and DuckDB's own ',' default."
+  }
+ },
+ "8827": {
+  "tests/dialects/test_tsql.py::TestTSQL.test_tsql": {
+   "specified": true,
+   "reason": "The title names the crash on CTE bodies that are not queries; skipping such bodies in the output-qualification transform makes these lenient-parse CTEs round-trip unchanged."
+  }
+ },
+ "8850": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_base64_alphabet": {
+   "specified": true,
+   "reason": "The issue proposes a single TRANSLATE mapping, and porting the existing helper (which skips characters equal to the default) gives exactly these outputs, including partial and overlapping alphabets."
+  },
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake": {
+   "specified": true,
+   "reason": "The updated DuckDB outputs replace nested REPLACE calls with TRANSLATE(x, '-_+', '+/='), the simultaneous mapping the issue proposes."
+  }
+ },
+ "8857": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+   "specified": false,
+   "reason": "The issue lists three acceptable outcomes (parse into date arithmetic, pass the call through, or report unsupported); the test pins pass-through DATE(x, modifiers...) for DuckDB."
+  }
+ },
+ "8874": {
+  "tests/dialects/test_oracle.py::TestOracle.test_oracle": {
+   "specified": true,
+   "reason": "Keeping the third nlsparam argument of Oracle TO_DATE and TO_TIMESTAMP on round-trip is exactly what the issue asks for."
+  }
+ },
+ "8892": {
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_number_like_identifiers": {
+   "specified": false,
+   "reason": "It requires ClickHouse to read 1e_5 as a single digit-leading identifier (it became 1e5 before the fix), a ClickHouse-specific behavior the DuckDB-focused issue never mentions."
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_digit_separators": {
+   "specified": true,
+   "reason": "The issue states DuckDB's rule that an underscore is a separator only between two digits, otherwise the number ends and the rest is an implicit alias, which produces every expected output."
+  }
+ },
+ "8896": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_min_max": {
+   "specified": false,
+   "reason": "The issue only reports the wrong LEAST/GREATEST output; the test pins a new 'count' arg on Min/Max, UnsupportedError plus the exact warning \"Argument 'count' is not supported\" for other dialects, and ARRAY type annotation, none of which the issue gives."
+  }
+ },
+ "8917": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_create_view_ignore_grants": {
+   "specified": true,
+   "reason": "Parsing CREATE OR REPLACE ... IGNORE GRANTS into a Create that round-trips, like the existing COPY GRANTS, is the issue's request and its minimal testcase."
+  }
+ },
+ "8945": {
+  "tests/dialects/test_presto.py::TestPresto.test_date_trunc_preserves_input_type": {
+   "specified": true,
+   "reason": "The issue asks Trino/Presto to set input_type_preserved like Snowflake; the existing DuckDB generator then emits every expected cast (DATE, TIMESTAMP, TIME), and Athena inherits from Trino."
+  }
+ },
+ "8951": {
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+   "specified": false,
+   "reason": "Beyond the ORDER BY expressions the issue covers, the fixture pins DISTINCT ON expression handling, parenthesized names staying alias references, and a ClickHouse aggregate case, none of which the issue mentions."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_order_by_ambiguous_alias": {
+   "specified": false,
+   "reason": "It requires a new exact error message 'Ambiguous column: email' (the codebase's existing message is \"Ambiguous column 'email'\") for a two-source case the issue does not discuss."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_order_by_source_columns": {
+   "specified": true,
+   "reason": "This is the issue's reproducer: for DuckDB and Postgres, qualify must bind email inside the ORDER BY expression to t.email, so Scope lists it and annotate_types types it VARCHAR, matching DuckDB's execution."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_order_by_using_column": {
+   "specified": true,
+   "reason": "Once a name inside an ORDER BY expression is qualified against the sources, the existing USING expansion turns it into COALESCE, giving the same rows as DuckDB."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_order_by_using_column_collision": {
+   "specified": false,
+   "reason": "It requires Postgres to raise the new exact 'Ambiguous column: email' message while DuckDB resolves the same USING plus CROSS JOIN collision, a dialect distinction and message the issue never gives."
+  }
+ },
+ "8959": {
+  "tests/dialects/test_dialect.py::TestDialect.test_initcap": {
+   "specified": true,
+   "reason": "Nested INITCAP must transpile to DuckDB without the re-parse error; the substrings checked (including REPLACE(NULL, and no CONCAT) match the shape the generator already emits, which a fix building the condition as an AST keeps."
+  }
+ },
+ "8992": {
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+   "specified": false,
+   "reason": "The fixture also changes plain INNER JOIN USING chains to COALESCE(x.b, y.b) = z.b, while the issue only asks for the merged key after FULL/RIGHT joins, so a fix limited to outer joins is reasonable and fails here."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns_using_after_outer_join": {
+   "specified": false,
+   "reason": "Besides the issue's JOIN/LEFT JOIN cases, it checks semantic equivalence for SEMI, ANTI and NATURAL joins after an outer USING join, where a naive merged-key fix can reference columns hidden by SEMI/ANTI joins; the issue never mentions these."
+  }
+ },
+ "8994": {
+  "tests/test_optimizer.py::TestOptimizer.test_simplify_string_comparisons": {
+   "specified": true,
+   "reason": "The issue states the rule: compare literals as strings only when the column is known to be a string type, otherwise leave the predicates unchanged, which is exactly what each dtype case checks."
+  }
+ },
+ "8995": {
+  "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries + tests/fixtures/optimizer/merge_subqueries.sql": {
+   "specified": false,
+   "reason": "The fixture pins a particular classification of many expressions the issue never discusses (POWER, NULLIF, CONCAT, || kept isolated; struct field access, bitwise ops, NULL merged) plus parenthesized joins and subqueries null-supplied by a later RIGHT/FULL join."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries_match": {
+   "specified": true,
+   "reason": "It only checks that the optimized SQLite query returns the same rows as the original, and a fix that merges only projections known to propagate NULL (as the issue asks) keeps the MATCH projection isolated."
+  }
+ },
+ "9004": {
+  "tests/test_tokens.py::TestTokens.test_comment_inside_space_keywords": {
+   "specified": false,
+   "reason": "It requires the comment to be skipped inside a single GROUP_BY/ORDER_BY/PARTITION_BY token with exact comments attached to it, while the issue equally offers splitting these phrases into separate tokens, which fails this test."
+  },
+  "tests/test_transpile.py::TestTranspile.test_comments": {
+   "specified": false,
+   "reason": "The issue says the exact comment placement is not important, but the test pins exact placements and extends to multi-word types like TIMESTAMP WITH LOCAL TIME ZONE and to NULLS LAST, which the issue does not mention."
+  }
+ },
+ "9023": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_generate_series_decimal_steps": {
+   "specified": false,
+   "reason": "It pins normalization of decimal interval strings ('.5 seconds' and '+0.5 seconds' to INTERVAL '0.5 SECONDS', '1. hours' to '1 HOURS') and per-dialect output shapes, none of which the issue discusses; it only asks to keep numeric steps and support compound intervals."
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_generate_series_steps": {
+   "specified": false,
+   "reason": "Keeping numeric and compound steps follows from the issue, but the test also chooses which strings become INTERVAL nodes (signed and space-padded '+ 1 day' normalized to INTERVAL '1 DAY') versus kept verbatim (timestamp steps '1', '00:00:01'), a split the issue does not give."
+  }
+ },
+ "9024": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_convert": {
+   "specified": false,
+   "reason": "Round-tripping is specified, but the test requires reuse of exp.ConvertToCharset with Postgres's argument order mapped to 'source'/'dest' (the reverse of Oracle's from_arg_list) and VARBINARY type annotation, neither stated in the issue."
+  }
+ },
+ "9053": {
+  "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins + tests/fixtures/optimizer/eliminate_joins.sql": {
+   "specified": true,
+   "reason": "The issue asks that joins carrying their condition or row behavior outside ON (USING, NATURAL, RIGHT ... USING, POSITIONAL) not be eliminated, and the test checks that each is preserved unchanged with correct results."
+  }
+ },
+ "9067": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb": {
+   "specified": true,
+   "reason": "The issue states SEMI/ANTI joins should become WHERE EXISTS / NOT EXISTS in Oracle and notes the DuckDB matrix pins the old Oracle output; the updated Oracle row is exactly that."
+  },
+  "tests/dialects/test_oracle.py::TestOracle.test_oracle": {
+   "specified": true,
+   "reason": "The issue gives the exact Oracle outputs: VAR_POP, APPROX_COUNT_DISTINCT, and EXISTS/NOT EXISTS for SEMI/ANTI joins."
+  }
+ },
+ "9085": {
+  "tests/dialects/test_mysql.py::TestMySQL.test_subday_datesub": {
+   "specified": false,
+   "reason": "It covers MySQL/BigQuery DATE_SUB, which the issue never mentions, and pins one of several approaches (TIMESTAMPADD with negated amount for Spark, CAST + INTERVAL for Hive, IF/COALESCE NULL guards, UnsupportedError for Spark 2), while the issue explicitly asks which approach would be accepted."
+  },
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_subday_dateadd": {
+   "specified": false,
+   "reason": "The issue reports the wrong DATE_ADD output but leaves the replacement open; the test pins TIMESTAMPADD for Spark, CAST + INTERVAL for Hive/Spark 2, IF/COALESCE NULL wrapping and UnsupportedError for non-literal amounts in Spark 2."
+  }
+ },
+ "9106": {
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_xor_missing_arguments": {
+   "specified": true,
+   "reason": "The issue lists exactly these inputs and expects a ParseError instead of a bare ValueError, which holds at either error level."
+  }
+ },
+ "9119": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+   "specified": true,
+   "reason": "The issue asks to split multi-argument CHAR into concatenated single-argument calls for dialects whose CHR takes one argument; keeping CHAR for SQLite/MySQL/ClickHouse and T-SQL's CHAR + CHAR follow from each dialect's existing Chr and concat generation."
+  }
+ },
+ "9127": {
+  "tests/dialects/test_tsql.py::TestTSQL.test_boolean_cast_predicates": {
+   "specified": true,
+   "reason": "The issue names WHERE, HAVING, CASE WHEN, AND/NOT operands and TRY_CAST, and expects the first pass to append <> 0 to the BIT cast as the second pass already does."
+  }
+ },
+ "9151": {
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_in_nulls": {
+   "specified": true,
+   "reason": "It only checks that optimized queries return the same rows as the originals across the positions the issue describes and similar ones, which the issue's proposed fix (unnest only when IN/ANY reaches WHERE, HAVING or JOIN ON through AND/OR) preserves."
+  }
+ },
+ "9155": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_date_add_sub_day_units_retain_time": {
+   "specified": true,
+   "reason": "The issue asks SQLite output to use DATETIME for HOUR/MINUTE/SECOND so the time is kept, and this test executes exactly those cases in SQLite."
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+   "specified": true,
+   "reason": "Swapping DATE for DATETIME on sub-day units, as the issue states, gives these outputs with the existing modifier formatting (negated amount for DATE_SUB, (n) || ' HOUR' for columns)."
+  }
+ },
+ "9170": {
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+   "specified": false,
+   "reason": "The two issue cases are specified, but the fixture also pins that REPLACE/RENAME/EXCLUDE affect only their own star when several stars appear, and a Snowflake output ordering for combined REPLACE plus RENAME, none of which the issue mentions."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_star_rename_quoted": {
+   "specified": false,
+   "reason": "It requires quoted RENAME targets (\"mixedCase\", \"B\") to keep their quoting, which already fails for a plain single-table star before the fix and is a separate bug from the USING-column drop."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_star_rename_unexpanded": {
+   "specified": false,
+   "reason": "It checks that a star with RENAME stays unexpanded when expand_stars is False or the source has duplicate columns, a scenario the issue does not discuss."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_star_replace_rename_unexpanded": {
+   "specified": false,
+   "reason": "It pins how an unexpandable star keeps its REPLACE/RENAME modifiers with the REPLACE expression qualified to COALESCE(X.B, Y.B), an output the issue never describes."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_scope_star_rename": {
+   "specified": false,
+   "reason": "It requires Scope.columns to stop counting the RENAME source name as a column (two entries instead of the pre-fix three), a scope behavior separate from the issue's qualify output."
+  }
+ },
+ "9171": {
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_scalar_subquery_key_predicates": {
+   "specified": false,
+   "reason": "It targets scalar subqueries whose value is the join key (inside IN lists and with duplicate keys that must still raise 'More than one row'), a path the issue explicitly sets aside as not the buggy case."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_scalar_subquery_predicate_multiple_rows": {
+   "specified": true,
+   "reason": "Bailing out of unnesting for a non-aggregate scalar value, as the issue points to, leaves the subquery intact, so DuckDB raises 'More than one row' for both original and optimized queries."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_scalar_subquery_predicates": {
+   "specified": true,
+   "reason": "It only checks that optimized queries return the same rows as the originals for non-aggregate scalar subquery values under the comparison shapes the issue describes, which any correct fix satisfies."
+  }
+ },
+ "9197": {
+  "tests/dialects/test_dialect.py::TestDialect.test_cast": {
+   "specified": false,
+   "reason": "The added assertion requires Drill to read CAST as a plain CAST rather than TRY_CAST, a Drill parsing change the title-only issue never mentions."
+  },
+  "tests/dialects/test_dialect.py::TestDialect.test_try_cast_fallback": {
+   "specified": false,
+   "reason": "It requires UnsupportedError for Drill (not in the issue's list) while Hive, which shares no_trycast_sql, must stay silent, plus a warning mentioning TRY_CAST; the issue does not draw this line."
+  }
+ },
+ "9207": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_negative_limit": {
+   "specified": true,
+   "reason": "The issue says to treat a negative SQLite LIMIT literal as LIMIT ALL and expect the same output as Postgres LIMIT ALL, and every expected output (including LIMIT 5, -2 and a bare LIMIT -1) is what LIMIT ALL already generates."
+  }
+ },
+ "9231": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb": {
+   "specified": false,
+   "reason": "The issue offers casting the surviving branch or not collapsing; these Spark RANGE outputs depend on choosing not to collapse IF(FALSE, ARRAY(), SEQUENCE(...)) when types are unknown, a side effect in another construct the issue does not mention."
+  },
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake": {
+   "specified": false,
+   "reason": "The Presto output IF(FALSE, ARRAY[], SEQUENCE(0, 2)) follows only from choosing to leave unknown-type conditionals uncollapsed, one of the two alternatives the issue offers."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+   "specified": false,
+   "reason": "The fixture pins the no-collapse alternative for untyped branches (IF(TRUE, x, y) stays a CASE, WHEN TRUE is no longer turned into ELSE), while the issue equally allows wrapping the surviving branch in a cast."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_simplify_conditional_result_type": {
+   "specified": false,
+   "reason": "It pins specific folding decisions, such as not folding IF(TRUE, 7::DECIMAL(5, 2), 2::DECIMAL(5, 2)) despite identical branch types and never folding without type annotations, choices the issue does not make."
+  }
+ },
+ "9240": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_interval_arithmetic_execution": {
+   "specified": false,
+   "reason": "Exact results depend on type-driven choices beyond the issue: Postgres DATE + INTERVAL must give a DATETIME while MySQL gives a DATE, TIME operands need TIME(...), and WEEK units must convert, unlike the existing DATE_ADD path the issue says to reuse."
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+   "specified": false,
+   "reason": "Untyped cases match the existing modifier path, but timestamp operands must now produce DATETIME(DATETIME(d), '1 DAY') and DATETIME(CURRENT_TIMESTAMP, '-7 DAYS'), whereas the existing DATE_ADD path the issue points to emits DATE for day units."
+  }
+ },
+ "9254": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+   "specified": true,
+   "reason": "The issue states JSON_OBJECTAGG key/value pairs should become JSON_OBJECT_AGG(k, v) in Postgres, and shows JSON_OBJECTAGG(k: v ABSENT ON NULL) is valid there, which is the base generator's existing output for the option-bearing forms."
+  }
+ },
+ "9263": {
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_annotate_datetime_arithmetic": {
+   "specified": false,
+   "reason": "It checks BigQuery type annotation of DATETIME_ADD/DATETIME_SUB/TIMESTAMP_ADD results, which the simplify-focused issue never mentions."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+   "specified": false,
+   "reason": "Beyond the issue's TIMESTAMP/DATE cases, the fixture pins that TIMESTAMPTZ, TIMESTAMP_NS and sub-microsecond Postgres timestamps are left unfolded (with a particular operand order) and BigQuery DATETIME range merging, choices the issue does not make."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_simplify_temporal_comparison_without_types": {
+   "specified": false,
+   "reason": "It requires that untyped TO_DATE comparisons not be folded but annotated ones fold to TRUE, a type-dependence the issue never discusses."
+  }
+ },
+ "9289": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_unicode_identifier": {
+   "specified": false,
+   "reason": "The issue expects SELECT bases FROM t (unquoted), while the test expects the decoded identifier quoted as \"bases\", and it also requires TokenError for invalid code points and UESCAPE characters the issue does not discuss."
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_unicode_identifier_continued_uescape": {
+   "specified": false,
+   "reason": "It checks UESCAPE given as continued string literals across newlines, comment handling, token meta positions and many TokenError cases, none of which the issue mentions."
+  },
+  "tests/test_anonymize.py::TestAnonymize.test_tokenize_error_keeps_delimiter": {
+   "specified": false,
+   "reason": "It checks the anonymize module's masking of a U& identifier before a tokenize error, a separate feature the issue never mentions."
+  },
+  "tests/test_anonymize.py::TestAnonymize.test_unicode_identifier_references": {
+   "specified": false,
+   "reason": "It pins how the anonymize module masks and aligns U& identifier references, output the parsing-focused issue never describes."
+  },
+  "tests/test_anonymize.py::TestAnonymize.test_unicode_identifier_uescape": {
+   "specified": false,
+   "reason": "It pins anonymize masking of U& identifiers with UESCAPE clauses, comments and escape-literal forms, behavior the issue does not mention."
+  }
+ },
+ "9290": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_current_time_precision": {
+   "specified": true,
+   "reason": "The issue asks Postgres to round-trip CURRENT_TIME without parentheses and keep CURRENT_TIMESTAMP's precision, which these identities check (the (0) forms follow from keeping any given precision)."
+  }
+ },
+ "9291": {
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_gap_fill": {
+   "specified": false,
+   "reason": "It requires the TABLE argument to be a new exp.TableArgument node (an interface the issue never names) that can be unwrapped without changing output, for GAP_FILL rather than the user table function in the issue."
+  },
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_ml_functions": {
+   "specified": false,
+   "reason": "It asserts that existing ML/AI functions now hold exp.TableArgument nodes for their TABLE arguments, an AST interface and set of functions the issue does not mention."
+  },
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_table_function_arguments": {
+   "specified": false,
+   "reason": "Round-tripping TABLE arguments is specified, but the test asserts a new exp.TableArgument node and covers ML.DESCRIBE_DATA/VALIDATE_DATA_DRIFT plus a column named table, beyond the issue's user-defined function examples."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_table_argument_sources": {
+   "specified": false,
+   "reason": "It checks optimizer scope tracking of TABLE arguments as CTE references (selected_sources, ref counts, eliminate_ctes, eliminate_subqueries renaming), behavior the parse-only issue never mentions."
+  }
+ },
+ "9317": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_interval_arithmetic_text_column": {
+   "specified": false,
+   "reason": "Flagging as unsupported is suggested, but the test requires the exact message fragment 'may discard the time' and extends the rule to columns typed as VARCHAR, neither given in the issue."
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_interval_arithmetic_unknown_type": {
+   "specified": false,
+   "reason": "The unsupported flag follows the issue's suggestion, but the test pins the exact message fragment 'may discard the time' and the warning-plus-DATE fallback output, which the issue does not specify."
+  }
+ },
+ "9321": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_extract_date_parts": {
+   "specified": true,
+   "reason": "The issue asks Spark and Databricks to write ISODOW as DOW_ISO; mapping the part by name also covers the quoted 'isodow' form, which the Spark generator already unquotes."
+  }
+ },
+ "9324": {
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_unnest_with_offset": {
+   "specified": true,
+   "reason": "The issue gives the expected Snowflake output and a patch that excludes WITH OFFSET names case-insensitively from unnest qualification, which yields every new assertion, including the struct-field case."
+  }
+ },
+ "9325": {
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_string_agg": {
+   "specified": false,
+   "reason": "It pins an exact ordered fallback (SORT_ARRAY over STRUCT sort keys wrapped in NULLIF) and UnsupportedError for LIMIT, while the issue only gives the unordered ARRAY_JOIN(COLLECT_LIST(x), sep) form."
+  },
+  "tests/dialects/test_databricks.py::TestDatabricks.test_listagg_default_separator": {
+   "specified": false,
+   "reason": "It pins the exact ordered STRUCT/SORT_ARRAY fallback and a Databricks version cutoff (16.3 vs LISTAGG), neither of which the issue gives."
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb": {
+   "specified": false,
+   "reason": "It requires the unordered fallback to wrap the list in NULLIF(..., ARRAY()), a detail beyond the issue's ARRAY_JOIN(COLLECT_LIST(x), sep) form."
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_string_agg_spark_versions": {
+   "specified": false,
+   "reason": "It pins ordered encodings for each NULLS ordering, Databricks and Spark version cutoffs, NULL-separator COALESCE and UnsupportedError for several shapes, none of which the issue specifies."
+  },
+  "tests/dialects/test_redshift.py::TestRedshift.test_listagg_comments": {
+   "specified": false,
+   "reason": "It checks comment placement around Redshift LISTAGG ... WITHIN GROUP, unrelated to the Spark/Databricks fallback the issue describes."
+  },
+  "tests/dialects/test_redshift.py::TestRedshift.test_listagg_default_separator": {
+   "specified": false,
+   "reason": "It requires LISTAGG without a separator to read as '' in Exasol, Oracle, Redshift and Trino plus exact Spark fallbacks, none of which the issue mentions."
+  },
+  "tests/dialects/test_redshift.py::TestRedshift.test_redshift": {
+   "specified": false,
+   "reason": "It changes the existing Spark 3.0 output to add a NULLIF(..., ARRAY()) wrapper, a choice beyond the issue's stated ARRAY_JOIN(COLLECT_LIST(x), sep) form."
+  },
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_listagg": {
+   "specified": false,
+   "reason": "The Spark 3.5 form matches the issue, but the Databricks 16.3 expectation depends on a Databricks version cutoff for LISTAGG that the issue does not give."
+  },
+  "tests/dialects/test_spark.py::TestSpark.test_spark": {
+   "specified": false,
+   "reason": "It changes the Spark 3.0 output to wrap COLLECT_LIST in NULLIF(..., ARRAY()), a detail the issue's suggested form does not include."
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_group_concat_null_separator": {
+   "specified": false,
+   "reason": "It pins a Spark 3.5 fallback with a NULLIF wrapper and COALESCE(NULL, '') for a NULL separator, details the issue never specifies."
+  },
+  "tests/dialects/test_trino.py::TestTrino.test_listagg": {
+   "specified": false,
+   "reason": "It changes Trino's default LISTAGG separator output from ',' to '', which the Spark-focused issue never mentions."
+  }
+ },
+ "9330": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_regexp_functions": {
+   "specified": true,
+   "reason": "Wrapping each operand independently so the right operand keeps its grouping, as the issue requires, turns the generator-built '+ 5 - 1' into '+ (5 - 1)'."
+  },
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake": {
+   "specified": true,
+   "reason": "The right-hand Add operand built with Python operators must be parenthesized once operands are wrapped independently, which gives the new (56 + (...)) grouping."
+  },
+  "tests/test_build.py::TestBuild.test_build": {
+   "specified": false,
+   "reason": "The arithmetic cases follow from the issue, but x.eq(1).eq(True) must render as (x = 1) = TRUE while (x * 2) * (x + 1) keeps its left operand bare, a comparison-specific rule the arithmetic-only issue does not state."
+  }
+ },
+ "9337": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_alter_session": {
+   "specified": true,
+   "reason": "The issue says to parse the session parameter name as a Var, as is already done for bare right-hand values, so SET and UNSET names stay unquoted under identify=True and the AST holds exp.var nodes."
+  }
+ },
+ "9340": {
+  "tests/test_build.py::TestBuild.test_build": {
+   "specified": false,
+   "reason": "IS NOT NULL and IS NOT TRUE follow from the issue, but x.is_(not_(y)) must still render as x IS (NOT y) in SQLite, which the issue's own suggested fix (never wrap the right side of IS) would get wrong."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_built_is_not": {
+   "specified": false,
+   "reason": "It requires the optimizer to keep built x IS NOT NULL/TRUE/FALSE semantics; with the issue's suggested tree (Is over an unwrapped Not) the simplifier folds NOT NULL to NULL and returns wrong rows, and the issue never mentions the optimizer."
+  }
+ },
+ "9360": {
+  "tests/dialects/test_doris.py::TestDoris.test_identity": {
+   "specified": true,
+   "reason": "The issue asks that Doris CAST to LARGEINT, IPV4 and IPV6 parse and round-trip, which is exactly what the two new identities check."
+  }
+ },
+ "9363": {
+  "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+   "specified": true,
+   "reason": "The issue states the rule (AND keeps the strict bound, OR keeps the inclusive one when bounds are equal) and says it also covers flipped, negated, float and DATE cases, which are exactly the new fixture lines."
+  }
+ },
+ "9364": {
+  "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries + tests/fixtures/optimizer/merge_subqueries.sql": {
+   "specified": false,
+   "reason": "The first three cases match the issue, but the fixture also requires keeping the subquery when a single reference is multiplied by a join, a lateral view, a set-returning projection or a correlated subquery. The issue's proposed rule (more than one reference) would merge those cases, so they go beyond what the issue asks."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql": {
+   "specified": true,
+   "reason": "Not pushing a predicate that references a projection containing RAND or RANDN is the issue's own proposed fix, and a contains-check naturally covers the nested (SELECT RAND()) case; the conjunct order comes from existing behavior."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+   "specified": false,
+   "reason": "The issue only cites simplify's existing guard as precedent and asks for changes in merge_subqueries and pushdown_predicates. Extending simplify's NONDETERMINISTIC set to UUID is a separate change that a reasonable fix would not make."
+  }
+ },
+ "9365": {
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse": {
+   "specified": false,
+   "reason": "ClickHouse is not mentioned in the issue, and the test checks ClickHouse-specific mode arguments of toDayOfWeek (2 for DuckDB DOW, 3 for BigQuery) and DAYOFWEEK parsing in ClickHouse."
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_dayofweek": {
+   "specified": false,
+   "reason": "Beyond the issue's +1 and -1 conversions, the test requires a specific zero_based arg on exp.DayOfWeek, WEEKDAY and EXTRACT('weekday') parsing, exact Presto, T-SQL, Postgres and Snowflake outputs, and specific comment placement in pretty output."
+  }
+ },
+ "9367": {
+  "tests/dialects/test_trino.py::TestTrino.test_current_path": {
+   "specified": false,
+   "reason": "The issue is about quoting reserved words on output; this test requires parsing bare CURRENT_PATH into a specific exp.CurrentPath node, which the issue never asks for (pre-fix it parses as a column)."
+  },
+  "tests/dialects/test_trino.py::TestTrino.test_group_by_auto": {
+   "specified": false,
+   "reason": "GROUP BY AUTO and quoting an identifier named auto are not mentioned anywhere in the issue."
+  },
+  "tests/dialects/test_trino.py::TestTrino.test_reserved_keyword_identifiers": {
+   "specified": false,
+   "reason": "Most names come from the issue, but json_serialize is not among the 23 words the issue lists, so a fix that adds exactly the listed words would fail the test."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries + tests/fixtures/optimizer/merge_subqueries.sql": {
+   "specified": false,
+   "reason": "Tests how merge_subqueries handles Trino GROUP BY AUTO with a window projection, an optimizer scenario the reserved-keyword issue does not cover."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_pushdown_projection + tests/fixtures/optimizer/pushdown_projections.sql": {
+   "specified": false,
+   "reason": "Tests projection pruning under Trino GROUP BY AUTO, which the issue does not mention."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_unnest_trino_group_by_auto": {
+   "specified": false,
+   "reason": "Tests that unnest_subqueries leaves subqueries with GROUP BY AUTO alone, which is unrelated to the reserved-keyword quoting in the issue."
+  }
+ },
+ "9381": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_every": {
+   "specified": false,
+   "reason": "Materialize and RisingWave inherit the Postgres parser's FUNCTIONS, so the issue's reference fix makes EVERY a LogicalAnd there too. The test requires them to stay exp.Anonymous while Redshift becomes LogicalAnd, a per-dialect split the issue never mentions."
+  }
+ },
+ "9386": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_extract_date_parts": {
+   "specified": false,
+   "reason": "The issue's expected output casts to INTEGER, but the test requires REAL when reading Postgres and INTEGER only for DuckDB with a typed column. It also requires DOY and QUARTER conversions, which the issue explicitly leaves unchanged."
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_extract_quarter_and_day_of_year": {
+   "specified": false,
+   "reason": "The test runs EXTRACT QUARTER and DOY on SQLite and expects float division results, but the issue limits the fix to YEAR, MONTH and DAY and says other parts stay as they are."
+  }
+ },
+ "9399": {
+  "tests/dialects/test_doris.py::TestDoris.test_array_agg": {
+   "specified": false,
+   "reason": "Beyond the issue's NULLIF(ARRAY_AGG(x), ARRAY()) form, the test requires a specific window rewrite that adds NULLS LAST, UnsupportedError for ORDER BY and FILTER forms the issue calls out of scope, and specific COLLECT_LIST handling."
+  }
+ },
+ "9417": {
+  "tests/dialects/test_dialect.py::TestDialect.test_nullsafe_eq": {
+   "specified": false,
+   "reason": "The issue is about Postgres only; the test also requires ClickHouse and Hive to read <=> as null-safe equality and Trino to raise a ParseError."
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb": {
+   "specified": false,
+   "reason": "DuckDB is not mentioned in the issue, and the test requires DuckDB's <=> to parse as LIST_COSINE_DISTANCE with a specific precedence."
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_extension_distance_operator": {
+   "specified": false,
+   "reason": "The issue suggests mapping to exp.CosineDistance, but the test requires a generic exp.Operator with operator '<=>', a specific precedence relative to + and <, and OPERATOR(public.<=>) round-tripping."
+  }
+ },
+ "9419": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_date_timestamp_comparison": {
+   "specified": false,
+   "reason": "The test goes far past the issue's single >= case: BETWEEN, IS [NOT] DISTINCT FROM, reversed operands, sub-second intervals and TIMESTAMP(3) casts must all return exact counts, and a DATE vs TIMESTAMP comparison read from SQLite must be left unwrapped. The issue's suggested fix of wrapping the DATE side in DATETIME() would not obviously satisfy the sub-second cases."
+  }
+ },
+ "9446": {
+  "tests/dialects/test_doris.py::TestDoris.test_struct": {
+   "specified": false,
+   "reason": "Most assertions follow from the issue, but a mixed struct (one unnamed and one named field) must become NAMED_STRUCT with the unnamed field called 'col1'. The issue only covers fully named or fully unnamed structs, so falling back to STRUCT or picking another name would also be reasonable."
+  }
+ },
+ "9471": {
+  "tests/dialects/test_presto.py::TestPresto.test_time": {
+   "specified": false,
+   "reason": "The test requires the exact string ((DAYOFWEEK(x) + 5) % 7 + 1), but the issue writes the formula as ((DAYOFWEEK(d) + 5) % 7) + 1. Editing the existing f-string template the natural way gives different parenthesization, so the exact output is one of several equivalent forms."
+  },
+  "tests/dialects/test_singlestore.py::TestSingleStore.test_date_parts_functions": {
+   "specified": false,
+   "reason": "The test pins the exact text ((DAYOFWEEK(d) + 5) % 7 + 1), which differs in parenthesization from the issue's ((DAYOFWEEK(d) + 5) % 7) + 1. Equivalent but differently parenthesized fixes would fail."
+  },
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake": {
+   "specified": false,
+   "reason": "The Databricks output must match ((DAYOFWEEK(...) + 5) % 7 + 1) exactly, a parenthesization the issue does not give (its form is ((DAYOFWEEK(d) + 5) % 7) + 1)."
+  }
+ }
+}

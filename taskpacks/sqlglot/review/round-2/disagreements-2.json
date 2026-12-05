@@ -1,0 +1,338 @@
+{
+ "7880": {
+  "image": "pg-sqlglot-test:7c0892e34ce8",
+  "packet": ".work/review/sqlglot-2/packets/7880.md",
+  "units": {
+   "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+    "judge": {
+     "reason": "The issue clearly specifies the core behavior: a common column of a NATURAL JOIN must resolve and be coalesced like a USING join, and SELECT * must not duplicate it. The first failing assertion (SELECT b FROM x NATURAL JOIN y) falls under that. However, the hidden fixture diff also pins several scenarios the issue never mentions: chained NATURAL JOINs with a specific COALESCE/ON shape across three tables, a NATURAL LEFT JOIN with no common columns that must be left in place verbatim, and NATURAL JOINs with an unknown-schema table where the output is left unexpanded with validation disabled. A reasonable fix could legitimately differ on these (for example by erroring, dropping NATURAL, or building the chained predicate differently), so the test checks behavior beyond what the issue specifies.",
+     "specified": false
+    },
+    "reviewer": {
+     "reason": "The issue states NATURAL JOIN should behave as USING over the schema-derived common columns via the existing coalescing path; chained joins, no-common-column and unknown-schema cases fall out of that approach by leaving NATURAL alone when there is nothing to expand.",
+     "specified": true
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-7880"
+ },
+ "7938": {
+  "image": "pg-sqlglot-test:67c2067690e4",
+  "packet": ".work/review/sqlglot-2/packets/7938.md",
+  "units": {
+   "tests/dialects/test_dialect.py::TestDialect.test_is_with_dcolon": {
+    "judge": {
+     "reason": "The issue asks that postgres\u2192postgres round-trips preserve `IS NOT NULL` vs `NOT ... IS NULL`. The hidden test instead requires a postgres read of `IS NOT NULL` to be written by the default dialect as `CAST(col IS NOT NULL AS BOOLEAN)`, while the default-dialect read of the same SQL must still yield `NOT col IS NULL`. The issue does not say what the default dialect should emit for postgres input. A postgres-only fix that preserves the form for postgres output would emit `NOT col IS NULL` in the default dialect and fail this test, so the test checks an unstated design choice.",
+     "specified": false
+    },
+    "reviewer": {
+     "reason": "Postgres col IS NOT NULL::BOOLEAN keeping IS NOT NULL inside the cast is the direct consequence of preserving the IS NOT NULL predicate the issue asks for.",
+     "specified": true
+    }
+   },
+   "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+    "judge": {
+     "reason": "The issue asks that `x IS NOT NULL` and `NOT x IS NULL` stay distinct so a postgres round trip preserves semantics. The added fixtures check that consequence: IS NOT NULL survives simplification in postgres, complement and dedup rules do not fold IS NULL against IS NOT NULL, and existing constant folding for NULL and literal operands still holds. The failing line, `r > 5 AND r IS NOT NULL`, follows from preserving the spelling. The main residual risk is the exact operand order, which comes from the existing canonical sort and would be preserved by a reasonable fix, so I judge the test specified.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "The fixture checks simplifier behavior (constant folding, complement law, dedup, range simplifier) with the new predicate plus a specific operand ordering in the output, none of which the issue mentions.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-7938"
+ },
+ "7961": {
+  "image": "pg-sqlglot-test:67c2067690e4",
+  "packet": ".work/review/sqlglot-2/packets/7961.md",
+  "units": {
+   "tests/test_executor.py::TestExecutor.test_sql_three_valued_boolean_logic": {
+    "judge": {
+     "reason": "The issue asks that SQL UNKNOWN stay UNKNOWN in the Python executor and that filters keep only exact TRUE. The test's assertions are instances of that rule for NOT, AND, OR, IN and a WHERE filter. The failure (NOT NULL returning False) is the exact bug the issue describes, since the generator maps exp.Not/And/Or to Python's not/and/or. The test does not need a specific helper name, message or interface, so any fix that implements SQL three-valued logic would satisfy it.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "Besides NOT/AND/OR and the WHERE NOT flag repro, the test requires NULL-aware IN and NOT IN (NULL IN (1, 2) and 3 NOT IN (1, 2, NULL) yielding NULL), which fail before the fix and are not mentioned in the issue.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-7961"
+ },
+ "8417": {
+  "image": "pg-sqlglot-test:7a050d062eb2",
+  "packet": ".work/review/sqlglot-2/packets/8417.md",
+  "units": {
+   "tests/dialects/test_tsql.py::TestTSQL.test_eomonth": {
+    "judge": {
+     "reason": "The issue is about MySQL\u2192MySQL round-trips, where it suggests the DATE() stripping should not happen when the read and write dialects match. The hidden test instead checks a T-SQL\u2192MySQL transpile: EOMONTH(GETDATE(), -1) written to mysql must now keep DATE(CURRENT_TIMESTAMP()) inside DATE_ADD. In the code, the stripping comes from `remove_ts_or_ds_to_date` applied to `exp.DateAdd` in `generators/mysql.py`. The TsOrDsToDate node is built by the T-SQL parser (`_build_eomonth`), not read from MySQL, so a fix that follows the issue's suggestion (skip stripping only when read == write) would still strip DATE() here and keep the old output. The test therefore requires a broader change: DATE() must be preserved for DATE_ADD regardless of source dialect. The issue does not specify that scope, and a reasonable fix could legitimately produce the old T-SQL\u2192MySQL output, so the test is not specified by the issue.",
+     "specified": false
+    },
+    "reviewer": {
+     "reason": "The issue asks MySQL DATE_ADD to stop stripping the DATE() wrapper of its first argument because that changes semantics. Dropping that stripping is the natural fix, and it also keeps DATE() for the T-SQL EOMONTH input.",
+     "specified": true
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-8417"
+ },
+ "8434": {
+  "image": "pg-sqlglot-test:62f854b6239b",
+  "packet": ".work/review/sqlglot-2/packets/8434.md",
+  "units": {
+   "tests/dialects/test_duckdb.py::TestDuckDB.test_timestamp_from_parts": {
+    "judge": {
+     "reason": "The issue states the bug (zone passed as a 7th argument to MAKE_TIMESTAMP, which DuckDB rejects) and that MAKE_TIMESTAMP(...) AT TIME ZONE tz is the working form, matching the existing TIMESTAMPTZ path. The test's expected output follows that form, with the 4 + (ns / 1000000000.0) nano folding already produced by the existing timestampfromparts_sql. The snowflake type annotation for zone -> TIMESTAMPTZ already exists in sqlglot/typing/snowflake.py, and the no-zone case already yields TIMESTAMP. A competent fix mirroring timestamptzfromparts_sql would produce the expected strings and types.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "The issue offers both the 7-argument MAKE_TIMESTAMPTZ and MAKE_TIMESTAMP(...) AT TIME ZONE as valid outputs without choosing, and the test also requires type annotation (TIMESTAMPTZ for the Snowflake call with a zone and for the DuckDB AT TIME ZONE form), which the issue never asks for.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-8434"
+ },
+ "8788": {
+  "image": "pg-sqlglot-test:568cffacfe94",
+  "packet": ".work/review/sqlglot-2/packets/8788.md",
+  "units": {
+   "tests/test_parser.py::TestParser.test_copy_command_fallback": {
+    "judge": {
+     "reason": "The issue reports a hang in _parse_copy_parameters on inputs it can't parse as options. The test expects these inputs to come back as exp.Command with the original SQL text. The repo already has this exact fallback in _parse_copy (returns _parse_as_command when tokens remain), and _parse_as_command already emits a warning via _warn_unsupported. A reasonable fix that stops the loop and lets the existing fallback run produces exactly what the test checks, so the test follows from the issue's bug being fixed plus existing behavior.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "The issue only asks that parsing stop hanging. The test requires falling back to an exp.Command with a logged warning at every error level, where raising a ParseError would also be reasonable.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-8788"
+ },
+ "8816": {
+  "image": "pg-sqlglot-test:568cffacfe94",
+  "packet": ".work/review/sqlglot-2/packets/8816.md",
+  "units": {
+   "tests/dialects/test_snowflake.py::TestSnowflake.test_unreserved_keywords_as_identifiers": {
+    "judge": {
+     "reason": "The issue states the core behavior: Snowflake accepts these words unquoted as identifiers, they must parse as identifiers and round-trip unchanged. The test checks exactly the listed words (returning, glob, using, lateral, exclude) as columns, the same words plus concurrently as table names, and describe table pivot. The implicit-alias case expects the existing 'AS' normalization that sqlglot already applies to implicit aliases, so it follows from the existing code. The unpivot case is the same class of keyword as pivot. A reasonable fix that makes these words identifiers in Snowflake would pass the test; no new names, messages or options are required.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "Besides the listed statements, the test requires implicit aliases like SELECT 1 lateral/using/glob and DESCRIBE TABLE unpivot. These fail before the fix and the issue never mentions them.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-8816"
+ },
+ "8959": {
+  "image": "pg-sqlglot-test:a0c85dc259e2",
+  "packet": ".work/review/sqlglot-2/packets/8959.md",
+  "units": {
+   "tests/dialects/test_dialect.py::TestDialect.test_initcap": {
+    "judge": {
+     "reason": "The issue states the required behavior: nested INITCAP(INITCAP(x)) must transpile to DuckDB without a ParseError. The hidden test goes further and asserts exact generated SQL fragments, such as \"REGEXP_MATCHES(LEFT(ARRAY_TO_STRING(CASE WHEN REGEXP_MATCHES(LEFT(col, 1),\", \"LIST_TRANSFORM(REGEXP_EXTRACT_ALL(ARRAY_TO_STRING(\", \"REPLACE(NULL,\", and the absence of \"CONCAT(\". The issue does not specify this output structure. A reasonable fix that avoids the re-parse, for example by building the condition as an AST instead of a string, could produce different but still correct SQL and fail these substring checks. The test also changes read_dialects to include \"\" and \"duckdb\" for some cases. Those behaviors are not stated in the issue either. The test therefore checks implementation-specific output that the issue does not determine.",
+     "specified": false
+    },
+    "reviewer": {
+     "reason": "Nested INITCAP must transpile to DuckDB without the re-parse error; the substrings checked (including REPLACE(NULL, and no CONCAT) match the shape the generator already emits, which a fix building the condition as an AST keeps.",
+     "specified": true
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-8959"
+ },
+ "8992": {
+  "image": "pg-sqlglot-test:a0c85dc259e2",
+  "packet": ".work/review/sqlglot-2/packets/8992.md",
+  "units": {
+   "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+    "judge": {
+     "reason": "The issue states the expected behavior as the second join condition using the merged key (COALESCE of the USING columns from the left side), and says this is what the multi-column _expand_using path already does. The changed fixture expectations, including the inner-join case and the no-schema case, follow from that rule. The failure shown (t2.a = t3.a before the fix) is exactly the bug described. The remaining details, such as inner-join generalization and the COALESCE argument set without a schema, are consistent with the cited multi-column behavior, so a competent fix should match them.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "The fixture also changes plain INNER JOIN USING chains to COALESCE(x.b, y.b) = z.b, while the issue only asks for the merged key after FULL/RIGHT joins, so a fix limited to outer joins is reasonable and fails here.",
+     "specified": false
+    }
+   },
+   "tests/test_optimizer.py::TestOptimizer.test_qualify_columns_using_after_outer_join": {
+    "judge": {
+     "reason": "The issue describes the bug precisely: after a FULL or RIGHT join with a single-column USING, the next USING join is expanded against the left table's column instead of the merged key, which drops rows that exist only on the right side. The stated expected behavior is COALESCE(a.k, b.k) = c.k, matching DuckDB's semantics. The hidden test checks that executed results match DuckDB's own results across several follow-on join forms. The failure shown (missing (2, None, 'b2', 'c2') rows) is exactly the bug the issue describes. The test does not pin exact SQL text, so any correct rewrite passes. The extra join forms (SEMI, ANTI, NATURAL) are variations of the same rule, not separate behaviors, so a reasonable fix following the issue's principle should pass them.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "Besides the issue's JOIN/LEFT JOIN cases, it checks semantic equivalence for SEMI, ANTI and NATURAL joins after an outer USING join, where a naive merged-key fix can reference columns hidden by SEMI/ANTI joins; the issue never mentions these.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-8992"
+ },
+ "9004": {
+  "image": "pg-sqlglot-test:a0c85dc259e2",
+  "packet": ".work/review/sqlglot-2/packets/9004.md",
+  "units": {
+   "tests/test_tokens.py::TestTokens.test_comment_inside_space_keywords": {
+    "judge": {
+     "reason": "The issue states the bug directly: a comment between the words of GROUP BY, ORDER BY or PARTITION BY splits the keyword and breaks parsing, and the expected behavior is that the comment does not change parsing. The hidden test checks exactly that at the tokenizer level: the phrase becomes one GROUP_BY/ORDER_BY/PARTITION_BY token followed by the VAR. The comment-attachment details (for example [\" c \"] for \"/* c */\" and [\" c\"] for \"-- c\") follow the tokenizer's existing convention that comments attach to the preceding token, so a reasonable fix that lets the multi-word keyword trie skip comments, as the issue suggests, produces the same result. The failure before the fix (three VAR tokens instead of GROUP_BY and VAR) is the bug the issue describes. I did not find any new name, message or option that the test requires.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "It requires the comment to be skipped inside a single GROUP_BY/ORDER_BY/PARTITION_BY token with exact comments attached to it, while the issue equally offers splitting these phrases into separate tokens, which fails this test.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-9004"
+ },
+ "9040": {
+  "image": "pg-sqlglot-test:a0c85dc259e2",
+  "packet": ".work/review/sqlglot-2/packets/9040.md",
+  "units": {
+   "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql": {
+    "judge": {
+     "reason": "The issue states the core rule: for ASOF, POSITIONAL, ANY, PASTE and NEAREST joins (identified by kind, method, or nearest), WHERE filters on the right-hand table must not move into ON. It also explicitly says pushing into a non-table source subquery is unsafe for these joins. The failing assertion (PASTE JOIN with a subquery source, expected to keep WHERE x.a = 3 rather than push it into the subquery) is exactly that stated rule. The new fixture cases (ASOF, Snowflake MATCH_CONDITION, ClickHouse ANY, POSITIONAL, PASTE) all follow from the same principle. The current code only checks node.side in nodes_for_predicate (pushdown_predicates.py:259), so the bug the issue describes is present and the test's expectations follow from fixing it. The remaining edge cases (nested parenthesized joins, separate-scope special joins) follow from applying the same rule per join node, and the output format is the existing generator output.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "Besides the issue's cases, the fixtures require not pushing filters on the left input of PASTE joins, on inner-joined sources that precede a POSITIONAL join, or into parenthesized special-join operands. The issue does not state these rules.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-9040"
+ },
+ "9168": {
+  "image": "pg-sqlglot-test:62114677be27",
+  "packet": ".work/review/sqlglot-2/packets/9168.md",
+  "units": {
+   "tests/dialects/test_sqlite.py::TestSQLite.test_week_date_arithmetic": {
+    "judge": {
+     "reason": "The issue clearly specifies the behavior: convert the week amount to seven days so SQLite date modifiers work, and the execution checks (ADD/SUB, positive/negative/zero, column-valued, NULL) follow from that. However, the test's first assertion pins one exact transpiled string, \"DATE(d, (n * 7) || ' DAY')\". The issue does not choose that formatting. Any correct fix that multiplies by 7 with a different parenthesization or operand order, such as \"n * 7 || ' DAY'\" or \"7 * n\", would fail this assertion even though it behaves identically. The current output \"DATE(d, (n) || ' WEEK')\" shows the failure is in the modifier form, so the exact string is a required detail the issue does not give.",
+     "specified": false
+    },
+    "reviewer": {
+     "reason": "The issue asks to convert WEEK amounts to 7 days in the SQLite modifier. Multiplying the existing parenthesized amount gives DATE(d, (n * 7) || ' DAY') and the asserted dates.",
+     "specified": true
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-9168"
+ },
+ "9193": {
+  "image": "pg-sqlglot-test:62114677be27",
+  "packet": ".work/review/sqlglot-2/packets/9193.md",
+  "units": {
+   "tests/test_optimizer.py::TestOptimizer.test_unnest_case_when_where": {
+    "judge": {
+     "reason": "The issue asks whether an IN that is the direct condition of a CASE WHEN, whose result feeds a WHERE comparison, should be treated as filter-like and unnested. The first hidden-test case (a plain IN in CASE WHEN under WHERE) matches that request, and a reasonable fix would pass it. The test also requires two shapes the issue never mentions: an `= ANY` subquery, and an `= ANY` combined with AND/OR inside the CASE condition. The issue only describes an IN that is the whole condition, and the stated reasoning is specific to that shape. A reasonable fix that handles only the described IN case could fail the ANY and compound assertions, and the hidden test checks those cases. The WHERE FALSE variant is another edge case the issue does not discuss. Because the test checks behavior beyond what the issue specifies, it is not specified.",
+     "specified": false
+    },
+    "reviewer": {
+     "reason": "The issue asks that an IN in a CASE WHEN condition whose result is compared in WHERE be treated as filter-like and unnested. The test checks that it is unnested and that results stay the same.",
+     "specified": true
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-9193"
+ },
+ "9289": {
+  "image": "pg-sqlglot-test:04a419d5f00d",
+  "packet": ".work/review/sqlglot-2/packets/9289.md",
+  "units": {
+   "tests/test_anonymize.py::TestAnonymize.test_tokenize_error_keeps_delimiter": {
+    "judge": {
+     "reason": "The issue asks that Postgres tokenize U&\"...\" identifiers the same way it handles U&'...' strings, decoding escapes and yielding the decoded name (the issue's expected result is the column `bases`). The hidden test's new case adds U&\"secret\" to the anonymizer, which tokenizes via the same dialect tokenizer. Once that identifier is tokenized with decoded text \"secret\", the existing _alias logic yields \"aaaaaa\" (six letters, length-preserving), and render/_fit keep the source span with the U& prefix and fit the alias between the quotes, which is the natural result. The unterminated-string tail ('u.........) is existing behavior. The failure before the fix (`a&\"aaaaab\"`) reflects the missing tokenizer support the issue describes, so the expectation follows from the issue's requested behavior.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "It checks the anonymize module's masking of a U& identifier before a tokenize error, a separate feature the issue never mentions.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-9289"
+ },
+ "9325": {
+  "image": "pg-sqlglot-test:eb18a70b4b7b",
+  "packet": ".work/review/sqlglot-2/packets/9325.md",
+  "units": {
+   "tests/dialects/test_snowflake.py::TestSnowflake.test_listagg": {
+    "judge": {
+     "reason": "The issue states Spark 3.5 lacks LISTAGG (added in 4.0), that the dialect has no way to express the target Spark version, that the unordered form ARRAY_JOIN(COLLECT_LIST(x), ',') works on Spark 3.5, and that Databricks has the same problem. The test's expectations follow from these: the version-keyed dialect syntax already exists in the base Dialect class, so a fix only needs to gate Spark's LISTAGG output on version below 4.0 and emit the unordered ARRAY_JOIN form. The Databricks 16.3 expectation is consistent with the issue's statement that Databricks lacks LISTAGG too; the precise threshold is not pinned down, but the test only checks 16.3, which any reasonable fix handles. The default-version output is unchanged, so the rest of the existing test passes.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "The Spark 3.5 form matches the issue, but the Databricks 16.3 expectation depends on a Databricks version cutoff for LISTAGG that the issue does not give.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-9325"
+ },
+ "9330": {
+  "image": "pg-sqlglot-test:04a419d5f00d",
+  "packet": ".work/review/sqlglot-2/packets/9330.md",
+  "units": {
+   "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake": {
+    "judge": {
+     "reason": "The issue requires parentheses when an operand is the same operator, and the right-side case (56 + ...) under + is covered by that. But the hidden test's expected string also pins the left-side chain (12 * 3600) + (34 * 60) + ... as unwrapped, with no parentheses around the left Add operand. The issue never says whether a left operand of the same class should be wrapped. The current code wraps neither side in this case, and a reasonable fix that wraps same-class operands on both sides would produce ((12 * 3600) + (34 * 60)) + (...) and fail the exact-string assertion. So the test depends on an unstated choice about left-associative chains.",
+     "specified": false
+    },
+    "reviewer": {
+     "reason": "The right-hand Add operand built with Python operators must be parenthesized once operands are wrapped independently, which gives the new (56 + (...)) grouping.",
+     "specified": true
+    }
+   },
+   "tests/test_build.py::TestBuild.test_build": {
+    "judge": {
+     "reason": "The issue states the bug precisely: Binary operands are wrapped in Paren only when neither is an instance of the operator class, so when one side is the same operator the other side is left unwrapped and the meaning changes. The failing assertion, x.eq(1).eq(True) producing 'x = 1 = TRUE' instead of '(x = 1) = TRUE', is exactly this case: the left operand is an EQ and the right operand must be wrapped. The added cases in the diff ((x + 1) * (x * 2), x - (x - 1), 1 / (x / 2)) match the issue's examples, which require parentheses around a same-class right operand. Existing expectations such as '1 + x + 2 + 3' (no parens on a same-class left chain) and '1 + (x * 2) + 3' constrain the fix, and a natural fix that keeps left chains unwrapped while wrapping the right Binary operand produces the expected outputs. The rendering of '(x * 2) * (x + 1)' as 'x * 2 * (x + 1)' is consistent with the existing left-chain behavior, so it follows from the issue plus existing code rather than being an arbitrary choice.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "The arithmetic cases follow from the issue, but x.eq(1).eq(True) must render as (x = 1) = TRUE while (x * 2) * (x + 1) keeps its left operand bare, a comparison-specific rule the arithmetic-only issue does not state.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-9330"
+ },
+ "9340": {
+  "image": "pg-sqlglot-test:eb18a70b4b7b",
+  "packet": ".work/review/sqlglot-2/packets/9340.md",
+  "units": {
+   "tests/test_optimizer.py::TestOptimizer.test_optimize_built_is_not": {
+    "judge": {
+     "reason": "The issue states the bug precisely: building `x.is_(not_(null()))` (and `not_(true())`) must yield `x IS NOT NULL` / `IS NOT TRUE` instead of the invalid `IS (NOT ...)`, and it gives the `test_build` case. The hidden test extends this to `IS NOT FALSE` and checks the optimized SQL by executing it in DuckDB and comparing result rows. Those rows follow from standard SQL semantics of `IS NOT NULL/TRUE/FALSE`, which the issue's intended behavior implies. The test does not check exact text, so any correct fix that emits valid SQL with the right semantics passes. The failure shown (a DuckDB syntax error at `IS (NULL AND TRUE)`) is the same invalid-SQL bug the issue describes, so the test is covered by the issue.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "It requires the optimizer to keep built x IS NOT NULL/TRUE/FALSE semantics; with the issue's suggested tree (Is over an unwrapped Not) the simplifier folds NOT NULL to NULL and returns wrong rows, and the issue never mentions the optimizer.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-9340"
+ },
+ "9445": {
+  "image": "pg-sqlglot-test:c05cd254768a",
+  "packet": ".work/review/sqlglot-2/packets/9445.md",
+  "units": {
+   "tests/dialects/test_spark.py::TestSpark.test_predicate_precedence": {
+    "judge": {
+     "reason": "The issue states the required behaviour: for Spark dialects, comparison operators should share one left-associative level, and IN/BETWEEN/LIKE should bind looser than comparisons, with the IS handling already correct. The hidden test's failing assertion (`FALSE = TRUE < FALSE` parsed as `FALSE = (TRUE < FALSE)`) is exactly the bug described. The test also covers NOT IN, RLIKE, ILIKE, BETWEEN bounds, and the databricks/spark2 dialects, which are all direct consequences of the same precedence change for the Spark dialect family. The only minor gap is <=>, which the issue does not list, but a reasonable fix that merges the equality and comparison levels would place it at the same level, so a competent engineer would pass it. The ILIKE escape round trip relies on existing generator behaviour.",
+     "specified": true
+    },
+    "reviewer": {
+     "reason": "The core groupings follow Spark's precedence table. The test also covers cases the issue does not list: <=>, comparisons inside BETWEEN bounds and on the right side of NOT LIKE, and generator parentheses for LIKE()/ILIKE() function forms with an ESCAPE argument.",
+     "specified": false
+    }
+   }
+  },
+  "workspace": "/Users/devonpoe/Github/proving-ground/.work/workspaces/sqlglot/pr-9445"
+ }
+}

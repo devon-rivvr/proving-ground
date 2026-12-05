@@ -79,7 +79,16 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_dialect.py::TestDialect.test_initcap": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the judge: Two simulated minimal fixes (re-parse the CASE pieces with the duckdb dialect, or emit the CASE as a raw string) both fix nested INITCAP but emit CONCAT(, failing the new excludes=('CONCAT(',) checks for NULL delimiters, a NULL-semantics detail the issue does not state.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "a0c85dc259e2"
 }

@@ -76,7 +76,16 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the judge: The issue covers only ABSENT ON NULL. WITHOUT UNIQUE KEYS parses to unique_keys=False, so a fix that checks options by truthiness writes JSON_OBJECT_AGG(k, v) and drops it. FORMAT JSON and RETURNING are also not in the issue.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "62114677be27"
 }

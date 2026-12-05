@@ -366,7 +366,76 @@
     "needs_review": [
       "tests/dialects/test_snowflake.py::TestSnowflake.test_listagg"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_bigquery.py::TestBigQuery.test_string_agg": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_databricks.py::TestDatabricks.test_listagg_default_separator": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_postgres.py::TestPostgres.test_string_agg_spark_versions": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_redshift.py::TestRedshift.test_listagg_comments": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_redshift.py::TestRedshift.test_listagg_default_separator": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_redshift.py::TestRedshift.test_redshift": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_snowflake.py::TestSnowflake.test_listagg": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: The issue says Databricks lacks LISTAGG but gives no Databricks version cutoff. A fix gating on Spark version < 4.0 would emit LISTAGG for 'databricks, version=16.3', so the expectation depends on an unstated threshold.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_spark.py::TestSpark.test_spark": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_sqlite.py::TestSQLite.test_group_concat_null_separator": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_trino.py::TestTrino.test_listagg": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "eb18a70b4b7b"
 }

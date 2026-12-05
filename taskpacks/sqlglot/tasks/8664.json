@@ -99,7 +99,22 @@
       "tests/dialects/test_snowflake.py::TestSnowflake.test_flatten",
       "tests/dialects/test_spark.py::TestSpark.test_explode_projection_to_unnest"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_snowflake.py::TestSnowflake.test_flatten": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_spark.py::TestSpark.test_explode_projection_to_unnest": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "cb1f7efa69a7"
 }

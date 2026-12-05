@@ -102,7 +102,22 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_duckdb.py::TestDuckDB.test_arg_min_max": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Before the fix, DuckDB 'ARG_MAX_NULL(DISTINCT v, ts)' parses as Anonymous and is rewritten into a CASE/tuple. The issue asks only for Snowflake MAX_BY to be written as ARG_MAX_NULL. A write-only fix fails this DuckDB DISTINCT round-trip.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_snowflake.py::TestSnowflake.test_max_by_min_by": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "c05cd254768a"
 }

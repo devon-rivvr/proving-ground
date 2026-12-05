@@ -1,0 +1,126 @@
+{
+  "7921": {
+    "tests/test_optimizer.py::TestOptimizer.test_pushdown_projection + tests/fixtures/optimizer/pushdown_projections.sql": {
+      "specified": true,
+      "note": "The issue says to normalize only synthesized _col_{i} aliases. Skipping normalize for derived aliases in qualify_outputs (run on a patched copy) gives the expected Snowflake 'a AS a'. The '(at least when quoted)' hedge covers how case is kept, not whether derived aliases get folded."
+    },
+    "tests/test_optimizer.py::TestOptimizer.test_qualify_columns": {
+      "specified": false,
+      "note": "With derived aliases no longer normalized (patched copy), 'SELECT (\"C1\")' gives 'AS C1' and the DuckDB struct field t.s.\"Ff\" gives 'AS Ff', both unquoted. The test wants \"C1\" and \"Ff\" quoted. Parenthesized and struct-field sources are not in the issue, and source_quoted only checks Column."
+    }
+  },
+  "7977": {
+    "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql": {
+      "specified": false,
+      "note": "Before the fix, the RIGHT and FULL JOIN ON-origin cases already change: the predicate is pushed into (SELECT b FROM y WHERE b = 3) and ON becomes AND TRUE. The fixture expects them unchanged, and the issue says these ON-origin variants are out of scope and not claimed fixed."
+    }
+  },
+  "8433": {
+    "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+      "specified": true,
+      "note": "All six new COALESCE cases and COALESCE(1, 2) already pass before the fix, through the test's simplify wrapper (coalesce_simplification=True). The only failing lines are the unparenthesized comparison complements (c = a = ALL ..., 1 - b <> b), which is the issue's bug."
+    }
+  },
+  "8676": {
+    "tests/dialects/test_mysql.py::TestMySQL.test_is_null": {
+      "specified": false,
+      "note": "Before the fix, ISNULL(NULL = NULL) and ISNULL(NOT TRUE) give '(NULL = NULL IS NULL)' and '(NOT TRUE IS NULL)'. A parser fix alone would not add the inner parens the test requires in 5 dialects. The NOT case and MySQL ISNULL generation are not in the Postgres parser issue."
+    }
+  },
+  "8742": {
+    "tests/test_optimizer.py::TestOptimizer.test_optimize + tests/fixtures/optimizer/optimizer.sql": {
+      "specified": true,
+      "note": "The fixture is the issue's own LEFT JOIN query. The issue's stated fix is to skip the rewrite unless the IN is an inner-join AND conjunct, so the IN stays in ON, as expected. The issue chooses that fix, so the alternative rewrite the judge names is not an equal option."
+    },
+    "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql": {
+      "specified": false,
+      "note": "Before the fix, 'x JOIN y ON ... AND y.b IN (...) RIGHT/FULL JOIN w' is unnested. The new cases expect it preserved, but it is an inner-join AND conjunct, which the issue's rule still rewrites. The (TRUE) and left-source cases already pass before the fix."
+    }
+  },
+  "8813": {
+    "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake": {
+      "specified": true,
+      "note": "Before the fix, Snowflake parses bare LOCALTIMESTAMP as exp.Localtimestamp (snowflake.py:391). Mapping it to CurrentTimestamp, the alias the issue names, gives CURRENT_TIMESTAMP() for Snowflake and Spark and CURRENT_TIMESTAMP for DuckDB and Postgres, all through existing generation."
+    }
+  },
+  "8897": {
+    "tests/dialects/test_mysql.py::TestMySQL.test_table_query_identifier": {
+      "specified": false,
+      "note": "_parse_paren calls _parse_select first. So a TABLE-query branch there would capture MySQL '(table.x)' unless it checks for a following dot. That identifier guard and the INSERT ... TABLE rewrite (already round-tripped as TABLE u before the fix) are not in the issue."
+    }
+  },
+  "9001": {
+    "tests/test_optimizer.py::TestOptimizer.test_optimize_joins + tests/fixtures/optimizer/optimize_joins.sql": {
+      "specified": false,
+      "note": "The issue accepts either preserved structure or an equivalent flat rewrite. For the CROSS JOIN case, the pre-fix output (x JOIN (z JOIN w) ON ... JOIN y ON y.c = z.c) is valid and equivalent, but the fixture requires the untouched form."
+    }
+  },
+  "9015": {
+    "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+      "specified": false,
+      "note": "Before the fix, '+ 1 * 2' gives 'INTERVAL '1'' and \"'2024-01-01' dt\" gives 'INTERVAL '2024-01-01 DT''. A fix keyed on the following '::' cast, or that checks for a unit word after the string, still fails these cases. The issue never mentions them."
+    }
+  },
+  "9119": {
+    "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+      "specified": false,
+      "note": "T-SQL writes Chr with rename_func(\"CHAR\") (tsql.py:216), so a fix in chr_sql leaves 'CHAR(72, 105, x)'. The test requires 'CHAR(72) + CHAR(105) + CHAR(x)' for T-SQL, a dialect and output form the issue never names."
+    }
+  },
+  "9180": {
+    "tests/dialects/test_sqlite.py::TestSQLite.test_unannotated_integer_division_does_not_mutate_expression": {
+      "specified": false,
+      "note": "Before the fix, repeated sql('duckdb', copy=False) gives NULLIF(NULLIF(2, 0), 0), because nullif_zero_divisor calls replace. The typed-cast path mutates the same way. The test requires no mutation, which the issue never mentions."
+    }
+  },
+  "9254": {
+    "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+      "specified": false,
+      "note": "The issue covers only ABSENT ON NULL. WITHOUT UNIQUE KEYS parses to unique_keys=False, so a fix that checks options by truthiness writes JSON_OBJECT_AGG(k, v) and drops it. FORMAT JSON and RETURNING are also not in the issue."
+    }
+  },
+  "9297": {
+    "tests/dialects/test_sqlite.py::TestSQLite.test_create_trigger": {
+      "specified": false,
+      "note": "Before the fix, the trigger body splits at its CASE END into Command, Select, EndStatement, EndStatement. A fix that turns END into Commit would also convert the trigger's own END. Parsing the trigger body as one unit is a scenario the issue never mentions."
+    },
+    "tests/dialects/test_sqlite.py::TestSQLite.test_end_transaction": {
+      "specified": false,
+      "note": "Postgres already maps TokenType.END to commit in STATEMENT_PARSERS. Run before the fix, that version raises on 'end + 1' and leaves 'BEGIN; END' as EndStatement. Copying it for SQLite fails the test's 'end + 1' check, which the issue never mentions."
+    }
+  },
+  "9316": {
+    "tests/dialects/test_sqlite.py::TestSQLite.test_month_end_interval_arithmetic": {
+      "specified": false,
+      "note": "The image has SQLite 3.46.1, so the test runs. It passes only if the generated SQL clamps month-end overflow. The issue offers flagging these cases as unsupported as an equal option, and that fix fails here. QUARTER also returns NULL before the fix."
+    }
+  },
+  "9339": {
+    "tests/test_optimizer.py::TestOptimizer.test_unnest_scalar_cardinality": {
+      "specified": false,
+      "note": "With the issue's own patch applied to a copy, the rewrite is 'CROSS JOIN y' with no MAX. It returns 0 rows when y is empty and 4 rows when y has 2 rows, so the test fails. Zero-row and multi-row non-aggregate subqueries are not in the issue."
+    }
+  },
+  "9397": {
+    "tests/dialects/test_clickhouse.py::TestClickhouse.test_array_join": {
+      "specified": false,
+      "note": "Before the fix, 'INNER ARRAY JOIN arr' round-trips as 'ARRAY INNER JOIN arr', a separate generator bug. The test's INNER ARRAY JOIN case needs that fixed too, and the issue never mentions INNER ARRAY JOIN."
+    }
+  },
+  "9421": {
+    "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+      "specified": false,
+      "note": "With the issue's suggested fix applied to a copy (keep parens around Interval operands, fold Add only when operands share a parent), the Add cases pass. 'TIMESTAMP - DATE - INTERVAL' still folds to CAST(...) - DATE. That subtraction chain is not in the issue."
+    },
+    "tests/test_optimizer.py::TestOptimizer.test_simplify_interval_addition_without_types": {
+      "specified": false,
+      "note": "With the issue's suggested fix applied to a copy, untyped 'd + (i + i)' still becomes 'd + i + i' and returns 2024-03-29 instead of 03-31. The issue keeps parens only for exp.Interval operands, so untyped columns fall outside it."
+    }
+  },
+  "9484": {
+    "tests/dialects/test_duckdb.py::TestDuckDB.test_arg_min_max": {
+      "specified": false,
+      "note": "Before the fix, DuckDB 'ARG_MAX_NULL(DISTINCT v, ts)' parses as Anonymous and is rewritten into a CASE/tuple. The issue asks only for Snowflake MAX_BY to be written as ARG_MAX_NULL. A write-only fix fails this DuckDB DISTINCT round-trip."
+    }
+  }
+}

@@ -100,7 +100,22 @@
     "needs_review": [
       "tests/dialects/test_clickhouse.py::TestClickhouse.test_logical_and_or"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_clickhouse.py::TestClickhouse.test_logical_and_or": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_dialect.py::TestDialect.test_array": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "a0c85dc259e2"
 }

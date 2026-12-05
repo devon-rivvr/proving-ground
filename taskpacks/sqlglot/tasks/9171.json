@@ -141,7 +141,28 @@
       "tests/test_optimizer.py::TestOptimizer.test_optimize_scalar_subquery_predicate_multiple_rows",
       "tests/test_optimizer.py::TestOptimizer.test_optimize_scalar_subquery_predicates"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_optimizer.py::TestOptimizer.test_optimize_scalar_subquery_key_predicates": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_optimize_scalar_subquery_predicate_multiple_rows": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_optimize_scalar_subquery_predicates": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "62114677be27"
 }

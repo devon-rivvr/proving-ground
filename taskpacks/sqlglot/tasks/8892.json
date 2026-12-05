@@ -102,7 +102,22 @@
     "needs_review": [
       "tests/dialects/test_duckdb.py::TestDuckDB.test_digit_separators"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_clickhouse.py::TestClickhouse.test_number_like_identifiers": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_duckdb.py::TestDuckDB.test_digit_separators": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "e698f154e3d1"
 }

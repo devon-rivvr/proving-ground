@@ -125,7 +125,28 @@
     "needs_review": [
       "tests/test_optimizer.py::TestOptimizer.test_unnest_scalar_cardinality"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_optimizer.py::TestOptimizer.test_tpcds + tests/fixtures/optimizer/tpc-ds/tpc-ds.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_unnest_scalar_cardinality": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: With the issue's own patch applied to a copy, the rewrite is 'CROSS JOIN y' with no MAX. It returns 0 rows when y is empty and 4 rows when y has 2 rows, so the test fails. Zero-row and multi-row non-aggregate subqueries are not in the issue.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "eb18a70b4b7b"
 }

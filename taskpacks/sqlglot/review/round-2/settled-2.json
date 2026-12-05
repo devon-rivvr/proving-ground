@@ -1,0 +1,122 @@
+{
+ "7880": {
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+   "specified": true,
+   "note": "Pre-fix, the USING form x JOIN y USING (b) JOIN z USING (b, c) already yields the exact chained COALESCE/ON shape, and the no-common-column and unknown-table NATURAL cases already output the expected SQL. Expanding NATURAL into USING only when common columns exist passes."
+  }
+ },
+ "7938": {
+  "tests/dialects/test_dialect.py::TestDialect.test_is_with_dcolon": {
+   "specified": true,
+   "note": "With IS NOT NULL kept distinct in the AST (a flag or a new node), the base generator naturally writes col IS NOT NULL, giving CAST(col IS NOT NULL AS BOOLEAN). Writing NOT col IS NULL would bring back the bug the issue reports for other targets."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+   "specified": false,
+   "note": "The issue leaves the representation open (IsNotNull node or a flag on Is). Pre-fix simplify folds NULL IS NULL to TRUE ignoring a negate flag, and a new node would not fold at all, so NULL IS NOT NULL -> FALSE and the sort order depend on unrequested optimizer work."
+  }
+ },
+ "7961": {
+  "tests/test_executor.py::TestExecutor.test_sql_three_valued_boolean_logic": {
+   "specified": false,
+   "note": "Pre-fix, NOT NULL and the AND/OR literal cases already pass. NULL IN (1, 2) returns False and 3 NOT IN (1, 2, NULL) returns True because the generator emits Python 'in'. NULL-aware IN is a separate operator the issue never mentions."
+  }
+ },
+ "8417": {
+  "tests/dialects/test_tsql.py::TestTSQL.test_eomonth": {
+   "specified": true,
+   "note": "The generator cannot see the read dialect, so the natural fix drops remove_ts_or_ds_to_date from MySQL DateAdd/DateSub. Simulated, that gives the issue's round trip and exactly LAST_DAY(DATE_ADD(DATE(CURRENT_TIMESTAMP()), INTERVAL -1 MONTH)) for the T-SQL case."
+  }
+ },
+ "8434": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_timestamp_from_parts": {
+   "specified": false,
+   "note": "Pre-fix annotate_types returns UNKNOWN for the DuckDB-side MAKE_TIMESTAMP(...) and MAKE_TIMESTAMP(...) AT TIME ZONE tz, so the test needs new DuckDB type annotation. The issue only asks to fix the generated SQL."
+  }
+ },
+ "8788": {
+  "tests/test_parser.py::TestParser.test_copy_command_fallback": {
+   "specified": true,
+   "note": "_parse_copy already falls back to _parse_as_command, which logs a warning, when tokens remain. A simulated progress guard in _parse_copy_parameters gave exp.Command with identical SQL for all 3 inputs, both dialects and all 4 error levels."
+  }
+ },
+ "8816": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_unreserved_keywords_as_identifiers": {
+   "specified": false,
+   "note": "Pre-fix, SELECT 1 returning/glob/using/lateral (implicit alias) and DESCRIBE TABLE unpivot fail. Snowflake keeps ALIAS_TOKENS separate from ID_VAR_TOKENS, so a fix covering the issue's column/table positions can miss implicit aliases, which the issue never mentions."
+  }
+ },
+ "8959": {
+  "tests/dialects/test_dialect.py::TestDialect.test_initcap": {
+   "specified": false,
+   "note": "Two simulated minimal fixes (re-parse the CASE pieces with the duckdb dialect, or emit the CASE as a raw string) both fix nested INITCAP but emit CONCAT(, failing the new excludes=('CONCAT(',) checks for NULL delimiters, a NULL-semantics detail the issue does not state."
+  }
+ },
+ "8992": {
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+   "specified": false,
+   "note": "Simulated: reusing the multi-column COALESCE path for single-column USING gives t2.a = t3.a for the no-schema FULL JOIN case. An outer-join-only fix also keeps x.b = z.b for inner chains, which the visible fixture currently pins. Both miss the new expectations."
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns_using_after_outer_join": {
+   "specified": false,
+   "note": "Simulated in DuckDB: making single-column USING reuse the multi-column COALESCE path passes most forms. But ANTI JOIN d ... JOIN c USING (k) fails with 'Referenced table d not found' because the coalesce includes the hidden anti-joined table, a case the issue never raises."
+  }
+ },
+ "9004": {
+  "tests/test_tokens.py::TestTokens.test_comment_inside_space_keywords": {
+   "specified": false,
+   "note": "The issue offers two fixes: skip comments in the multi-word keyword trie, or tokenize GROUP/BY as separate tokens. The test requires a single GROUP_BY/ORDER_BY/PARTITION_BY token carrying the comments, which the second fix fails."
+  }
+ },
+ "9040": {
+  "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql": {
+   "specified": false,
+   "note": "Pre-fix pushdown already moves x.a = 3 into a left-side subquery for POSITIONAL/PASTE joins and y.b = 3 into an inner-joined source before POSITIONAL. A fix guarding the right-hand join node, as the issue's root cause describes, leaves those pushes in place."
+  }
+ },
+ "9168": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_week_date_arithmetic": {
+   "specified": true,
+   "note": "Pre-fix dateadd_sql already writes non-literal amounts as DPipe(exp.paren(modifier), ' UNIT'). Multiplying the amount by 7 and switching to DAY naturally yields DATE(d, (n * 7) || ' DAY'), and the execution checks follow from the 7-day conversion."
+  }
+ },
+ "9193": {
+  "tests/test_optimizer.py::TestOptimizer.test_unnest_case_when_where": {
+   "specified": true,
+   "note": "Pre-fix unnest maps ANY to its EQ parent and climbs And/Or/Paren before the WHERE check. A simulated fix that also climbs through CASE WHEN and a comparison passed all three conditions (IN, empty IN, ANY with AND/OR), both in shape and in DuckDB results."
+  }
+ },
+ "9289": {
+  "tests/test_anonymize.py::TestAnonymize.test_tokenize_error_keeps_delimiter": {
+   "specified": false,
+   "note": "anonymize.render fits aliases using only the tokenizer's _QUOTES, _FORMAT_STRINGS and _IDENTIFIERS. Whether U&\"secret\" renders as U&\"aaaaaa\" depends on how a fix registers the U& delimiter and token type, and the anonymizer is outside the issue."
+  }
+ },
+ "9325": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_listagg": {
+   "specified": false,
+   "note": "The issue says Databricks lacks LISTAGG but gives no Databricks version cutoff. A fix gating on Spark version < 4.0 would emit LISTAGG for 'databricks, version=16.3', so the expectation depends on an unstated threshold."
+  }
+ },
+ "9330": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake": {
+   "specified": true,
+   "note": "A simulated natural fix (keep a same-class left chain bare, always wrap a Binary right operand) yields exactly (12 * 3600) + (34 * 60) + (56 + (987654321 / 1000000000.0)). Wrapping the left chain is ruled out by the visible 1 + x + 2 + 3 case."
+  },
+  "tests/test_build.py::TestBuild.test_build": {
+   "specified": false,
+   "note": "The same simulated fix passes every arithmetic case but gives x = 1 = TRUE for x.eq(1).eq(True). The expected (x = 1) = TRUE needs a comparison-specific rule for left chains that the arithmetic-only issue does not state."
+  }
+ },
+ "9340": {
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_built_is_not": {
+   "specified": false,
+   "note": "Simulated with the issue's own suggested fix (skip the right-hand Not wrap for Is): build output is right, but optimize simplifies the Not operand and returns wrong DuckDB rows for all three cases (x IS NULL, IS FALSE, IS TRUE). The issue never mentions the optimizer."
+  }
+ },
+ "9445": {
+  "tests/dialects/test_spark.py::TestSpark.test_predicate_precedence": {
+   "specified": false,
+   "note": "Pre-fix Spark generator writes ILike(EQ(1,2)) as 1 = 2 ILIKE 'FALSE' with no parentheses, and the issue says the round trip is fine. The test's validate_identity cases need new generator parenthesization, including LIKE()/ILIKE() function forms, which the issue does not ask for."
+  }
+ }
+}

@@ -103,7 +103,22 @@
     "needs_review": [
       "tests/dialects/test_duckdb.py::TestDuckDB.test_timestamp_from_parts"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_duckdb.py::TestDuckDB.test_timestamp_from_parts": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Pre-fix annotate_types returns UNKNOWN for the DuckDB-side MAKE_TIMESTAMP(...) and MAKE_TIMESTAMP(...) AT TIME ZONE tz, so the test needs new DuckDB type annotation. The issue only asks to fix the generated SQL.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_annotate_types + tests/fixtures/optimizer/annotate_types.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "62f854b6239b"
 }

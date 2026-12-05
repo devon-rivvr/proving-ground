@@ -49,7 +49,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
     "judged_at": "2026-12-05T14:42:25+00:00",
-    "fully_specified": true,
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
@@ -94,7 +94,22 @@
     "needs_review": [
       "tests/test_optimizer.py::TestOptimizer.test_qualify_columns_using_after_outer_join"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Simulated: reusing the multi-column COALESCE path for single-column USING gives t2.a = t3.a for the no-schema FULL JOIN case. An outer-join-only fix also keeps x.b = z.b for inner chains, which the visible fixture currently pins. Both miss the new expectations.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_qualify_columns_using_after_outer_join": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Simulated in DuckDB: making single-column USING reuse the multi-column COALESCE path passes most forms. But ANTI JOIN d ... JOIN c USING (k) fails with 'Referenced table d not found' because the coalesce includes the hidden anti-joined table, a case the issue never raises.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "a0c85dc259e2"
 }

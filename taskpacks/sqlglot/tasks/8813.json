@@ -47,7 +47,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
     "judged_at": "2026-12-05T14:16:42+00:00",
-    "fully_specified": false,
+    "fully_specified": true,
     "units": [
       {
         "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake",
@@ -68,7 +68,16 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Before the fix, Snowflake parses bare LOCALTIMESTAMP as exp.Localtimestamp (snowflake.py:391). Mapping it to CurrentTimestamp, the alias the issue names, gives CURRENT_TIMESTAMP() for Snowflake and Spark and CURRENT_TIMESTAMP for DuckDB and Postgres, all through existing generation.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "568cffacfe94"
 }

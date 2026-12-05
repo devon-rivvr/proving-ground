@@ -111,7 +111,22 @@
     "needs_review": [
       "tests/test_tokens.py::TestTokens.test_comment_inside_space_keywords"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_tokens.py::TestTokens.test_comment_inside_space_keywords": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: The issue offers two fixes: skip comments in the multi-word keyword trie, or tokenize GROUP/BY as separate tokens. The test requires a single GROUP_BY/ORDER_BY/PARTITION_BY token carrying the comments, which the second fix fails.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_transpile.py::TestTranspile.test_comments": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "a0c85dc259e2"
 }

@@ -173,7 +173,40 @@
       "tests/dialects/test_dialect.py::TestDialect.test_is_unknown",
       "tests/dialects/test_postgres.py::TestPostgres.test_postgres"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_dialect.py::TestDialect.test_is_unknown": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_dialect.py::TestDialect.test_is_with_dcolon": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: With IS NOT NULL kept distinct in the AST (a flag or a new node), the base generator naturally writes col IS NOT NULL, giving CAST(col IS NOT NULL AS BOOLEAN). Writing NOT col IS NULL would bring back the bug the issue reports for other targets.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_postgres.py::TestPostgres.test_preserve_is_not_null": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: The issue leaves the representation open (IsNotNull node or a flag on Is). Pre-fix simplify folds NULL IS NULL to TRUE ignoring a negate flag, and a new node would not fold at all, so NULL IS NOT NULL -> FALSE and the sort order depend on unrequested optimizer work.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "67c2067690e4"
 }

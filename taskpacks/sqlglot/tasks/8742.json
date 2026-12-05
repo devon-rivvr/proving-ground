@@ -123,7 +123,28 @@
     "needs_review": [
       "tests/test_optimizer.py::TestOptimizer.test_optimize_subqueries_in_join_on"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_optimizer.py::TestOptimizer.test_optimize + tests/fixtures/optimizer/optimizer.sql": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: The fixture is the issue's own LEFT JOIN query. The issue's stated fix is to skip the rewrite unless the IN is an inner-join AND conjunct, so the IN stays in ON, as expected. The issue chooses that fix, so the alternative rewrite the judge names is not an equal option.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_optimize_subqueries_in_join_on": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Before the fix, 'x JOIN y ON ... AND y.b IN (...) RIGHT/FULL JOIN w' is unnested. The new cases expect it preserved, but it is an inner-join AND conjunct, which the issue's rule still rewrites. The (TRUE) and left-source cases already pass before the fix.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "568cffacfe94"
 }

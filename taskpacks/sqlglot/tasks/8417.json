@@ -51,7 +51,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
     "judged_at": "2026-12-05T13:41:10+00:00",
-    "fully_specified": false,
+    "fully_specified": true,
     "units": [
       {
         "key": "tests/dialects/test_tsql.py::TestTSQL.test_eomonth",
@@ -74,7 +74,16 @@
       }
     ],
     "needs_review": [],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_tsql.py::TestTSQL.test_eomonth": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: The generator cannot see the read dialect, so the natural fix drops remove_ts_or_ds_to_date from MySQL DateAdd/DateSub. Simulated, that gives the issue's round trip and exactly LAST_DAY(DATE_ADD(DATE(CURRENT_TIMESTAMP()), INTERVAL -1 MONTH)) for the T-SQL case.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "7a050d062eb2"
 }

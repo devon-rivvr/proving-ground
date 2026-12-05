@@ -49,7 +49,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
     "judged_at": "2026-12-05T13:16:03+00:00",
-    "fully_specified": true,
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/test_optimizer.py::TestOptimizer.test_pushdown_projection + tests/fixtures/optimizer/pushdown_projections.sql",
@@ -100,7 +100,22 @@
     "needs_review": [
       "tests/test_optimizer.py::TestOptimizer.test_qualify_columns"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_optimizer.py::TestOptimizer.test_pushdown_projection + tests/fixtures/optimizer/pushdown_projections.sql": {
+          "specified": true,
+          "by": "claude",
+          "note": "Settled for the judge: The issue says to normalize only synthesized _col_{i} aliases. Skipping normalize for derived aliases in qualify_outputs (run on a patched copy) gives the expected Snowflake 'a AS a'. The '(at least when quoted)' hedge covers how case is kept, not whether derived aliases get folded.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_qualify_columns": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: With derived aliases no longer normalized (patched copy), 'SELECT (\"C1\")' gives 'AS C1' and the DuckDB struct field t.s.\"Ff\" gives 'AS Ff', both unquoted. The test wants \"C1\" and \"Ff\" quoted. Parenthesized and struct-field sources are not in the issue, and source_quoted only checks Column.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "7c0892e34ce8"
 }

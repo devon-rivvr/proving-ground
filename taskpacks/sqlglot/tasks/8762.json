@@ -78,7 +78,16 @@
     "needs_review": [
       "tests/dialects/test_oracle.py::TestOracle.test_json_functions"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_oracle.py::TestOracle.test_json_functions": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "568cffacfe94"
 }

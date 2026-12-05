@@ -92,7 +92,16 @@
     "needs_review": [
       "tests/dialects/test_snowflake.py::TestSnowflake.test_undrop"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_snowflake.py::TestSnowflake.test_undrop": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "095193a1448b"
 }

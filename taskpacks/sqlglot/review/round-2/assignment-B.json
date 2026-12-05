@@ -1,0 +1,356 @@
+{
+ "7735": [
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_undrop"
+ ],
+ "7802": [
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns"
+ ],
+ "7835": [
+  "tests/dialects/test_tsql.py::TestTSQL.test_tsql"
+ ],
+ "7880": [
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql"
+ ],
+ "7921": [
+  "tests/test_optimizer.py::TestOptimizer.test_pushdown_projection + tests/fixtures/optimizer/pushdown_projections.sql",
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns"
+ ],
+ "7938": [
+  "tests/dialects/test_dialect.py::TestDialect.test_is_unknown",
+  "tests/dialects/test_dialect.py::TestDialect.test_is_with_dcolon",
+  "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+  "tests/dialects/test_postgres.py::TestPostgres.test_preserve_is_not_null",
+  "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql"
+ ],
+ "7950": [
+  "tests/dialects/test_databricks.py::TestDatabricks.test_insert_replace_using"
+ ],
+ "7961": [
+  "tests/test_executor.py::TestExecutor.test_sql_three_valued_boolean_logic"
+ ],
+ "7982": [
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_agg_functions"
+ ],
+ "7984": [
+  "tests/dialects/test_databricks.py::TestDatabricks.test_databricks",
+  "tests/dialects/test_postgres.py::TestPostgres.test_extract_date_parts",
+  "tests/dialects/test_tsql.py::TestTSQL.test_day_month_year"
+ ],
+ "8091": [
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse"
+ ],
+ "8138": [
+  "tests/test_executor.py::TestExecutor.test_typed_division"
+ ],
+ "8196": [
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_bigquery"
+ ],
+ "8223": [
+  "tests/dialects/test_mysql.py::TestMySQL.test_ddl",
+  "tests/test_serde.py::TestSerde.test_serde + tests/fixtures/identity.sql",
+  "tests/test_transpile.py::TestTranspile.test_identity + tests/fixtures/identity.sql"
+ ],
+ "8267": [
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite"
+ ],
+ "8281": [
+  "tests/dialects/test_postgres.py::TestPostgres.test_locks"
+ ],
+ "8312": [
+  "tests/dialects/test_spark.py::TestSpark.test_grouping_sets_as_group_by_element"
+ ],
+ "8329": [
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake"
+ ],
+ "8360": [
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite"
+ ],
+ "8400": [
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_put_to_stage",
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_staged_files"
+ ],
+ "8433": [
+  "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql"
+ ],
+ "8434": [
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_timestamp_from_parts",
+  "tests/test_optimizer.py::TestOptimizer.test_annotate_types + tests/fixtures/optimizer/annotate_types.sql"
+ ],
+ "8486": [
+  "tests/test_parser.py::TestParser.test_drop_multiple_columns"
+ ],
+ "8544": [
+  "tests/dialects/test_mysql.py::TestMySQL.test_weight_string"
+ ],
+ "8564": [
+  "tests/dialects/test_presto.py::TestPresto.test_cast",
+  "tests/dialects/test_presto.py::TestPresto.test_temporal_precision",
+  "tests/dialects/test_trino.py::TestTrino.test_temporal_literal_precision",
+  "tests/dialects/test_trino.py::TestTrino.test_trino"
+ ],
+ "8585": [
+  "tests/dialects/test_doris.py::TestDoris.test_match"
+ ],
+ "8642": [
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_order_by_expression_uncache",
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_positional_references_uncache"
+ ],
+ "8666": [
+  "tests/dialects/test_teradata.py::TestTeradata.test_locking"
+ ],
+ "8670": [
+  "tests/dialects/test_teradata.py::TestTeradata.test_teradata"
+ ],
+ "8688": [
+  "tests/dialects/test_mysql.py::TestMySQL.test_bitwise_precedence"
+ ],
+ "8742": [
+  "tests/test_optimizer.py::TestOptimizer.test_optimize + tests/fixtures/optimizer/optimizer.sql",
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_subqueries_in_join_on",
+  "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql"
+ ],
+ "8756": [
+  "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins_preserves_cardinality"
+ ],
+ "8769": [
+  "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins + tests/fixtures/optimizer/eliminate_joins.sql"
+ ],
+ "8780": [
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake"
+ ],
+ "8792": [
+  "tests/dialects/test_oracle.py::TestOracle.test_create_table_tablespace",
+  "tests/dialects/test_postgres.py::TestPostgres.test_create_tablespace"
+ ],
+ "8797": [
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_merge_all_by_name"
+ ],
+ "8813": [
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake"
+ ],
+ "8823": [
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_listagg"
+ ],
+ "8827": [
+  "tests/dialects/test_tsql.py::TestTSQL.test_tsql"
+ ],
+ "8850": [
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_base64_alphabet",
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake"
+ ],
+ "8857": [
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite"
+ ],
+ "8874": [
+  "tests/dialects/test_oracle.py::TestOracle.test_oracle"
+ ],
+ "8892": [
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_number_like_identifiers",
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_digit_separators"
+ ],
+ "8896": [
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_min_max"
+ ],
+ "8917": [
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_create_view_ignore_grants"
+ ],
+ "8945": [
+  "tests/dialects/test_presto.py::TestPresto.test_date_trunc_preserves_input_type"
+ ],
+ "8951": [
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_order_by_ambiguous_alias",
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_order_by_source_columns",
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_order_by_using_column",
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_order_by_using_column_collision"
+ ],
+ "8959": [
+  "tests/dialects/test_dialect.py::TestDialect.test_initcap"
+ ],
+ "8992": [
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns_using_after_outer_join"
+ ],
+ "8994": [
+  "tests/test_optimizer.py::TestOptimizer.test_simplify_string_comparisons"
+ ],
+ "8995": [
+  "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries + tests/fixtures/optimizer/merge_subqueries.sql",
+  "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries_match"
+ ],
+ "9004": [
+  "tests/test_tokens.py::TestTokens.test_comment_inside_space_keywords",
+  "tests/test_transpile.py::TestTranspile.test_comments"
+ ],
+ "9023": [
+  "tests/dialects/test_postgres.py::TestPostgres.test_generate_series_decimal_steps",
+  "tests/dialects/test_postgres.py::TestPostgres.test_generate_series_steps"
+ ],
+ "9024": [
+  "tests/dialects/test_postgres.py::TestPostgres.test_convert"
+ ],
+ "9053": [
+  "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins + tests/fixtures/optimizer/eliminate_joins.sql"
+ ],
+ "9067": [
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb",
+  "tests/dialects/test_oracle.py::TestOracle.test_oracle"
+ ],
+ "9085": [
+  "tests/dialects/test_mysql.py::TestMySQL.test_subday_datesub",
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_subday_dateadd"
+ ],
+ "9106": [
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_xor_missing_arguments"
+ ],
+ "9119": [
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite"
+ ],
+ "9127": [
+  "tests/dialects/test_tsql.py::TestTSQL.test_boolean_cast_predicates"
+ ],
+ "9151": [
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_in_nulls"
+ ],
+ "9155": [
+  "tests/dialects/test_sqlite.py::TestSQLite.test_date_add_sub_day_units_retain_time",
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite"
+ ],
+ "9170": [
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_star_rename_quoted",
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_star_rename_unexpanded",
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_star_replace_rename_unexpanded",
+  "tests/test_optimizer.py::TestOptimizer.test_scope_star_rename"
+ ],
+ "9171": [
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_scalar_subquery_key_predicates",
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_scalar_subquery_predicate_multiple_rows",
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_scalar_subquery_predicates"
+ ],
+ "9197": [
+  "tests/dialects/test_dialect.py::TestDialect.test_cast",
+  "tests/dialects/test_dialect.py::TestDialect.test_try_cast_fallback"
+ ],
+ "9207": [
+  "tests/dialects/test_sqlite.py::TestSQLite.test_negative_limit"
+ ],
+ "9231": [
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb",
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake",
+  "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
+  "tests/test_optimizer.py::TestOptimizer.test_simplify_conditional_result_type"
+ ],
+ "9240": [
+  "tests/dialects/test_sqlite.py::TestSQLite.test_interval_arithmetic_execution",
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite"
+ ],
+ "9254": [
+  "tests/dialects/test_postgres.py::TestPostgres.test_postgres"
+ ],
+ "9263": [
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_annotate_datetime_arithmetic",
+  "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
+  "tests/test_optimizer.py::TestOptimizer.test_simplify_temporal_comparison_without_types"
+ ],
+ "9289": [
+  "tests/dialects/test_postgres.py::TestPostgres.test_unicode_identifier",
+  "tests/dialects/test_postgres.py::TestPostgres.test_unicode_identifier_continued_uescape",
+  "tests/test_anonymize.py::TestAnonymize.test_tokenize_error_keeps_delimiter",
+  "tests/test_anonymize.py::TestAnonymize.test_unicode_identifier_references",
+  "tests/test_anonymize.py::TestAnonymize.test_unicode_identifier_uescape"
+ ],
+ "9290": [
+  "tests/dialects/test_postgres.py::TestPostgres.test_current_time_precision"
+ ],
+ "9291": [
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_gap_fill",
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_ml_functions",
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_table_function_arguments",
+  "tests/test_optimizer.py::TestOptimizer.test_table_argument_sources"
+ ],
+ "9317": [
+  "tests/dialects/test_sqlite.py::TestSQLite.test_interval_arithmetic_text_column",
+  "tests/dialects/test_sqlite.py::TestSQLite.test_interval_arithmetic_unknown_type"
+ ],
+ "9321": [
+  "tests/dialects/test_postgres.py::TestPostgres.test_extract_date_parts"
+ ],
+ "9324": [
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_unnest_with_offset"
+ ],
+ "9325": [
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_string_agg",
+  "tests/dialects/test_databricks.py::TestDatabricks.test_listagg_default_separator",
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb",
+  "tests/dialects/test_postgres.py::TestPostgres.test_string_agg_spark_versions",
+  "tests/dialects/test_redshift.py::TestRedshift.test_listagg_comments",
+  "tests/dialects/test_redshift.py::TestRedshift.test_listagg_default_separator",
+  "tests/dialects/test_redshift.py::TestRedshift.test_redshift",
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_listagg",
+  "tests/dialects/test_spark.py::TestSpark.test_spark",
+  "tests/dialects/test_sqlite.py::TestSQLite.test_group_concat_null_separator",
+  "tests/dialects/test_trino.py::TestTrino.test_listagg"
+ ],
+ "9330": [
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_regexp_functions",
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake",
+  "tests/test_build.py::TestBuild.test_build"
+ ],
+ "9337": [
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_alter_session"
+ ],
+ "9340": [
+  "tests/test_build.py::TestBuild.test_build",
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_built_is_not"
+ ],
+ "9360": [
+  "tests/dialects/test_doris.py::TestDoris.test_identity"
+ ],
+ "9363": [
+  "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql"
+ ],
+ "9364": [
+  "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries + tests/fixtures/optimizer/merge_subqueries.sql",
+  "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql",
+  "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql"
+ ],
+ "9365": [
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse",
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_dayofweek"
+ ],
+ "9367": [
+  "tests/dialects/test_trino.py::TestTrino.test_current_path",
+  "tests/dialects/test_trino.py::TestTrino.test_group_by_auto",
+  "tests/dialects/test_trino.py::TestTrino.test_reserved_keyword_identifiers",
+  "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries + tests/fixtures/optimizer/merge_subqueries.sql",
+  "tests/test_optimizer.py::TestOptimizer.test_pushdown_projection + tests/fixtures/optimizer/pushdown_projections.sql",
+  "tests/test_optimizer.py::TestOptimizer.test_unnest_trino_group_by_auto"
+ ],
+ "9381": [
+  "tests/dialects/test_postgres.py::TestPostgres.test_every"
+ ],
+ "9386": [
+  "tests/dialects/test_sqlite.py::TestSQLite.test_extract_date_parts",
+  "tests/dialects/test_sqlite.py::TestSQLite.test_extract_quarter_and_day_of_year"
+ ],
+ "9399": [
+  "tests/dialects/test_doris.py::TestDoris.test_array_agg"
+ ],
+ "9417": [
+  "tests/dialects/test_dialect.py::TestDialect.test_nullsafe_eq",
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb",
+  "tests/dialects/test_postgres.py::TestPostgres.test_extension_distance_operator"
+ ],
+ "9419": [
+  "tests/dialects/test_sqlite.py::TestSQLite.test_date_timestamp_comparison"
+ ],
+ "9446": [
+  "tests/dialects/test_doris.py::TestDoris.test_struct"
+ ],
+ "9471": [
+  "tests/dialects/test_presto.py::TestPresto.test_time",
+  "tests/dialects/test_singlestore.py::TestSingleStore.test_date_parts_functions",
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake"
+ ]
+}

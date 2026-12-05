@@ -48,7 +48,7 @@
     "judge_model": "claude-haiku-5-5",
     "prompt_version": "spec-v4",
     "judged_at": "2026-12-05T15:27:02+00:00",
-    "fully_specified": true,
+    "fully_specified": false,
     "units": [
       {
         "key": "tests/dialects/test_sqlite.py::TestSQLite.test_create_trigger",
@@ -93,7 +93,22 @@
       "tests/dialects/test_sqlite.py::TestSQLite.test_create_trigger",
       "tests/dialects/test_sqlite.py::TestSQLite.test_end_transaction"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_sqlite.py::TestSQLite.test_create_trigger": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Before the fix, the trigger body splits at its CASE END into Command, Select, EndStatement, EndStatement. A fix that turns END into Commit would also convert the trigger's own END. Parsing the trigger body as one unit is a scenario the issue never mentions.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_sqlite.py::TestSQLite.test_end_transaction": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: Postgres already maps TokenType.END to commit in STATEMENT_PARSERS. Run before the fix, that version raises on 'end + 1' and leaves 'BEGIN; END' as EndStatement. Copying it for SQLite fails the test's 'end + 1' check, which the issue never mentions.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "04a419d5f00d"
 }

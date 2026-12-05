@@ -89,7 +89,22 @@
     "needs_review": [
       "tests/test_lineage.py::TestLineage.test_lineage_normalize"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/test_lineage.py::TestLineage.test_lineage_normalize": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_optimizer.py::TestOptimizer.test_normalize_identifiers + tests/fixtures/optimizer/normalize_identifiers.sql": {
+          "specified": true,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "a0c85dc259e2"
 }

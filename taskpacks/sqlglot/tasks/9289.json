@@ -208,7 +208,40 @@
     "needs_review": [
       "tests/test_anonymize.py::TestAnonymize.test_tokenize_error_keeps_delimiter"
     ],
-    "review": null
+    "review": {
+      "overrides": {
+        "tests/dialects/test_postgres.py::TestPostgres.test_unicode_identifier": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/dialects/test_postgres.py::TestPostgres.test_unicode_identifier_continued_uescape": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_anonymize.py::TestAnonymize.test_tokenize_error_keeps_delimiter": {
+          "specified": false,
+          "by": "claude",
+          "note": "Settled for the blind reviewer: anonymize.render fits aliases using only the tokenizer's _QUOTES, _FORMAT_STRINGS and _IDENTIFIERS. Whether U&\"secret\" renders as U&\"aaaaaa\" depends on how a fix registers the U& delimiter and token type, and the anonymizer is outside the issue.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_anonymize.py::TestAnonymize.test_unicode_identifier_references": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        },
+        "tests/test_anonymize.py::TestAnonymize.test_unicode_identifier_uescape": {
+          "specified": false,
+          "by": "claude",
+          "note": "Blind reviewer agreed with the judge.",
+          "at": "2026-12-05T16:34:30+00:00"
+        }
+      }
+    }
   },
   "env": "04a419d5f00d"
 }

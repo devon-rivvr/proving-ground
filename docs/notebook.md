@@ -122,6 +122,10 @@ Claude makes small calls itself and lists them here for Devon.
 - **A merged change does not always fix the issue it closes.**
   sqlglot #9374 says it fixes issue #9370 (reserved words left unquoted for Databricks), but its merged commit only adds `CURRENT_PATH` handling, and the issue's bug shows before and after; in #8642 the fix adds cache evictions at other sites than the one the issue names.
   Both were found by the repro hand check on 2026-12-05; their hidden tests check behavior the issue never asks for, so the review should keep them out of the headline set, and the spot checks confirm it.
+- **On a private TypeScript web app, merged changes make valid tasks but rarely fair ones** (feasibility spike, 2026-12-05; details stay private).
+  In a random sample of 30 recent merged changes, 27 have tests that fail before the fix and all pass at the merge commit, the tests run offline in seconds, and nearly every change links to one ticket.
+  But in about 25 of the 27, the hidden tests import a file the fix creates, call a name it adds, or read the source text, none of which the ticket states, so about 1 or 2 would count as fully specified, against 126 of 300 on sqlglot.
+  A pack there needs task statements that give the interface (idea 9).
 
 ### Measurement problems found and fixed
 

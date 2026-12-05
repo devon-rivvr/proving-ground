@@ -43,6 +43,12 @@
       "jobs": 3,
       "showing_bug": [],
       "verdict": "no_difference"
+    },
+    "issue_repro_review": {
+      "by": "claude",
+      "verdict": "shows_bug",
+      "note": "The probe ran only part 1, LAST_DAY(x, WEEK(<day>)), which the pre-fix code already transpiles correctly (2008-11-15 and 2008-11-16). Part 2 shows the bug: DATE_TRUNC(d, WEEK) and DATE_TRUNC(d, WEEK(SUNDAY)) transpile to different DuckDB SQL before the fix and to the same after.",
+      "at": "2026-12-05T16:13:59+00:00"
     }
   },
   "spec": {

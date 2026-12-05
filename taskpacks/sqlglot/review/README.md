@@ -3,7 +3,7 @@
 The inputs to the reviews described in the [pack README](../README.md).
 The decisions themselves are in the task files (`spec.review`, `details.stale_issue` and `details.issue_repro_review`).
 
-- `repro_hand_check.py`: the hand check of the 11 tasks whose repro probe found no difference or no code block.
+- `repro_hand_check.py`: the hand check of the tasks whose repro probe found no difference or no code block (11 of the first 116, 17 of the 184 added on 2026-12-05).
 - `assignment-A.json`, `assignment-B.json`: which units each blind reviewer labeled (from `proving-ground --target sqlglot review-assign`).
 - `labels-A.json`, `labels-B.json`: the blind reviewers' labels and reasons.
 - `disagreements-1.json`, `disagreements-2.json`: every unit where a reviewer and the judge differ (from `review-disagreements`).

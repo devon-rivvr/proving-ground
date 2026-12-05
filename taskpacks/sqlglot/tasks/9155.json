@@ -40,6 +40,12 @@
       "jobs": 0,
       "showing_bug": [],
       "verdict": "no_snippet"
+    },
+    "issue_repro_review": {
+      "by": "claude",
+      "verdict": "shows_bug",
+      "note": "No code block; MySQL DATE_ADD(..., INTERVAL 2 HOUR) is written for SQLite as DATE(...), returning 2024-01-01, before the fix, and as DATETIME(...), returning 2024-01-01 12:00:00, after.",
+      "at": "2026-12-05T16:13:59+00:00"
     }
   },
   "spec": {

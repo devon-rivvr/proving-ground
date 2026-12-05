@@ -44,6 +44,12 @@
       "jobs": 0,
       "showing_bug": [],
       "verdict": "no_snippet"
+    },
+    "issue_repro_review": {
+      "by": "claude",
+      "verdict": "shows_bug",
+      "note": "A design question rather than a bug report; the pre-fix code behaves as the issue describes (Trino literals with 0 to 3 fractional digits written as plain TIMESTAMP, 4 or more as TIMESTAMP(n)), and after the fix every literal carries its precision.",
+      "at": "2026-12-05T16:13:59+00:00"
     }
   },
   "spec": {

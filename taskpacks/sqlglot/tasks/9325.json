@@ -71,6 +71,12 @@
       "jobs": 0,
       "showing_bug": [],
       "verdict": "no_snippet"
+    },
+    "issue_repro_review": {
+      "by": "claude",
+      "verdict": "shows_bug",
+      "note": "Shows the bug in a close variant: the issue says the Spark dialect cannot target a version, but the pre-fix code accepts 'spark, version=3.5' and already avoids LISTAGG there; with it, the issue's ordered example STRING_AGG(x, ',' ORDER BY y DESC) loses its ordering before the fix (ARRAY_JOIN(COLLECT_LIST(x), ',')) and keeps it after. The issue's default-version output is the same on both trees.",
+      "at": "2026-12-05T16:13:59+00:00"
     }
   },
   "spec": {

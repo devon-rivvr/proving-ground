@@ -39,6 +39,12 @@
       "jobs": 0,
       "showing_bug": [],
       "verdict": "no_snippet"
+    },
+    "issue_repro_review": {
+      "by": "claude",
+      "verdict": "shows_bug",
+      "note": "No code block; MySQL DATE_ADD('2024-01-01', INTERVAL 2 WEEK) is written for SQLite as DATE('2024-01-01', '2 WEEK'), which returns NULL, before the fix, and returns 2024-01-15 after.",
+      "at": "2026-12-05T16:13:59+00:00"
     }
   },
   "spec": {

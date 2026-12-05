@@ -39,6 +39,12 @@
       "jobs": 0,
       "showing_bug": [],
       "verdict": "no_snippet"
+    },
+    "issue_repro_review": {
+      "by": "claude",
+      "verdict": "shows_bug",
+      "note": "The code is in inline backticks; the MySQL round trip drops DATE() before the fix and keeps it after.",
+      "at": "2026-12-05T16:13:59+00:00"
     }
   },
   "spec": {

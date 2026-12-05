@@ -39,6 +39,12 @@
       "jobs": 2,
       "showing_bug": [],
       "verdict": "no_difference"
+    },
+    "issue_repro_review": {
+      "by": "claude",
+      "verdict": "not_fixed_by_pull_request",
+      "note": "The issue's example does not fail in a fresh process, as the issue itself says, and a check of its mechanism (discarded pseudocolumn ids left in the annotator cache) shows no difference. The merged change adds uncache calls where GROUP BY and ORDER BY positions are expanded, not in _separate_pseudocolumns, which the issue names and which is unchanged.",
+      "at": "2026-12-05T16:13:59+00:00"
     }
   },
   "spec": {

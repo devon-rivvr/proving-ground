@@ -49,6 +49,12 @@
       "jobs": 0,
       "showing_bug": [],
       "verdict": "no_snippet"
+    },
+    "issue_repro_review": {
+      "by": "claude",
+      "verdict": "shows_bug",
+      "note": "The code fence is indented; SQLite CHAR(72, 105) is written as CHR(72) for DuckDB and CHR(72, 105) for Postgres and BigQuery before the fix, and as CHR(72) || CHR(105) after.",
+      "at": "2026-12-05T16:13:59+00:00"
     }
   },
   "spec": {

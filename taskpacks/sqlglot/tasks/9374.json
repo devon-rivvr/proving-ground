@@ -39,6 +39,12 @@
       "jobs": 3,
       "showing_bug": [],
       "verdict": "no_difference"
+    },
+    "issue_repro_review": {
+      "by": "claude",
+      "verdict": "not_fixed_by_pull_request",
+      "note": "The issue's bug shows on both trees: reserved table aliases and null/true/false columns are written unquoted for Databricks before and after. The merged commit, on GitHub and on main, only adds CURRENT_PATH handling, and its one hidden test is test_current_path; the pull request's title and description describe a different change.",
+      "at": "2026-12-05T16:13:59+00:00"
     }
   },
   "spec": {

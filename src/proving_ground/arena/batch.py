@@ -11,7 +11,9 @@ from proving_ground.arena.units import load_labels
 from proving_ground.config import TARGETS
 from proving_ground.env import ensure_images
 from proving_ground.runner import run_trial
+from proving_ground.taskpack import rewrite
 from proving_ground.taskpack.model import load_task, load_task_baseline
+from proving_ground.taskpack.rewrite import sha
 
 
 class WindowExhaustedError(RuntimeError):
@@ -100,6 +102,11 @@ def run_experiment(experiment: Experiment, log: Any = print) -> None:
     target = TARGETS[experiment.target]
     tasks = {n: load_task(target, n) for n in experiment.tasks}
     baselines = {n: load_task_baseline(target, t) for n, t in tasks.items()}
+    # Each arm's task statements, loaded (and their rewrites checked) before the first trial.
+    statements = {
+        a.name: tasks if a.statement == "issue" else {n: rewrite.load_rewrite(target, t) for n, t in tasks.items()}
+        for a in experiment.arms
+    }
     for env in sorted({t.env for t in tasks.values()}, key=str):
         ensure_images(target, env)
     rows = load_trials(experiment)
@@ -113,7 +120,7 @@ def run_experiment(experiment: Experiment, log: Any = print) -> None:
             attempt = 1 + sum(1 for r in rows if (r["task"], r["arm"], r["trial"]) == (task, arm, trial))
             record = run_trial(
                 target,
-                tasks[task],
+                statements[arm][task],
                 baselines[task],
                 experiment.arm(arm).model,
                 max_turns=experiment.max_turns,
@@ -122,6 +129,8 @@ def run_experiment(experiment: Experiment, log: Any = print) -> None:
                 effort=experiment.arm(arm).effort,
             )
             row = trial_row(experiment, (task, arm, trial), attempt, record)
+            row["statement"] = experiment.arm(arm).statement
+            row["statement_sha"] = sha(statements[arm][task].statement)
             _, row["five_hour_resets_at"] = window_share(record["agent"].get("rate_limit"), "five_hour")
             _, row["seven_day_resets_at"] = window_share(record["agent"].get("rate_limit"), "seven_day")
             append_trial(experiment, row)

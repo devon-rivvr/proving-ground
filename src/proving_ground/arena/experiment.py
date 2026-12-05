@@ -18,6 +18,9 @@ from typing import Any
 
 from proving_ground.config import ROOT
 from proving_ground.runner import EFFORT_LEVELS
+from proving_ground.taskpack import rewrite
+
+STATEMENTS = ("issue", rewrite.VERSION)
 
 EXPERIMENTS = ROOT / "experiments"
 
@@ -29,10 +32,15 @@ class Arm:
     # The --effort level. None passes no flag: the pinned CLI then runs at "medium"
     # (see runner.EFFORT_LEVELS). e001 and e002 set none.
     effort: str | None = None
+    # What the agent is told: "issue", the issue as written, or a rewrite version from
+    # taskpack.rewrite (its rewritten issue, from the pack's rewrites/<version>/ folder).
+    statement: str = "issue"
 
     def __post_init__(self) -> None:
         if self.effort is not None and self.effort not in EFFORT_LEVELS:
             raise ValueError(f"arm {self.name}: unknown effort level {self.effort!r}")
+        if self.statement not in STATEMENTS:
+            raise ValueError(f"arm {self.name}: unknown statement {self.statement!r}")
 
     @property
     def effort_label(self) -> str:

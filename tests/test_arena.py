@@ -3,11 +3,13 @@ import math
 
 import pytest
 
-from proving_ground.arena import compare, recheck, regrade, report, stats
+from proving_ground.arena import batch, compare, recheck, regrade, report, stats
 from proving_ground.arena.batch import WindowExhaustedError, wait_for_window, window_share
 from proving_ground.arena.experiment import Arm, Experiment, final_rows
 from proving_ground.arena.regrade import edited_other_tests
 from proving_ground.runner import bash_commands, classify, diff_files, network_flags, summarize_stream
+from proving_ground.taskpack import rewrite
+from proving_ground.taskpack.model import Task
 
 
 def experiment(**kw) -> Experiment:
@@ -284,3 +286,39 @@ def test_seven_day_limit_stops_until_its_window_resets() -> None:
     with pytest.raises(WindowExhaustedError):  # a row recorded without a reset time still stops
         wait_for_window(e, {"seven_day_share": 0.41, "five_hour_share": 0.1}, log=print, now=1_001)
     wait_for_window(e, {"seven_day_share": 0.39, "five_hour_share": 0.1}, log=print, now=0)
+
+
+def test_each_arm_runs_with_its_own_statement_and_rows_record_it(monkeypatch) -> None:
+    original = Task(
+        target="sqlglot", number=7, title="t", merged_at="d", merge_sha="m", base_head="m", issue_number=1,
+        issue_title="Bug", issue_body="It breaks.", test_files=[], other_files=[],
+    )  # fmt: skip
+    rewritten = rewrite.rewritten_task(original, "- `x` gives `y`")
+    experiment = Experiment(
+        name="e-test", target="sqlglot", tasks=[7], baseline_arm="issue", trials=1, seed=1,
+        arms=[Arm("issue", "claude-sonnet-5-5"), Arm("rewritten", "claude-sonnet-5-5", statement=rewrite.VERSION)],
+    )  # fmt: skip
+    seen, rows = {}, []
+    monkeypatch.setattr(batch, "load_labels", lambda e: {})
+    monkeypatch.setattr(batch, "load_task", lambda target, n: original)
+    monkeypatch.setattr(batch, "load_task_baseline", lambda target, t: None)
+    monkeypatch.setattr(batch, "ensure_images", lambda target, env: None)
+    monkeypatch.setattr(batch, "load_trials", lambda e: [])
+    monkeypatch.setattr(batch, "append_trial", lambda e, row: rows.append(row))
+    monkeypatch.setattr(rewrite, "load_rewrite", lambda target, t: rewritten)
+
+    def fake_trial(target, task, baseline, model, **kw):
+        seen[model, task.issue_body] = True
+        return {
+            "agent": {"rate_limit": None}, "model": model, "outcome": "resolved", "outcome_reason": "all_tests_pass",
+            "network_flags": [], "run_dir": "r",
+        }  # fmt: skip
+
+    monkeypatch.setattr(batch, "run_trial", fake_trial)
+    batch.run_experiment(experiment, log=lambda *_: None)
+    assert {body for _, body in seen} == {"It breaks.", rewritten.issue_body}
+    by_arm = {r["arm"]: r for r in rows}
+    assert by_arm["issue"]["statement"] == "issue"
+    assert by_arm["issue"]["statement_sha"] == rewrite.sha(original.statement)
+    assert by_arm["rewritten"]["statement"] == rewrite.VERSION
+    assert by_arm["rewritten"]["statement_sha"] == rewrite.sha(rewritten.statement)

@@ -1,0 +1,41 @@
+{
+  "task": 5449,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T19:40:24+00:00",
+  "original_statement_sha": "bb1b1ade6bd7e72c",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "The same comment duplication happens with a backslash-continued string literal followed by a trailing comment (preview/`--unstable` style):\n\n```python\nx = \"aaa\\\nbbb\" + y  # comment\n```\n\ncurrently becomes `x = \"aaabbb\" + y  # comment  # comment`. Expected output:\n\n```python\nx = \"aaabbb\" + y  # comment\n```\n\nThe comment should appear exactly once here too, and the first example should become `a = b.c(d, \"e\")  # comment`.",
+  "issue_body": "<!--\r\nPlease make sure that the bug is not already fixed either in newer versions or the\r\ncurrent development version. To confirm this, you have three options:\r\n\r\n1. Update Black's version if a newer release exists: `pip install -U black`\r\n2. Use the online formatter at <https://black.vercel.app/?version=main>, which will use\r\n   the latest main branch.\r\n3. Or run _Black_ on your machine:\r\n   - create a new virtualenv (make sure it's the same Python version);\r\n   - clone this repository;\r\n   - run `pip install -e .[d]`;\r\n   - run `pip install -r test_requirements.txt`\r\n   - make sure it's sane by running `python -m pytest`; and\r\n   - run `black` like you did last time.\r\n-->\r\n\r\n**Describe the bug**\r\n\r\nThe following code\r\n\r\n```python\r\na = b.c(\r\n    d,  # comment\r\n    (\"e\")\r\n)\r\n```\r\n\r\nis formatted to:\r\n\r\n```python\r\na = b.c(d, \"e\")  # comment  # comment\r\n```\r\n\r\nwith the comment duplicated.\r\n\r\nOnly happens in preview style, and the parentheses in `(\"e\")` are needed to reproduce. So this is likely something in removing these parentheses.\r\n\r\nSee [playground](https://black.vercel.app/?version=stable&state=_Td6WFoAAATm1rRGAgAhARYAAAB0L-Wj4ACPAGRdAD2IimZxl1N_WlOfrjrwLQ97dt3yCueH1hmYrl5aQFIsytphjn9cFnCpEP7801EqsEDiwP6AZK318iW2MayBXp_YZhdVQOu6-K8Lew01US-bdWed2tQxHmSNAOf0Sm1_fbC98gAAcEw4wdLZ5PYAAYABkAEAACZiB1yxxGf7AgAAAAAEWVo=).\n\n**More detail on the expected behavior**\n\nThe same comment duplication happens with a backslash-continued string literal followed by a trailing comment (preview/`--unstable` style):\n\n```python\nx = \"aaa\\\nbbb\" + y  # comment\n```\n\ncurrently becomes `x = \"aaabbb\" + y  # comment  # comment`. Expected output:\n\n```python\nx = \"aaabbb\" + y  # comment\n```\n\nThe comment should appear exactly once here too, and the first example should become `a = b.c(d, \"e\")  # comment`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "The same comment duplication happens with a backslash-continued string literal followed by a trailing comment (preview/`--unstable` style):\n\n```python\nx = \"aaa\\\nbbb\" + y  # comment\n```\n\ncurrently becomes `x = \"aaabbb\" + y  # comment  # comment`. Expected output:\n\n```python\nx = \"aaabbb\" + y  # comment\n```\n\nThe comment should appear exactly once here too, and the first example should become `a = b.c(d, \"e\")  # comment`.",
+      "units_addressed": [
+        {
+          "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__duplicate_comments.py",
+          "added": "Added a second input: a backslash-continued string with a trailing comment, `x = \"aaa\\` / `bbb\" + y  # comment`. Its expected output is `x = \"aaabbb\" + y  # comment`, with the comment kept once and not duplicated."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.029549,
+      "check": {
+        "units": {
+          "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__duplicate_comments.py": {
+            "specified": true,
+            "reason": "The issue gives both reproducing inputs and states the exact expected outputs: `a = b.c(d, \"e\")  # comment` and `x = \"aaabbb\" + y  # comment`, with the comment appearing once. The hidden test's expected output matches those strings exactly. The current failure is only the duplicated `# comment  # comment` in both places, which the issue describes. The test's `--unstable` flag matches the issue's note that the bug is in preview style. Nothing else in the test needs a new name, message or option, so a reasonable fix that removes the duplicated comment passes."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0075758
+      }
+    }
+  ],
+  "statement_sha": "29f3ac67862589a6"
+}

@@ -1,0 +1,41 @@
+{
+  "task": 9485,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T19:39:51+00:00",
+  "original_statement_sha": "5fe61c91135c91ca",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected results of `simplify(parse_one(sql, read=d), dialect=d).sql(d)` without type annotation:\n\n| dialect | input | expected |\n|---|---|---|\n| duckdb | `DATE '2024-01-31' + INTERVAL 12 HOUR` | `CAST('2024-01-31 12:00:00' AS TIMESTAMP)` |\n| duckdb | `INTERVAL 1 MINUTE + DATE '2024-01-31'` | `CAST('2024-01-31 00:01:00' AS TIMESTAMP)` |\n| duckdb | `DATE '2024-01-31' - INTERVAL 24 HOUR` | `CAST('2024-01-30' AS TIMESTAMP)` (still a timestamp even though the time ends up as midnight) |\n| mysql | `DATE_SUB(DATE '2024-01-31', INTERVAL 1 SECOND)` | `CAST('2024-01-30 23:59:59' AS DATETIME)` |\n| mysql | `DATE_ADD(DATE '2024-01-31', INTERVAL 1 MICROSECOND)` | not folded: `DATE_ADD(CAST('2024-01-31' AS DATE), INTERVAL '1' MICROSECOND)` |\n| snowflake | `DATEADD(HOUR, 12, TO_DATE('2024-01-31'))` | `CAST('2024-01-31 12:00:00' AS TIMESTAMPNTZ)` |\n\nSo in Snowflake the result should be cast to `TIMESTAMPNTZ`, which is how Snowflake writes a plain TIMESTAMP.",
+  "issue_body": "`simplify` folds a date literal plus an hour, minute or second interval into `CAST('<date> hh:mm:ss' AS DATE)`, so the time part is lost. In `optimize()` a projection is fine, because `annotate_types` gives the `Add` a TIMESTAMP type first. But `pushdown_predicates` calls `simplify` on WHERE and ON conditions before types are annotated, so filters return different rows. Checked on main (f5b22c1d2), read and write dialect `duckdb`, results from DuckDB 1.5.6.\n\n```python\nimport duckdb\nfrom sqlglot import parse_one\nfrom sqlglot.optimizer import optimize\nfrom sqlglot.optimizer.simplify import simplify\n\ncon = duckdb.connect()\ncon.execute(\"CREATE TABLE t (ts TIMESTAMP)\")\ncon.execute(\"INSERT INTO t VALUES (TIMESTAMP '2024-01-31 06:00:00'), (TIMESTAMP '2024-01-31 18:00:00')\")\n\nsql = \"SELECT t.ts FROM t AS t WHERE t.ts < DATE '2024-01-31' + INTERVAL '12' HOUR\"\nopt = optimize(sql, schema={\"t\": {\"ts\": \"TIMESTAMP\"}}, dialect=\"duckdb\").sql(\"duckdb\")\nprint(opt)\nprint(con.sql(sql).fetchall(), \"->\", con.sql(opt).fetchall())\n\nprint(simplify(parse_one(\"SELECT DATE '2024-01-31' + INTERVAL '12' HOUR AS x\", read=\"duckdb\")).sql(\"duckdb\"))\n```\n\n```\nSELECT \"t\".\"ts\" AS \"ts\" FROM \"t\" AS \"t\" WHERE \"t\".\"ts\" < CAST('2024-01-31 12:00:00' AS DATE)\n[(datetime.datetime(2024, 1, 31, 6, 0),)] -> []\nSELECT CAST('2024-01-31 12:00:00' AS DATE) AS x\n```\n\nExpected `CAST('2024-01-31 12:00:00' AS TIMESTAMP)`. The 06:00 row should match, but the DATE cast turns the bound into 2024-01-31 00:00.\n\nOther dialects hit the same path. MySQL `WHERE ts < DATE_ADD(DATE '2024-01-31', INTERVAL 12 HOUR)`, Spark `WHERE ts < DATE '2024-01-31' + INTERVAL 12 HOUR` and Snowflake `WHERE ts < DATEADD(HOUR, 12, TO_DATE('2024-01-31'))` all become `ts < CAST('2024-01-31 12:00:00' AS DATE)`. Postgres is not affected.\n\nCause: in `_simplify_binary`, adding `relativedelta(hours=12)` to a `date` returns a `datetime`. When the expression has no temporal type, the target type comes from `extract_type(a)`, which is DATE, so `date_literal` writes a DATE cast.\n\nPossible fix: when the folded value is a `datetime` and the target type is DATE, drop the target type so `date_literal` falls back to DATETIME (TIMESTAMP in DuckDB, DATETIME in MySQL). I tried this locally on the three `date_literal` calls in `_simplify_binary`. The queries above then match DuckDB, day, month and year intervals still fold to DATE as before, and the full test suite has no new failures.\n\nDocs: a date plus an interval with a time part is a timestamp in DuckDB (https://duckdb.org/docs/stable/sql/functions/date), PostgreSQL (`date '2001-09-28' + interval '1 hour'`, https://www.postgresql.org/docs/current/functions-datetime.html) and MySQL (DATE_ADD returns DATETIME when the unit has time parts, https://dev.mysql.com/doc/refman/8.4/en/date-and-time-functions.html#function_date-add).\n\n**More detail on the expected behavior**\n\nExpected results of `simplify(parse_one(sql, read=d), dialect=d).sql(d)` without type annotation:\n\n| dialect | input | expected |\n|---|---|---|\n| duckdb | `DATE '2024-01-31' + INTERVAL 12 HOUR` | `CAST('2024-01-31 12:00:00' AS TIMESTAMP)` |\n| duckdb | `INTERVAL 1 MINUTE + DATE '2024-01-31'` | `CAST('2024-01-31 00:01:00' AS TIMESTAMP)` |\n| duckdb | `DATE '2024-01-31' - INTERVAL 24 HOUR` | `CAST('2024-01-30' AS TIMESTAMP)` (still a timestamp even though the time ends up as midnight) |\n| mysql | `DATE_SUB(DATE '2024-01-31', INTERVAL 1 SECOND)` | `CAST('2024-01-30 23:59:59' AS DATETIME)` |\n| mysql | `DATE_ADD(DATE '2024-01-31', INTERVAL 1 MICROSECOND)` | not folded: `DATE_ADD(CAST('2024-01-31' AS DATE), INTERVAL '1' MICROSECOND)` |\n| snowflake | `DATEADD(HOUR, 12, TO_DATE('2024-01-31'))` | `CAST('2024-01-31 12:00:00' AS TIMESTAMPNTZ)` |\n\nSo in Snowflake the result should be cast to `TIMESTAMPNTZ`, which is how Snowflake writes a plain TIMESTAMP.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected results of `simplify(parse_one(sql, read=d), dialect=d).sql(d)` without type annotation:\n\n| dialect | input | expected |\n|---|---|---|\n| duckdb | `DATE '2024-01-31' + INTERVAL 12 HOUR` | `CAST('2024-01-31 12:00:00' AS TIMESTAMP)` |\n| duckdb | `INTERVAL 1 MINUTE + DATE '2024-01-31'` | `CAST('2024-01-31 00:01:00' AS TIMESTAMP)` |\n| duckdb | `DATE '2024-01-31' - INTERVAL 24 HOUR` | `CAST('2024-01-30' AS TIMESTAMP)` (still a timestamp even though the time ends up as midnight) |\n| mysql | `DATE_SUB(DATE '2024-01-31', INTERVAL 1 SECOND)` | `CAST('2024-01-30 23:59:59' AS DATETIME)` |\n| mysql | `DATE_ADD(DATE '2024-01-31', INTERVAL 1 MICROSECOND)` | not folded: `DATE_ADD(CAST('2024-01-31' AS DATE), INTERVAL '1' MICROSECOND)` |\n| snowflake | `DATEADD(HOUR, 12, TO_DATE('2024-01-31'))` | `CAST('2024-01-31 12:00:00' AS TIMESTAMPNTZ)` |\n\nSo in Snowflake the result should be cast to `TIMESTAMPNTZ`, which is how Snowflake writes a plain TIMESTAMP.",
+      "units_addressed": [
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_simplify_date_interval_without_types",
+          "added": "Table of exact expected outputs per dialect, including the Snowflake TIMESTAMPNTZ spelling, the 24 HOUR case still giving TIMESTAMP, and the MySQL MICROSECOND case staying unfolded."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.13262,
+      "check": {
+        "units": {
+          "tests/test_optimizer.py::TestOptimizer.test_simplify_date_interval_without_types": {
+            "specified": true,
+            "reason": "The hidden test checks six simplify cases and one end-to-end row comparison. The issue's \"More detail on the expected behavior\" table lists the exact expected output for every simplify case: DuckDB TIMESTAMP, MySQL DATETIME, the MySQL MICROSECOND non-fold, and Snowflake TIMESTAMPNTZ. The issue also states the end-to-end requirement: the optimized WHERE filter must return the same rows as the original query. The failure before the fix (\"CAST(... AS DATE)\" instead of \"CAST(... AS TIMESTAMP)\") is the bug the issue describes, where a datetime result is wrongly cast to DATE. The test's remaining details, such as the VALUES-based query and the use of self.conn, do not add requirements beyond the row-matching behavior the issue asks for. A competent fix that follows the issue's rules (datetime result gets a temporal cast, day/month/year intervals keep folding to DATE) would pass."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.014667800000000002
+      }
+    }
+  ],
+  "statement_sha": "134dff44f1958d34"
+}

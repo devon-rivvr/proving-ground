@@ -19,7 +19,7 @@ from proving_ground.arena import units
 from proving_ground.arena.experiment import load_experiment
 from proving_ground.config import TARGETS, Target
 from proving_ground.runner import EFFORT_LEVELS, run_trial
-from proving_ground.taskpack import blind_review, build, report, repro, spec
+from proving_ground.taskpack import blind_review, build, report, repro, rewrite, spec
 from proving_ground.taskpack.model import (
     Task,
     load_baseline,
@@ -89,6 +89,24 @@ def cmd_spec(target: Target, args: argparse.Namespace) -> None:
         flagged = [u["key"] for u in result["units"] if not u["specified"]]
         verdict = "fully specified" if result["fully_specified"] else f"not specified: {flagged}"
         print(f"#{task.number} {verdict}")
+
+
+def cmd_rewrite(target: Target, args: argparse.Namespace) -> None:
+    for number in args.prs:
+        if rewrite.path(target, number).exists() and not args.force:
+            print(f"#{number} already rewritten")
+            continue
+        task = load_task(target, number)
+        if task.status != "valid" or report.fully_specified(task) is not False:
+            print(f"#{number} skipped: only valid tasks that are not fully specified are rewritten", file=sys.stderr)
+            continue
+        try:
+            result = rewrite.rewrite_task(target, task)
+        except Exception as e:
+            print(f"#{number} error: {e}", file=sys.stderr)
+            continue
+        verdict = "passed" if result["passed"] else f"left out ({result['excluded_reason']})"
+        print(f"#{number} {verdict} after {len(result['attempts'])} attempt(s)", flush=True)
 
 
 def cmd_repro(target: Target, args: argparse.Namespace) -> None:
@@ -244,6 +262,9 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("spec", help="check that each FAIL_TO_PASS test is specified by the issue")
     p.add_argument("prs", nargs="*", type=int)
     p.add_argument("--force", action="store_true", help="judge again even if already judged")
+    p = sub.add_parser("rewrite", help="add to the issue the details its hidden tests check, and check the addition")
+    p.add_argument("prs", nargs="+", type=int)
+    p.add_argument("--force", action="store_true", help="rewrite again even if already rewritten")
     p = sub.add_parser("repro", help="check that the issue's example still shows the bug on the task's code")
     p.add_argument("prs", nargs="*", type=int)
     p = sub.add_parser("run", help="run one agent trial on one task and grade it")
@@ -303,6 +324,7 @@ def main(argv: list[str] | None = None) -> None:
         "build": cmd_build,
         "spec": cmd_spec,
         "repro": cmd_repro,
+        "rewrite": cmd_rewrite,
         "run": cmd_run,
         "review-packets": cmd_review_packets,
         "summary": cmd_summary,

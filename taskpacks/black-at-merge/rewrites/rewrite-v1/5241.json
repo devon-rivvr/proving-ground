@@ -1,0 +1,41 @@
+{
+  "task": 5241,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T19:40:10+00:00",
+  "original_statement_sha": "37bd42d3cf6a75ee",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected result (default mode): an inline comment that comes right after an opening optional parenthesis should stay right after that `(`. The parenthesized content goes on its own indented line, joined into one line if it fits, and the closing `)` goes on its own line. This output should already be stable on the first pass:\n\n```python\nassert some_long_name, (  # long __________________________ comment\n    \"long ___________________________________ string %s\" % str(variable)\n)\n```\n\nThe same thing happens with an assignment right-hand side. Input:\n\n```python\nif 1:\n    takeoff_effective_friction_coefficient = (  # From Torenbeek, Eq. 5-76; an approximation\n            friction_coefficient +\n            0.72 * (CD_zero_lift / CL_max)\n    )\n```\n\nIt should format to the following, with the comment kept after `(` even though that line is too long:\n\n```python\nif 1:\n    takeoff_effective_friction_coefficient = (  # From Torenbeek, Eq. 5-76; an approximation\n        friction_coefficient + 0.72 * (CD_zero_lift / CL_max)\n    )\n```\n\nToday it becomes this instead, with the comment moved down:\n\n```python\n    takeoff_effective_friction_coefficient = (\n        friction_coefficient\n        + 0.72 * (CD_zero_lift / CL_max)  # From Torenbeek, Eq. 5-76; an approximation\n    )\n```",
+  "issue_body": "With current latest `black, 23.3.0 (compiled: yes)`:\r\n```python\r\nimport black\r\n\r\ncode = \"\"\"\r\nassert some_long_name, (  # long __________________________ comment\r\n        'long ___________________________________ string %s' % str(variable))\r\n\"\"\"\r\nblack.format_file_contents(code, fast=False, mode=black.FileMode())\r\n```\r\n\r\nSpecifically, this stabilizes at the second run:\r\n\r\n```python\r\nassert some_long_name, (  # long __________________________ comment\r\n        'long ___________________________________ string %s' % str(variable))\r\n\r\n\r\nassert some_long_name, (\r\n    \"long ___________________________________ string %s\"\r\n    % str(variable)  # long __________________________ comment\r\n)\r\n\r\n\r\nassert some_long_name, \"long ___________________________________ string %s\" % str(\r\n    variable\r\n)  # long __________________________ comment\r\n```\n\n**More detail on the expected behavior**\n\nExpected result (default mode): an inline comment that comes right after an opening optional parenthesis should stay right after that `(`. The parenthesized content goes on its own indented line, joined into one line if it fits, and the closing `)` goes on its own line. This output should already be stable on the first pass:\n\n```python\nassert some_long_name, (  # long __________________________ comment\n    \"long ___________________________________ string %s\" % str(variable)\n)\n```\n\nThe same thing happens with an assignment right-hand side. Input:\n\n```python\nif 1:\n    takeoff_effective_friction_coefficient = (  # From Torenbeek, Eq. 5-76; an approximation\n            friction_coefficient +\n            0.72 * (CD_zero_lift / CL_max)\n    )\n```\n\nIt should format to the following, with the comment kept after `(` even though that line is too long:\n\n```python\nif 1:\n    takeoff_effective_friction_coefficient = (  # From Torenbeek, Eq. 5-76; an approximation\n        friction_coefficient + 0.72 * (CD_zero_lift / CL_max)\n    )\n```\n\nToday it becomes this instead, with the comment moved down:\n\n```python\n    takeoff_effective_friction_coefficient = (\n        friction_coefficient\n        + 0.72 * (CD_zero_lift / CL_max)  # From Torenbeek, Eq. 5-76; an approximation\n    )\n```\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected result (default mode): an inline comment that comes right after an opening optional parenthesis should stay right after that `(`. The parenthesized content goes on its own indented line, joined into one line if it fits, and the closing `)` goes on its own line. This output should already be stable on the first pass:\n\n```python\nassert some_long_name, (  # long __________________________ comment\n    \"long ___________________________________ string %s\" % str(variable)\n)\n```\n\nThe same thing happens with an assignment right-hand side. Input:\n\n```python\nif 1:\n    takeoff_effective_friction_coefficient = (  # From Torenbeek, Eq. 5-76; an approximation\n            friction_coefficient +\n            0.72 * (CD_zero_lift / CL_max)\n    )\n```\n\nIt should format to the following, with the comment kept after `(` even though that line is too long:\n\n```python\nif 1:\n    takeoff_effective_friction_coefficient = (  # From Torenbeek, Eq. 5-76; an approximation\n        friction_coefficient + 0.72 * (CD_zero_lift / CL_max)\n    )\n```\n\nToday it becomes this instead, with the comment moved down:\n\n```python\n    takeoff_effective_friction_coefficient = (\n        friction_coefficient\n        + 0.72 * (CD_zero_lift / CL_max)  # From Torenbeek, Eq. 5-76; an approximation\n    )\n```",
+      "units_addressed": [
+        {
+          "key": "tests/test_format.py::test_simple_format + tests/data/cases/unstable_comment_on_optional_parens.py",
+          "added": "Gave the exact expected output for the assert case: the comment stays after `(`, the content is joined on one indented line and `)` is on its own line. Added the second case, an assignment RHS inside `if 1:`, with its exact input and expected output: the comment stays after `(` and the expression collapses to one line."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.038893,
+      "check": {
+        "units": {
+          "tests/test_format.py::test_simple_format + tests/data/cases/unstable_comment_on_optional_parens.py": {
+            "specified": true,
+            "reason": "The issue explicitly states the expected formatted output for both the assert example and the assignment RHS example, matching the hidden test's expected output. The failure before the fix (comment migrating to a lower line) is exactly the bug the issue describes. The remaining details in the test are standard black formatting that any reasonable fix preserves."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0068758
+      }
+    }
+  ],
+  "statement_sha": "acd9bdb180c9c63d"
+}

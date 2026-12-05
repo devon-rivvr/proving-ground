@@ -1,0 +1,45 @@
+{
+  "task": 9400,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T19:39:25+00:00",
+  "original_statement_sha": "9b2fdf1e3eb415b9",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Additional cases for Doris output:\n\n- DuckDB `SELECT COUNT() FILTER (WHERE p) FROM t` (zero-argument COUNT) is treated like `COUNT(*)` and becomes `SELECT COUNT(IF(p, 1, NULL)) FROM t`.\n- DISTINCT over more than one value is also excluded. These should not be lowered. With `unsupported_level=ErrorLevel.RAISE`, they should raise `UnsupportedError`:\n  - PostgreSQL `COUNT(DISTINCT (x, y)) FILTER (WHERE p)` (row/tuple argument)\n  - Spark `COUNT(DISTINCT x, y) FILTER (WHERE p)` (multiple arguments)\n- Every excluded form must raise an `UnsupportedError` whose message contains the word `FILTER`. The excluded forms are the two DISTINCT cases above, plus `ARRAY_AGG(x) FILTER (...)`, `COUNT(t.*) FILTER (...)`, `COUNT(DISTINCT t.*) FILTER (...)`, `SUM(x ORDER BY x) FILTER (...)` and `SUM(x) FILTER (...) OVER ()`.",
+  "issue_body": "### Problem and reproduction\n\nPostgreSQL aggregate `FILTER (WHERE ...)` is retained in Doris output, including with strict generation. Doris rejects the resulting syntax.\n\nReproduced on current `main`, commit `ba0651085c690b8b49e9b9dba2f4a37dbb9055e0` (Python 3.12.15):\n\n```python\nimport sqlglot\nfrom sqlglot.errors import ErrorLevel\n\nsql = \"\"\"SELECT COUNT(*) FILTER (WHERE x > 1) AS n,\n       SUM(x) FILTER (WHERE x > 1) AS s\nFROM (VALUES (1), (2), (NULL::INT)) AS t(x)\"\"\"\nprint(sqlglot.parse_one(sql, read=\"postgres\").sql(\n    dialect=\"doris\", unsupported_level=ErrorLevel.RAISE\n))\n```\n\nActual output:\n\n```sql\nSELECT COUNT(*) FILTER(WHERE x > 1) AS n,\n       SUM(x) FILTER(WHERE x > 1) AS s\nFROM (SELECT 1 AS x UNION ALL SELECT 2 UNION ALL SELECT CAST(NULL AS INT)) AS t\n```\n\nPostgreSQL 18.1 returns `(1, 2)`, both BIGINT. Doris `4.1.3-rc02-7126cf65d96` fails with:\n\n```text\nerrCode = 2, detailMessage =\nmismatched input '(' expecting {<EOF>, ';'}(line 1, pos 22)\n```\n\n### Expected behavior\n\nFor these ordinary aggregates, lower the predicate into a conditional argument:\n\n```sql\nSELECT COUNT(IF(x > 1, 1, NULL)) AS n,\n       SUM(IF(x > 1, x, NULL)) AS s\nFROM (SELECT 1 AS x UNION ALL SELECT 2 UNION ALL SELECT CAST(NULL AS INT)) AS t\n```\n\nThis executes on the checked Doris version and returns `(1, 2)`, both BIGINT.\n\n### Reference patch, tests and limitations\n\nOptional reference patch: [Ragnaroos/sqlglot#5](https://github.com/Ragnaroos/sqlglot/pull/5). It reuses `no_filter_sql` for a limited ordinary-aggregate subset and handles `COUNT(*)` explicitly. It is not general FILTER support: array/custom/window/ordered aggregates and qualified-star forms are excluded. Correlated aggregate ownership, volatile/throwing expressions and cross-engine numeric differences still require review.\n\nThe fork PR has a historical stack base. Only its own change and tests were applied to a separate copy of the upstream commit above: 72 PostgreSQL/Doris test methods and all 1,093 dialect test methods passed. Full `make check` and C-extension checks were not run. Added tests: `test_aggregate_filter` and `test_aggregate_filter_exclusions`.\n\nFive database comparisons covered the sample, false/NULL predicates, empty input and DISTINCT. Each matched row values and BIGINT field types; these checks do not establish equivalence for all expressions.\n\n### Official references\n\n- [PostgreSQL aggregate FILTER syntax](https://www.postgresql.org/docs/18/sql-expressions.html#SYNTAX-AGGREGATES)\n- [Doris IF](https://doris.apache.org/docs/4.x/sql-manual/sql-functions/scalar-functions/conditional-functions/if/)\n- [Doris COUNT](https://doris.apache.org/docs/4.x/sql-manual/sql-functions/aggregate-functions/count/)\n\nAI assistance was used in the investigation and reference patch preparation.\n\n**More detail on the expected behavior**\n\nAdditional cases for Doris output:\n\n- DuckDB `SELECT COUNT() FILTER (WHERE p) FROM t` (zero-argument COUNT) is treated like `COUNT(*)` and becomes `SELECT COUNT(IF(p, 1, NULL)) FROM t`.\n- DISTINCT over more than one value is also excluded. These should not be lowered. With `unsupported_level=ErrorLevel.RAISE`, they should raise `UnsupportedError`:\n  - PostgreSQL `COUNT(DISTINCT (x, y)) FILTER (WHERE p)` (row/tuple argument)\n  - Spark `COUNT(DISTINCT x, y) FILTER (WHERE p)` (multiple arguments)\n- Every excluded form must raise an `UnsupportedError` whose message contains the word `FILTER`. The excluded forms are the two DISTINCT cases above, plus `ARRAY_AGG(x) FILTER (...)`, `COUNT(t.*) FILTER (...)`, `COUNT(DISTINCT t.*) FILTER (...)`, `SUM(x ORDER BY x) FILTER (...)` and `SUM(x) FILTER (...) OVER ()`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Additional cases for Doris output:\n\n- DuckDB `SELECT COUNT() FILTER (WHERE p) FROM t` (zero-argument COUNT) is treated like `COUNT(*)` and becomes `SELECT COUNT(IF(p, 1, NULL)) FROM t`.\n- DISTINCT over more than one value is also excluded. These should not be lowered. With `unsupported_level=ErrorLevel.RAISE`, they should raise `UnsupportedError`:\n  - PostgreSQL `COUNT(DISTINCT (x, y)) FILTER (WHERE p)` (row/tuple argument)\n  - Spark `COUNT(DISTINCT x, y) FILTER (WHERE p)` (multiple arguments)\n- Every excluded form must raise an `UnsupportedError` whose message contains the word `FILTER`. The excluded forms are the two DISTINCT cases above, plus `ARRAY_AGG(x) FILTER (...)`, `COUNT(t.*) FILTER (...)`, `COUNT(DISTINCT t.*) FILTER (...)`, `SUM(x ORDER BY x) FILTER (...)` and `SUM(x) FILTER (...) OVER ()`.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_doris.py::TestDoris.test_aggregate_filter",
+          "added": "Says that DuckDB's zero-argument COUNT() FILTER lowers to COUNT(IF(p, 1, NULL)). Says that COUNT(DISTINCT (x, y)) and Spark's COUNT(DISTINCT x, y) with FILTER must raise. Says that the UnsupportedError for every excluded form must contain the word 'FILTER'."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.119321,
+      "check": {
+        "units": {
+          "tests/dialects/test_dialect.py::TestDialect.test_filter": {
+            "specified": true,
+            "reason": "The hidden test's only new assertion is the Doris line of the first validate_all. The issue explicitly gives the expected Doris lowering for ordinary aggregates: COUNT(*) FILTER(WHERE x > 1) becomes COUNT(IF(x > 1, 1, NULL)) and SUM(x) FILTER(WHERE ...) becomes SUM(IF(pred, x, NULL)). The test's expectations for these two follow the issue's stated format exactly. The COUNT(DISTINCT x) case is a single-value DISTINCT, which the issue's exclusion list only bars for multi-value DISTINCT, so lowering it to COUNT(DISTINCT IF(c > 1, x, NULL)) is the natural result of the same rule. The other assertions (bigquery, snowflake, tsql, and the ARRAY_AGG case) are pre-existing behavior not changed by the diff. The failure before the fix is simply that Doris keeps the FILTER clause, which the issue describes."
+          },
+          "tests/dialects/test_doris.py::TestDoris.test_aggregate_filter": {
+            "specified": true,
+            "reason": "The failure before the fix is that Doris output keeps `FILTER(WHERE p)` after the aggregate. The issue asks for exactly this to be lowered to `IF(p, x, NULL)` for ordinary aggregates, and the issue's detail section explicitly covers the zero-argument COUNT() case. It also lists every excluded form the test expects to raise, and requires the error message to contain FILTER, which matches the test's regex. The only soft point is the set of ordinary aggregates (AVG, MIN, MAX, ANY_VALUE), which the issue's \"ordinary aggregates\" wording covers. The test's expectations therefore follow from the issue."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0129278
+      }
+    }
+  ],
+  "statement_sha": "7aa35bced97d1ac0"
+}

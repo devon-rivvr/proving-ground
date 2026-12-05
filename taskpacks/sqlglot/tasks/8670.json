@@ -29,8 +29,57 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 41.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:33+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "teradata",
+        "snowflake",
+        "duckdb"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:58:21+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_teradata.py::TestTeradata.test_teradata",
+        "tests": [
+          "tests.dialects.test_teradata.TestTeradata::test_teradata"
+        ],
+        "new_strings": [
+          "SELECT * FROM t SAMPLE 0.6, 0.25",
+          "SELECT * FROM t SAMPLE 10, 20"
+        ],
+        "behaviors_checked": [
+          "Teradata SAMPLE 100 -> Snowflake TABLESAMPLE (100 ROWS)",
+          "Teradata SAMPLE 0.25 -> Snowflake TABLESAMPLE (25)",
+          "Teradata SAMPLE 0.25 and SAMPLE 100 identity round-trips in Teradata",
+          "Snowflake TABLESAMPLE (25) read -> Teradata SAMPLE 0.25",
+          "Teradata SAMPLE 0.6, 0.25 -> Snowflake SELECT * FROM t (sample dropped)",
+          "Teradata SAMPLE 10, 20 raises UnsupportedError on Snowflake with ErrorLevel.RAISE"
+        ],
+        "behaviors_not_in_issue": [
+          "Snowflake TABLESAMPLE (25) read direction and Teradata generation of a percent value as a fraction",
+          "Multi-value SAMPLE (0.6, 0.25) output: silently dropped for Snowflake",
+          "Multi-value SAMPLE (10, 20) raising UnsupportedError for Snowflake"
+        ],
+        "specified": false,
+        "reason": "The issue specifies the core conversion: an integer Teradata SAMPLE is a row count and becomes Snowflake TABLESAMPLE (N ROWS), and a fraction is a proportion and becomes Snowflake TABLESAMPLE (N*100). Those two cases are covered. But the hidden test also checks behaviors the issue never mentions. It expects the reverse direction, reading Snowflake TABLESAMPLE (25) and writing Teradata SAMPLE 0.25. It expects the multi-value form SAMPLE 0.6, 0.25 to become a bare SELECT * FROM t for Snowflake. It expects SAMPLE 10, 20 to raise UnsupportedError under ErrorLevel.RAISE. None of these is described in the issue, and a reasonable fix could choose differently, for example by keeping the sample, emitting a different unsupported message, or leaving a Snowflake-to-Teradata percent unconverted. The test is therefore not fully specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "cb1f7efa69a7"
 }

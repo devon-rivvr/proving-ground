@@ -29,8 +29,77 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 61.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:20+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:43:29+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_uncorrelated_exists",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize_uncorrelated_exists"
+        ],
+        "new_strings": [
+          "SELECT SUM(y.b) FROM y WHERE FALSE",
+          "SELECT y.b FROM y LIMIT 0",
+          "SELECT y.b FROM y LIMIT 1 OFFSET 1",
+          "SELECT y.b FROM y UNION ALL SELECT z.b FROM z",
+          "SELECT y.b FROM y WHERE FALSE",
+          "SELECT y.b FROM y WHERE y.b IS NULL"
+        ],
+        "behaviors_checked": [
+          "Uncorrelated EXISTS in a projection or aggregate must keep the outer row count (no duplication from multi-row subqueries).",
+          "Uncorrelated EXISTS must be TRUE when the subquery returns rows even if its first column is NULL.",
+          "Uncorrelated EXISTS must be FALSE when the subquery returns no rows (empty WHERE FALSE, LIMIT 0, OFFSET past end, aggregate over empty input).",
+          "The rewritten query must return the same results as the original when executed in DuckDB, across the listed outer shapes: GROUP BY, no GROUP BY, WHERE FALSE on the outer query, CASE WHEN EXISTS and NOT EXISTS in an aggregate, and HAVING EXISTS."
+        ],
+        "behaviors_not_in_issue": [
+          "Specific handling of HAVING EXISTS and NOT EXISTS inside CASE, which the issue does not name explicitly.",
+          "Specific handling of UNION ALL subqueries and LIMIT/OFFSET edge cases, which the issue does not name explicitly."
+        ],
+        "specified": true,
+        "reason": "The hidden test compares the DuckDB results of the original query against the DuckDB results of the optimized query. The ground truth is the SQL semantics of EXISTS, which the issue defines: the rewrite must keep the outer row count and test for row existence rather than a non-NULL value. Any fix that makes the rewrite a correct EXISTS passes every shape in the test. The extra shapes (HAVING, NOT EXISTS, LIMIT 0, OFFSET, UNION ALL, WHERE FALSE) are variants of the same stated semantics, not new behaviors with their own expected strings, so a reasonable fix that follows the issue's expected behavior should pass them. The test has no exact-output expectations, so no naming or formatting choice can make it fail."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
+        ],
+        "new_strings": [],
+        "specified": false,
+        "behaviors_checked": [
+          "Uncorrelated EXISTS in a projection with GROUP BY should not multiply outer rows or return FALSE when the subquery's first column is NULL (from the issue).",
+          "The changed fixture expectations: EXISTS (SELECT 1 WHERE FALSE / WHERE TRUE) in a SELECT with GROUP BY, and EXISTS inside SUM(CASE ...), are expected to be left as EXISTS(...) instead of being rewritten to a LEFT JOIN.",
+          "The failing assertion: for `SELECT EXISTS (SELECT 1 WHERE TRUE) AS ref0 FROM t1, t0 GROUP BY t0.c2;` the expected output is `SELECT EXISTS(SELECT 1 WHERE TRUE) AS ref0 ...` (no rewrite), while the current code produces `NOT MAX(_u_0.\"1\") IS NULL ... LEFT JOIN (SELECT 1 WHERE TRUE) AS _u_0 ON TRUE`."
+        ],
+        "behaviors_not_in_issue": [
+          "The test requires that EXISTS over these uncorrelated subqueries is not unnested at all (left as EXISTS(...)) when the query has GROUP BY/HAVING. The issue only asks that the rewrite keep the row count and test row existence (e.g., a LIMIT 1 or COUNT(*) > 0 join). Leaving the EXISTS un-rewritten is a different, equally valid fix that the issue does not choose.",
+          "The exact exact SQL text of the expected output, including the no-space `EXISTS(` formatting and the absence of any join, is a specific output shape the issue does not give.",
+          "Many other fixture cases in the same hidden file (e.g., EXISTS over scalar aggregates folding to TRUE/NOT TRUE, HAVING/FETCH/QUALIFY/ROLLUP cases, and correlated decorrelation shapes with ARRAY_ANY/STRUCT) cover behavior the issue never mentions."
+        ],
+        "reason": "The issue asks that the EXISTS rewrite preserve outer row count and test row existence, and it suggests a join against `SELECT TRUE AS e FROM y LIMIT 1` or a `COUNT(*) > 0` aggregate. The hidden test's changed expectations instead require that EXISTS in a GROUP BY projection (and inside an aggregate CASE) is not unnested at all, so the output is left as `EXISTS(SELECT ...)`. That is one reasonable outcome, but a competent fix that rewrites to an existence-check join would produce different SQL and fail the test. The issue does not choose between these, so the test checks an unspecified output shape."
+      }
+    ],
+    "needs_review": [
+      "tests/test_optimizer.py::TestOptimizer.test_optimize_uncorrelated_exists"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

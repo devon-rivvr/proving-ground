@@ -27,8 +27,51 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 197.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:56+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:11:22+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_parser.py::TestParser.test_copy_command_fallback",
+        "tests": [
+          "tests.test_parser.TestParser::test_copy_command_fallback"
+        ],
+        "new_strings": [
+          "COPY t FROM STDIN CSV -"
+        ],
+        "behaviors_checked": [
+          "COPY with an unparseable option (`:'f'`, `-`, `STDIN CSV -`) must stop hanging and fall back to exp.Command preserving the original SQL text, across dialects None/postgres and all error levels.",
+          "The fallback to exp.Command already exists in _parse_copy (`if self._curr: return self._parse_as_command(start)`), and _parse_as_command calls _warn_unsupported, which logs a warning on the parser logger, so the assertLogs check follows from existing behavior.",
+          "Round-trip via expression.sql(dialect) returns the original text, which Command's this+expression split preserves."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact warning text or the specific logger name are not checked beyond assertLogs(parser_logger) with a warning emitted by existing fallback code."
+        ],
+        "specified": true,
+        "reason": "The issue reports a hang in _parse_copy_parameters on inputs it can't parse as options. The test expects these inputs to come back as exp.Command with the original SQL text. The repo already has this exact fallback in _parse_copy (returns _parse_as_command when tokens remain), and _parse_as_command already emits a warning via _warn_unsupported. A reasonable fix that stops the loop and lets the existing fallback run produces exactly what the test checks, so the test follows from the issue's bug being fixed plus existing behavior."
+      }
+    ],
+    "needs_review": [
+      "tests/test_parser.py::TestParser.test_copy_command_fallback"
+    ],
+    "review": null
+  },
   "env": "568cffacfe94"
 }

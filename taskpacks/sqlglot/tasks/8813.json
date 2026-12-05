@@ -27,8 +27,48 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 60.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:07+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "snowflake",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:16:42+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_snowflake"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Snowflake LOCALTIMESTAMP transpiled to DuckDB yields CURRENT_TIMESTAMP (stated in issue)",
+          "Snowflake identity round-trip of bare LOCALTIMESTAMP yields CURRENT_TIMESTAMP() (not stated in issue)",
+          "Existing LOCALTIMESTAMP() -> CURRENT_TIMESTAMP() and LOCALTIMESTAMP(3) behavior (already present)"
+        ],
+        "behaviors_not_in_issue": [
+          "Snowflake generator output for the bare LOCALTIMESTAMP keyword is CURRENT_TIMESTAMP() rather than LOCALTIMESTAMP; the issue only specifies the DuckDB output"
+        ],
+        "specified": false,
+        "reason": "The issue specifies the DuckDB output (CURRENT_TIMESTAMP) for Snowflake LOCALTIMESTAMP. The first failing assertion, validate_identity(\"LOCALTIMESTAMP\", \"CURRENT_TIMESTAMP()\"), requires the Snowflake round-trip of the bare keyword to change from LOCALTIMESTAMP to CURRENT_TIMESTAMP(). The issue says nothing about the Snowflake output form, and a reasonable fix that only changes the cross-dialect output would keep LOCALTIMESTAMP and fail this check."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "568cffacfe94"
 }

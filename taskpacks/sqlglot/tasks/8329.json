@@ -28,8 +28,54 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 32.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:01:21+00:00",
+      "snippets": 4,
+      "scripts": 4,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 4,
+      "showing_bug": [
+        "block1 script",
+        "block3 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:37:47+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_snowflake"
+        ],
+        "new_strings": [
+          "SELECT * FROM IDENTIFIER($tbl)",
+          "SELECT * FROM IDENTIFIER('mytable')"
+        ],
+        "behaviors_checked": [
+          "Table.name returns the bare name ('tbl') for IDENTIFIER(:tbl), matching the issue's stated expectation and the Placeholder/Parameter name convention",
+          "Table.name for IDENTIFIER($tbl) returns 'tbl', consistent with the same bare-name convention for Parameter-style payloads",
+          "Table.name for IDENTIFIER('mytable') returns 'mytable', following from the literal payload's name",
+          "Existing parse of all IDENTIFIER(...) forms into exp.DynamicIdentifier (the assertIsInstance check) already holds in the code, so it is not a new requirement"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact name for the $tbl and string-literal payloads is not spelled out per-case in the issue, but follows from the stated rule that .name returns the bare name"
+        ],
+        "specified": true,
+        "reason": "The issue states the core requirement: Table.name should return the bare payload name ('tbl' for IDENTIFIER(:tbl)), not '', with .sql() keeping the sigil, and cites the Placeholder/Parameter .name convention. The hidden test's failing assertion (''  != 'tbl') is exactly this. The DynamicIdentifier isinstance check already holds in the repo (IDENTIFIER maps to exp.DynamicIdentifier in the Snowflake parser), so it is not a new requirement. The $tbl and 'mytable' cases follow from the same rule: a fix that makes DynamicIdentifier.name delegate to its inner expression and bypasses the Func guard yields 'tbl' and 'mytable'. The issue explicitly says the fix should cover $tbl and 'literal' payloads, so those expectations are covered."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake"
+    ],
+    "review": null
+  },
   "env": "db10df923b86"
 }

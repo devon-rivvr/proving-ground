@@ -27,8 +27,47 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 66.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:09+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:02:25+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "NOT (<date literal> = DATE_TRUNC(unit, x)) must simplify to the correct range predicate (x < lower OR x >= upper), matching the non-reversed case and the issue's stated expected output.",
+          "NOT (<date literal> <> DATE_TRUNC(unit, x)) simplifies to the AND range form, the same as the existing non-reversed sibling case.",
+          "When the rewritten OR range sits under an AND, it is wrapped in parentheses, the same as the existing DATE_TRUNC(x, WEEK) <> ... AND y = 1 fixture."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact output formatting of the new cases beyond what the existing sibling fixtures already produce."
+        ],
+        "specified": true,
+        "reason": "The added fixture lines check the reversed-comparison case the issue describes. The issue states the expected result for the `=` case (`x < lower OR x >= upper`, unparenthesized NOT removed), and says `<>` also fails. The `<>` expectation is the AND range form that the existing non-reversed sibling fixture already produces. The parenthesization under AND follows from the issue's stated cause (missing parens when the NOT's Paren is removed) and matches the existing WEEK sibling case. The failure shown (`NOT x < ... AND x >= ...` without parentheses) is exactly the bug described, so a correct fix yields these outputs without needing any new names or options."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

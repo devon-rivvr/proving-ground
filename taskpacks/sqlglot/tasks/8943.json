@@ -27,8 +27,51 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 61.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:59+00:00",
+      "snippets": 4,
+      "scripts": 1,
+      "dialects": [
+        "clickhouse",
+        "trino",
+        "postgres",
+        "duckdb"
+      ],
+      "jobs": 4,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:35:49+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse_values",
+        "tests": [
+          "tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse_values"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Multi-row VALUES used as a FROM relation in ClickHouse output is wrapped in parentheses: 'SELECT * FROM (VALUES ((1), ('x')), ((2), ('y'))) AS t(a, b)'",
+          "CTE whose body is VALUES, read from trino/postgres/duckdb and written to ClickHouse, produces '(SELECT * FROM (VALUES ...) AS _values)' with parenthesized VALUES",
+          "ClickHouse-to-ClickHouse round trip of the parenthesized derived VALUES form is idempotent",
+          "Existing unaliased multi-row and single-row VALUES identities (e.g. 'SELECT * FROM VALUES ((1), (2), (3))') remain unchanged, which is preserved behavior from the existing test"
+        ],
+        "behaviors_not_in_issue": [
+          "Whether unaliased multi-row VALUES in FROM stays unparenthesized; this is preserved from pre-existing repo tests rather than stated in the issue, and a fix following the existing tests keeps it"
+        ],
+        "specified": true,
+        "reason": "The issue states the bug and gives the exact expected ClickHouse outputs that the new assertions check: the derived-table form 'SELECT * FROM (VALUES ((1), ('x')), ((2), ('y'))) AS t(a, b)', and the CTE form '(SELECT * FROM (VALUES ((1), ('x')), ((2), ('y'))) AS _values)' from duckdb, postgres and trino sources. The failing assertion (missing parentheses around the aliased multi-row VALUES) is exactly the behavior the issue describes. The remaining unaliased cases in the test are pre-existing identities that a fix should keep, as the existing repo tests show, so they do not add an unspecified requirement."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

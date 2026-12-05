@@ -57,8 +57,239 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 46.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:35+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:59:31+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_is_precedence",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_is_precedence"
+        ],
+        "new_strings": [
+          "SELECT (NOT NULL IS NULL) IS NULL",
+          "SELECT NULL IS NOT NULL IS NULL"
+        ],
+        "behaviors_checked": [
+          "Postgres parsing of comparison operators (=, <, >, <=, >=, <>) versus IS / ISNULL / NOTNULL, so that `t.a = t.b is null` groups as `(t.a = t.b) is null`.",
+          "Hidden test: DuckDB identity round-trip of `SELECT NULL IS NOT NULL IS NULL` expecting `SELECT (NOT NULL IS NULL) IS NULL`."
+        ],
+        "behaviors_not_in_issue": [
+          "DuckDB dialect behavior. The issue is only about the Postgres parser.",
+          "Precedence of NOT relative to IS. The issue never mentions NOT.",
+          "Generator output that wraps a NOT expression in parentheses when it is the left operand of IS. The issue says nothing about how the output should be formatted.",
+          "The double-IS chain `x IS NOT NULL IS NULL`, which is a separate scenario from the comparison-versus-IS precedence described in the issue."
+        ],
+        "specified": false,
+        "reason": "The issue reports that comparison operators bind tighter than IS/ISNULL/NOTNULL in the Postgres parser. The hidden test instead checks a DuckDB round trip of `NULL IS NOT NULL IS NULL`. Its expected output depends on NOT being grouped inside an IS chain and on the generator parenthesizing a NOT operand of IS. The issue mentions neither NOT nor DuckDB, and a reasonable fix for the Postgres comparison precedence would not necessarily produce that exact string. The test is therefore not specified by the issue."
+      },
+      {
+        "key": "tests/dialects/test_hive.py::TestHive.test_is_precedence",
+        "tests": [
+          "tests.dialects.test_hive.TestHive::test_is_precedence"
+        ],
+        "new_strings": [
+          "SELECT (FALSE IS DISTINCT FROM NULL) = NULL",
+          "SELECT FALSE IS DISTINCT FROM (NULL < NULL)",
+          "SELECT FALSE IS DISTINCT FROM NULL < NULL",
+          "SELECT FALSE IS DISTINCT FROM NULL = NULL"
+        ],
+        "behaviors_checked": [
+          "Precedence of IS / IS DISTINCT FROM relative to = and < in parsing and generation (hive, spark, postgres output)",
+          "Parenthesization of IS DISTINCT FROM when nested under = or <"
+        ],
+        "behaviors_not_in_issue": [
+          "Grouping of IS DISTINCT FROM against = (test expects (FALSE IS DISTINCT FROM NULL) = NULL)",
+          "Grouping of IS DISTINCT FROM against < (test expects FALSE IS DISTINCT FROM (NULL < NULL))",
+          "Exact parenthesized output strings for hive and spark generation"
+        ],
+        "specified": false,
+        "reason": "The issue states that comparison operators (=, <, >, <=, >=, <>) bind tighter than IS, ISNULL and NOTNULL. Applied to 'FALSE IS DISTINCT FROM NULL = NULL', that rule gives 'FALSE IS DISTINCT FROM (NULL = NULL)', but the hidden test expects '(FALSE IS DISTINCT FROM NULL) = NULL'. The test also requires '<' to group with NULL differently ('FALSE IS DISTINCT FROM (NULL < NULL)'). The issue never mentions IS DISTINCT FROM, so the test's required precedence between IS DISTINCT FROM and = versus < is not determined by the issue. The failure before the fix is the missing parentheses in the first assertion, and a fix that follows the issue's stated rule would not produce the expected output."
+      },
+      {
+        "key": "tests/dialects/test_mysql.py::TestMySQL.test_is_null",
+        "tests": [
+          "tests.dialects.test_mysql.TestMySQL::test_is_null"
+        ],
+        "new_strings": [
+          "NOT TRUE",
+          "NULL = NULL"
+        ],
+        "behaviors_checked": [
+          "ISNULL(x) on a binary/unary argument (NULL = NULL, NOT TRUE) must be written as ((arg) IS NULL) for mysql, postgres, sqlite, snowflake and redshift",
+          "Postgres parsing of `a = b IS NULL` must group as (a = b) IS NULL, per the issue's precedence fix, so the generated SQL keeps the comparison grouped",
+          "Existing ISNULL(x) -> (x IS NULL) output for a plain column stays unchanged"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact parenthesization of ISNULL(...) output for mysql-style ISNULL arguments beyond what the issue's example implies"
+        ],
+        "specified": true,
+        "reason": "The issue requires that `=` (a comparison) bind tighter than `IS NULL` in Postgres, so `t.a = t.b is null` must mean `(t.a = t.b) is null`. The hidden test's failure shows the current output `(NULL = NULL IS NULL)`, where the comparison is not grouped. Any fix that correctly reflects the precedence must emit the comparison inside parentheses before `IS NULL`, and the test's expected format `((arg) IS NULL)` follows the existing generator convention already used for `ISNULL(x)` -> `(x IS NULL)`. The NOT TRUE case follows the same rule. The test does not introduce a new name, message or option, so a competent fix that generates grouped output would pass it."
+      },
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_is_precedence",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_is_precedence"
+        ],
+        "new_strings": [
+          "CREATE TABLE t (a INT, b BOOLEAN GENERATED ALWAYS AS ((a = 1) IS NULL) STORED)",
+          "CREATE TABLE t (a INT, b BOOLEAN GENERATED ALWAYS AS (a = 1 IS NULL) STORED)",
+          "CREATE TABLE t (a INT, b BOOLEAN GENERATED ALWAYS AS (a IS NULL) STORED)",
+          "NULL BETWEEN 2 AND 3",
+          "NULL IN (0)",
+          "NULL LIKE '0' ESCAPE '!'",
+          "NULL LIKE 'x'",
+          "NULL NOT BETWEEN 2 AND 3",
+          "NULL NOT IN (0)",
+          "NULL NOT LIKE '0' ESCAPE '!'",
+          "NULL NOT LIKE 'x'",
+          "SELECT (NULL IS NULL) = FALSE",
+          "SELECT (a = b) IS NOT NULL FROM t",
+          "SELECT (a = b) IS NULL FROM t",
+          "SELECT FALSE IS DISTINCT FROM (NULL = NULL)",
+          "SELECT FALSE IS DISTINCT FROM NULL = NULL",
+          "SELECT NULL IS NOT NULL IS FALSE",
+          "SELECT NULL IS NULL = FALSE",
+          "SELECT a = (b IS NULL) FROM t",
+          "SELECT a = b IS NOT NULL FROM t",
+          "SELECT a = b IS NULL FROM t",
+          "SELECT a = b NOTNULL FROM t",
+          "SELECT a IS NOT NULL IS NULL FROM t",
+          "SELECT a IS NULL IS NOT NULL FROM t"
+        ],
+        "behaviors_checked": [
+          "Comparison operators (=, <, >, etc.) bind tighter than IS / ISNULL / NOTNULL in Postgres, so `t.a = t.b is null` parses as `(t.a = t.b) is null`",
+          "IS / ISNULL / NOTNULL generated as `IS NULL` / `IS NOT NULL` with parentheses around a comparison operand when generating SQL",
+          "IS DISTINCT FROM precedence against IN, NOT IN, BETWEEN, LIKE, and ESCAPE predicates, which the test expects to be wrapped in parentheses on output",
+          "Cross-dialect output for snowflake/redshift reads and CREATE TABLE generated columns with `a = 1 IS NULL`"
+        ],
+        "behaviors_not_in_issue": [
+          "`IS DISTINCT FROM` binding tighter than `IN`, `NOT IN`, `BETWEEN`, `LIKE`, and `ESCAPE`. The issue only covers `=`-style comparison operators versus `IS`/`ISNULL`/`NOTNULL`, and the failure shows the current output `NULL IS DISTINCT FROM NULL IN (0)` where the test expects `NULL IS DISTINCT FROM (NULL IN (0))`.",
+          "The exact generated parenthesization for `IS DISTINCT FROM` across many dialects, which the issue does not describe.",
+          "Expected output for the snowflake and redshift reads and the multi-dialect write lists, which go beyond the Postgres example in the issue."
+        ],
+        "specified": false,
+        "reason": "The issue is about the precedence of `IS`/`ISNULL`/`NOTNULL` relative to comparison operators such as `=`. The hidden test also checks precedence of `IS DISTINCT FROM` against `IN`, `NOT IN`, `BETWEEN`, `LIKE` and `ESCAPE`. The reported failure is exactly this kind of case: `SELECT NULL IS DISTINCT FROM NULL IN (0)` is produced where the test expects `SELECT NULL IS DISTINCT FROM (NULL IN (0))`. The issue says nothing about `IS DISTINCT FROM` or about these predicates, and a reasonable fix that only addresses `=` versus `IS` would not necessarily produce that parenthesization. The test also pins exact output across many dialects and checks several other read and write cases beyond the issue's example. Because the failing assertion depends on behavior the issue does not specify, the test is not specified."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_is_precedence",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_is_precedence"
+        ],
+        "new_strings": [
+          "BETWEEN 0 AND 0",
+          "BETWEEN 0 AND 1",
+          "GLOB '0'",
+          "IN (0)",
+          "IN (0, 1)",
+          "LIKE '0'",
+          "NOT IN (0, 1)",
+          "NULL IS NOT DISTINCT FROM NULL",
+          "NULL IS NULL",
+          "SELECT 'x' LIKE 'x' NOT LIKE '1'",
+          "SELECT (FALSE IS DISTINCT FROM NULL) = NULL",
+          "SELECT (FALSE IS DISTINCT FROM TRUE) IS DISTINCT FROM FALSE",
+          "SELECT FALSE IS DISTINCT FROM NULL = NULL",
+          "SELECT FALSE IS DISTINCT FROM TRUE IS DISTINCT FROM FALSE",
+          "SELECT NULL IS (NULL < FALSE)",
+          "SELECT NULL IS (NULL < FALSE) IN (0)",
+          "SELECT NULL IS NULL < FALSE",
+          "SELECT NULL IS NULL < FALSE IN (0)"
+        ],
+        "behaviors_checked": [
+          "Postgres precedence: comparison operators (=, <, etc.) bind tighter than IS / ISNULL / NOTNULL, so `t.a = t.b is null` should parse as `(t.a = t.b) IS NULL`.",
+          "Sqlite test: `SELECT 'x' LIKE 'x' NOT LIKE '1'` must round-trip unchanged (the first failing assertion).",
+          "Sqlite test: `IS` / `IS NOT DISTINCT FROM` precedence against IN, BETWEEN, LIKE, GLOB suffixes, and `IS NULL < FALSE` grouping.",
+          "Sqlite test: NOT NULL / NOTNULL / IS NOT NULL parsing with IN / BETWEEN / NOT IN suffixes.",
+          "Sqlite test: IS DISTINCT FROM chaining and `= NULL` after IS DISTINCT FROM, across sqlite, postgres and duckdb outputs."
+        ],
+        "behaviors_not_in_issue": [
+          "LIKE vs NOT LIKE chaining precedence/associativity in sqlite, which is the first failing assertion and is not mentioned in the issue.",
+          "Sqlite-specific IS / NOT NULL / NOTNULL rewrites into `NOT (NULL IS NULL)` and the BETWEEN parenthesization, none of which the issue describes.",
+          "Sqlite and duckdb output formats for IS DISTINCT FROM and NullSafeEQ chains, which the issue does not cover.",
+          "The issue is about postgres comparison-vs-IS precedence; the hidden test targets the sqlite dialect and a broad set of IS, LIKE, GLOB, IN and BETWEEN interactions that the issue does not state."
+        ],
+        "specified": false,
+        "reason": "The issue asks for one thing: in Postgres, comparison operators should bind tighter than IS/ISNULL/NOTNULL, so `t.a = t.b is null` becomes `(t.a = t.b) IS NULL`. The hidden test instead lives in the sqlite test file and checks a broad set of precedence behaviors the issue never mentions. Its first assertion, `SELECT 'x' LIKE 'x' NOT LIKE '1'` round-tripping unchanged, already fails before the fix, and that failure concerns LIKE / NOT LIKE chaining, which the issue does not describe. The rest of the test covers IS and NullSafeEQ against IN, BETWEEN, LIKE and GLOB, NOT NULL / NOTNULL rewrites into `NOT (NULL IS NULL)`, and IS DISTINCT FROM chains, all with exact sqlite, postgres and duckdb output strings. None of that is stated in the issue, and a reasonable fix could get these outputs differently, so the test is not specified by the issue."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Postgres parsing of `t.a = t.b is null` so that IS/ISNULL/NOTNULL bind looser than comparison operators, giving `(t.a = t.b) IS NULL`.",
+          "Parenthesization of comparison operands that are IS-predicates in the generated SQL (the failing assertion: `a IS NOT DISTINCT FROM b NOT BETWEEN 0 AND 1` should produce `(a IS NOT DISTINCT FROM b) < 0 OR (a IS NOT DISTINCT FROM b) > 1`).",
+          "Simplifier rewrites added by the diff: `NULL = NULL IS NULL` -> `NULL = TRUE` (postgres, snowflake, redshift), `FALSE = FALSE IS NULL` -> `(FALSE = FALSE) IS NULL`, `NULL IS NULL BETWEEN 0 AND 0` -> `0 <= TRUE AND 0 >= TRUE` (sqlite), `NULL NOT NULL IN (0, 1)` -> `FALSE IN (0, 1)` (sqlite), `NULL IS NOT DISTINCT FROM NULL BETWEEN 2 AND 3` (postgres), and `a IS b BETWEEN 0 AND 1` / `a IS DISTINCT FROM b BETWEEN 0 AND 1` rewrites (sqlite).",
+          "Existing fixture lines in the hidden simplify.sql that predate the fix and already pass."
+        ],
+        "behaviors_not_in_issue": [
+          "Constant folding of `NULL = NULL IS NULL` to `NULL = TRUE` in postgres, snowflake and redshift.",
+          "Folding `FALSE = FALSE IS NULL` and the parenthesized output `(FALSE = FALSE) IS NULL`.",
+          "SQLite BETWEEN desugaring and simplification of predicates such as `NULL IS NULL BETWEEN 0 AND 0` and `a IS b BETWEEN 0 AND 1`.",
+          "SQLite handling of `NULL NOT NULL IN (0, 1)` simplifying to `FALSE IN (0, 1)`.",
+          "Postgres `NULL IS NOT DISTINCT FROM NULL BETWEEN 2 AND 3` rewrite to `NULL IS NOT DISTINCT FROM (2 <= NULL AND 3 >= NULL)`.",
+          "Exact parenthesization of the BETWEEN/NOT BETWEEN rewrites with IS-predicate operands, which the issue never mentions."
+        ],
+        "specified": false,
+        "reason": "The issue covers only one thing: in Postgres, comparison operators (=, <, >, <=, >=, <>) bind tighter than IS / ISNULL / NOTNULL, so `t.a = t.b is null` should parse as `(t.a = t.b) IS NULL`. The hidden test's data file, however, adds many simplifier fixtures the issue never mentions. These cover constant folding of `NULL = NULL IS NULL` across postgres, snowflake and redshift, SQLite BETWEEN rewrites with IS / IS DISTINCT FROM operands, `NULL NOT NULL IN (0, 1)` folding, and a Postgres `IS NOT DISTINCT FROM ... BETWEEN` rewrite. Their expected outputs depend on specific simplifier rewrite choices that a reasonable fix for the precedence bug would not determine. The one failing assertion (`a IS NOT DISTINCT FROM b NOT BETWEEN 0 AND 1` expecting parenthesized IS operands in the rewritten comparisons) is likewise a BETWEEN-rewrite output the issue does not describe. A competent fix could pass the precedence change and still fail these exact expected strings, so the test is not fully specified by the issue."
+      },
+      {
+        "key": "tests/test_parser.py::TestParser.test_is_precedence",
+        "tests": [
+          "tests.test_parser.TestParser::test_is_precedence"
+        ],
+        "new_strings": [
+          " IS NOT NULL IS NULL",
+          " IS NULL IS NOT NULL",
+          ") and operator == ",
+          "FALSE IS DISTINCT FROM NULL::BOOLEAN",
+          "IS FALSE",
+          "IS NOT FALSE",
+          "IS NOT TRUE",
+          "IS NOT UNKNOWN",
+          "IS UNKNOWN",
+          "NOT a = b IS NULL AND c IS NULL OR d IS NULL"
+        ],
+        "behaviors_checked": [
+          "Postgres: `a = b IS NULL` should parse as `(a = b) IS NULL`, so the comparison binds tighter than IS/ISNULL/NOTNULL.",
+          "Postgres: IS NULL, IS NOT NULL, ISNULL, NOTNULL, IS TRUE/FALSE/UNKNOWN (and their NOT forms) bind looser than `=` and `<` in the same way.",
+          "Postgres: `a IS NULL = b` and chained IS NULL predicates round-trip and parse with the expected nesting.",
+          "Postgres: IS DISTINCT FROM precedence relative to comparison operators.",
+          "Other dialects (duckdb, sqlite, mysql, clickhouse, spark, hive, starrocks, oracle, dremio, doris, drill, materialize, risingwave, snowflake, redshift, databricks, spark2): the same precedence change, with dialect-specific exceptions for snowflake/redshift (where the Paren wrapping sits on the right-hand side) and sqlite/hive/dremio/drill."
+        ],
+        "behaviors_not_in_issue": [
+          "Precedence change applied to the many other dialects listed in the test (duckdb, sqlite, mysql, clickhouse, spark, spark2, databricks, hive, starrocks, oracle, dremio, doris, drill, materialize, risingwave, snowflake, redshift). The issue only reports Postgres.",
+          "Snowflake and Redshift parse `a = b IS NULL` with the Paren on the right-hand side (`a = (b IS NULL)`), which is a dialect-specific shape the issue does not describe.",
+          "SQLite and Hive/Dremio/Drill specific shapes for IS DISTINCT FROM and for `a IS NULL < b`, which the issue does not mention.",
+          "The exact AST shape with explicit exp.Paren wrapping nodes (Is(Paren(EQ))) as the parser output. The issue only gives the expected SQL text, not the tree structure."
+        ],
+        "specified": false,
+        "reason": "The issue is titled and reproduced only for the postgres dialect, and it asks for `t.a = t.b is null` to become `(t.a = t.b) is null`. The hidden test, however, checks the same precedence change across about 18 dialects, with per-dialect exceptions for snowflake/redshift, sqlite, hive, dremio and drill. Nothing in the issue says that other dialects should change, or how the exceptions should behave, so a reasonable Postgres-only fix would fail the test. The test also asserts an explicit exp.Paren node wrapping the comparison, which is a tree-shape choice the issue does not specify. The Postgres part of the behavior is clearly described, but the test as a whole asks for more than the issue states."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_mysql.py::TestMySQL.test_is_null"
+    ],
+    "review": null
+  },
   "env": "cb1f7efa69a7"
 }

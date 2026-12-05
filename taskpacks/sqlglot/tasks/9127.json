@@ -27,8 +27,47 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 60.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:15+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "tsql"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:06:02+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_tsql.py::TestTSQL.test_boolean_cast_predicates",
+        "tests": [
+          "tests.dialects.test_tsql.TestTSQL::test_boolean_cast_predicates"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Bare CAST(y AS BOOLEAN) / TRY_CAST(y AS BOOLEAN) in WHERE, HAVING, CASE WHEN, NOT, AND, OR predicates must generate CAST(y AS BIT) <> 0 (first pass), and the expected output must round-trip unchanged",
+          "Projection position is not part of the test",
+          "The <> 0 coercion convention for non-boolean conditions (e.g. existing 'SELECT * FROM t WHERE NOT c' -> 'NOT c <> 0' and 'CAST(x AS int) OR y' -> 'CAST(x AS INTEGER) <> 0 OR y <> 0' tests) is already established in tests/dialects/test_tsql.py"
+        ],
+        "behaviors_not_in_issue": [
+          "OR operand coercion is not listed explicitly, but it is the same non-boolean-condition coercion the issue describes for AND/NOT, and the existing test suite already expects '<> 0' for CAST(x AS int) OR y"
+        ],
+        "specified": true,
+        "reason": "The issue states the bug precisely: a CAST ... AS BOOLEAN in a predicate position is treated as boolean, so the T-SQL generator skips the '<> 0' coercion, yet prints as a bare BIT. The expected fix is that such predicates get '<> 0' like other non-boolean conditions, which is the convention already tested in test_tsql.py (e.g. 'NOT c' -> 'NOT c <> 0', 'CAST(x AS int) OR y' -> 'CAST(x AS INTEGER) <> 0 OR y <> 0'). The hidden test's positions (WHERE, HAVING, CASE WHEN, NOT, AND, OR) and both CAST and TRY_CAST are all covered by the issue's description, and the expected strings follow from the existing formatting conventions. The failure output (missing '<> 0' in WHERE) matches the issue's bug exactly. Nothing in the test requires an unstated name, message or option."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

@@ -29,8 +29,54 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 50.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:19+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "postgres",
+        "doris",
+        "mysql"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script",
+        "block2 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:47:10+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_every",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_every"
+        ],
+        "new_strings": [
+          "SELECT BOOL_AND(TRUE)",
+          "SELECT EVERY(TRUE)",
+          "SELECT MIN(TRUE)"
+        ],
+        "behaviors_checked": [
+          "PostgreSQL EVERY(TRUE) is parsed as LogicalAnd so it generates BOOL_AND for postgres and MIN for doris (stated in the issue)",
+          "Redshift reading EVERY yields exp.LogicalAnd (follows from the Postgres parser change, since Redshift inherits Postgres)",
+          "Materialize and RisingWave reading EVERY must remain exp.Anonymous (not stated in the issue)"
+        ],
+        "behaviors_not_in_issue": [
+          "Materialize and RisingWave must keep EVERY as Anonymous while Postgres and Redshift map it to LogicalAnd"
+        ],
+        "specified": false,
+        "reason": "The core behavior is specified: reading PostgreSQL EVERY should map to LogicalAnd, so postgres output becomes BOOL_AND and doris output becomes MIN, as the issue describes. The redshift expectation also follows from that change, since Redshift subclasses Postgres.\n\nThe problem is the materialize and risingwave expectations of exp.Anonymous. Both subclass Postgres (sqlglot/dialects/materialize.py:8, risingwave.py:9) and neither overrides the parser FUNCTIONS, so the natural fix of adding EVERY to PostgresParser.FUNCTIONS would make them return LogicalAnd and fail this assertion. The issue never mentions Materialize or RisingWave, nor says they should be excluded from the mapping. It only says the MySQL read dialect and qualified names stay unchanged. Keeping those two dialects as Anonymous is a separate scenario the issue does not specify, and a reasonable fix could get it wrong."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

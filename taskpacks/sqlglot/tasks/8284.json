@@ -28,8 +28,54 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 32.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:01:00+00:00",
+      "snippets": 5,
+      "scripts": 4,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 5,
+      "showing_bug": [
+        "block2 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:34:46+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_postgres"
+        ],
+        "new_strings": [
+          "CAST(x AS \"CHAR\")",
+          "CAST(x AS \"char\"[])",
+          "CAST(x AS CHAR)"
+        ],
+        "behaviors_checked": [
+          "Quoted \"char\" in a CAST or :: must keep its quotes (CAST(65 AS \"char\") and 65::\"char\" both round-trip to CAST(65 AS \"char\")), so it must not be resolved to CHAR.",
+          "The quoted \"char\" must be parsed as a user-defined type (exp.DataType.Type.USERDEFINED), not the CHAR type token.",
+          "Quoted \"char\"[] keeps its quotes and array suffix when round-tripped.",
+          "Uppercase quoted \"CHAR\" still normalizes to CHAR, matching the existing normalization of other quoted type names such as \"int\" to INT."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact handling of the uppercase quoted \"CHAR\" case is not spelled out, though it follows from the issue's stated rule that only the quoted \"char\" name should be preserved and other quoted type names keep normalizing."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug directly: CAST(x AS \"char\") is parsed as CHAR and emitted unquoted, which changes the type (bpchar instead of the one-byte \"char\"). The hidden test's new assertions cover exactly that case: the quoted \"char\" must round-trip with its quotes, and it must parse as a user-defined type. The issue also says the quoted name should fall through to the user-defined path, which already round-trips verbatim, so those expectations follow from the issue. The \"CHAR\" uppercase case keeps the existing normalization that the issue describes as deliberate for other quoted type names, so a reasonable fix would also produce CAST(x AS CHAR). The \"char\"[] array case follows from the same user-defined path. Nothing in the test needs a new name, message or option that the issue does not give."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_postgres.py::TestPostgres.test_postgres"
+    ],
+    "review": null
+  },
   "env": "08f571bc2ca1"
 }

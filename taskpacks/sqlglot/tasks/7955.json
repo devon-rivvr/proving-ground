@@ -27,8 +27,53 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 51.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:00:00+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:19:22+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_executor.py::TestExecutor.test_set_operations",
+        "tests": [
+          "tests.test_executor.TestExecutor::test_set_operations"
+        ],
+        "new_strings": [
+          "SELECT a FROM x EXCEPT ALL SELECT a FROM y",
+          "SELECT a FROM x EXCEPT SELECT a FROM y",
+          "SELECT a FROM x INTERSECT ALL SELECT a FROM y",
+          "SELECT a FROM x INTERSECT SELECT a FROM y"
+        ],
+        "behaviors_checked": [
+          "INTERSECT ALL preserves multiplicity: x=[1,1,1,2] and y=[1,1,3] yields two rows of 1.",
+          "EXCEPT ALL preserves multiplicity: the same inputs yield [(1,), (2,)] (1 has 3 copies on the left and 2 on the right, leaving one).",
+          "INTERSECT DISTINCT returns a single set-like row (1,).",
+          "EXCEPT DISTINCT returns a single set-like row (2,)."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact row ordering of the ALL outputs (list comparison with assertEqual). The issue asks for stable first-occurrence behavior for DISTINCT, which is consistent with the expected order, but it does not spell out the ordering for ALL."
+        ],
+        "specified": true,
+        "reason": "The issue states that ALL operations must preserve multiset cardinality and that the DISTINCT forms should return set-like output. The hidden test's new assertions check exactly that: INTERSECT ALL keeps min(count) copies (two 1s), EXCEPT ALL keeps the left count minus the right count (one 1 and one 2), and the DISTINCT controls return one row each. The failure before the fix (INTERSECT ALL returning a single (1,)) is the cardinality bug the issue describes. The only soft point is the list ordering in the assertEqual calls, which a natural left-to-right counted implementation produces and which the issue's \"stable first-occurrence\" wording points toward, so a reasonable fix should match it."
+      }
+    ],
+    "needs_review": [
+      "tests/test_executor.py::TestExecutor.test_set_operations"
+    ],
+    "review": null
+  },
   "env": "67c2067690e4"
 }

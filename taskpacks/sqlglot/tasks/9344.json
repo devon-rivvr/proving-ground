@@ -37,8 +37,59 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 50.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:54+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "bigquery",
+        "duckdb",
+        "postgres",
+        "spark"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:38:51+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_bigquery.py::TestBigQuery.test_week",
+        "tests": [
+          "tests.dialects.test_bigquery.TestBigQuery::test_week"
+        ],
+        "new_strings": [
+          "SELECT DATEPART(ISO_WEEK, CAST('2017-01-01' AS DATE)) AS w",
+          "SELECT DATE_PART(WEEKISO, CAST('2017-01-01' AS DATE)) AS w",
+          "SELECT DATE_PART(YEAROFWEEKISO, CAST('2018-12-31' AS DATE)) AS y",
+          "SELECT EXTRACT(ISOYEAR FROM CAST('2018-12-31' AS DATE)) AS y",
+          "SELECT EXTRACT(ISOYEAR FROM DATE '2018-12-31') AS y",
+          "SELECT EXTRACT(YEAROFWEEK FROM CAST('2018-12-31' AS DATE)) AS y",
+          "SELECT EXTRACT(YEAR_OF_WEEK FROM CAST('2018-12-31' AS DATE)) AS y"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "BigQuery EXTRACT(ISOWEEK) mapped to WEEK for duckdb/postgres/spark/databricks/presto/trino (in issue)",
+          "BigQuery EXTRACT(ISOWEEK) to snowflake WEEKISO and tsql ISO_WEEK (already existing, in issue as handled)",
+          "BigQuery EXTRACT(ISOYEAR) output for bigquery/duckdb/postgres (existing behavior)",
+          "BigQuery EXTRACT(ISOYEAR) to spark/databricks YEAROFWEEK, presto/trino YEAR_OF_WEEK, snowflake YEAROFWEEKISO (added by the PR, not in issue)"
+        ],
+        "behaviors_not_in_issue": [
+          "ISOYEAR date-part translation to YEAROFWEEK (spark/databricks), YEAR_OF_WEEK (presto/trino), and YEAROFWEEKISO (snowflake); the issue only covers ISOWEEK"
+        ],
+        "reason": "The issue specifies that EXTRACT(ISOWEEK FROM ...) should become WEEK for duckdb, postgres, spark/databricks and trino, and that the Snowflake and T-SQL outputs already work. The hidden test's first failing assertion is exactly that ISOWEEK case, so that part is specified. However, the PR also added a second assertion for EXTRACT(ISOYEAR FROM ...), expecting spark/databricks to emit YEAROFWEEK, presto/trino to emit YEAR_OF_WEEK, and snowflake to emit YEAROFWEEKISO. The issue says nothing about ISOYEAR. The codebase has no ISOYEAR mapping for these dialects, so a reasonable ISOWEEK fix would not produce those outputs. Those exact expectations are therefore not specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

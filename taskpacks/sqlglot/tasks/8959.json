@@ -27,8 +27,59 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 62.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:09+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "postgres",
+        "snowflake",
+        "bigquery"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:40:15+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_dialect.py::TestDialect.test_initcap",
+        "tests": [
+          "tests.dialects.test_dialect.TestDialect::test_initcap"
+        ],
+        "new_strings": [
+          "INITCAP(INITCAP(col, NULL))",
+          "INITCAP(col, NULL)",
+          "REGEXP_MATCHES(LEFT(ARRAY_TO_STRING(CASE WHEN REGEXP_MATCHES(LEFT(col, 1),",
+          "REGEXP_MATCHES(LEFT(NULL, 1),"
+        ],
+        "behaviors_checked": [
+          "Nested INITCAP(INITCAP(x)) transpiles to DuckDB without ParseError (stated in the issue)",
+          "INITCAP(NULL) generated DuckDB SQL contains REGEXP_MATCHES(LEFT(NULL, 1), (the test's expected substring)",
+          "Nested INITCAP(INITCAP(col)) output contains the exact fragment REGEXP_MATCHES(LEFT(ARRAY_TO_STRING(CASE WHEN REGEXP_MATCHES(LEFT(col, 1), and LIST_TRANSFORM(REGEXP_EXTRACT_ALL(ARRAY_TO_STRING( (exact SQL layout)",
+          "INITCAP(col, NULL) output contains REPLACE(NULL, and excludes CONCAT(",
+          "INITCAP(INITCAP(col, NULL)) output contains REGEXP_MATCHES(LEFT(ARRAY_TO_STRING( and REPLACE(NULL,"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact DuckDB SQL structure for the nested case: a CASE WHEN wrapper inside ARRAY_TO_STRING, and LIST_TRANSFORM over REGEXP_EXTRACT_ALL",
+          "NULL delimiter handling emitting REPLACE(NULL, and avoiding CONCAT(",
+          "Exact substring layout of INITCAP(NULL) output"
+        ],
+        "specified": false,
+        "reason": "The issue states the required behavior: nested INITCAP(INITCAP(x)) must transpile to DuckDB without a ParseError. The hidden test goes further and asserts exact generated SQL fragments, such as \"REGEXP_MATCHES(LEFT(ARRAY_TO_STRING(CASE WHEN REGEXP_MATCHES(LEFT(col, 1),\", \"LIST_TRANSFORM(REGEXP_EXTRACT_ALL(ARRAY_TO_STRING(\", \"REPLACE(NULL,\", and the absence of \"CONCAT(\". The issue does not specify this output structure. A reasonable fix that avoids the re-parse, for example by building the condition as an AST instead of a string, could produce different but still correct SQL and fail these substring checks. The test also changes read_dialects to include \"\" and \"duckdb\" for some cases. Those behaviors are not stated in the issue either. The test therefore checks implementation-specific output that the issue does not determine."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

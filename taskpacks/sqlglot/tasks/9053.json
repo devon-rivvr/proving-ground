@@ -28,8 +28,50 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 49.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:52+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:56:18+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins + tests/fixtures/optimizer/eliminate_joins.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_eliminate_joins"
+        ],
+        "new_strings": [
+          "SELECT empty_x.a FROM (SELECT x.a FROM x WHERE FALSE) AS empty_x POSITIONAL JOIN (SELECT 1 AS b) AS y"
+        ],
+        "behaviors_checked": [
+          "Joins with USING (INNER and RIGHT) against single-row aggregate subqueries must be preserved by eliminate_joins",
+          "NATURAL JOIN against a single-row aggregate subquery must be preserved",
+          "DuckDB POSITIONAL JOIN against a single-row subquery must be preserved, with the SQL output unchanged and the same query results",
+          "Existing LEFT JOIN, CROSS JOIN and other fixture cases continue to produce the same output"
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue states the bug directly: eliminate_joins removes unused joins with no ON clause against single-output-row subqueries, which is wrong for JOIN ... USING, NATURAL JOIN, RIGHT/FULL joins with USING, and DuckDB POSITIONAL JOIN. The new hidden-test fixtures (USING inner join, NATURAL JOIN, RIGHT JOIN USING on an empty left side) and the POSITIONAL JOIN check are all exactly these cases. The expected output for them is simply the input preserved unchanged, and the failure before the fix (the JOIN being dropped) matches the issue's described bug. The rest of the fixture file already passes before the fix and is only regression coverage for existing behavior. The issue does not pin down how the fix should be implemented, but any reasonable fix that keeps these joins gives the same output, so no unspecified names, messages or options are needed."
+      }
+    ],
+    "needs_review": [
+      "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins + tests/fixtures/optimizer/eliminate_joins.sql"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

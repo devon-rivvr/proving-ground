@@ -30,8 +30,69 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 49.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:54+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:56:57+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_postgres"
+        ],
+        "new_strings": [
+          "SELECT INTERVAL '1 DAY' + '2' AS hours"
+        ],
+        "behaviors_checked": [
+          "`SELECT INTERVAL '1 day' + '2' days` must generate `SELECT INTERVAL '1 DAY' + '2' AS days` (the unit word is kept as a column alias, not consumed as an interval unit)",
+          "`SELECT INTERVAL '1 day' + '2' hours` must generate `SELECT INTERVAL '1 DAY' + '2' AS hours`, which the issue calls out directly",
+          "The existing `dt` alias case and other interval tests in the hidden test body already pass before the fix and are not new requirements"
+        ],
+        "behaviors_not_in_issue": [
+          "Any exact generator output beyond the `AS <alias>` form for these two queries",
+          "Changes to other interval or date-cast behavior that the diff does not add"
+        ],
+        "specified": true,
+        "reason": "The diff adds two identity checks: `days` and `hours` after `'2'` in an interval addition must be kept as `AS days` / `AS hours`. The issue states this expected output verbatim (\"Expected equivalent output: SELECT INTERVAL '1 DAY' + '2' AS days\") and says the `hours` variant should also keep its alias. The failure before the fix is the generated `INTERVAL '2 DAYS'` instead of `'2' AS days`, which is exactly the bug the issue describes. A competent fix that stops the parser from treating the trailing unit word as an interval operand produces the expected output, so nothing in the test depends on unstated naming, messages, or options."
+      },
+      {
+        "key": "tests/test_parser.py::TestParser.test_parse_intervals",
+        "tests": [
+          "tests.test_parser.TestParser::test_parse_intervals"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Postgres `SELECT INTERVAL '1 day' + '2' days` parses to an Alias named `days` wrapping an Add whose left side is an Interval and right side is a Literal, instead of consuming `days` as an interval unit.",
+          "Generated output for the same query keeps the `days` alias, as the issue's expected output `SELECT INTERVAL '1 DAY' + '2' AS days` shows."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact AST node names beyond the standard Alias, Add, Interval and Literal classes, which the issue's expected output already implies.",
+          "Interval unit handling for other intervals (the existing `INTERVAL '71 days'` and `INTERVAL '1 day' + '2024-01-01'::date` assertions already pass before the fix and are not new requirements)."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug and the expected behavior directly: in Postgres, `INTERVAL '1 day' + '2' days` should treat `days` as an output column alias on the `'2'` literal, not as an interval unit. The hidden test's new assertions check exactly that structure: the top-level expression is an Alias with alias \"days\", its child is an Add whose left operand is an Interval and right operand is a Literal. The failure before the fix is that the top-level node is an Add, not an Alias, which is the bug the issue describes. A reasonable fix that makes the issue's expected output `... + '2' AS days` true would satisfy these assertions. The test does not require any new names, messages or options."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_postgres.py::TestPostgres.test_postgres"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

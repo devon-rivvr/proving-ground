@@ -33,8 +33,103 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 62.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:58+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "postgres",
+        "oracle"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:12:24+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_create_table_tablespace",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_create_table_tablespace"
+        ],
+        "new_strings": [
+          "CREATE TABLE t (id DECIMAL) TABLESPACE ts"
+        ],
+        "behaviors_checked": [
+          "Postgres generator emits TABLESPACE for the tablespace property so CREATE TABLE ... TABLESPACE ts round-trips in the postgres dialect (issue's expected behavior)",
+          "Oracle-parsed CREATE TABLE with TABLESPACE yields exp.Create with kind TABLE, a Schema whose first expression is a ColumnDef (already passing before the fix)",
+          "Cross-dialect output 'CREATE TABLE t (id DECIMAL) TABLESPACE ts' follows from the postgres generator emitting the tablespace clause after the schema, with NUMBER->DECIMAL existing mapping"
+        ],
+        "behaviors_not_in_issue": [
+          "Explicitly transpiling Oracle-parsed TABLESPACE to postgres (the issue only discusses postgres round-trip, but the emitted text follows directly from postgres emitting TABLESPACE)"
+        ],
+        "specified": true,
+        "reason": "The failure is \"Unsupported property tablespaceproperty\" when generating the Oracle-parsed tree in postgres. The issue asks that TABLESPACE in CREATE TABLE be kept and round-trip in the postgres dialect, which requires the postgres generator to emit a tablespace clause for the property. The repo already has the Oracle generator format \"TABLESPACE {name}\", and postgres places the clause after the table body, so the expected \"CREATE TABLE t (id DECIMAL) TABLESPACE ts\" follows from the issue's behavior plus existing NUMBER->DECIMAL mapping. The Oracle parse assertions already pass before the fix. The remaining risk is small (clause placement and quoting), since the issue and Postgres syntax determine both."
+      },
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_create_tablespace",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_create_tablespace"
+        ],
+        "new_strings": [
+          "CREATE INDEX i ON t USING btree(a) INCLUDE (b) WITH (fillfactor=70) TABLESPACE \"pg_default\" WHERE a > 0",
+          "CREATE INDEX i ON t(a) TABLESPACE \"pg_default\"",
+          "CREATE INDEX i ON t(a) TABLESPACE pg_default",
+          "CREATE MATERIALIZED VIEW mv TABLESPACE \"pg_default\" AS SELECT 1 AS a",
+          "CREATE MATERIALIZED VIEW mv TABLESPACE pg_default AS SELECT 1 AS a",
+          "CREATE MATERIALIZED VIEW mv USING heap WITH (fillfactor=70) TABLESPACE pg_default AS SELECT 1 AS a",
+          "CREATE TABLE t (a INT PRIMARY KEY USING INDEX TABLESPACE \"pg_default\" DEFERRABLE INITIALLY DEFERRED)",
+          "CREATE TABLE t (a INT PRIMARY KEY USING INDEX TABLESPACE pg_default)",
+          "CREATE TABLE t (a INT PRIMARY KEY WITH (fillfactor=70) USING INDEX TABLESPACE pg_default)",
+          "CREATE TABLE t (a INT PRIMARY KEY) TABLESPACE pg_default",
+          "CREATE TABLE t (a INT UNIQUE NULLS NOT DISTINCT WITH (fillfactor=70) USING INDEX TABLESPACE pg_default)",
+          "CREATE TABLE t (a INT UNIQUE USING INDEX TABLESPACE \"pg_default\" DEFERRABLE)",
+          "CREATE TABLE t (a INT) TABLESPACE \"pg_default\"",
+          "CREATE TABLE t (a INT) USING heap TABLESPACE pg_default",
+          "CREATE TABLE t (a INT) WITH (fillfactor=70) TABLESPACE pg_default",
+          "CREATE TABLE t (a INT, CONSTRAINT pk PRIMARY KEY (a) USING INDEX TABLESPACE pg_default)",
+          "CREATE TABLE t (a INT, UNIQUE (a) USING INDEX TABLESPACE pg_default)",
+          "CREATE TABLE t (a INT, b INT, CONSTRAINT uq UNIQUE (a) INCLUDE (b) WITH (fillfactor=70) USING INDEX TABLESPACE pg_default DEFERRABLE)",
+          "CREATE TABLE t (a INT, b INT, PRIMARY KEY (a) INCLUDE (b) WITH (fillfactor=70) USING INDEX TABLESPACE pg_default DEFERRABLE)",
+          "CREATE TABLE t (a INT4RANGE, EXCLUDE USING gist(a WITH &&) USING INDEX TABLESPACE pg_default WHERE (NOT a IS NULL))",
+          "CREATE TABLE t USING heap WITH (fillfactor=70) TABLESPACE pg_default AS SELECT 1 AS a WITH NO DATA",
+          "CREATE TEMPORARY TABLE t (a INT) USING heap WITH (fillfactor=70) ON COMMIT DELETE ROWS TABLESPACE pg_default",
+          "CREATE TEMPORARY TABLE t ON COMMIT DELETE ROWS AS SELECT 1 AS a",
+          "CREATE TEMPORARY TABLE t USING heap WITH (fillfactor=70) ON COMMIT PRESERVE ROWS TABLESPACE pg_default AS SELECT 1 AS a"
+        ],
+        "behaviors_checked": [
+          "TABLESPACE after CREATE TABLE column/constraint lists, CREATE INDEX, and CREATE MATERIALIZED VIEW round-trip in postgres (issue examples)",
+          "USING INDEX TABLESPACE after PRIMARY KEY / UNIQUE / CONSTRAINT (issue examples)",
+          "Quoted tablespace name round-trip",
+          "Pretty-printed output re-parses to the same SQL"
+        ],
+        "behaviors_not_in_issue": [
+          "CREATE TABLE ... USING heap (table access method) combined with TABLESPACE",
+          "WITH NO DATA / CREATE TABLE AS SELECT with TABLESPACE and USING heap",
+          "ON COMMIT DELETE ROWS / ON COMMIT PRESERVE ROWS on temporary tables",
+          "NULLS NOT DISTINCT on UNIQUE",
+          "INCLUDE (cols) on PRIMARY KEY / UNIQUE / CREATE INDEX",
+          "EXCLUDE USING gist with WHERE predicate on a column constraint",
+          "WITH (fillfactor=...) storage parameters on constraints and indexes",
+          "DEFERRABLE INITIALLY DEFERRED after USING INDEX TABLESPACE",
+          "Exact output formatting of the pretty-printed round trip"
+        ],
+        "specified": false,
+        "reason": "The issue names a specific set of failing statements: TABLESPACE after CREATE TABLE, CREATE INDEX, and CREATE MATERIALIZED VIEW, plus USING INDEX TABLESPACE after UNIQUE / PRIMARY KEY. The hidden test goes much further. It requires round-tripping many other constructs the issue never mentions: USING heap access methods, ON COMMIT DELETE/PRESERVE ROWS on temporary tables, WITH NO DATA, NULLS NOT DISTINCT, INCLUDE (...) column lists, EXCLUDE USING gist with a WHERE predicate, fillfactor storage parameters on constraints, DEFERRABLE INITIALLY DEFERRED, and exact pretty-printed output. A reasonable fix scoped to the issue could pass the issue examples yet still fail these. The issue does not specify them, so the test is not fully determined by the issue."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_oracle.py::TestOracle.test_create_table_tablespace"
+    ],
+    "review": null
+  },
   "env": "568cffacfe94"
 }

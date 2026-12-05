@@ -34,8 +34,60 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 60.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:03+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "oracle",
+        "postgres",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:00:10+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_variance",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_variance"
+        ],
+        "new_strings": [
+          "SELECT CASE WHEN COUNT(DISTINCT x) = 1 THEN 0 ELSE VAR_SAMP(DISTINCT x) END FROM t",
+          "SELECT CASE WHEN COUNT(x) = 1 THEN 0 ELSE VARIANCE(x) END FROM t",
+          "SELECT CASE WHEN COUNT(x) = 1 THEN 0 ELSE VAR_SAMP(x) END FROM t",
+          "SELECT VARIANCE(DISTINCT x) FROM t",
+          "SELECT VARIANCE(x) OVER (PARTITION BY y) FROM t",
+          "SELECT VAR_SAMP(DISTINCT x) FROM t"
+        ],
+        "behaviors_checked": [
+          "Oracle VARIANCE -> postgres/duckdb rewrites to CASE WHEN COUNT(x) = 1 THEN 0 ELSE VAR_SAMP/VARIANCE(x) END (specified by issue)",
+          "COUNT(DISTINCT x) form for VARIANCE(DISTINCT x) rewrite (not in issue)",
+          "UnsupportedError raised for windowed VARIANCE OVER to postgres (conflicts with issue's suggestion that COUNT takes the same OVER clause)",
+          "UnsupportedError raised for VAR_SAMP(DISTINCT x) postgres -> oracle (not in issue)",
+          "VAR_SAMP round-trip mappings for duckdb/postgres VARIANCE reads and duckdb VARIANCE writes (not in issue)"
+        ],
+        "behaviors_not_in_issue": [
+          "DISTINCT handling in the CASE rewrite",
+          "Raising UnsupportedError for windowed VARIANCE and for DISTINCT VAR_SAMP to Oracle",
+          "Exact output mapping for VAR_SAMP across dialects"
+        ],
+        "specified": false,
+        "reason": "The issue specifies the core CASE WHEN COUNT(x) = 1 THEN 0 ELSE VAR_SAMP(x) END rewrite for Oracle VARIANCE going to postgres/duckdb, which is what the first assertion fails on. The test also requires behavior the issue does not describe: a COUNT(DISTINCT x) form for DISTINCT variance, UnsupportedError for windowed VARIANCE to postgres (the issue instead suggests the COUNT should carry the same OVER clause), UnsupportedError for VAR_SAMP(DISTINCT x) to oracle, and specific VAR_SAMP/VARIANCE round-trip mappings for duckdb and postgres. A reasonable fix that follows the issue could differ on these, so the test is not fully specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

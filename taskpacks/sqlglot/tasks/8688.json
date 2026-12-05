@@ -27,8 +27,66 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 41.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:39+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "mysql",
+        "snowflake"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:01:27+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_mysql.py::TestMySQL.test_bitwise_precedence",
+        "tests": [
+          "tests.dialects.test_mysql.TestMySQL::test_bitwise_precedence"
+        ],
+        "new_strings": [
+          "4 * BITXOR(2, 3)",
+          "BITAND((BITOR(1, 2)), 4)",
+          "BITAND(1, BITSHIFTLEFT(2, 1))",
+          "BITAND(BITSHIFTRIGHT(8, 1), 3)",
+          "BITOR(1, BITSHIFTLEFT(2, 1))",
+          "BITOR(BITAND(1, 2), 4)",
+          "BITSHIFTLEFT(1 + 1, 1)",
+          "BITSHIFTLEFT(1, 1 + 1)",
+          "BITSHIFTLEFT(BITSHIFTRIGHT(8, 1), 1)",
+          "BITXOR(2, (3 * 4))",
+          "BITXOR(2, BITNOT(3))",
+          "BITXOR(BITNOT(2), 3)",
+          "BITXOR(BITXOR(2, 3), 4)"
+        ],
+        "behaviors_checked": [
+          "MySQL '|' is the lowest-precedence bitwise operator, so '1 | 2 & 4' groups as BITOR(1, BITAND(2, 4)) and '1 & 2 | 4' as BITOR(BITAND(1, 2), 4).",
+          "Shift operators bind looser than '+' (e.g. '1 << 1 + 1') and tighter than '&' (e.g. '1 & 2 << 1').",
+          "'^' binds tighter than '*' ('2 ^ 3 * 4' -> BITXOR(2, 3) * 4) and looser than unary '~' ('~2 ^ 3').",
+          "'^' is left-associative ('2 ^ 3 ^ 4').",
+          "Explicit parentheses are preserved in the output ('(1 | 2) & 4' -> BITAND((BITOR(1, 2)), 4))."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact generated parenthesization of the Snowflake output beyond what the existing Paren handling produces."
+        ],
+        "specified": true,
+        "reason": "The issue names the bug precisely: MySQL bitwise operators are grouped using the shared non-MySQL tier loop in `_parse_bitwise`, and it points to MySQL's operator precedence table as the authority. The current code (parser.py ~6449) puts `&`, `^`, `|` all in one tier above shifts and terms, which explains the failing `BITAND(BITOR(1, 2), 4)` output. The hidden test's other cases (shift vs `+`, `^` vs `*` and unary `~`, left-associativity of `^`, and parentheses) all follow from the MySQL precedence table the issue links. A competent fix that follows that table would produce these outputs. The Snowflake output of the parenthesized case is produced by existing Paren handling. Nothing in the test depends on an unstated name, message, or option."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_mysql.py::TestMySQL.test_bitwise_precedence"
+    ],
+    "review": null
+  },
   "env": "cb1f7efa69a7"
 }

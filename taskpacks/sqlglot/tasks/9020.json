@@ -27,8 +27,57 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 50.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:34+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:50:06+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_function_parameter_mode_without_copy",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_function_parameter_mode_without_copy"
+        ],
+        "new_strings": [
+          "CREATE FUNCTION foo(IN a INT DEFAULT 0, OUT b INT) LANGUAGE SQL AS 'SELECT a'",
+          "CREATE FUNCTION foo(IN a INT) RETURNS INT LANGUAGE SQL AS 'SELECT a'",
+          "CREATE FUNCTION foo(INOUT a INT) LANGUAGE SQL AS 'SELECT a'",
+          "CREATE FUNCTION foo(OUT a INT) LANGUAGE SQL AS 'SELECT 7'",
+          "CREATE FUNCTION foo(VARIADIC a INT[]) RETURNS INT LANGUAGE SQL AS 'SELECT CARDINALITY(a)'",
+          "CREATE FUNCTION foo(a INT, OUT b INT, INOUT c VARCHAR, VARIADIC d INT[]) LANGUAGE SQL AS 'SELECT a + CARDINALITY(d), c'",
+          "CREATE OR REPLACE FUNCTION foo(INOUT y VARCHAR DEFAULT 'test') LANGUAGE SQL AS 'SELECT y'"
+        ],
+        "behaviors_checked": [
+          "Postgres CREATE FUNCTION parameter modes (IN, OUT, INOUT, VARIADIC) must round-trip without duplication via transpile (copy=True) and via sql(copy=False), which the issue describes directly.",
+          "Generating with copy=False must leave the tree usable so the same output appears, which follows from the issue's copy=False reproduction.",
+          "After parse and generation, each ColumnDef constraint keeps parent=column, arg_key='constraints', and index i. This is tree-integrity consistency that any fix avoiding the in-place pop in columndef_sql would satisfy."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact index/parent bookkeeping of constraints is not stated in the issue, but it is an invariant a non-mutating or correctly-reindexing fix naturally keeps."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug precisely: with copy=False, the Postgres generator writes the parameter mode twice (e.g. \"IN a INT IN\"), while copy=True is correct, and the expected output equals the input. The hidden test checks round-trip output for IN/OUT/INOUT/VARIADIC/DEFAULT cases under both transpile and copy=False, which matches that expectation. The failing assertion is the transpile round-trip, which the issue describes. The extra constraint parent/arg_key/index checks concern tree integrity after generation; the in-place pop in postgres columndef_sql is the cause, so any reasonable fix that stops mutating the tree (or keeps indices right) would pass them. Nothing requires an unstated name, message or option."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_postgres.py::TestPostgres.test_function_parameter_mode_without_copy"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

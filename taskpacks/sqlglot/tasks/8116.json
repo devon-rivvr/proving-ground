@@ -27,8 +27,53 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 44.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:00:17+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:25:15+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_unicode_string",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_unicode_string"
+        ],
+        "new_strings": [
+          "SELECT 'can''t'",
+          "SELECT U&'a''b''c'",
+          "SELECT U&'can''t !0061' UESCAPE '!' AS label"
+        ],
+        "behaviors_checked": [
+          "Postgres U&'...' literal with an escaped apostrophe round-trips as U&'can''t' (issue's core bug)",
+          "Doubling of the delimiter in Unicode literals with UESCAPE and multiple apostrophes",
+          "Cross-dialect output of U&'can''t' for athena, bigquery, duckdb, postgres, presto",
+          "Raw control character (newline) inside a Unicode literal, with bigquery and duckdb fallback output"
+        ],
+        "behaviors_not_in_issue": [
+          "Cross-dialect generated forms for athena, bigquery, duckdb and presto when a Unicode literal's apostrophe is re-escaped (e.g. bigquery \"'can\\'t'\", duckdb \"'can''t'\")",
+          "Newline inside a Unicode literal is kept raw for postgres/athena, while bigquery and duckdb emit escaped \\n or a raw newline; the issue says nothing about control characters or line breaks"
+        ],
+        "specified": false,
+        "reason": "The issue specifies the core behavior: the Postgres generator must re-escape an apostrophe inside a Unicode string so U&'can''t' round-trips, while keeping backslash and UESCAPE behavior. The first failing assertion is covered by that. However, the hidden test also pins cross-dialect outputs the issue never describes: the bigquery form \"'can\\\\'t'\", the duckdb form \"'can''t'\" for athena/presto/duckdb, and the newline case where a raw line break stays inside U&'a\\nb' for postgres and athena while bigquery and duckdb get different escapes. The issue only covers Postgres and does not say how other dialects should render these. A reasonable fix could handle newlines or other-dialect escapes differently and still fix the issue, so the test is not fully specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "0b8e22913a4b"
 }

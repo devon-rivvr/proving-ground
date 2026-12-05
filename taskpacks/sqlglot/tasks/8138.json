@@ -27,8 +27,65 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 43.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:00:23+00:00",
+      "snippets": 4,
+      "scripts": 3,
+      "dialects": [
+        "postgres",
+        "sqlite",
+        "mysql",
+        "duckdb"
+      ],
+      "jobs": 4,
+      "showing_bug": [
+        "block1 script",
+        "block4 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:26:03+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_executor.py::TestExecutor.test_typed_division",
+        "tests": [
+          "tests.test_executor.TestExecutor::test_typed_division"
+        ],
+        "new_strings": [
+          "Postgres' 10 / 3 is 3, but its 10 / 3.0 and 10 / 3::numeric are not.",
+          "SELECT -n / 3 AS x FROM t",
+          "SELECT 3.0 / n AS x FROM t",
+          "SELECT CAST(n AS DOUBLE) / 3 AS x FROM t",
+          "SELECT n / 3 AS x FROM t",
+          "SELECT n / d AS x FROM t"
+        ],
+        "behaviors_checked": [
+          "Non-literal int / float (n / 3.0) on postgres and sqlite returns a float, not a truncated int",
+          "Float on the left (3.0 / n) returns a float",
+          "CAST(n AS DOUBLE) / 3 returns a float",
+          "int / DECIMAL column (n / d) returns the real quotient, not truncated",
+          "Integer / integer literal (n / 3) still truncates to 3 on postgres and sqlite",
+          "Negative integer division (-n / 3) truncates to -3",
+          "Default dialect (no dialect given) for int / int returns the non-truncated float"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact handling of DECIMAL operands: the issue never mentions DECIMAL columns, though the expected value (10/3 as a float) follows from the issue's rule that only integer/integer truncates and numeric results are not truncated",
+          "Exact choice of result type for the decimal case beyond returning the real quotient"
+        ],
+        "specified": true,
+        "reason": "The issue states the rule the test checks: on TYPED_DIVISION dialects (postgres, sqlite), only integer/integer division truncates, while any division with a non-integer operand (float literal, double cast, numeric) must return the real quotient. It also points to the guard in Generator.div_sql (`l.is_type(*INTEGER_TYPES) and r.is_type(*INTEGER_TYPES)`) that the Python generator bypasses, so a reasonable fix is to apply that check in the Python `_div_sql`. Under that fix, every subcase follows: n/3.0 gives a float, 3.0/n gives a float, CAST(n AS DOUBLE)/3 gives a float, n/3 and -n/3 still truncate to 3 and -3 (integer/integer), and n/d with DECIMAL d is not integer-typed so yields the real quotient. The final default-dialect check (no dialect, int/int) is the existing non-typed behavior that the issue says already works. The DECIMAL case is the only one the issue does not name explicitly, but the issue's rule (only integer/integer truncates; numeric results are not truncated) determines its expected value."
+      }
+    ],
+    "needs_review": [
+      "tests/test_executor.py::TestExecutor.test_typed_division"
+    ],
+    "review": null
+  },
   "env": "0b8e22913a4b"
 }

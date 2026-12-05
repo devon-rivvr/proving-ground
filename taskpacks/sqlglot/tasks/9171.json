@@ -29,8 +29,119 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 51.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:30+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:11:29+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_scalar_subquery_key_predicates",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize_scalar_subquery_key_predicates"
+        ],
+        "new_strings": [
+          "(SELECT 10), (SELECT 2)",
+          "(SELECT 2), (SELECT y.id FROM y WHERE y.id = x.ref)",
+          "(SELECT y.id FROM y WHERE y.id = x.ref), (SELECT 2)",
+          "(SELECT y.id FROM y WHERE y.id = x.ref), 2",
+          "CREATE TABLE x (id INT, ref INT)",
+          "CREATE TABLE y (id INT)",
+          "INSERT INTO x VALUES (2, 10), (10, 10)",
+          "INSERT INTO y VALUES (10)",
+          "SELECT x.id FROM x WHERE (SELECT y.id FROM y WHERE y.id = x.ref) > 1"
+        ],
+        "behaviors_checked": [
+          "Correlated scalar subquery in a WHERE comparison with a non-aggregate value (ARRAY_AGG replacing the subquery and dropping rows), as described in the issue",
+          "Correlated scalar subqueries used with IN (...) where the value is the join key or a constant, checked against DuckDB results",
+          "Scalar comparison `(SELECT y.id ...) > 1` with duplicate matching rows, expected to raise DuckDB's 'More than one row' error"
+        ],
+        "behaviors_not_in_issue": [
+          "IN-list cases with a correlated scalar subquery whose value is the join key (y.id = x.ref, value y.id); the issue explicitly carves out the join-key case",
+          "IN-list cases with constant scalar subqueries such as (SELECT 2) and (SELECT 10), which the issue never mentions",
+          "Expectation that the optimized query for the scalar '> 1' comparison raises 'More than one row' specifically; the issue only says the optimized query fails with a type error, and a reasonable fix could produce different row-cardinality behavior (e.g. a MAX-based join that does not raise)"
+        ],
+        "specified": false,
+        "reason": "The issue describes one bug: a correlated scalar subquery whose value is a plain non-key column gets rewritten to ARRAY_AGG, so rows are dropped or a type error arises. The hidden test instead exercises several behaviors the issue does not cover. Its IN-list cases use correlated subqueries whose value is the join key, and constant subqueries like (SELECT 2). The issue explicitly excludes the join-key case, and says nothing about IN-list behavior. The final assertion requires the optimized query to raise DuckDB's \"More than one row\" error for duplicate matches. The issue does not say what the fixed query should do with duplicate matches. A reasonable fix (for example, a MAX-based rewrite) could legitimately return rows instead of raising, so the test pins down an outcome the issue does not choose. The first failing assertion is a row-count mismatch in these IN-list cases, which the issue does not describe, so the test is not specified by the issue."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_scalar_subquery_predicate_multiple_rows",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize_scalar_subquery_predicate_multiple_rows"
+        ],
+        "new_strings": [
+          "< ALL (SELECT y2.id FROM y AS y2 WHERE y2.id = x.id)",
+          "= ANY (SELECT 5)",
+          "> ANY (SELECT y2.id FROM y AS y2 WHERE y2.id = x.id)",
+          "CREATE TABLE x (id INT)",
+          "CREATE TABLE y (id INT, val INT)",
+          "IN (5, 6)",
+          "INSERT INTO x VALUES (1)",
+          "INSERT INTO y VALUES (1, NULL), (1, 5)"
+        ],
+        "behaviors_checked": [
+          "Optimized query for a correlated scalar subquery with a non-aggregate value must not be unnested into ARRAY_AGG and must keep the original semantics (no silently dropped rows), as the issue describes for the scalar branch of decorrelate.",
+          "Original and optimized queries both raise DuckDB's 'More than one row' error for multi-row scalar subqueries across IS NULL, comparison, IN-list, and ANY/ALL predicates, which follows from preserving the original scalar subquery semantics."
+        ],
+        "behaviors_not_in_issue": [
+          "The IN-list predicate case (`(SELECT ...) IN (5, 6)`) goes through the exp.In branch of decorrelate rather than the scalar branch the issue names, so the fix must also cover that path to pass.",
+          "The exact DuckDB error text 'More than one row' is not mentioned in the issue; the issue only describes wrong results and a different comparison error."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug as a correlated scalar subquery with a plain-column value being wrongly unnested into ARRAY_AGG, so the optimized query no longer matches the original. The natural fix is to stop decorrelating such non-aggregate scalar values, leaving the scalar subquery intact. Under that fix, the optimized query behaves like the original in DuckDB, and the test's expectation that both raise \"More than one row\" follows from preserving semantics. The main risk is that the IN-list case routes through the In branch rather than the scalar branch named in the issue, so a narrow fix might not cover it. Since the issue's general description (scalar subquery in a WHERE predicate with a plain column value) covers that case, I judge the test as specified, with moderate confidence."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_scalar_subquery_predicates",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize_scalar_subquery_predicates"
+        ],
+        "new_strings": [
+          " GROUP BY y.id, y.val",
+          "< ALL (SELECT y2.id FROM y AS y2 WHERE y2.id = x.ref)",
+          "< ALL (SELECT y2.val + 2 FROM y AS y2 WHERE y2.id = x.ref)",
+          "< ANY (SELECT y2.id FROM y AS y2 WHERE y2.id = x.ref)",
+          "= ANY (SELECT 5 UNION ALL SELECT 6)",
+          "> ANY (SELECT y2.val - 1 FROM y AS y2 WHERE y2.id = x.ref)",
+          "CREATE TABLE x (id INT, ref INT)",
+          "CREATE TABLE y (id INT, val INT)",
+          "IN (5, 6)",
+          "INSERT INTO x VALUES (1, 10), (2, 20), (3, NULL), (4, 30)",
+          "y.val + 1"
+        ],
+        "behaviors_checked": [
+          "Correlated scalar subquery in WHERE with a non-aggregate value (y.val, y.val + 1) must not be unnested to ARRAY_AGG; optimized query must return the same rows as the original under DuckDB for IS NULL, > 1 predicates.",
+          "Scalar subquery with GROUP BY y.id, y.val variant returns the same rows as the original.",
+          "IN, = ANY, > ANY, < ANY, < ALL, and > ANY/ALL correlated predicates must keep returning SQL-correct rows after optimization.",
+          "Expected row sets are fixed by standard SQL NULL semantics and the given data, so any correct fix passes; the test checks result equality, not exact generated SQL."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact generated SQL text is not asserted; only executed results are compared.",
+          "The ANY/ALL/IN cases and GROUP BY variants are existing behavior the issue's correctness framing covers, not a new interface."
+        ],
+        "specified": true,
+        "reason": "The issue reports that unnesting a correlated scalar subquery with a non-aggregate value into ARRAY_AGG drops rows and produces invalid comparisons, and asks for correct results. The hidden test checks only that the original query and the optimized query, executed in DuckDB, return the same rows. Those expected rows follow from standard SQL semantics on the fixed data, so any correct fix passes. The wider coverage (y.val + 1, GROUP BY variant, IN/ANY/ALL predicates) tests that correctness is preserved across related shapes, which a reasonable fix to the scalar branch of decorrelate would satisfy. No message, name, or interface is asserted."
+      }
+    ],
+    "needs_review": [
+      "tests/test_optimizer.py::TestOptimizer.test_optimize_scalar_subquery_predicate_multiple_rows",
+      "tests/test_optimizer.py::TestOptimizer.test_optimize_scalar_subquery_predicates"
+    ],
+    "review": null
+  },
   "env": "62114677be27"
 }

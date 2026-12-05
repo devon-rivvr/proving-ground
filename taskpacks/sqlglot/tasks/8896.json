@@ -32,8 +32,61 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 46.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:41+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "postgres",
+        "snowflake"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:30:35+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_min_max",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_min_max"
+        ],
+        "new_strings": [
+          " FILTER(WHERE x > 1)",
+          ", exp.Min), (",
+          "Argument 'count' is not supported",
+          "DISTINCT x, 2",
+          "x, 2 ORDER BY x"
+        ],
+        "behaviors_checked": [
+          "DuckDB min(x, 2) / max(x, 2) round-trips to DuckDB unchanged, as a Min/Max node with extra arguments",
+          "Targets postgres, snowflake and sqlite raise UnsupportedError for the two-argument form instead of emitting LEAST/GREATEST",
+          "The two-argument form is parsed into an aggregate whose count argument is the literal 2 and whose expressions list is empty",
+          "Generator logs the warning text \"Argument 'count' is not supported\" when writing the two-argument form to other dialects",
+          "Round-tripping of DISTINCT, ORDER BY, FILTER and OVER variants of the two-argument form",
+          "annotate_types gives MIN/MAX on one argument the argument's type, and ARRAY<type> when a count is given"
+        ],
+        "behaviors_not_in_issue": [
+          "The AST argument name 'count' used to store the second argument",
+          "The exact unsupported-argument warning text \"Argument 'count' is not supported\"",
+          "Type annotation of MIN/MAX as ARRAY<T> for the two-argument form",
+          "Exact round-trip and identity behavior for DISTINCT, ORDER BY, FILTER and OVER variants"
+        ],
+        "specified": false,
+        "reason": "The issue establishes the core bug: DuckDB min(x, n) / max(x, n) are top-n aggregates that SQLGlot wrongly turns into scalar LEAST/GREATEST for other dialects. It says that for targets without an equivalent, an unsupported warning or error would be safer. The test needs more than that. It reads the second argument from a specific AST key, `aggregate.args[\"count\"]`, and asserts that `expressions` is empty. The issue names no such key, so a reasonable fix could store the value differently and fail. The test also asserts the exact warning substring \"Argument 'count' is not supported\", which the issue does not give. It further requires annotate_types to return ARRAY<INT> / ARRAY<VARCHAR> for the two-argument form, and it checks round-trips for DISTINCT, ORDER BY, FILTER and OVER variants. None of these type or structure expectations come from the issue. A fix that correctly raises UnsupportedError could still fail on these details."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "e698f154e3d1"
 }

@@ -30,8 +30,75 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 51.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:45+00:00",
+      "snippets": 5,
+      "scripts": 3,
+      "dialects": [
+        "postgres",
+        "sqlite",
+        "mysql",
+        "dremio"
+      ],
+      "jobs": 5,
+      "showing_bug": [
+        "block1 script",
+        "block3 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:14:44+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_dialect.py::TestDialect.test_cast",
+        "tests": [
+          "tests.dialects.test_dialect.TestDialect::test_cast"
+        ],
+        "new_strings": [
+          "CAST(a AS VARCHAR)"
+        ],
+        "behaviors_checked": [
+          "Drill CAST parsing: the hidden test reads drill 'CAST(a AS VARCHAR)' and expects default-dialect output 'CAST(a AS VARCHAR)'. Before the fix it yields 'TRY_CAST(...)'.",
+          "Issue scope: the issue asks only for a warning/error from no_trycast_sql in postgres, sqlite, mysql and dremio, and says Hive and Drill should not change at any error level.",
+          "Code check: drill parser sets STRICT_CAST = False (sqlglot/parsers/drill.py:19), so Drill CAST parses to exp.TryCast, as the issue describes."
+        ],
+        "behaviors_not_in_issue": [
+          "Changing how Drill's CAST is parsed (from TryCast to Cast) so that reading Drill CAST round-trips as CAST. The issue says Drill's CAST is already null-safe and should stay unchanged, so a reasonable fix would keep this parse and fail the test."
+        ],
+        "specified": false,
+        "reason": "The one hidden-test change adds `read={\"drill\": \"CAST(a AS VARCHAR)\"}`. This fails before the fix because Drill's parser (STRICT_CAST = False) turns CAST into TryCast, so the default output is TRY_CAST. Making it pass requires Drill's CAST to parse as strict Cast. The issue never mentions Drill parsing. It says Drill's CAST is null-safe and that Drill should see no change at any error level, so a reasonable fix following the issue would leave this parse alone and fail the test. The test therefore checks behavior the issue does not ask for."
+      },
+      {
+        "key": "tests/dialects/test_dialect.py::TestDialect.test_try_cast_fallback",
+        "tests": [
+          "tests.dialects.test_dialect.TestDialect::test_try_cast_fallback"
+        ],
+        "new_strings": [
+          ", unsupported_level=ErrorLevel.RAISE), ",
+          "TRY_CAST('abc' AS INT)"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "TRY_CAST generation raises UnsupportedError at ErrorLevel.RAISE for dremio, drill, mysql, postgres, sqlite",
+          "hive TRY_CAST->CAST generates silently at ErrorLevel.RAISE",
+          "sqlite TRY_CAST->CAST emits a WARNING log containing 'TRY_CAST'",
+          "drill currently routes TryCast through no_trycast_sql (sqlglot/generators/drill.py:100)",
+          "hive currently routes TryCast through no_trycast_sql (sqlglot/generators/hive.py:373)"
+        ],
+        "behaviors_not_in_issue": [
+          "drill TRY_CAST must raise UnsupportedError at ErrorLevel.RAISE"
+        ],
+        "reason": "The issue covers warning for postgres, sqlite, mysql and dremio, and says Hive and Drill must see no change at any error level (\"Hive and Drill: no change at any error level\"). The hidden test instead expects drill to raise UnsupportedError under validate_all. That contradicts the issue's explicit statement, so a fix following the issue would fail this assertion. The hive part (no error at RAISE) and the sqlite WARNING with \"TRY_CAST\" in the message are consistent with the issue. Because the test includes drill in the raising set, the test is not specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

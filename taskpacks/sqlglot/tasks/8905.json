@@ -27,8 +27,56 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 49.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:46+00:00",
+      "snippets": 4,
+      "scripts": 1,
+      "dialects": [
+        "databricks",
+        "trino",
+        "snowflake"
+      ],
+      "jobs": 4,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:32:43+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_databricks.py::TestDatabricks.test_timestamp_precision",
+        "tests": [
+          "tests.dialects.test_databricks.TestDatabricks::test_timestamp_precision"
+        ],
+        "new_strings": [
+          "SELECT CAST(x AS TIMESTAMPTZ(3))"
+        ],
+        "behaviors_checked": [
+          "Databricks drops timestamp precisions 0-5 and 10 for TIMESTAMP, TIMESTAMP_NTZ and TIMESTAMP_LTZ, giving a bare TIMESTAMP",
+          "Databricks keeps precisions 6 and 7-9 (TIMESTAMP(9) round-trips)",
+          "Trino timestamp literal without fraction becomes CAST(... AS TIMESTAMP) in Databricks",
+          "Snowflake TIMESTAMP(3) and TIMESTAMPTZ(3) become TIMESTAMP in Databricks",
+          "Hive/Spark output for TIMESTAMP(9) stays TIMESTAMP (existing behaviour)"
+        ],
+        "behaviors_not_in_issue": [
+          "Dropping precision 10 specifically, which the issue does not name but follows from Databricks accepting only 6 and 7-9",
+          "Applying the drop rule to TIMESTAMP_NTZ and TIMESTAMP_LTZ, not just bare TIMESTAMP; this follows from the issue's general 'precision Databricks cannot represent is dropped' rule"
+        ],
+        "specified": true,
+        "reason": "The issue states the required behavior: a timestamp precision Databricks cannot represent is dropped, giving TIMESTAMP as in 30.24.0, while 6 and 7-9 are kept. The hidden test's new assertions follow that rule. Precisions 0-5 are dropped, as the issue's examples show. Precision 10 is outside Databricks' accepted set (6, 7-9), so dropping it is the same rule. The Trino literal case and the Snowflake TIMESTAMP(3) case are both given in the issue with the expected output. The failure before the fix (TIMESTAMP(0) emitted instead of TIMESTAMP) is the bug the issue describes. The generator inherits from Spark and already has SUPPORTS_TEMPORAL_PRECISION = True, so the fix is confined to the precision handling that the issue describes. The remaining risk is that a reasonable fix might not apply the rule to TIMESTAMP_NTZ and TIMESTAMP_LTZ, but the issue's general wording covers all timestamp types."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_databricks.py::TestDatabricks.test_timestamp_precision"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

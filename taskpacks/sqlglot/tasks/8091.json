@@ -34,8 +34,55 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 45.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:00:16+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "clickhouse"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:24:22+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse",
+        "tests": [
+          "tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse"
+        ],
+        "new_strings": [
+          "ALTER TABLE t ALTER COLUMN IF EXISTS c TYPE Int64",
+          "ALTER TABLE t MODIFY COLUMN IF EXISTS c Int64",
+          "ALTER TABLE t MODIFY COLUMN c REMOVE DEFAULT"
+        ],
+        "behaviors_checked": [
+          "MODIFY COLUMN on ClickHouse ALTER TABLE parses to a structured exp.Alter instead of exp.Command (stated in the issue)",
+          "The Alter's actions contain an exp.AlterColumn (follows from parsing as structured Alter)",
+          "Round-trip output of 'ALTER TABLE t MODIFY COLUMN c Int64' is 'ALTER TABLE t ALTER COLUMN c TYPE Int64' (not stated in the issue; the issue only asks for a structured parse)",
+          "MODIFY COLUMN IF EXISTS c Int64 parses and generates 'ALTER TABLE t ALTER COLUMN IF EXISTS c TYPE Int64' (IF EXISTS not mentioned in the issue)",
+          "'ALTER TABLE t MODIFY COLUMN c REMOVE DEFAULT' must remain a Command (not mentioned in the issue)"
+        ],
+        "behaviors_not_in_issue": [
+          "The specific canonical output form ALTER COLUMN ... TYPE for MODIFY COLUMN on write; the issue only asks for the parse result to be Alter and does not say what SQL should be regenerated",
+          "MODIFY COLUMN IF EXISTS handling and its generated form",
+          "Keeping unsupported forms such as REMOVE DEFAULT as Command"
+        ],
+        "specified": false,
+        "reason": "The issue asks only that ClickHouse 'ALTER TABLE t MODIFY COLUMN c Int64' parse as a structured Alter rather than Command. The hidden test's diff goes further. It requires the round-trip output to be canonicalized to 'ALTER TABLE t ALTER COLUMN c TYPE Int64', which the issue never states; a reasonable fix could regenerate MODIFY COLUMN text or another form. It also requires MODIFY COLUMN IF EXISTS to parse and generate 'ALTER COLUMN IF EXISTS c TYPE', and requires 'MODIFY COLUMN c REMOVE DEFAULT' to remain a Command. None of these are in the issue, and a reasonable fix could get them differently. The failure shown is the output-string mismatch on the round-trip, which depends on the unspecified canonical form."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "0b8e22913a4b"
 }

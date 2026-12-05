@@ -29,8 +29,72 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 52.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:53+00:00",
+      "snippets": 3,
+      "scripts": 2,
+      "dialects": [
+        "databricks",
+        "duckdb",
+        "postgres",
+        "snowflake"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script",
+        "block3 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:37:59+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_build.py::TestBuild.test_build",
+        "tests": [
+          "tests.test_build.TestBuild::test_build"
+        ],
+        "new_strings": [
+          "x IS (NOT y)",
+          "x IS NOT TRUE"
+        ],
+        "behaviors_checked": [
+          "x.is_(not_(exp.null())) generates 'x IS NOT NULL' (default dialect), which the issue asks for",
+          "x.is_(not_(exp.true())) generates 'x IS NOT TRUE', which follows from the issue's note about the same problem with exp.true()",
+          "x.is_(not_(exp.column('y'))) generates 'x IS (NOT y)' in sqlite, which the issue does not specify",
+          "Existing expectations such as (x = 1).is_(null) -> '(x = 1) IS NULL' and (NOT x) IS NULL, which are unchanged"
+        ],
+        "behaviors_not_in_issue": [
+          "The sqlite-specific expectation that a non-literal NOT operand on the right of IS keeps its parentheses, 'x IS (NOT y)'"
+        ],
+        "specified": false,
+        "reason": "The NULL and TRUE cases are specified by the issue: NOT on the right of IS is part of the IS NOT operator and should not be parenthesized, so 'x IS NOT NULL' and 'x IS NOT TRUE' follow. The added sqlite case is different. It expects 'x IS (NOT y)' for a column operand, keeping parentheses. The issue argues that NOT on the right of IS 'can't be parenthesized', and its proposed fix would drop the wrap for all Is operands, giving 'x IS NOT y'. So the issue points toward a different output than the test asserts for this case, and the issue never says that non-literal operands keep parentheses in sqlite. A reasonable fix could produce 'x IS NOT y' and fail this subcase, so the test is not fully specified."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_built_is_not",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize_built_is_not"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "`Column.is_(exp.not_(x))` must produce valid SQL with `IS NOT <x>` semantics instead of `IS (NOT x)`, for x = NULL, TRUE and FALSE (issue's reproduction and the `exp.not_(exp.true())` case).",
+          "The optimized query, run on DuckDB, must return the rows where `x IS NOT NULL` / `x IS NOT TRUE` / `x IS NOT FALSE` holds over the VALUES table (correct three-valued semantics)."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact optimized SQL text is not asserted; the test compares DuckDB result rows, so any correct equivalent SQL passes.",
+          "Optimizer simplification of `NULL AND TRUE` inside the IS clause is not separately specified, but it only affects the form of the output, not the result rows checked."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug precisely: building `x.is_(not_(null()))` (and `not_(true())`) must yield `x IS NOT NULL` / `IS NOT TRUE` instead of the invalid `IS (NOT ...)`, and it gives the `test_build` case. The hidden test extends this to `IS NOT FALSE` and checks the optimized SQL by executing it in DuckDB and comparing result rows. Those rows follow from standard SQL semantics of `IS NOT NULL/TRUE/FALSE`, which the issue's intended behavior implies. The test does not check exact text, so any correct fix that emits valid SQL with the right semantics passes. The failure shown (a DuckDB syntax error at `IS (NULL AND TRUE)`) is the same invalid-SQL bug the issue describes, so the test is covered by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

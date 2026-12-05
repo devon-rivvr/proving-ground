@@ -36,8 +36,98 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 46.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:00:06+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "tsql",
+        "postgres"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:22:45+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_databricks.py::TestDatabricks.test_databricks",
+        "tests": [
+          "tests.dialects.test_databricks.TestDatabricks::test_databricks"
+        ],
+        "new_strings": [
+          "CREATE TABLE foo (x AS YEAR(y))"
+        ],
+        "behaviors_checked": [
+          "Issue: tsql DAY(FieldDate) should convert to PostgreSQL EXTRACT(DAY FROM FieldDate) (date-part function conversion from SQL Server to PostgreSQL).",
+          "Hidden test diff: the Databricks test's tsql expectation for a generated column changes from `CREATE TABLE foo (x AS YEAR(CAST(y AS DATE)))` to `CREATE TABLE foo (x AS YEAR(y))`, i.e. the Databricks YEAR(y) -> T-SQL output no longer wraps the argument in a CAST to DATE."
+        ],
+        "behaviors_not_in_issue": [
+          "Databricks/Hive YEAR(y) to T-SQL generated-column output losing its implicit CAST(y AS DATE) wrapper. The issue only concerns tsql -> postgres date-part conversion and says nothing about Databricks or T-SQL computed columns, so a reasonable fix for the issue would keep the existing YEAR(CAST(y AS DATE)) output and fail this assertion."
+        ],
+        "specified": false,
+        "reason": "The hidden test's only changed expectation is a Databricks-to-T-SQL generated column: `YEAR(y)` is now expected to render without the `CAST(y AS DATE)` wrapper that the code currently emits. The issue is about SQL Server DAY(...) being left unconverted when generating PostgreSQL, and says nothing about Databricks, Hive-style YEAR parsing, or T-SQL computed columns. Nothing in the issue requires dropping the CAST, and a reasonable fix for the issue would leave that output unchanged, so it would fail this assertion. The test therefore checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_extract_date_parts",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_extract_date_parts"
+        ],
+        "new_strings": [
+          "SELECT DAY(CAST(x AS DATE))",
+          "SELECT DAY(x), MONTH(x), YEAR(x)",
+          "SELECT EXTRACT(DAY FROM CAST(x AS DATE))",
+          "SELECT EXTRACT(DAY FROM CAST(x AS DATE)), EXTRACT(MONTH FROM CAST(x AS DATE)), EXTRACT(YEAR FROM CAST(x AS DATE))",
+          "WITH t AS (SELECT 1 AS col) SELECT YEAR(t.col) FROM t"
+        ],
+        "behaviors_checked": [
+          "T-SQL DAY/MONTH/YEAR converting to Postgres EXTRACT(... FROM ...) (stated in issue)",
+          "Inserting CAST(x AS DATE) for untyped date-part arguments when transpiling to Postgres (in test, not in issue)",
+          "Raising UnsupportedError under ErrorLevel.RAISE for YEAR() on a column of unknown type (in test, not in issue)",
+          "Annotated-type path: EXTRACT output for CAST(... AS DATE) input (in test)"
+        ],
+        "behaviors_not_in_issue": [
+          "Adding an implicit CAST(x AS DATE) to untyped arguments of date-part functions",
+          "Raising UnsupportedError when the argument type is unknown and unsupported_level is RAISE",
+          "Type-annotation-dependent output for the postgres date-part transform"
+        ],
+        "specified": false,
+        "reason": "The issue asks only that T-SQL DAY(...) convert to Postgres EXTRACT(DAY FROM ...), with the example expecting no cast on an untyped column. The hidden test's first assertion expects an untyped column x to become CAST(x AS DATE), which contradicts the issue's expected output. The last assertion expects an UnsupportedError for YEAR() on a column of unknown type under ErrorLevel.RAISE, which the issue never mentions. A reasonable fix implementing the issue's EXTRACT rewrite would fail these expectations, so the test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/dialects/test_tsql.py::TestTSQL.test_day_month_year",
+        "tests": [
+          "tests.dialects.test_tsql.TestTSQL::test_day_month_year"
+        ],
+        "new_strings": [
+          "DAY(CAST(x AS DATE))",
+          "MONTH(CAST(x AS DATE))",
+          "WITH t AS (SELECT 0 AS col) SELECT YEAR(col) FROM t",
+          "YEAR(CAST(x AS DATE))"
+        ],
+        "behaviors_checked": [
+          "TSQL DAY/MONTH/YEAR round-trip identity to tsql output (already behaves as expected)",
+          "Generic (default dialect) output for DAY/MONTH/YEAR must be DAY(CAST(x AS DATE)) etc.",
+          "Issue's requested PostgreSQL EXTRACT conversion for DAY (not directly asserted by the hidden test)"
+        ],
+        "behaviors_not_in_issue": [
+          "Generic dialect output wrapping the argument in CAST(x AS DATE) for DAY, MONTH and YEAR",
+          "Any change to how the default dialect renders DAY/MONTH/YEAR"
+        ],
+        "specified": false,
+        "reason": "The issue asks for PostgreSQL to convert DAY(FieldDate) into EXTRACT(DAY FROM FieldDate). The hidden test instead requires the default dialect to output DAY(CAST(x AS DATE)) for DAY(x), and the same for MONTH and YEAR. The issue says nothing about the default-dialect rendering or a CAST wrapper. The current failure ('DAY(x)' != 'DAY(CAST(x AS DATE))') is exactly this unspecified generic output. A reasonable fix that only adds a PostgreSQL EXTRACT conversion would leave the generic output as DAY(x) and fail this test."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "67c2067690e4"
 }

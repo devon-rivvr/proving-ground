@@ -27,8 +27,47 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 52.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:02+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:42:15+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "AND of equal-bound same-direction comparisons keeps the strict bound (e.g. 1 >= x AND x < 1 -> x < 1)",
+          "OR of equal-bound same-direction comparisons keeps the inclusive bound (e.g. 1 >= x OR x < 1 -> x <= 1)",
+          "Negated comparisons (NOT x > 1.50 AND x < 1.5) fold correctly with float literals",
+          "Negated DATE comparisons with OR (NOT x < CAST(... AS DATE) OR x > CAST(... AS DATE) -> x >= CAST(...))",
+          "Flipped comparisons with inclusive operand on the left (1 <= x AND x > 1, 1 <= x OR x > 1)"
+        ],
+        "behaviors_not_in_issue": [
+          "The rest of the simplify.sql fixture file, which already passed before the fix and is not part of this diff"
+        ],
+        "specified": true,
+        "reason": "The issue reports that merging equal-bound same-direction comparisons ignores strictness, and that flipped (5 >= x) and negated (NOT x > 5) forms expose it, including for floats and DATE literals. The fixture lines the PR adds are exactly those cases. Their expected outputs follow from the stated semantics: AND keeps the strict bound and OR keeps the inclusive bound. The output formatting is the existing rendering, so any correct fix matches. The failing assertion (x > CAST(...) produced where x >= CAST(...) is expected) is the same defect the issue describes."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

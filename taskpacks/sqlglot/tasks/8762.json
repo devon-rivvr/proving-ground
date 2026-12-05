@@ -27,8 +27,58 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 47.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:51+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "oracle",
+        "postgres",
+        "mysql",
+        "trino"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:05:40+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_json_functions",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_json_functions"
+        ],
+        "new_strings": [
+          "SELECT JSON_VALUE(doc, '$.a' RETURNING NUMBER DEFAULT 0 ON ERROR NULL ON EMPTY) FROM t",
+          "SELECT JSON_VALUE(doc, '$.a' RETURNING NUMBER NULL ON ERROR) FROM t",
+          "SELECT JSON_VALUE(doc, '$.a' RETURNING VARCHAR2(10)) FROM t",
+          "SELECT JSON_VALUE(doc, '$.a') FROM t"
+        ],
+        "behaviors_checked": [
+          "Oracle parses JSON_VALUE with RETURNING <type> and round-trips it unchanged (the issue's bug)",
+          "Oracle round-trips RETURNING VARCHAR2(10), which maps to VARCHAR and back to VARCHAR2 in the Oracle generator",
+          "Oracle round-trips NULL ON ERROR and DEFAULT 0 ON ERROR NULL ON EMPTY, using the shared _parse_on_condition and the Oracle ON_CONDITION_EMPTY_BEFORE_ERROR=False ordering",
+          "Plain JSON_VALUE(doc, '$.a') round-trip"
+        ],
+        "behaviors_not_in_issue": [
+          "RETURNING with an ON ERROR / ON EMPTY clause (the extra on_condition cases in the test)"
+        ],
+        "specified": true,
+        "reason": "The issue asks for JSON_VALUE with a RETURNING clause to parse in Oracle, matching the other dialects. The fix is to register JSON_VALUE in Oracle's FUNCTION_PARSERS, which routes to the existing shared _parse_json_value. That parser already handles RETURNING and ON ERROR/ON EMPTY conditions. Oracle's generator maps DECIMAL back to NUMBER and VARCHAR back to VARCHAR2, and Oracle sets ON_CONDITION_EMPTY_BEFORE_ERROR=False, so the test's round-trip expectations follow from existing behavior. The extra ON ERROR / ON EMPTY cases are part of the same Oracle JSON_VALUE RETURNING syntax the issue cites, and any reasonable registration of JSON_VALUE gets them right. The failure is the RETURNING parse error, which the issue describes."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_oracle.py::TestOracle.test_json_functions"
+    ],
+    "review": null
+  },
   "env": "568cffacfe94"
 }

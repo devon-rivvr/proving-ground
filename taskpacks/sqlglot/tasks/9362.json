@@ -27,8 +27,51 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 53.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:01+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "doris"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:41:25+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_doris.py::TestDoris.test_collect_set",
+        "tests": [
+          "tests.dialects.test_doris.TestDoris::test_collect_set"
+        ],
+        "new_strings": [
+          "SELECT COLLECT_SET(v, 2, 3) FROM t"
+        ],
+        "behaviors_checked": [
+          "COLLECT_SET(v, 2) parses and round-trips unchanged under read=doris, write=doris (the issue's expected behavior)",
+          "The parsed node is an exp.AggFunc (the issue names COLLECT_SET as an aggregate; ArrayUniqueAgg is already an AggFunc)",
+          "COLLECT_SET(v, 2, 3) raises ParseError (follows from the issue's signature COLLECT_SET(expr, max_size): two arguments, so a third is an arity error)"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact error text for the three-argument case (the test only checks that ParseError is raised, not its message)"
+        ],
+        "specified": true,
+        "reason": "The issue asks that COLLECT_SET(expr, max_size) round-trip under Doris, as COLLECT_LIST(v, 2) already does. The test's first assertion checks exactly that. The current parser maps COLLECT_SET to exp.ArrayUniqueAgg (arg_types has only \"this\" in the base class, per sqlglot/expressions/aggregate.py), which is why the two-argument form fails validation. The fix is to give that aggregate a second optional argument for max_size, and the AggFunc isinstance check holds for any such fix. The ParseError for three arguments follows from the issue's stated two-argument signature, since validate_expression rejects extra arguments. The test does not check the error message, so no unstated string is required. Nothing in the test depends on an unspecified name or option."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_doris.py::TestDoris.test_collect_set"
+    ],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

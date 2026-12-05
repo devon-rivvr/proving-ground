@@ -28,8 +28,70 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 53.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:00+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "doris",
+        "mysql"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:40:37+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_doris.py::TestDoris.test_doris",
+        "tests": [
+          "tests.dialects.test_doris.TestDoris::test_doris"
+        ],
+        "new_strings": [
+          "SELECT LAG(1, 1, NULL) OVER (ORDER BY 1 NULLS LAST)",
+          "SELECT LAG(1, 2, NULL) OVER (ORDER BY 1 NULLS LAST)",
+          "SELECT LEAD(1, 1, NULL) OVER (ORDER BY 1 NULLS LAST)",
+          "SELECT LEAD(1, 2, NULL) OVER (ORDER BY 1 NULLS LAST)"
+        ],
+        "behaviors_checked": [
+          "Doris round-trip keeps NULLS LAST in ORDER BY (window ORDER BY 1 NULLS LAST for LAG/LEAD) instead of dropping it or emulating it",
+          "Root cause in generator.ordered_sql: NULL_ORDERING_SUPPORTED=None (inherited from MySQL) drops the modifier for positional ordering, which is the failing assertion"
+        ],
+        "behaviors_not_in_issue": [
+          "Window-specific LAG/LEAD output beyond the NULLS LAST preservation; the other assertions in test_doris already pass before the fix"
+        ],
+        "specified": true,
+        "reason": "The issue says Doris supports NULLS FIRST/LAST and the output should keep the input as written. The hidden test's changed lines expect `ORDER BY 1 NULLS LAST` to round-trip for Doris inside LAG/LEAD. Before the fix, the generator drops that modifier because Doris inherits NULL_ORDERING_SUPPORTED=None and positional ordering is unsupported under that path. Making Doris natively support NULLS ordering produces the expected output. A competent fix following the issue passes this test."
+      },
+      {
+        "key": "tests/dialects/test_doris.py::TestDoris.test_identity",
+        "tests": [
+          "tests.dialects.test_doris.TestDoris::test_identity"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Doris `ORDER BY x ASC NULLS LAST` round-trips unchanged (issue: input kept as written, Doris supports NULLS LAST natively)",
+          "Doris `ORDER BY x DESC NULLS FIRST` round-trips unchanged (issue: same expectation for NULLS FIRST)"
+        ],
+        "behaviors_not_in_issue": [
+          "The reserved-keyword checks in the same test_identity method; the diff does not add or change them, and they already pass before the fix"
+        ],
+        "specified": true,
+        "reason": "The diff adds two validate_identity lines for Doris ORDER BY with NULLS LAST and NULLS FIRST. The issue states that the expected output is the input kept as written, because Doris supports these modifiers natively. The failure shown is the CASE emulation being emitted instead of the original text, which is exactly what the issue describes. A reasonable fix (marking Doris as supporting NULL ordering in the generator) produces the identity output. The test asks for nothing beyond what the issue states."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_doris.py::TestDoris.test_doris"
+    ],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

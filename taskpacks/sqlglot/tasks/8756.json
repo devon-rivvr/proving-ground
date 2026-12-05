@@ -27,8 +27,61 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 51.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:49+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:04:31+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins_preserves_cardinality",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_eliminate_joins_preserves_cardinality"
+        ],
+        "new_strings": [
+          "), join_type=",
+          "SELECT 1 AS b QUALIFY ROW_NUMBER() OVER () > 1",
+          "SELECT COUNT(*) AS b FROM y FETCH FIRST 0 ROWS ONLY",
+          "SELECT COUNT(*) AS b FROM y FETCH FIRST ROW ONLY",
+          "SELECT COUNT(*) AS b FROM y GROUP BY y.b",
+          "SELECT COUNT(*) AS b FROM y GROUP BY y.b HAVING FALSE",
+          "SELECT COUNT(*) AS b FROM y LIMIT 0",
+          "SELECT COUNT(*) AS b FROM y OFFSET 1",
+          "SELECT COUNT(*) AS b FROM y QUALIFY ROW_NUMBER() OVER () > 1"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "An unused CROSS JOIN whose right side is a FROM-less SELECT with WHERE FALSE, HAVING FALSE, LIMIT 0 or OFFSET 1 must not be eliminated",
+          "A GROUP BY aggregate subquery must not be eliminated",
+          "A scalar aggregate with no GROUP BY (one row, even on empty input) and a one-row FROM-less SELECT remain eliminable",
+          "Results of eliminate_joins and full optimize must match the original rows including duplicates"
+        ],
+        "behaviors_not_in_issue": [
+          "QUALIFY with a window function on the right side must block elimination (not mentioned in the issue)",
+          "FETCH FIRST ROW ONLY and FETCH FIRST 0 ROWS ONLY forms must block elimination (issue only names LIMIT 0 and OFFSET)",
+          "An aggregate with LIMIT 0 / OFFSET 1 / FETCH FIRST ROW ONLY (LIMIT 1 on an aggregate) must be treated as non-removable; the issue defers LIMIT-1 to a separate pending fix, so the expected removable flag for that case is not chosen by the issue",
+          "Exact removable/non-removable flag for each of the 15 cases, including the aggregate-with-LIMIT/OFFSET and GROUP BY HAVING FALSE variants, where a reasonable fix could make different choices"
+        ],
+        "reason": "The issue clearly specifies the core bug: a FROM-less SELECT or all-aggregate projection is treated as single-row even when WHERE/HAVING FALSE, GROUP BY, LIMIT 0 or OFFSET make the row count differ, and a scalar aggregate without GROUP BY must still be eliminable. Those cases are covered. However, the hidden test also checks cases the issue never mentions: QUALIFY with a window function, FETCH FIRST ROW ONLY and FETCH FIRST 0 ROWS ONLY, and aggregates with LIMIT/OFFSET/FETCH. It also asserts exact removable flags for these. The issue explicitly defers LIMIT-1 to a separate pending fix, so whether an aggregate with FETCH FIRST ROW ONLY should block elimination is not decided by the issue. A reasonable fix could legitimately differ on these cases, so the test is not fully specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "568cffacfe94"
 }

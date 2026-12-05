@@ -33,8 +33,109 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 53.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:56+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "snowflake",
+        "databricks",
+        "bigquery",
+        "trino"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:57:47+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_dialect.py::TestDialect.test_window_funcs_requiring_order",
+        "tests": [
+          "tests.dialects.test_dialect.TestDialect::test_window_funcs_requiring_order"
+        ],
+        "new_strings": [
+          "SELECT CUME_DIST() OVER () FROM t",
+          "SELECT CUME_DIST() OVER (ORDER BY NULL) FROM t",
+          "SELECT ROW_NUMBER() OVER () FROM t",
+          "SELECT ROW_NUMBER() OVER (ORDER BY NULL) FROM t",
+          "SELECT ROW_NUMBER() OVER (PARTITION BY a ORDER BY b) FROM t"
+        ],
+        "behaviors_checked": [
+          "Snowflake, Databricks and BigQuery add an ORDER BY to ROW_NUMBER, RANK, DENSE_RANK, PERCENT_RANK, CUME_DIST, NTILE, NTH_VALUE when the window has no ORDER BY, ordering by the partition keys",
+          "FIRST_VALUE and LAST_VALUE get an ORDER BY on Snowflake and BigQuery but not Databricks, matching the issue's table",
+          "ROW_NUMBER without ORDER BY stays unchanged on BigQuery, matching the issue's table",
+          "Trino output is unchanged for unordered windows",
+          "Windows with no partition keys get ORDER BY NULL on Snowflake and Databricks",
+          "Windows that already have an ORDER BY are left unchanged",
+          "SUM is left unchanged on Snowflake, Databricks and BigQuery without ORDER BY (it is not in the issue's list of functions that need ordering)"
+        ],
+        "behaviors_not_in_issue": [
+          "Leaving SUM unchanged without ORDER BY. The issue lists only the nine functions that need ordering, so a fix that touches only those is consistent with it."
+        ],
+        "specified": true,
+        "reason": "The issue gives a per-function, per-dialect table of which targets reject an unordered window, and the test's expectations match that table. The chosen fix is also stated: order by the partition keys, or use ORDER BY NULL when there are none. The test's expected strings (ORDER BY a, b; ORDER BY NULL) follow from that wording. The test's SUM case is not in the issue's table, but the issue's scope (only the listed functions need ordering) implies SUM stays unchanged. The CUME_DIST() OVER () Databricks case expects ORDER BY NULL, which the issue explicitly endorses for the no-partition-key case. The failure before the fix is the missing ORDER BY on the partitioned ROW_NUMBER, which the issue describes directly."
+      },
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_null_treatment",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_null_treatment"
+        ],
+        "new_strings": [
+          "SELECT FIRST_VALUE(TABLE1.COLUMN1) IGNORE NULLS OVER (PARTITION BY RANDOM_COLUMN1, RANDOM_COLUMN2 ORDER BY RANDOM_COLUMN1, RANDOM_COLUMN2) AS MY_ALIAS FROM TABLE1",
+          "SELECT FIRST_VALUE(TABLE1.COLUMN1) OVER (PARTITION BY RANDOM_COLUMN1, RANDOM_COLUMN2 ORDER BY RANDOM_COLUMN1, RANDOM_COLUMN2) AS MY_ALIAS FROM TABLE1",
+          "SELECT FIRST_VALUE(TABLE1.COLUMN1) RESPECT NULLS OVER (PARTITION BY RANDOM_COLUMN1, RANDOM_COLUMN2 ORDER BY RANDOM_COLUMN1, RANDOM_COLUMN2) AS MY_ALIAS FROM TABLE1"
+        ],
+        "behaviors_checked": [
+          "Snowflake output for FIRST_VALUE over a window with PARTITION BY and no ORDER BY gains an ORDER BY listing the partition keys, in the same order.",
+          "RESPECT NULLS and IGNORE NULLS placement is preserved around the OVER clause in the Snowflake output.",
+          "The ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING frame is dropped from the Snowflake output, as it already is before the fix.",
+          "A BigQuery-to-Snowflake UNNEST-to-FLATTEN rewrite in test_null_treatment, which already passes before the fix."
+        ],
+        "behaviors_not_in_issue": [
+          "Any change to how the frame clause is handled. It already gets dropped before the fix and the test's expectation for that is unchanged by the diff."
+        ],
+        "specified": true,
+        "reason": "The diff changes only the Snowflake expected output for FIRST_VALUE windows that have PARTITION BY and no ORDER BY. The new expectation adds ORDER BY with the partition keys in their original order. The issue explicitly asks for this: it lists FIRST_VALUE as failing on Snowflake without ORDER BY, and says to add an ordering by the partition keys when the target requires one and the window has none. The issue even gives the expected form `OVER (PARTITION BY a ORDER BY a)`. The failure shows the old output lacks the ORDER BY that the issue asks for. Other parts of the test already pass before the fix and are unchanged by the diff. The one design point is that the ORDER BY uses the partition keys, which the issue specifies, so a reasonable fix produces this exact string."
+      },
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_snowflake"
+        ],
+        "new_strings": [
+          "SELECT NTH_VALUE(is_deleted, 2) FROM FIRST IGNORE NULLS OVER (PARTITION BY id ORDER BY id) AS nth_is_deleted FROM my_table",
+          "SELECT NTH_VALUE(is_deleted, 2) FROM LAST RESPECT NULLS OVER (PARTITION BY id ORDER BY id) AS nth_is_deleted FROM my_table",
+          "SELECT NTH_VALUE(is_deleted, 2) OVER (PARTITION BY id ORDER BY id ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) AS nth_is_deleted FROM my_table",
+          "SELECT NTH_VALUE(is_deleted, 2) OVER (PARTITION BY id ORDER BY id) AS nth_is_deleted FROM my_table"
+        ],
+        "behaviors_checked": [
+          "Snowflake output for NTH_VALUE windows with PARTITION BY but no ORDER BY now gets an ORDER BY on the partition key (PARTITION BY id ORDER BY id), with IGNORE NULLS / RESPECT NULLS variants.",
+          "Snowflake output for NTH_VALUE windows that already have a frame (ROWS BETWEEN ...) and no ORDER BY gets ORDER BY id inserted before the frame clause.",
+          "DuckDB output for the same NTH_VALUE windows is unchanged."
+        ],
+        "behaviors_not_in_issue": [
+          "Ordering-key placement before a ROWS frame is not spelled out in the issue, though it follows directly from the general 'add ORDER BY' rule.",
+          "The exact syntax 'FROM FIRST IGNORE NULLS' appears in the test input, but this is existing parser behavior, not something the diff changes."
+        ],
+        "specified": true,
+        "reason": "The issue states that when Snowflake requires an ORDER BY and the window has none, the fix should add ORDER BY on the partition keys, and it explicitly lists NTH_VALUE as failing on Snowflake without ORDER BY. The diff changes only Snowflake expectations for NTH_VALUE windows with PARTITION BY id, where the expected output is PARTITION BY id ORDER BY id. That is exactly the partition-key ordering the issue prescribes. The frame-clause case only requires inserting the ORDER BY before the frame, which any reasonable fix producing valid Snowflake SQL would do. The DuckDB expectations are unchanged. The failure before the fix (missing ORDER BY id) matches the issue's described behavior, so a competent fix following the issue would pass these assertions."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_dialect.py::TestDialect.test_window_funcs_requiring_order",
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_null_treatment",
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

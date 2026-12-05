@@ -31,8 +31,100 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 63.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:04+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "snowflake",
+        "spark",
+        "hive"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:00:56+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_mysql.py::TestMySQL.test_subday_datesub",
+        "tests": [
+          "tests.dialects.test_mysql.TestMySQL::test_subday_datesub"
+        ],
+        "new_strings": [
+          "(n + 1)",
+          "-(n + 1)",
+          "SELECT CAST('2024-01-01 10:00:00.123456' AS TIMESTAMP) - INTERVAL '2' HOUR",
+          "SELECT DATE_SUB('2024-01-01 10:00:00.123456', INTERVAL 2 HOUR)",
+          "SELECT TIMESTAMPADD(HOUR, -'2', '2024-01-01 10:00:00.123456')",
+          "SELECT ts < (CAST(ts AS TIMESTAMP) - INTERVAL '2' HOUR) FROM t",
+          "SELECT ts < DATE_SUB(ts, INTERVAL 2 HOUR) FROM t",
+          "SELECT ts < TIMESTAMPADD(HOUR, -'2', ts) FROM t"
+        ],
+        "behaviors_checked": [
+          "Snowflake DATEADD/TIMESTAMPADD with HOUR/MINUTE/SECOND written to Spark should not become day-based DATE_ADD",
+          "Spark output for sub-day units should be a semantically correct timestamp expression",
+          "MySQL/BigQuery DATE_SUB with INTERVAL HOUR/MINUTE/SECOND read and written to hive, spark2 and spark",
+          "Exact generated strings such as TIMESTAMPADD(UNIT, -'n', ts), CAST(ts AS TIMESTAMP) - INTERVAL 'n' UNIT, and IF/COALESCE NULL handling"
+        ],
+        "behaviors_not_in_issue": [
+          "MySQL DATE_SUB reading from MySQL or BigQuery syntax, which the issue never mentions",
+          "The exact Spark output form TIMESTAMPADD(HOUR, -'2', ts) with a negated, quoted amount",
+          "The hive/spark2 output CAST(ts AS TIMESTAMP) - INTERVAL '2' HOUR, which the issue does not specify",
+          "The IF(n IS NULL, NULL, ...) plus COALESCE output for non-literal amounts and the UnsupportedError for spark2 with non-literal amounts",
+          "Negation of non-literal amounts such as -(n + 1) and -NULL inside TIMESTAMPADD"
+        ],
+        "specified": false,
+        "reason": "The issue is about Snowflake DATEADD/TIMESTAMPADD being written to Spark as day-based DATE_ADD. The hidden test is about MySQL and BigQuery DATE_SUB with sub-day INTERVAL units, a scenario the issue never mentions. The test also pins exact output strings that the issue does not determine: `TIMESTAMPADD(HOUR, -'2', ts)` with a negated quoted amount for Spark, `CAST(ts AS TIMESTAMP) - INTERVAL '2' HOUR` for hive and spark2, and the IF/COALESCE NULL-handling form with UnsupportedError for spark2 on non-literal amounts. The issue suggests `col + INTERVAL n UNIT` and does not choose TIMESTAMPADD or any of these shapes, so a reasonable fix could produce different output and still be correct. The failure shown (DATE_ADD(ts, -2) versus the expected hive/interval form) is also a specific output format the issue does not give."
+      },
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_subday_dateadd",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_subday_dateadd"
+        ],
+        "new_strings": [
+          "(n + 1)",
+          "SELECT CAST('2024-01-01 10:00:00.123456' AS TIMESTAMP) + INTERVAL '2' HOUR",
+          "SELECT CAST(CAST('2024-01-01' AS DATE) AS TIMESTAMP) + INTERVAL '2' HOUR",
+          "SELECT DATEADD(HOUR, 2, '2024-01-01 10:00:00.123456')",
+          "SELECT DATEADD(HOUR, 2, CAST('2024-01-01 10:00:00' AS TIMESTAMP_NTZ))",
+          "SELECT DATEADD(HOUR, 2, CAST('2024-01-01' AS DATE))",
+          "SELECT TIMESTAMPADD(HOUR, 2, '2024-01-01 10:00:00.123456')",
+          "SELECT TIMESTAMPADD(HOUR, 2, CAST('2024-01-01 10:00:00' AS TIMESTAMP_NTZ))",
+          "SELECT TIMESTAMPADD(HOUR, 2, CAST('2024-01-01' AS DATE))",
+          "SELECT ts < (CAST(ts AS TIMESTAMP) + INTERVAL '2' HOUR) FROM t",
+          "SELECT ts < DATEADD(HOUR, 2, ts) FROM t",
+          "SELECT ts < TIMESTAMPADD(HOUR, 2, ts) FROM t"
+        ],
+        "behaviors_checked": [
+          "Snowflake DATEADD/TIMESTAMPADD with HOUR, MINUTE, SECOND must not be emitted as day-based Spark DATE_ADD (issue's core bug)",
+          "Spark output for sub-day DATEADD/TIMESTAMPADD should preserve sub-day semantics",
+          "Hive/spark2 output must be exactly CAST(ts AS TIMESTAMP) + INTERVAL 'n' UNIT",
+          "Spark output must be exactly TIMESTAMPADD(UNIT, n, ts) for sub-day units",
+          "NULL/column/expression amount must produce a specific IF(... IS NULL, NULL, ...) + INTERVAL (COALESCE(...)) form in hive and UnsupportedError in spark2",
+          "Timestamp literals, DATE casts and TIMESTAMP_NTZ casts with HOUR produce specific spark/hive strings"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact Hive/Spark2 rewrite form (CAST to TIMESTAMP plus INTERVAL 'n' UNIT) is not given by the issue",
+          "The Spark target output must be TIMESTAMPADD(...) rather than another valid Spark expression such as ts + INTERVAL n UNIT",
+          "spark2 raising UnsupportedError for non-literal amounts is not mentioned",
+          "The IF(n IS NULL, NULL, ...) + INTERVAL (COALESCE(n, 0)) construction for NULL or expression amounts is not mentioned",
+          "Wrapping of comparison operands in parentheses (ts < (CAST(...) + INTERVAL ...)) is not mentioned"
+        ],
+        "specified": false,
+        "reason": "The issue establishes the bug: Snowflake DATEADD/TIMESTAMPADD with HOUR, MINUTE or SECOND is emitted as Spark's day-based DATE_ADD, and it expects sub-day arithmetic. It does not say what the corrected SQL should look like. The test pins exact strings that the issue never gives. For hive and spark2 it requires `CAST(ts AS TIMESTAMP) + INTERVAL 'n' UNIT`, and for non-literal amounts it requires an `IF(n IS NULL, NULL, ...) + INTERVAL (COALESCE(n, 0)) UNIT` form and an UnsupportedError on spark2. For spark it requires the output to stay `TIMESTAMPADD(UNIT, n, ts)`. Other valid fixes, such as `ts + INTERVAL n UNIT` (the approach the issue mentions from #8405) or a different Spark function, would produce different strings and fail. The test also checks the output for DATE and TIMESTAMP_NTZ inputs, which the issue does not discuss. Since a reasonable fix could choose a different output form, the test is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

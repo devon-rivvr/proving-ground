@@ -45,8 +45,157 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 51.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:09+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "trino",
+        "presto"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:44:53+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_trino.py::TestTrino.test_current_path",
+        "tests": [
+          "tests.dialects.test_trino.TestTrino::test_current_path"
+        ],
+        "new_strings": [
+          "SELECT CURRENT_PATH AS p, \"CURRENT_PATH\" AS c FROM (VALUES (42)) AS t(\"CURRENT_PATH\")"
+        ],
+        "behaviors_checked": [
+          "Bare CURRENT_PATH in Trino is parsed as a niladic function, not a column (implied by the issue's current_path example)",
+          "Quoted \"CURRENT_PATH\" stays an identifier/Column and is quoted on output (follows from the issue's quoting requirement)",
+          "Round-trip of the query via validate_identity",
+          "The test requires an expression class named exp.CurrentPath, which does not exist in the repo"
+        ],
+        "behaviors_not_in_issue": [
+          "The existence and name of an exp.CurrentPath expression class",
+          "Parsing bare CURRENT_PATH into that specific class rather than another representation"
+        ],
+        "specified": false,
+        "reason": "The test fails before the fix only because exp.CurrentPath does not exist. The issue says current_path must be treated as a reserved word that parses as the niladic function, but it never names an expression class for it. The test's assert_is(exp.CurrentPath) requires that exact class name, which a reasonable fix could choose differently (for example Anonymous or another node type). The quoting and round-trip parts follow from the issue, but the class-name requirement does not, so the test is not specified."
+      },
+      {
+        "key": "tests/dialects/test_trino.py::TestTrino.test_group_by_auto",
+        "tests": [
+          "tests.dialects.test_trino.TestTrino::test_group_by_auto"
+        ],
+        "new_strings": [
+          "SELECT \"auto\", COUNT(*) FROM (VALUES (1), (1)) AS t(\"auto\") GROUP BY \"auto\"",
+          "SELECT COUNT(*) FROM (VALUES (1), (1)) AS t(\"auto\") GROUP BY \"auto\"",
+          "SELECT COUNT(*) FROM (VALUES (1), (1)) AS t(auto) GROUP BY auto",
+          "SELECT x, COUNT(*) FROM (VALUES (1, 2)) AS t(x, y) GROUP BY DISTINCT y, AUTO",
+          "SELECT x, SUM(y) FROM (VALUES (1, 2), (1, 3)) AS t(x, y) GROUP BY AUTO"
+        ],
+        "behaviors_checked": [
+          "Trino generator quotes identifiers that are Trino reserved keywords (current_date, current_user, unnest, listagg, etc.) and stops quoting execute, as described in the issue.",
+          "Trino generator quotes the identifier \"auto\" in column aliases and GROUP BY (the failing assertion: athena-read `AS t(auto) GROUP BY auto` should generate `AS t(\"auto\") GROUP BY \"auto\"`).",
+          "Trino parses and round-trips `GROUP BY AUTO` and `GROUP BY DISTINCT y, AUTO` (validate_identity assertions).",
+          "Trino parses the athena query with unquoted auto into the quoted output form."
+        ],
+        "behaviors_not_in_issue": [
+          "Support for the `GROUP BY AUTO` clause (new grouping syntax) and its combination with DISTINCT.",
+          "Treating the identifier `auto` as a Trino reserved keyword that must be quoted; the issue's word list (23 missing words plus execute) does not include `auto`, and the Trino reserved-words documentation it cites does not list it either.",
+          "The Athena-to-Trino transpilation expectation for `auto` identifiers."
+        ],
+        "specified": false,
+        "reason": "The issue is about Trino's RESERVED_KEYWORDS set: identifiers such as current_date, unnest, listagg should be quoted and execute should not be. The hidden test instead checks a different feature. It adds validate_identity cases for `GROUP BY AUTO` and `GROUP BY DISTINCT y, AUTO`, which is new grouping syntax the issue never mentions. Its one reserved-word-like expectation is that the identifier `auto` gets quoted in Trino output (`t(\"auto\")`, `GROUP BY \"auto\"`). The failure before the fix shows exactly that: the output is unquoted `auto`. Nothing in the issue names `auto` as a reserved word, and the cited list of Trino reserved words does not include it. A reasonable fix following the issue could leave `auto` unquoted, so the test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/dialects/test_trino.py::TestTrino.test_reserved_keyword_identifiers",
+        "tests": [
+          "tests.dialects.test_trino.TestTrino::test_reserved_keyword_identifiers"
+        ],
+        "new_strings": [
+          "), f'SELECT ",
+          "SELECT 1 AS \"execute\"",
+          "SELECT 1 AS execute"
+        ],
+        "behaviors_checked": [
+          "Trino quotes identifiers named current_date, CURRENT_USER, unnest, listagg (issue lists these as missing reserved words)",
+          "Trino does not quote `execute` (issue states it is no longer reserved)",
+          "Trino quotes json_serialize (test subTest)",
+          "Athena/Presto still quote `execute` (existing behavior)"
+        ],
+        "behaviors_not_in_issue": [
+          "json_serialize must be quoted as a Trino reserved word; the issue lists json_array, json_exists, json_object, json_query, json_table, json_value but never json_serialize, and Trino's documented reserved list does not include it"
+        ],
+        "specified": false,
+        "reason": "Most of the test follows from the issue: Trino's RESERVED_KEYWORDS (Presto's set plus current_schema) lacks the listed words, so current_date, CURRENT_USER (lowercased for the check), unnest and listagg would need quoting, and `execute` must be removed from the set so it renders unquoted. However, the first loop also requires `json_serialize` to be quoted in Trino output. The issue never mentions json_serialize, and Trino's reserved list (per the documented 23 words) does not include it. A competent fix that adds exactly the words the issue lists would leave `SELECT json_serialize FROM ...` unquoted and fail this subtest. So the test checks a behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries + tests/fixtures/optimizer/merge_subqueries.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_merge_subqueries"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "merge_subqueries must not merge a subquery containing a window function (ROW_NUMBER) into an outer query that uses GROUP BY AUTO under the trino dialect, so the window result stays in the inner subquery.",
+          "The new fixture has execute: false, so it checks only the exact generated SQL string of the merged query."
+        ],
+        "behaviors_not_in_issue": [
+          "GROUP BY AUTO handling in the optimizer's merge_subqueries rule.",
+          "Preventing merge of a window-function projection when the outer query groups by AUTO.",
+          "Any optimizer subquery-merging behavior; the issue only concerns Trino identifier quoting in the generator."
+        ],
+        "specified": false,
+        "reason": "The issue is about Trino generator quoting of identifiers that match reserved keywords (e.g. current_date, unnest, execute). The hidden test is a merge_subqueries optimizer fixture added by the PR. It checks that a window-function subquery is not merged into an outer query using GROUP BY AUTO in the trino dialect. The issue never mentions the optimizer, merge_subqueries, window functions, or GROUP BY AUTO. The failure output shows the optimizer currently merges the subquery and drops the q alias, which is a different bug from the issue. A competent fix to the reserved-keyword list would not be expected to change this behavior, so the test is not specified by the issue."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_pushdown_projection + tests/fixtures/optimizer/pushdown_projections.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_pushdown_projection"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Trino reserved keywords (current_date, current_user, unnest, listagg, execute, etc.) are quoted or left unquoted in generated Trino SQL, as the issue describes",
+          "Hidden test's changed lines: pushdown_projections fixture cases with `# dialect: trino` and `GROUP BY AUTO` / `GROUP BY DISTINCT b, AUTO`, expecting the unused projection MAX(b) to be pruned and the SUM(b) projection to be kept with an `x.a` column retained in the subquery"
+        ],
+        "behaviors_not_in_issue": [
+          "Optimizer projection pushdown (pushdown_projections) behavior for Trino's GROUP BY AUTO grouping modifier",
+          "How GROUP BY AUTO / DISTINCT ... AUTO is parsed and how implicit grouping keys are inferred when pruning unused projections",
+          "The failure before the fix: the optimizer outputs `GROUP BY auto` and drops the `x.a` projection, which is unrelated to identifier quoting"
+        ],
+        "specified": false,
+        "reason": "The issue is only about Trino identifiers that collide with reserved keywords being emitted unquoted (and `execute` being wrongly quoted). The hidden test's only change is in tests/fixtures/optimizer/pushdown_projections.sql, adding two Trino cases about GROUP BY AUTO. The expected output requires the optimizer to keep the grouping key column x.a when AUTO implicitly groups by non-aggregate projections and to prune the unused MAX(b). The issue says nothing about GROUP BY AUTO, grouping modifiers, or projection pushdown. The failure shown (`GROUP BY auto` with the projection dropped) is an optimizer issue unrelated to the reserved-keyword quoting the issue describes, so a reasonable fix for the issue would not be expected to make this test pass."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_trino_group_by_auto",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_unnest_trino_group_by_auto"
+        ],
+        "new_strings": [
+          "SELECT x.a FROM x WHERE EXISTS (SELECT COUNT(*) FROM y WHERE y.b = x.a GROUP BY ALL y.b, AUTO)",
+          "SELECT x.a, (SELECT COUNT(*) AS n FROM y WHERE y.b = x.a GROUP BY AUTO) FROM x"
+        ],
+        "behaviors_checked": [
+          "Trino identifiers that are reserved keywords get quoted in generated SQL (the issue's subject)",
+          "Trino `GROUP BY AUTO` parsing in subqueries passed through unnest_subqueries unchanged (what the hidden test checks)"
+        ],
+        "behaviors_not_in_issue": [
+          "`GROUP BY AUTO` / `GROUP BY ALL` handling in Trino parsing",
+          "unnest_subqueries leaving correlated subqueries with GROUP BY AUTO untouched",
+          "Any optimizer behavior for correlated subqueries"
+        ],
+        "specified": false,
+        "reason": "The issue is only about Trino's RESERVED_KEYWORDS set in the generator, causing identifiers like current_date, unnest, listagg to be emitted unquoted, and execute to be wrongly quoted. The hidden test instead exercises the optimizer: it parses Trino queries containing `GROUP BY AUTO` (and `GROUP BY ALL y.b, AUTO`) and asserts that unnest_subqueries returns the expression unchanged. Nothing in the issue mentions GROUP BY AUTO, ALL, or unnest_subqueries. The failure shown (an Exists/Boolean tree mismatch from unnest_subqueries rewriting the query) is a behavior the issue never describes, so a competent fix to the reserved-keyword list would not be expected to pass this test."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

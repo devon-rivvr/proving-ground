@@ -36,8 +36,168 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 45.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:41+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "databricks",
+        "trino",
+        "bigquery",
+        "presto"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:53:36+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_bigquery.py::TestBigQuery.test_unnest_with_offset",
+        "tests": [
+          "tests.dialects.test_bigquery.TestBigQuery::test_unnest_with_offset"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Databricks output for BigQuery `CROSS JOIN UNNEST(col) AS ref WITH OFFSET` must be `SELECT * FROM tbl CROSS JOIN LATERAL (SELECT * EXCEPT (pos), pos AS <alias> FROM POSEXPLODE(col)) AS _t0(ref, <alias>)`",
+          "Hive/Spark output for the same query stays `LATERAL VIEW POSEXPLODE(col) AS <alias>, ref` (already passing before the fix)"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact Databricks rewrite shape: a parenthesized subquery with `SELECT * EXCEPT (pos), pos AS <alias>`, a generated `_t0` table alias, and a column list `(ref, <alias>)`",
+          "Using a subquery wrapper around POSEXPLODE rather than the issue's suggested `CROSS JOIN LATERAL EXPLODE(...) AS t(cols)` form"
+        ],
+        "specified": false,
+        "reason": "The issue asks that a Databricks UNNEST join stay in place as a correlated generator (suggesting `CROSS JOIN LATERAL <generator>(...) AS t(cols)`), and that ordinals be 1-based for Trino sources. But the hidden test pins one exact Databricks string: a subquery `(SELECT * EXCEPT (pos), pos AS offset FROM POSEXPLODE(col)) AS _t0(ref, offset)` with a generated `_t0` alias. The issue never mentions the EXCEPT/subquery structure or the `_t0` alias, and the issue's own example (`CROSS JOIN LATERAL EXPLODE(a.ids) AS t(id)`) has a different shape. A reasonable fix that produces `CROSS JOIN LATERAL EXPLODE(col) AS ref(...)`-style output would fail this test, so the exact expected output is not determined by the issue."
+      },
+      {
+        "key": "tests/dialects/test_databricks.py::TestDatabricks.test_unnest",
+        "tests": [
+          "tests.dialects.test_databricks.TestDatabricks::test_unnest"
+        ],
+        "new_strings": [
+          "CROSS JOIN LATERAL EXPLODE(t.arr) AS s(x)",
+          "CROSS JOIN UNNEST(t.arr) AS s(x)",
+          "SELECT * FROM INLINE(ARRAYS_ZIP(ARRAY(1, 2), ARRAY(3))) AS t(x, y)",
+          "SELECT * FROM UNNEST(ARRAY[1, 2], ARRAY[3]) AS t(x, y)",
+          "SELECT a.k, t.x FROM a LEFT JOIN LATERAL EXPLODE(a.arr) AS t(x) ON TRUE",
+          "SELECT s.x FROM a CROSS JOIN LATERAL EXPLODE(a.arrays) AS t(arr) ",
+          "SELECT s.x FROM a CROSS JOIN UNNEST(a.arrays) AS t(arr) "
+        ],
+        "behaviors_checked": [
+          "CROSS JOIN UNNEST rendered in place as CROSS JOIN LATERAL EXPLODE(...) AS t(col) for Databricks",
+          "LEFT JOIN UNNEST ... ON TRUE must keep outer semantics (issue lists LATERAL VIEW OUTER or EXPLODE_OUTER as examples)",
+          "Nested CROSS JOIN UNNEST chained into CROSS JOIN LATERAL EXPLODE on a prior alias",
+          "Multi-argument UNNEST(ARRAY[1,2], ARRAY[3]) AS t(x, y) rendered as FROM INLINE(ARRAYS_ZIP(...)) AS t(x, y)"
+        ],
+        "behaviors_not_in_issue": [
+          "Multi-argument UNNEST rendered as INLINE(ARRAYS_ZIP(...))",
+          "The exact output LEFT JOIN LATERAL EXPLODE(...) ON TRUE without OUTER, which is a third form not among the issue's examples"
+        ],
+        "specified": false,
+        "reason": "The first behavior (in-place CROSS JOIN LATERAL EXPLODE) and the nested-join case follow from the issue's expected output for case 1. However, the LEFT JOIN assertion expects `LEFT JOIN LATERAL EXPLODE(a.arr) AS t(x) ON TRUE`, which is not one of the two forms the issue offers (\"either of\" LATERAL VIEW OUTER or CROSS JOIN LATERAL EXPLODE_OUTER), so a reasonable fix could legitimately produce a different correct output. The final assertion checks multi-argument UNNEST rendered as FROM INLINE(ARRAYS_ZIP(...)), which the issue never mentions at all. Since the test checks behaviors the issue does not specify, it is not specified."
+      },
+      {
+        "key": "tests/dialects/test_databricks.py::TestDatabricks.test_unnest_with_ordinality",
+        "tests": [
+          "tests.dialects.test_databricks.TestDatabricks::test_unnest_with_ordinality"
+        ],
+        "new_strings": [
+          "(SELECT * EXCEPT (pos), CAST(pos AS BIGINT) + 1 AS n FROM POSEXPLODE(a.arr)) AS t(x, n)",
+          ": 'SELECT ",
+          ": sql, ",
+          "CAST(pos AS BIGINT) + 1 AS `n` FROM POSEXPLODE(a.arr)) AS `t`(`x`, `n`)",
+          "CAST(pos AS BIGINT) + 1 AS n FROM POSEXPLODE(a.arr)) AS t(x, n)",
+          "CAST(pos AS BIGINT) + 1 AS n FROM POSEXPLODE(a.arr)) AS t(x, n) ",
+          "FROM POSEXPLODE(ARRAY(10, 20)))",
+          "FROM POSEXPLODE(ARRAY(10, 20))) AS t(x, n)",
+          "FROM POSEXPLODE(ARRAYS_ZIP(ARRAY(1, 2), ARRAY(3)))) AS t(x, y, n)",
+          "FROM POSEXPLODE(MAP_FROM_ARRAYS(ARRAY(1), ARRAY(10)))) AS t(k, v, n)",
+          "JOIN b ON b.id = t.n WHERE t.n = 1 GROUP BY t.n HAVING t.n > 0 ORDER BY t.n NULLS LAST",
+          "SELECT * FROM (SELECT * EXCEPT (pos), CAST(pos AS BIGINT) + 1 AS n ",
+          "SELECT * FROM (SELECT * EXCEPT (pos), CAST(pos AS BIGINT) + 1 AS ordinality ",
+          "SELECT * FROM (SELECT col.*, CAST(pos AS BIGINT) + 1 AS n ",
+          "SELECT * FROM UNNEST(ARRAY[1, 2], ARRAY[3]) ",
+          "SELECT * FROM UNNEST(ARRAY[10, 20]) WITH ORDINALITY",
+          "SELECT * FROM UNNEST(ARRAY[10, 20]) WITH ORDINALITY AS t(x, n)",
+          "SELECT * FROM UNNEST(MAP(ARRAY[1], ARRAY[10])) ",
+          "SELECT * FROM a CROSS JOIN LATERAL (SELECT * EXCEPT (pos), ",
+          "SELECT * FROM a CROSS JOIN LATERAL UNNEST(a.arr) ",
+          "SELECT `t`.`n` FROM a CROSS JOIN LATERAL (SELECT * EXCEPT (pos), ",
+          "SELECT n, (SELECT n FROM b) AS other_n FROM a ",
+          "SELECT n, (SELECT n FROM b) AS other_n FROM a CROSS JOIN LATERAL ",
+          "SELECT t.n, COUNT(*) FROM a CROSS JOIN LATERAL (SELECT * EXCEPT (pos), ",
+          "SELECT t.n, COUNT(*) FROM a CROSS JOIN UNNEST(a.arr) ",
+          "WHERE t.n = 1 GROUP BY t.n HAVING t.n > 0 ORDER BY t.n",
+          "WITH ORDINALITY AS \"t\"(\"x\", \"n\")",
+          "WITH ORDINALITY AS t(k, v, n)",
+          "WITH ORDINALITY AS t(x, n) JOIN b ON b.id = t.n ",
+          "WITH ORDINALITY AS t(x, y, n)"
+        ],
+        "behaviors_checked": [
+          "UNNEST joins kept in place as correlated LATERAL generators for Databricks (CROSS JOIN LATERAL ... AS t(cols)), so later joins can see the unnested column",
+          "LEFT JOIN UNNEST ... ON TRUE keeps outer semantics (OUTER / EXPLODE_OUTER form)",
+          "WITH ORDINALITY produces 1-based ordinals (position + 1) in the projection and other clauses",
+          "Trino/Presto/Postgres UNNEST WITH ORDINALITY and the no-alias ordinality case translate to Databricks"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact output shape: a parenthesized subquery `(SELECT * EXCEPT (pos), CAST(pos AS BIGINT) + 1 AS n FROM POSEXPLODE(...))` wrapping the generator, which the issue never describes",
+          "Use of POSEXPLODE with `* EXCEPT (pos)` and CAST to BIGINT for the ordinal, versus the issue's suggested alternatives such as LATERAL VIEW OUTER POSEXPLODE or CROSS JOIN LATERAL EXPLODE_OUTER",
+          "Handling of multi-argument UNNEST via ARRAYS_ZIP with `col.*` expansion, and MAP unnest via MAP_FROM_ARRAYS, none of which the issue mentions",
+          "Exact handling of ordinality without an alias (`AS ordinality` column name) and backtick-quoted identifiers in the subquery form",
+          "Keeping the outer subquery alias form `AS t(x, n)` rather than the issue's `AS t(id)` generator form"
+        ],
+        "specified": false,
+        "reason": "The issue describes the behaviors (keep the unnest in place as a correlated LATERAL generator, preserve LEFT JOIN outer semantics, make ordinals 1-based) but does not specify the concrete Databricks output. The test requires one exact rewrite: CROSS JOIN LATERAL (SELECT * EXCEPT (pos), CAST(pos AS BIGINT) + 1 AS n FROM POSEXPLODE(a.arr)) AS t(x, n), plus the ON TRUE LEFT JOIN variant with the same subquery shape. The issue offers different acceptable forms (for example LATERAL VIEW OUTER EXPLODE, or CROSS JOIN LATERAL EXPLODE_OUTER) and says the ordinal fix should add 1 in the projection and filters, but never picks the subquery-with-EXCEPT form. Its examples also use EXPLODE rather than POSEXPLODE in the join position. The test also covers multi-argument UNNEST (ARRAYS_ZIP), MAP unnest, a no-alias ordinality, and backtick quoting, none of which the issue mentions. A reasonable fix could produce a different but correct output for these, so the test pins down unspecified details."
+      },
+      {
+        "key": "tests/dialects/test_dialect.py::TestDialect.test_cross_join",
+        "tests": [
+          "tests.dialects.test_dialect.TestDialect::test_cross_join"
+        ],
+        "new_strings": [
+          "SELECT * FROM x CROSS JOIN LATERAL EXPLODE(y) AS t",
+          "SELECT a FROM x CROSS JOIN LATERAL (SELECT * EXCEPT (pos), CAST(pos AS BIGINT) + 1 AS ordinality FROM POSEXPLODE(y)) AS t(a, ordinality)"
+        ],
+        "behaviors_checked": [
+          "Databricks output for CROSS JOIN UNNEST without column alias becomes in-place CROSS JOIN LATERAL EXPLODE(y) AS t (specified by the issue's in-place form)",
+          "Databricks output for UNNEST WITH ORDINALITY must be 1-based (specified by the issue)",
+          "Exact Databricks output for WITH ORDINALITY: CROSS JOIN LATERAL (SELECT * EXCEPT (pos), CAST(pos AS BIGINT) + 1 AS ordinality FROM POSEXPLODE(y)) AS t(a, ordinality)"
+        ],
+        "behaviors_not_in_issue": [
+          "The specific subquery wrapper shape: SELECT * EXCEPT (pos) with CAST(pos AS BIGINT) + 1 AS ordinality inside a LATERAL derived table",
+          "The output column name 'ordinality' and the t(a, ordinality) alias list for the ordinality case",
+          "The BIGINT cast for the ordinal"
+        ],
+        "specified": false,
+        "reason": "The issue specifies the general fix direction: keep the UNNEST in place as a correlated generator (CROSS JOIN LATERAL EXPLODE(...) AS t(cols)) for Databricks, and make ordinals 1-based. That covers the no-alias case, which the test expects as \"SELECT * FROM x CROSS JOIN LATERAL EXPLODE(y) AS t\", so that expectation is reasonably specified. The WITH ORDINALITY expectation, however, is a particular rewrite: a LATERAL derived table selecting SELECT * EXCEPT (pos), CAST(pos AS BIGINT) + 1 AS ordinality FROM POSEXPLODE(y), aliased AS t(a, ordinality). The issue never describes a subquery wrapper, the EXCEPT of the position column, a BIGINT cast, or the alias name \"ordinality\". It only gives the example \"t.n + 1 AS n ... LATERAL VIEW POSEXPLODE\", which differs in shape. The issue explicitly leaves the choice open (e.g., OUTER forms are alternatives), so a reasonable fix could correctly produce a different Databricks string for this case and fail the exact-match assertion. The test is therefore not fully specified."
+      },
+      {
+        "key": "tests/dialects/test_starrocks.py::TestStarrocks.test_unnest",
+        "tests": [
+          "tests.dialects.test_starrocks.TestStarrocks::test_unnest"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Databricks output for a comma-joined UNNEST-like generator (`FROM example_table, UNNEST(...)`) must render as `, LATERAL INLINE(...) AS t(type, scores)` in place rather than as a trailing LATERAL VIEW.",
+          "Databricks output uses the table-reference form `LATERAL <generator>(...) AS t(cols)` instead of LATERAL VIEW, in the join position."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact join keyword used for a comma-joined generator in Databricks output: the test expects the comma form `, LATERAL`, while the issue's proposed in-place form is `CROSS JOIN LATERAL <generator>(...) AS t(cols)`. The issue does not say whether the comma join should be preserved or rewritten as CROSS JOIN."
+        ],
+        "specified": false,
+        "reason": "The only change in the hidden test is the Databricks expectation for a comma-joined INLINE generator. The issue requires moving the generator into its join position as a `LATERAL ... AS t(cols)` table reference, which covers the `LATERAL` and `AS t(type, scores)` parts. It does not say whether a comma join (`FROM x, UNNEST(...)`) must keep its comma. Its proposed form is `CROSS JOIN LATERAL <generator>(...) AS t(cols)`, and a fix that follows the issue literally would emit `CROSS JOIN LATERAL INLINE(...)`, which fails the test's `, LATERAL INLINE(...)` string. Preserving the comma is an equally reasonable choice that the issue does not settle, so the exact expected string depends on a detail the issue leaves open."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

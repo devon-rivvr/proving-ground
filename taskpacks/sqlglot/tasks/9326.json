@@ -28,8 +28,44 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 61.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:40+00:00",
+      "snippets": 2,
+      "scripts": 2,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:33:27+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_parameter",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_parameter"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "SELECT ?::NUMBER(10,2) under the Snowflake dialect must parse instead of raising ParseError",
+          "The parsed result must round-trip to SELECT CAST(? AS DECIMAL(10, 2))"
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue reports that SELECT ?::NUMBER(10,2) fails to parse in Snowflake because the tokenizer emits ?:: as a single QDCOLON token. It states the expected behavior: parse the placeholder followed by a cast. It also gives the exact output for the equivalent spaced query, SELECT ? :: NUMBER(10,2), which is SELECT CAST(? AS DECIMAL(10, 2)). The hidden test's new line expects exactly that output for the unspaced form, so a reasonable fix that tokenizes ? and :: separately would produce it. The rest of the test (SELECT :1 variants) already passes before the fix and is outside the diff."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

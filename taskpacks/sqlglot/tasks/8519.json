@@ -27,8 +27,49 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 58.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:01:55+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "databricks",
+        "duckdb",
+        "snowflake"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:47:22+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_databricks.py::TestDatabricks.test_databricks",
+        "tests": [
+          "tests.dialects.test_databricks.TestDatabricks::test_databricks"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Databricks UNIFORM(1, 10, 5) transpiled to DuckDB uses HASH(5) as the seed, matching the existing template",
+          "Databricks UNIFORM(1, 10) with no seed transpiled to DuckDB uses RANDOM() instead of HASH()",
+          "The DuckDB uniform_sql generator reads only the gen arg, so the seed from the Databricks third argument is dropped"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact DuckDB output formatting beyond the existing seed template (this template already exists in duckdb.py uniform_sql and is used for Snowflake seeds)"
+        ],
+        "specified": true,
+        "reason": "The issue states the expected behavior: a seed given to Databricks UNIFORM should yield HASH(seed) and no seed should yield RANDOM(), matching the existing Snowflake path. The DuckDB generator already contains the HASH(seed) template and a RANDOM() branch for exp.Rand. The first failing assertion (HASH() vs HASH(5)) is exactly the seed-dropping bug the issue describes. The no-seed expectation, CAST(FLOOR(1 + RANDOM() * (10 - 1 + 1)) AS BIGINT), follows from routing a missing gen to the existing exp.Rand branch, which the issue's \"RANDOM() when none is\" describes. The expected strings match the Snowflake test expectations the issue cites, so a reasonable fix gets them."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "2fe5c38adeef"
 }

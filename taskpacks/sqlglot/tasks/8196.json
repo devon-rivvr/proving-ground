@@ -27,8 +27,62 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 46.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:00:33+00:00",
+      "snippets": 4,
+      "scripts": 2,
+      "dialects": [
+        "bigquery"
+      ],
+      "jobs": 4,
+      "showing_bug": [
+        "block1 script",
+        "block2 script",
+        "block4 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:27:43+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_bigquery.py::TestBigQuery.test_bigquery",
+        "tests": [
+          "tests.dialects.test_bigquery.TestBigQuery::test_bigquery"
+        ],
+        "new_strings": [
+          "SELECT STRING(data.144) FROM t",
+          "SELECT STRING(data.1e10) FROM t",
+          "SELECT STRING(data.`144`) FROM t",
+          "SELECT STRING(data.`1e10`) FROM t",
+          "SELECT data.`144A_FLAG` FROM t",
+          "SELECT t.144 A_FLAG FROM t",
+          "SELECT t.`144` AS A_FLAG FROM t",
+          "SELECT t.`1a` FROM t"
+        ],
+        "behaviors_checked": [
+          "BigQuery `data.144A_FLAG` must parse as field access on `data` rather than a float literal plus implicit alias (stated in the issue).",
+          "Round-trip output of `SELECT data.144A_FLAG FROM t` is `SELECT data.`144A_FLAG` FROM t` (backtick-quoted field name in generated SQL).",
+          "Round-trip outputs for `t.1a`, `STRING(data.144)`, `STRING(data.1e10)` all backtick-quote the digit-leading names.",
+          "`SELECT t.144 A_FLAG FROM t` produces `t.`144` AS A_FLAG` (pure-digit field with implicit alias).",
+          "Column.parts equals [Identifier data, quoted Identifier 144A_FLAG]."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact generated SQL form: that digit-leading field names are emitted backtick-quoted. The issue only says the input is valid BigQuery and that the AST should be a Column/Dot over 144A_FLAG; it does not say how the output should be quoted, and an unquoted `data.144A_FLAG` would also be valid BigQuery and a correct round-trip.",
+          "Handling of pure-digit field names like `data.144` and `t.144 A_FLAG` with implicit aliases, which the issue never mentions (it only discusses digit-leading names with letters and the `144A_FLAG`/`1a` style inputs).",
+          "Scientific-notation-like names such as `data.1e10` being treated as identifiers, which the issue does not discuss."
+        ],
+        "specified": false,
+        "reason": "The issue requires that `data.144A_FLAG` be parsed as field access (a Column over a non-numeric identifier) instead of a numeric literal with an implicit alias. However, the test's expected output depends on the generator emitting backtick-quoted field names (`data.`144A_FLAG``, `t.`1a``, `data.`144``, `data.`1e10``) and an aliased pure-digit case (`t.`144` AS A_FLAG`). The issue does not specify any output quoting convention; an unquoted `data.144A_FLAG` is equally valid BigQuery and would be a reasonable fix, yet it fails these exact-string assertions. The additional cases (pure digits, 1e10, implicit alias after a digit token) go beyond what the issue describes. The failure shown (`'SELECT data.`144A_FLAG FROM t' != 'SELECT data.144 AS A_FLAG FROM t'`) turns on this unspecified quoting choice, so a competent fix could diverge."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "0b8e22913a4b"
 }

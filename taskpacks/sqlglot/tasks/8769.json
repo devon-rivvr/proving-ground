@@ -27,8 +27,50 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 44.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:53+00:00",
+      "snippets": 2,
+      "scripts": 2,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block2 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:06:39+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins + tests/fixtures/optimizer/eliminate_joins.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_eliminate_joins"
+        ],
+        "new_strings": [],
+        "specified": false,
+        "behaviors_checked": [
+          "DISTINCT ON (other col) on a LEFT JOIN derived table must not remove the join (the reported bug, shown by the 'Noop - DISTINCT ON does not make projected columns unique' case and the failure output)",
+          "Plain DISTINCT on the join key still removes the LEFT JOIN (existing behavior, already passing)",
+          "DISTINCT ON (y.b) combined with GROUP BY y.b is expected to remove the LEFT JOIN",
+          "DISTINCT ON (y.b) combined with LIMIT 1 is expected to remove the LEFT JOIN",
+          "Other existing cases (grouped, aggregate, LIMIT 1, CTE, cross join, anti join, execute-checked cases) already covered by existing code"
+        ],
+        "behaviors_not_in_issue": [
+          "DISTINCT ON combined with GROUP BY still removes the LEFT JOIN; the issue says DISTINCT ON should bail out, which contradicts this expectation",
+          "DISTINCT ON combined with LIMIT 1 still removes the LEFT JOIN; the issue's suggested fix (bail out for DISTINCT ON) would keep the join here"
+        ],
+        "reason": "The fix for the reported bug is clear: in `_unique_outputs` (eliminate_joins.py:94-95), a DISTINCT ON should not return all named selects as unique. The DISTINCT ON (y.c) noop case follows from that. However, the diff adds two more expectations: `SELECT DISTINCT ON (y.b) y.b ... GROUP BY y.b` and `SELECT DISTINCT ON (y.b) y.b ... LIMIT 1` must still remove the LEFT JOIN. The issue's suggested fix says \"For DISTINCT ON (...), bail out.\" Read literally, that would return no uniqueness and keep the join in both cases, failing these expectations. Passing them requires falling through to the existing GROUP BY and LIMIT 1 logic, which the issue never mentions. A reasonable fix could go either way, so the test's expected output for these cases is not determined by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "568cffacfe94"
 }

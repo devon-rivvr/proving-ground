@@ -27,8 +27,47 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 48.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:31+00:00",
+      "snippets": 4,
+      "scripts": 4,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 4,
+      "showing_bug": [
+        "block1 script",
+        "block2 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:26:32+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_jsonpath.py::TestJsonpath.test_non_decimal_index_raises_parse_error",
+        "tests": [
+          "tests.test_jsonpath.TestJsonpath::test_non_decimal_index_raises_parse_error"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Exponent-form array indexes ($[2E], $[1e5], $[-2E]) passed to jsonpath.parse must raise sqlglot.errors.ParseError instead of an uncaught ValueError.",
+          "The issue explicitly states the expected behavior: a controlled ParseError for invalid JSONPath integer indexes, and the failure trace shows the ValueError coming from int(number) in _parse_literal."
+        ],
+        "behaviors_not_in_issue": [
+          "No specific error message is checked by the test; only the exception type is asserted, so the message wording in the issue's example does not need to match exactly."
+        ],
+        "specified": true,
+        "reason": "The hidden test only asserts that parse() raises ParseError for three exponent-form index selectors. The issue states exactly this expectation: a controlled sqlglot.errors.ParseError rather than an uncaught ValueError, for inputs like [2E] and [1e5] and [-2E]. The failure before the fix is the ValueError from int(number) in _parse_literal, which the issue identifies as the bug. No exact message is asserted, so any reasonable ParseError-raising fix passes."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "e698f154e3d1"
 }

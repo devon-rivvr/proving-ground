@@ -27,8 +27,49 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 45.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T15:59:45+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "bigquery",
+        "spark"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:12:58+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_type_trace_is_memoized",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_unnest_type_trace_is_memoized"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "qualify on the issue's nested-CTE UNNEST query must not re-trace the shared CTE subtree exponentially (trace call count stays far below the exponential blow-up, i.e. memoization of _get_column_type_from_scope)",
+          "The method patched by the test (Resolver._get_column_type_from_scope) exists in sqlglot/optimizer/resolver.py and is the recursive tracer the issue describes",
+          "Failure before fix: 92736 trace calls at 12 levels, matching the issue's exponential growth; the test's threshold of 1000 is loose relative to the issue's reported ~104 calls after caching"
+        ],
+        "behaviors_not_in_issue": [
+          "The specific threshold of 1000 calls (any sufficient memoization or equivalent fix passes well below it, and the issue's own numbers show ~104 calls with the proposed fix)",
+          "The exact test name or the use of unittest.mock.patch.object with autospec (test-internal mechanics, not a behavior a fix must match)"
+        ],
+        "specified": true,
+        "reason": "The issue describes exactly what the test checks: qualify's UNNEST type tracing in Resolver._get_column_type_from_scope re-walks shared CTEs once per path, giving exponential call counts (242,786 at depth 12), and the proposed fix of caching on (source, column) reduces this to about 104 calls. The test's repro query matches the issue's repro shape, and the method it patches exists in resolver.py. The failure (92,736 calls vs the bound of 1000) is the unfixed exponential behavior the issue reports. Any reasonable memoization or equivalent fix that removes the repeated walks would fall well under 1000 calls, so the test is specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "e568771c0d4c"
 }

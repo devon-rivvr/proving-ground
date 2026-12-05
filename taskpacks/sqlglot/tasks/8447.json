@@ -27,8 +27,63 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 34.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:01:45+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "snowflake",
+        "postgres",
+        "tsql",
+        "mysql"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:44:20+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_transforms.py::TestTransforms.test_eliminate_qualify",
+        "tests": [
+          "tests.test_transforms.TestTransforms::test_eliminate_qualify"
+        ],
+        "new_strings": [
+          "SELECT a, b FROM (SELECT a, b, ROW_NUMBER() OVER (PARTITION BY d ORDER BY e) AS _w, f FROM t) AS _t WHERE _w = 1 AND f > 0",
+          "SELECT a, b FROM t QUALIFY ROW_NUMBER() OVER (PARTITION BY d ORDER BY e) = 1 AND f > 0",
+          "SELECT col FROM (SELECT MAX(col) OVER (PARTITION BY col_id) AS col, ROW_NUMBER() OVER (PARTITION BY col_id ORDER BY MAX(col) OVER (PARTITION BY col_id) ASC) AS _w FROM some_table) AS _t WHERE _w = 1",
+          "SELECT i FROM (SELECT i, ROW_NUMBER() OVER (PARTITION BY p ORDER BY o) AS _w, p FROM qt) AS _t WHERE _w = 1 AND p = 0",
+          "SELECT i, _c FROM (SELECT i, a + 1 AS _c, ROW_NUMBER() OVER (PARTITION BY p) AS _w FROM qt) AS _t WHERE _w = 1",
+          "SELECT x FROM (SELECT x, ROW_NUMBER() OVER (PARTITION BY p) AS _w FROM y) AS _t WHERE _w",
+          "SELECT z FROM (SELECT SOME_UDF(x) AS z, ROW_NUMBER() OVER (PARTITION BY x ORDER BY SOME_UDF(x)) AS _w FROM y) AS _t WHERE _w"
+        ],
+        "behaviors_checked": [
+          "Window-only columns (e.g. p, o, d, e, col_id, x) are no longer projected into the eliminate_qualify subquery, which the issue describes as adding columns read only inside the window.",
+          "Columns the outer filter reads (e.g. p in `AND p = 0`, f in `AND f > 0`) are still projected, as the issue states.",
+          "A column that only a window reads inside a grouped query (SUM(s)) is not selected ungrouped, matching the issue's first example and expected output.",
+          "A window containing a subquery (SUM(y.s) with y.c = x.c) does not add y.s to the outer SELECT, matching the issue's third example.",
+          "Unqualified alias references inside a window are still replaced by the alias expression (e.g. z -> x, z -> SOME_UDF(x), col -> MAX(col) OVER ...), as the issue says should continue.",
+          "The output format and column ordering (_w before the appended filter columns) follow existing behavior shown in the issue's expected outputs."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact ordering of appended filter columns relative to _w, which is existing behavior and appears in the issue's expected outputs."
+        ],
+        "specified": true,
+        "reason": "The hidden test's new assertions match what the issue describes: window-only columns should not be added to the subquery SELECT, columns read by the outer filter should still be added, and the expected outputs for the three issue examples match the issue's stated expected output exactly. The unchanged assertions (unqualified alias replacement inside windows, existing column ordering) are existing behavior that the issue says must be preserved. The failing assertion (`, p` is no longer added for a window-only column) is the behavior the issue asks to fix, and a reasonable fix following the issue's described approach yields the same output. No new names, messages or options are required."
+      }
+    ],
+    "needs_review": [
+      "tests/test_transforms.py::TestTransforms.test_eliminate_qualify"
+    ],
+    "review": null
+  },
   "env": "62f854b6239b"
 }

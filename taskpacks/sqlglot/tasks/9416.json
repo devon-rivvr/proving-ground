@@ -29,8 +29,53 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 60.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:34+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "postgres",
+        "sqlite",
+        "spark"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:51:40+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_postgres"
+        ],
+        "new_strings": [
+          "SELECT 'abc' LIKE 'a%'",
+          "SELECT LIKE('abc', 'a%')"
+        ],
+        "behaviors_checked": [
+          "Postgres parses the function form LIKE(string, pattern) as string LIKE pattern, so LIKE('abc', 'a%') yields 'abc' LIKE 'a%'.",
+          "The same parse holds for the redshift dialect, which the test also checks."
+        ],
+        "behaviors_not_in_issue": [
+          "Redshift is not named in the issue. It inherits from Postgres (sqlglot/dialects/redshift.py: class Redshift(Postgres)) and has no LIKE override, so a Postgres-level fix covers it without any extra choice."
+        ],
+        "specified": true,
+        "reason": "The issue states the required behavior: in Postgres, like(s, p) should mean s LIKE p, with the first argument as the string. The hidden test's new assertion is exactly that: LIKE('abc', 'a%') should generate 'abc' LIKE 'a%'. The failure before the fix (\"SELECT 'a%' LIKE 'abc'\") shows the swapped order the issue describes. The base parser maps LIKE to build_like, which uses SQLite's pattern-first order. The fix is to give Postgres the string-first order. Redshift is included in the test, but it inherits from Postgres and does not override LIKE, so the same fix covers it. Nothing else in the new assertion depends on an unstated name or message."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_postgres.py::TestPostgres.test_postgres"
+    ],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

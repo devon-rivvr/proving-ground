@@ -32,8 +32,116 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 28.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:01:04+00:00",
+      "snippets": 2,
+      "scripts": 2,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:35:27+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_postgres"
+        ],
+        "new_strings": [
+          "SELECT DATE_PART('isoyear', ts)",
+          "SELECT DATE_PART(MINUTE, CAST('2023-01-04 04:05:06.789' AS TIMESTAMP))",
+          "SELECT DATE_PART(MONTH, CAST('20220502' AS DATE))",
+          "SELECT EXTRACT(MINUTE FROM CAST('2023-01-04 04:05:06.789' AS TIMESTAMP))",
+          "SELECT EXTRACT(MONTH FROM CAST('20220502' AS DATE))"
+        ],
+        "behaviors_checked": [
+          "DATE_PART('isoyear', ts) on postgres should generate EXTRACT(ISOYEAR FROM ts), i.e. the unit is normalized to uppercase, matching the EXTRACT path.",
+          "DATE_PART('minute'/'month', ...) read from postgres should now emit uppercase MINUTE/MONTH in postgres, redshift and snowflake output. This follows from the same uppercasing of the unit in the parsed AST.",
+          "Idempotence: the postgres DATE_PART output re-parses to the same SQL."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact uppercase casing for units is not spelled out in the issue, but the issue says to mirror _parse_extract's normalization, which uppercases the unit. That settles the casing."
+        ],
+        "specified": true,
+        "reason": "The issue states that the DATE_PART path keeps the unit's original casing while the EXTRACT path uppercases it, and asks that _parse_date_part mirror _parse_extract's normalization. The hidden test's new expectations (EXTRACT(ISOYEAR FROM ts), and the uppercase MINUTE/MONTH outputs) are exactly what uppercasing the unit in _parse_date_part produces. The snowflake DATE_PART(MINUTE, ...) output then follows from the same AST change. The failure shown (isoyear vs ISOYEAR) is the behavior the issue describes, so a reasonable fix following the issue passes the test."
+      },
+      {
+        "key": "tests/dialects/test_redshift.py::TestRedshift.test_identity",
+        "tests": [
+          "tests.dialects.test_redshift.TestRedshift::test_identity"
+        ],
+        "new_strings": [
+          "EXTRACT(YEAR FROM \"somecol\")"
+        ],
+        "behaviors_checked": [
+          "DATE_PART unit in the postgres read path is normalized to uppercase, matching the EXTRACT path, so that DATE_PART(year, ...) generates EXTRACT(YEAR FROM ...) (the redshift test expects this output for a DATE_PART input).",
+          "The change in the diff: the expected Redshift output for DATE_PART(year, \"somecol\") changes from EXTRACT(year FROM ...) to EXTRACT(YEAR FROM ...)."
+        ],
+        "behaviors_not_in_issue": [
+          "Any Redshift-specific behavior beyond the shared DATE_PART handling.",
+          "Casing of units for paths other than DATE_PART (EXTRACT already uppercases and the test does not change that)."
+        ],
+        "specified": true,
+        "reason": "The issue states that the DATE_PART parse path keeps the unit's original casing while the EXTRACT path uppercases it, and that the two should be made consistent by mirroring _parse_extract's normalization in _parse_date_part. The only changed assertion in the hidden test is that DATE_PART(year, \"somecol\") should now produce EXTRACT(YEAR FROM \"somecol\") rather than EXTRACT(year FROM \"somecol\"). That is exactly the behavior the issue asks for: uppercase the unit on the DATE_PART path, as EXTRACT already does. The failing assertion shows the only difference is the unit's casing, which a fix following the issue would produce. The Redshift test runs through the same postgres-derived DATE_PART handling, so the expected output follows from the issue's fix rather than from an unstated choice."
+      },
+      {
+        "key": "tests/dialects/test_redshift.py::TestRedshift.test_redshift",
+        "tests": [
+          "tests.dialects.test_redshift.TestRedshift::test_redshift"
+        ],
+        "new_strings": [
+          "SELECT DATE_PART(MINUTE, CAST('2023-01-04 04:05:06.789' AS TIMESTAMP))",
+          "SELECT DATE_PART(MONTH, CAST('20220502' AS DATE))",
+          "SELECT EXTRACT(MINUTE FROM CAST('2023-01-04 04:05:06.789' AS TIMESTAMP))",
+          "SELECT EXTRACT(MONTH FROM CAST('20220502' AS DATE))"
+        ],
+        "behaviors_checked": [
+          "DATE_PART unit from the postgres read path is uppercased in generated postgres/redshift EXTRACT output (e.g. minute -> MINUTE, month -> MONTH)",
+          "Snowflake output for the same DATE_PART input follows the uppercased unit (DATE_PART(MINUTE, ...), DATE_PART(MONTH, ...))",
+          "Existing expectations in the test that already pass are unchanged"
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue states the bug: the DATE_PART parse path keeps the unit's original casing while the EXTRACT path uppercases it, and it proposes mirroring _parse_extract's normalization in _parse_date_part. The hidden test's only change is the expected casing of the unit in DATE_PART-derived output (minute -> MINUTE, month -> MONTH) for postgres, redshift and snowflake. The failure shows exactly this casing difference (EXTRACT(minute ...) vs EXTRACT(MINUTE ...)). Uppercasing the unit the same way EXTRACT does is what the issue asks for, so a reasonable fix produces the expected output. The snowflake expectations follow from the same unit change, since the unit is a Var that the snowflake generator emits as-is."
+      },
+      {
+        "key": "tests/dialects/test_tsql.py::TestTSQL.test_datepart",
+        "tests": [
+          "tests.dialects.test_tsql.TestTSQL::test_datepart"
+        ],
+        "new_strings": [
+          "SELECT DATEPART(DAY, CAST('2017-01-02' AS DATE))",
+          "SELECT DATEPART(MONTH, CAST('2017-03-01' AS DATE))",
+          "SELECT EXTRACT(DAY FROM CAST('2017-01-02' AS DATE))",
+          "SELECT EXTRACT(MONTH FROM CAST('2017-03-01' AS DATE))"
+        ],
+        "behaviors_checked": [
+          "DATE_PART postgres unit is uppercased on parse, so DATE_PART('month', ...) yields MONTH in postgres, spark and tsql output",
+          "Output of DATE_PART-entered SQL is stable across parse/generate passes, matching the EXTRACT path"
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue states that the EXTRACT parse path already uppercases the unit and is stable, while the DATE_PART path keeps the original casing, and it asks for the DATE_PART path to mirror _parse_extract's normalization. The hidden test's diff changes only the expected casing of the unit (month/day to MONTH/DAY) for DATE_PART-entered SQL, which is exactly the behavior the issue requests. The failure before the fix is that same casing mismatch. A competent fix following the issue's reference behavior would produce these outputs."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+      "tests/dialects/test_redshift.py::TestRedshift.test_identity",
+      "tests/dialects/test_redshift.py::TestRedshift.test_redshift",
+      "tests/dialects/test_tsql.py::TestTSQL.test_datepart"
+    ],
+    "review": null
+  },
   "env": "08f571bc2ca1"
 }

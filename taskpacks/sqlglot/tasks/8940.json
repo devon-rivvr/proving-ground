@@ -29,8 +29,67 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 60.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:56+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "teradata"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:34:46+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_lineage.py::TestLineage.test_lineage_normalize",
+        "tests": [
+          "tests.test_lineage.TestLineage::test_lineage_normalize"
+        ],
+        "new_strings": [
+          "SELECT LN_NO FROM (SELECT \"LN_NO\" FROM LOAN_TABLE) T"
+        ],
+        "behaviors_checked": [
+          "Teradata dialect lineage of an unquoted column (LN_NO) against a quoted subquery reference (\"LN_NO\") succeeds instead of failing during qualification",
+          "Teradata identifiers are normalized case-insensitively, so the quoted \"LN_NO\" is lowercased to \"ln_no\" in the output names (node.name, t.ln_no, loan_table.\"ln_no\")",
+          "Existing snowflake and duckdb lineage error cases still raise SqlglotError (unchanged behavior, already passing)"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact expected lowercase names in the output, beyond what case-insensitive normalization produces"
+        ],
+        "specified": true,
+        "reason": "The issue asks whether Teradata should use CASE_INSENSITIVE normalization instead of the inherited LOWERCASE default, and shows that the query succeeds under case_insensitive. The hidden test's new Teradata block uses exactly that query. The failure before the fix is that the quoted identifier stays 'loan_table.\"LN_NO\"' under the default strategy. Switching Teradata to CASE_INSENSITIVE, which lowercases identifiers regardless of quoting, produces the expected 'ln_no', 't.ln_no' and 'loan_table.\"ln_no\"' values. Those expectations follow from the strategy the issue points to, and the other assertions in the test already pass."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_normalize_identifiers + tests/fixtures/optimizer/normalize_identifiers.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_normalize_identifiers"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Teradata dialect should set NORMALIZATION_STRATEGY to CASE_INSENSITIVE, as the issue proposes, so that identifiers are normalized case-insensitively",
+          "Quoted identifiers like \"FOO\" are lowercased to \"foo\" and unquoted BAR becomes bar, which is what the CASE_INSENSITIVE strategy already does in the codebase"
+        ],
+        "behaviors_not_in_issue": [
+          "Any new API, message or option name; the fixture only checks normalize_identifiers output for a teradata query"
+        ],
+        "specified": true,
+        "reason": "The issue asks whether Teradata should override its default LOWERCASE normalization with CASE_INSENSITIVE, reporting that the explicit CASE_INSENSITIVE setting makes the query succeed. The hidden test's added fixture (`SELECT \"FOO\" FROM BAR` -> `SELECT \"foo\" FROM bar` under dialect teradata) is exactly the behavior of the existing CASE_INSENSITIVE strategy, which lowercases quoted identifiers as well as unquoted ones. The current failure ('SELECT \"foo\" FROM bar' vs 'SELECT \"FOO\" FROM bar') shows Teradata currently keeps the quoted identifier's case, so the fix is to set NORMALIZATION_STRATEGY = CASE_INSENSITIVE in the Teradata dialect. The codebase's teradata.py has no NORMALIZATION_STRATEGY override, confirming the default is used. Nothing in the test needs a name or message the issue does not give."
+      }
+    ],
+    "needs_review": [
+      "tests/test_lineage.py::TestLineage.test_lineage_normalize"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

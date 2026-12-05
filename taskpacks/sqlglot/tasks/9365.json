@@ -50,8 +50,103 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 52.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:06+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "spark",
+        "mysql",
+        "bigquery"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:44:02+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse",
+        "tests": [
+          "tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse"
+        ],
+        "new_strings": [
+          "DAYOFWEEK(x, 0)",
+          "DAYOFWEEK(x, 1, 'UTC')",
+          "DAYOFWEEK(x, 2)",
+          "DAYOFWEEK(x, 3)",
+          "EXTRACT(DAYOFWEEK FROM x)",
+          "EXTRACT(DOW FROM x)",
+          "toDayOfWeek(x, 0)",
+          "toDayOfWeek(x, 1, 'UTC')",
+          "toDayOfWeek(x, 2)",
+          "toDayOfWeek(x, 3)"
+        ],
+        "behaviors_checked": [
+          "ClickHouse DAYOFWEEK(x) read as DayOfWeek and written back as toDayOfWeek(x)",
+          "toDayOfWeek(x, 2) read from DuckDB EXTRACT(DOW ...) and ClickHouse DAYOFWEEK(x, 2)",
+          "toDayOfWeek(x, 3) read from BigQuery EXTRACT(DAYOFWEEK ...) and ClickHouse DAYOFWEEK(x, 3)",
+          "DAYOFWEEK(x, 0) and DAYOFWEEK(x, 1, 'UTC') identity round-trips to toDayOfWeek",
+          "DAYOFWEEK(x) transpiled to ISODOW(x) for DuckDB"
+        ],
+        "behaviors_not_in_issue": [
+          "ClickHouse dialect parsing or generation of DAYOFWEEK / toDayOfWeek at all; the issue never mentions ClickHouse",
+          "ClickHouse's optional mode argument (x, 2) / (x, 3) / (x, 0) semantics and how they map to DuckDB DOW or BigQuery DAYOFWEEK",
+          "The DAYOFWEEK(x) -> ISODOW(x) DuckDB mapping for the generic (no-mode) case, which the issue does not ask for (it asks for the Sunday=0 offset fix, not ISO day-of-week)",
+          "Exact output expressions for ClickHouse-specific round trips"
+        ],
+        "specified": false,
+        "reason": "The issue is about DuckDB's 0-based dayofweek versus the 1-based Sunday-first numbering of MySQL, Spark and BigQuery, and proposes fixing the DuckDB DayOfWeek conversion. The hidden test_clickhouse diff, however, checks ClickHouse behavior the issue never mentions: ClickHouse DAYOFWEEK(x) being read as DayOfWeek and written back as toDayOfWeek(x), the mode argument forms toDayOfWeek(x, 2) and (x, 3) with DuckDB EXTRACT(DOW) and BigQuery EXTRACT(DAYOFWEEK) reads, identity handling of DAYOFWEEK(x, 0) and DAYOFWEEK(x, 1, 'UTC') as toDayOfWeek, and DAYOFWEEK(x) transpiling to DuckDB ISODOW(x). The failing assertion ('DAYOFWEEK(x)' != 'toDayOfWeek(x)') is a ClickHouse read mapping the issue does not describe. A reasonable fix to the DuckDB off-by-one would not necessarily produce these ClickHouse outputs, so the test is not specified by the issue."
+      },
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_dayofweek",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_dayofweek"
+        ],
+        "new_strings": [
+          "(DATEPART(WEEKDAY, d) - 1) * 2",
+          "(DAYOFWEEK(CAST('2009-07-30' AS DATE)) + 1) * 2",
+          "(DAYOFWEEK(d) - 1) * 2",
+          "(DAY_OF_WEEK(d) % 7) * 2",
+          "(EXTRACT(DAYOFWEEK FROM d) - 1) * 2",
+          "DAYOFWEEK('2009-07-30') * 2",
+          "DAYOFWEEK(d) * 2",
+          "EXTRACT('weekday' FROM d)",
+          "EXTRACT(DAYOFWEEK FROM DATE '2009-07-30') * 2",
+          "EXTRACT(DOW FROM '2009-07-30') * 2",
+          "EXTRACT(DOW FROM d)",
+          "EXTRACT(DOW FROM d) * 2",
+          "SELECT 2 * DAYOFWEEK(d) /* weekday */",
+          "SELECT 2 * EXTRACT(DAYOFWEEK /* part */ FROM d) /* weekday */"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "MySQL/Spark/BigQuery/Databricks DAYOFWEEK or EXTRACT(DAYOFWEEK/DOW) read into DuckDB gets +1 to match 1=Sunday numbering (specified by the issue)",
+          "DuckDB read of DAYOFWEEK stays unchanged when the value is already in the target's numbering (Snowflake to DuckDB), implied by the issue's DuckDB 0-based description",
+          "Writing DAYOFWEEK to MySQL/Spark/Databricks/BigQuery/Postgres/Presto/T-SQL from a zero-based source subtracts 1 or adjusts accordingly (the issue only asks for the DuckDB conversion and mentions Presto/BigQuery as already handled)",
+          "Default-dialect parse of EXTRACT(DAYOFWEEK FROM d), EXTRACT(DOW FROM d), EXTRACT('weekday' FROM d) and WEEKDAY(d) into exp.DayOfWeek with zero_based=True, and identity output DAYOFWEEK(d)",
+          "Pretty-printed output with comments preserved around the +1 and -1 wrappers"
+        ],
+        "behaviors_not_in_issue": [
+          "The default (generic) dialect parse of WEEKDAY(d) and EXTRACT(DOW FROM d) as zero-based DayOfWeek with a specific zero_based flag; the issue explicitly leaves the parser-side representation and EXTRACT handling to the implementer",
+          "Snowflake DAYOFWEEK write-side output for MySQL/Spark/Databricks ('(DAYOFWEEK(d) - 1) * 2'), which the issue never mentions",
+          "The exact zero_based argument name on exp.DayOfWeek as the marker for the representation (the issue does not name any AST field)",
+          "Mapping WEEKDAY(d) (Monday-based in MySQL) to the zero-based Sunday-0 representation, which is a choice the issue does not make"
+        ],
+        "reason": "The issue specifies the core bug: DuckDB's DAYOFWEEK is Sunday=0, while MySQL/Spark/BigQuery read as Sunday=1, so reading those dialects into DuckDB should add 1, and reading DuckDB should adjust in the reverse direction. Those parts of the hidden test follow from the issue. However, the test also pins internal AST representation that the issue explicitly leaves open (\"I haven't looked at how the DuckDB parser side and EXTRACT should be represented, so I'll leave that to you\"). It asserts that the default dialect parses EXTRACT(DAYOFWEEK/DOW ...), EXTRACT('weekday' ...), and WEEKDAY(d) into exp.DayOfWeek with a zero_based=True flag and that these round-trip to DAYOFWEEK(d). It also asserts that Snowflake DAYOFWEEK written to MySQL/Spark/BigQuery becomes \"(... - 1)\". Those expectations are design choices (for example, WEEKDAY being zero-based is not what MySQL's Monday-based WEEKDAY means) that a reasonable fix could make differently and that the issue never states. The failing assertion is the DuckDB \"+ 1\" output, which is specified, but the test as a whole checks unstated representation and cross-dialect behavior, so it is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

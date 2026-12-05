@@ -28,8 +28,76 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 32.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:01:33+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script",
+        "block2 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:40:16+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_put_to_stage",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_put_to_stage"
+        ],
+        "new_strings": [
+          "PUT 'file:///dir/tmp.csv' @%table",
+          "PUT 'file:///dir/tmp.csv' @s1/test PARALLEL=1 AUTO_COMPRESS=FALSE source_compression=gzip OVERWRITE=TRUE",
+          "PUT file:///dir/tmp.csv @%table"
+        ],
+        "behaviors_checked": [
+          "Unquoted PUT source (file:///dir/tmp.csv @%table, and with PARALLEL/AUTO_COMPRESS/etc. properties) must parse to exp.Put instead of exp.Command",
+          "Parsed Put has this = string literal of the source and target = Var of the stage path, same as the quoted form",
+          "Identity output of unquoted PUT renders the source single-quoted, matching the quoted form's generated SQL",
+          "Existing quoted-PUT behavior and property parsing remain unchanged"
+        ],
+        "behaviors_not_in_issue": [
+          "No new names, messages or options are needed; the test relies on existing exp.Put, exp.Literal, exp.Var and generator output"
+        ],
+        "specified": true,
+        "reason": "The issue asks that the unquoted PUT parse as exp.Put with the same source and target as the quoted form. The test's expectations follow from that: the unquoted source becomes a string literal (as the quoted form already does), the target is the same Var, and the generator already renders a string-literal source with single quotes, so the expected output `PUT 'file:///dir/tmp.csv' @%table` is what the existing generator produces for the quoted form. The current code (parsers/snowflake.py `_parse_put`) falls back to Command when the current token is not a STRING, which is exactly the reported bug. The fix that mirrors the quoted path (or handles URI_START as GET does) yields the tested behavior. Nothing beyond the issue is required."
+      },
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_staged_files",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_staged_files"
+        ],
+        "new_strings": [
+          "PUT 'file:///dir/tmp.csv' @%table",
+          "PUT file:///dir/tmp.csv @%table"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "Unquoted `PUT file:///... @stage` must parse as exp.Put (not exp.Command), per the issue.",
+          "The Put output for the unquoted input should equal the quoted form's output, `PUT 'file:///dir/tmp.csv' @%table`, since the issue says both should have the same source and target.",
+          "Existing Snowflake `_parse_put` (parsers/snowflake.py) only builds exp.Put when the next token is a STRING; the generator (`get_put_sql` in generator.py) already quotes the source when it is a string literal, so the expected quoted output follows from the existing quoted-path behavior."
+        ],
+        "behaviors_not_in_issue": [
+          "The test's other assertions in test_staged_files are unchanged by the diff and already pass before the fix."
+        ],
+        "reason": "The only changed expectation is that the unquoted PUT round-trips as the quoted form. The issue requires the unquoted statement to parse as exp.Put with the same source and target as the quoted form. In this codebase the quoted form already produces exp.Put with a string-literal source, and the generator renders that as `PUT 'file:///...' @...`. So the expected output is what a fix that makes the unquoted form match the quoted form would produce. A reasonable fix that keeps the source as a non-string node would be inconsistent with the issue's \"same source\" requirement, so this is not an arbitrary choice."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_put_to_stage",
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_staged_files"
+    ],
+    "review": null
+  },
   "env": "7a050d062eb2"
 }

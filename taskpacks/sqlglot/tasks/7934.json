@@ -33,8 +33,63 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 58.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T15:59:55+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "dialects": [
+        "trino"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:16:49+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_trino.py::TestTrino.test_inline_udf",
+        "tests": [
+          "tests.dialects.test_trino.TestTrino::test_inline_udf"
+        ],
+        "new_strings": [
+          "FUNCTION bye() RETURNS VARCHAR RETURN 'Bye!' ",
+          "SELECT HELLO('Finn') || BYE()",
+          "WITH FUNCTION doubled(x INTEGER) RETURNS INTEGER RETURN x * 2 ",
+          "WITH FUNCTION f(num INTEGER) RETURNS INTEGER RETURN num SELECT F(1)",
+          "WITH FUNCTION f(x INTEGER) RETURNS INTEGER RETURN x ",
+          "WITH FUNCTION hello(name VARCHAR) RETURNS VARCHAR RETURN FORMAT('Hello %s!', name), ",
+          "WITH RECURSIVE t(n) AS (SELECT 1 AS n) SELECT F(n) FROM t",
+          "WITH function AS (SELECT 1 AS x) SELECT x FROM function",
+          "WITH function(x) AS (SELECT 1) SELECT x FROM function",
+          "WITH t AS (SELECT 3 AS v) SELECT DOUBLED(v) FROM t"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "Parsing `WITH FUNCTION f(num int) RETURNS int RETURN num SELECT f(1)` on Trino (the issue's example)",
+          "Round-trip output format for the inline UDF: uppercased types and function names, e.g. `WITH FUNCTION f(num INTEGER) RETURNS INTEGER RETURN num SELECT F(1)`",
+          "Multiple comma-separated inline functions, including a string-concatenation body",
+          "Inline UDF followed by a regular `WITH` CTE or `WITH RECURSIVE` CTE",
+          "`function` used as a CTE name or as a CTE with a column list (`WITH function(x) AS (...)`)"
+        ],
+        "behaviors_not_in_issue": [
+          "Multiple inline functions in one WITH FUNCTION clause",
+          "Combining WITH FUNCTION with a following WITH or WITH RECURSIVE CTE",
+          "Keyword-vs-identifier disambiguation for the word `function` in CTE names",
+          "Exact generated SQL text (type and function-name casing, FUNCTION keyword retained) for Trino inline UDFs"
+        ],
+        "reason": "The issue only asks that the single-function example `WITH FUNCTION f(num int) RETURNS int RETURN num SELECT f(1)` parse on Trino without a ParseError. The hidden test goes well beyond that: it requires multiple comma-separated functions, a body using `||` and FORMAT, combining WITH FUNCTION with following WITH and WITH RECURSIVE clauses, and `function` used as a CTE name or column-list CTE name. It also pins an exact output string with uppercased types and function names. The issue specifies none of these, and the repo has no existing WITH FUNCTION support (no matches in dialects/trino.py or tests/dialects/test_trino.py). A reasonable fix could handle only the single-function case and still be correct per the issue, so the test is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "67c2067690e4"
 }

@@ -28,8 +28,53 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 32.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:01:40+00:00",
+      "snippets": 4,
+      "scripts": 3,
+      "dialects": [
+        "postgres",
+        "duckdb",
+        "bigquery",
+        "snowflake"
+      ],
+      "jobs": 4,
+      "showing_bug": [
+        "block1 script",
+        "block3 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:42:46+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Complemented comparison under NOT keeps its grouping when the parent binds at least as tightly (e.g. `c = NOT (a = b)` must not become `c = a <> b`), including arithmetic, string concat, and ALL/ANY subquery forms",
+          "Simplified output for these cases executes in DuckDB with the same results as the original (the duckdb `# execute: true` fixtures)",
+          "Top-level `NOT (a = b)` simplifies to `a <> b` without added parentheses",
+          "COALESCE comparison rewrites added in the fixture (duckdb execute cases) are existing rule output rather than new requirements"
+        ],
+        "behaviors_not_in_issue": [
+          "The COALESCE duckdb execute fixtures are not discussed in the issue; they appear to check existing rule output and are not a behavior the issue asks to change",
+          "The `# execute: true` marker added to `COALESCE(1, 2)` is a test-harness detail rather than a behavior"
+        ],
+        "specified": true,
+        "reason": "The issue describes exactly the failing behavior: the comparison complement branch in Simplifier.simplify_not returns the new comparison bare, so under a tighter-binding parent (`c = NOT (a = b)`, `1 - NOT (b = b)`, `2 || NOT (b = 2)`) the grouping is lost. The reported failure is the missing parentheses in `c = (a = ALL ((SELECT b FROM t)))`, which is the same shape the issue describes; a fix that wraps the complemented comparison in exp.paren, as the De Morgan branches already do, produces the expected output for all the new lines. The duckdb execute fixtures check that the simplified SQL runs and matches the original, which is the issue's stated symptom. The top-level `NOT (a = b)` -> `a <> b` case has no parent, so no parentheses are expected there. The COALESCE additions are not discussed in the issue, but they exercise existing COALESCE comparison rewrites and do not depend on a new name, message or option, so a reasonable fix to this bug would not be expected to change them."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62f854b6239b"
 }

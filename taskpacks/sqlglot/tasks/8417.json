@@ -28,8 +28,47 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 32.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:01:35+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "dialects": [
+        "mysql"
+      ],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:41:10+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_tsql.py::TestTSQL.test_eomonth",
+        "tests": [
+          "tests.dialects.test_tsql.TestTSQL::test_eomonth"
+        ],
+        "new_strings": [
+          "LAST_DAY(DATE_ADD(DATE(CURRENT_TIMESTAMP()), INTERVAL -1 MONTH))"
+        ],
+        "behaviors_checked": [
+          "MySQL round-trip (mysql->mysql) keeps DATE() inside DATE_ADD, per the issue",
+          "The hidden test's changed expectation: tsql EOMONTH(GETDATE(), -1) written to mysql now emits LAST_DAY(DATE_ADD(DATE(CURRENT_TIMESTAMP()), INTERVAL -1 MONTH)) instead of stripping DATE()"
+        ],
+        "behaviors_not_in_issue": [
+          "Cross-dialect (tsql -> mysql) output keeping DATE() inside DATE_ADD; the issue only asks about the case where read and write dialect are the same (MySQL->MySQL)",
+          "Removing the DATE() stripping for DateAdd/DateSub in the MySQL generator regardless of the source dialect"
+        ],
+        "specified": false,
+        "reason": "The issue is about MySQL\u2192MySQL round-trips, where it suggests the DATE() stripping should not happen when the read and write dialects match. The hidden test instead checks a T-SQL\u2192MySQL transpile: EOMONTH(GETDATE(), -1) written to mysql must now keep DATE(CURRENT_TIMESTAMP()) inside DATE_ADD. In the code, the stripping comes from `remove_ts_or_ds_to_date` applied to `exp.DateAdd` in `generators/mysql.py`. The TsOrDsToDate node is built by the T-SQL parser (`_build_eomonth`), not read from MySQL, so a fix that follows the issue's suggestion (skip stripping only when read == write) would still strip DATE() here and keep the old output. The test therefore requires a broader change: DATE() must be preserved for DATE_ADD regardless of source dialect. The issue does not specify that scope, and a reasonable fix could legitimately produce the old T-SQL\u2192MySQL output, so the test is not specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "7a050d062eb2"
 }

@@ -33,8 +33,133 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 54.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:27+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:10:22+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Star REPLACE over a JOIN ... USING column keeps the replacement expression (COALESCE(x.b, y.b) * 2 AS b)",
+          "Star RENAME over a FULL JOIN ... USING column uses the new name (COALESCE(x.b, y.b) AS new_b)",
+          "REPLACE/RENAME/EXCLUDE on one star does not leak into a second star in the same SELECT (the failing assertion before the fix)"
+        ],
+        "behaviors_not_in_issue": [
+          "A REPLACE on one star must not affect a second star in the same projection list (x.* REPLACE(...), x.*)",
+          "A plain * EXCLUDE on one star must not affect a second star",
+          "Multiple stars in one SELECT with REPLACE/RENAME each applied only to their own star"
+        ],
+        "specified": false,
+        "reason": "The issue describes a single star with REPLACE or RENAME over a JOIN ... USING column losing its modifier. The hidden test also checks that a modifier on one star does not leak into another star in the same SELECT. The failure before the fix is exactly this leak: `SELECT x.* REPLACE(b * 2 AS b), x.* FROM x` produces `x.b * 2 AS b` for the second star where `x.b AS b` is expected. The issue never mentions multiple stars, so a reasonable fix for the USING bug could still fail this assertion."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_star_rename_quoted",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_star_rename_quoted"
+        ],
+        "new_strings": [
+          " REPLACE(b * 2 AS b)",
+          "COALESCE(X.B, Y.B)",
+          "X AS X",
+          "X AS X FULL JOIN Y AS Y ON X.B = Y.B"
+        ],
+        "behaviors_checked": [
+          "A star with REPLACE or RENAME expanded over a FULL JOIN ... USING column keeps the modifier (COALESCE of both sides, with the replacement or new alias applied).",
+          "The RENAME alias keeps its quoting in the output (for example, RENAME(b AS \"mixedCase\") gives AS \"mixedCase\")."
+        ],
+        "behaviors_not_in_issue": [
+          "Quoting of the RENAME alias: the issue never says the output alias should keep its double quotes. The failure shows the output is 'X.B AS mixedCase' where the test expects 'X.B AS \"mixedCase\"'.",
+          "Case-sensitive and mixed-case handling of quoted identifiers in snowflake with quote_identifiers=False."
+        ],
+        "specified": false,
+        "reason": "The issue covers only the dropped REPLACE/RENAME for a JOIN ... USING column. The test's failing assertion is about quoting: before the fix the output is `SELECT X.B AS mixedCase FROM X AS X`, but the test expects `AS \"mixedCase\"`. The issue never mentions quoted identifiers or quote preservation for renamed aliases, and it gives a non-quoted example (`AS new_b`). A reasonable fix that drops the modifier correctly could still emit the alias unquoted, so this check is not determined by the issue. The test also covers mixed-case and quoted-name variants on Snowflake, which the issue does not mention. The USING/REPLACE part of the test is specified, but the quoting expectation is not."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_star_rename_unexpanded",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_star_rename_unexpanded"
+        ],
+        "new_strings": [
+          "SELECT * RENAME(b AS new_b) FROM (SELECT a, a, b FROM x) AS x ",
+          "SELECT * RENAME(b AS new_b) FROM x FULL JOIN y USING (b)"
+        ],
+        "behaviors_checked": [
+          "Expanded star REPLACE/RENAME over JOIN ... USING keeps the modifier applied to the USING column (the issue's two examples, default expand_stars).",
+          "Unexpanded star (expand_stars=False) with RENAME over FULL JOIN ... USING must output exactly '* RENAME (b AS new_b)' with the RENAME column left unqualified.",
+          "Second case: star RENAME over a subquery aliased x with FULL JOIN ... USING, expand_stars=True, must output exactly '* RENAME (b AS new_b)' for the first select expression."
+        ],
+        "behaviors_not_in_issue": [
+          "Star with RENAME left unexpanded (expand_stars=False) is not mentioned anywhere in the issue.",
+          "The exact SQL text of a star that is not expanded, including that its RENAME column is not qualified or rewritten to COALESCE, is not specified.",
+          "Expected output for expand_stars=True in the subquery case where the star remains unexpanded in the output."
+        ],
+        "specified": false,
+        "reason": "The issue is about the expanded output: with `SELECT * REPLACE/RENAME ... JOIN ... USING`, the modifier is dropped from the COALESCE'd USING column. The hidden test instead checks an unexpanded star (expand_stars=False) and requires its exact text to be '* RENAME (b AS new_b)'. The failure shows the current code produces '* RENAME (COALESCE(x.b, y.b) AS new_b)' for that case. The issue never mentions unexpanded stars or says whether the RENAME column inside an unexpanded star should be qualified, rewritten, or left alone. A reasonable fix could produce a different string there, so the exact expectation is a behavior the issue does not determine."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_star_replace_rename_unexpanded",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_star_replace_rename_unexpanded"
+        ],
+        "new_strings": [
+          "* REPLACE (COALESCE(X.B, Y.B) * 2 AS B) RENAME (B AS NEW_B)",
+          "FROM x FULL JOIN y USING (b) CROSS JOIN (SELECT 1 AS c, 2 AS c) AS z",
+          "SELECT * REPLACE(b * 2 AS b) RENAME(b AS new_b) "
+        ],
+        "behaviors_checked": [
+          "Star REPLACE over a FULL JOIN USING column is expanded to COALESCE(X.B, Y.B) * 2 AS B (the REPLACE part, which the issue describes).",
+          "Star RENAME over a FULL JOIN USING column must give the renamed column the name NEW_B (the behavior the issue explicitly asks for).",
+          "The unexpanded star keeps its REPLACE and RENAME modifiers in the output (the star is not expanded)."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact form of the RENAME source expression: the test expects the plain column 'B AS NEW_B', while the current code emits 'COALESCE(X.B, Y.B) AS NEW_B'. The issue never says whether RENAME should keep the plain column reference or use the coalesced expression."
+        ],
+        "specified": false,
+        "reason": "The issue asks that the RENAME'd column be called new_b and that REPLACE not be dropped. The failing assertion shows the only remaining difference is the RENAME source: the current output is 'RENAME (COALESCE(X.B, Y.B) AS NEW_B)' and the test expects 'RENAME (B AS NEW_B)'. The issue does not say which of these forms is correct. The coalesced form is also semantically valid and still yields a column named new_b, so a reasonable fix could produce it and fail the exact-string assertion. The test pins a representation choice the issue does not make, so it is not specified."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_scope_star_rename",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_scope_star_rename"
+        ],
+        "new_strings": [
+          "), exp.column("
+        ],
+        "behaviors_checked": [
+          "qualify_columns expansion of SELECT * REPLACE/RENAME over JOIN ... USING keeps the modifier (issue's described bug)",
+          "build_scope.columns for a query containing a star with REPLACE and RENAME returns exactly two b columns"
+        ],
+        "behaviors_not_in_issue": [
+          "Which column references the scope collector should include or exclude for star REPLACE/RENAME modifiers",
+          "Exact contents and ordering of scope.columns from build_scope"
+        ],
+        "specified": false,
+        "reason": "The hidden test asserts that build_scope(...).columns for \"SELECT b AS plain_b, * REPLACE(b * 2 AS b) RENAME(b AS new_b) FROM x\" equals exactly two b columns. Before the fix it returns three. The issue only describes wrong optimize() output for JOIN ... USING with REPLACE/RENAME and says nothing about scope column collection. Getting exactly two columns requires choosing to drop a specific reference (e.g. the RENAME source) from scope.columns. A reasonable fix to the USING bug may not touch scope collection at all, and would then fail this test. The expected count is therefore not determined by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

@@ -47,8 +47,141 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 59.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:05+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "postgres",
+        "snowflake",
+        "databricks"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:38:06+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+        ],
+        "new_strings": [],
+        "specified": false,
+        "behaviors_checked": [
+          "DuckDB and Postgres: an unqualified name inside an ORDER BY expression that matches a projection alias binds to the input column (issue's main bug, shown by the first failure)",
+          "Standalone ORDER BY name still resolves to the alias on DuckDB/Postgres (stated in the issue via PostgreSQL docs)",
+          "Snowflake and Spark/Databricks ORDER BY expression keeps alias binding (issue says these stay unchanged)",
+          "Parenthesized ORDER BY names such as (email) still reference the alias on DuckDB/Postgres",
+          "DuckDB and Postgres DISTINCT ON expressions bind to input columns, and standalone DISTINCT ON names still reference aliases",
+          "ClickHouse aggregate argument inside ORDER BY MAX(k) keeps alias binding despite a USING join"
+        ],
+        "behaviors_not_in_issue": [
+          "DISTINCT ON handling for DuckDB and Postgres is never mentioned in the issue",
+          "Parenthesized ORDER BY names such as (email) are not discussed, so the expected alias-versus-column choice is not stated",
+          "ClickHouse USING-join aggregate handling in ORDER BY is unrelated to the issue and is not described",
+          "The issue suggests a dialect flag, but the test does not depend on its name, so that is not the blocker; the uncovered behaviors above are"
+        ],
+        "reason": "The first failure (ORDER BY email || '' on postgres should give t.email || '') is covered by the issue's DuckDB/Postgres description, and the Snowflake/Spark preservation cases also follow from it. But the same hidden fixture diff adds further expectations the issue never states. It requires DISTINCT ON expressions to bind to input columns on DuckDB/Postgres. It requires parenthesized names like (email) to stay aliases, which the issue does not decide. It also requires a ClickHouse USING-join aggregate case (ORDER BY MAX(k)) to keep alias binding. A reasonable fix that follows the issue could get these wrong, so the test as a whole is not specified."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_order_by_ambiguous_alias",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_order_by_ambiguous_alias"
+        ],
+        "new_strings": [
+          "Ambiguous column: email",
+          "SELECT t.id AS email FROM t CROSS JOIN u ORDER BY email || ''"
+        ],
+        "behaviors_checked": [
+          "For duckdb and postgres, an unqualified name inside an ORDER BY expression that matches an output alias should be qualified against the sources rather than treated as an alias reference.",
+          "When that name is present in two CROSS JOINed sources, qualify raises OptimizeError."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact error text 'Ambiguous column: email' (colon, no quotes). The existing code in sqlglot/optimizer/qualify_columns.py:177 raises \"Ambiguous column '<name>'\" with quotes, and the issue never specifies a message."
+        ],
+        "specified": false,
+        "reason": "The issue specifies the core behavior: for DuckDB and Postgres, a name inside an ORDER BY expression should resolve against the source columns, not the alias. That makes the same-name, two-source case ambiguous, so an error should follow. However, the test requires the exact message \"Ambiguous column: email\". The existing error in qualify_columns.py uses the format \"Ambiguous column 'email'\" with quotes, and the regex \"Ambiguous column: email\" does not match it. The issue does not mention this message, so a reasonable fix that reuses the existing error would fail the test. The message text is an unspecified detail that could be chosen differently, so the test is not specified."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_order_by_source_columns",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_order_by_source_columns"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "For duckdb and postgres, an unqualified ORDER BY name inside an expression that matches an output alias is qualified against the source tables (ORDER BY \"t\".\"email\" LIKE ...), as the issue describes.",
+          "A bare ORDER BY name that is the Ordered node's own `this` still resolves to the alias for those dialects, as the issue's standalone-name rule describes.",
+          "Scope.columns reports the source column t.email read by the ORDER BY expression, so lineage and type tools see it.",
+          "annotate_types types the ORDER BY expression from the source column (VARCHAR), not from the alias.",
+          "DuckDB execution of the qualified SQL sorts by the input email column, matching the original query's result.",
+          "Dump/load round-trip of the qualified tree is stable, a general property of the AST."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact order of entries in scope.columns (the test expects id, email, id in traversal order), which the issue does not state but follows from the existing column-ordering in Scope.",
+          "The specific flag name is not referenced by the test; the test checks only behavior."
+        ],
+        "specified": true,
+        "reason": "The issue states the required behavior directly: for DuckDB and Postgres, a name inside an ORDER BY expression that matches an alias must bind to the source column, while a standalone name still resolves to the output. It also says Scope, qualify and annotate_types must report the source column. The failing assertion is exactly the missing qualification (\"ORDER BY email LIKE\" instead of \"ORDER BY \"t\".\"email\" LIKE\"), which the issue describes. The remaining assertions (scope column list, VARCHAR type, dump round-trip, DuckDB row order) all follow from fixing that binding. The test does not depend on the proposed flag name. The only detail not spelled out is the traversal order of scope.columns, which any reasonable Scope fix would keep unchanged from existing behavior."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_order_by_using_column",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_order_by_using_column"
+        ],
+        "new_strings": [
+          "FULL JOIN (VALUES ('b')) u(email) USING (email) ORDER BY email || ''",
+          "SELECT t.email AS id, 0 AS email FROM (VALUES ('a')) t(email) "
+        ],
+        "behaviors_checked": [
+          "On duckdb and postgres, an unqualified column inside an ORDER BY expression that matches an output alias is resolved to the source column, not the alias (the issue's core bug).",
+          "qualify expands a USING-join column into COALESCE(t.email, u.email) when it is referenced in ORDER BY, which is existing qualify behavior once the column is treated as a source column.",
+          "Qualified SQL run on DuckDB returns the same rows as the original query, i.e. the sort is by the input column."
+        ],
+        "behaviors_not_in_issue": [
+          "Asserting the exact Coalesce shape of the qualified ORDER BY expression is a consequence of existing USING-column expansion, not a new requirement."
+        ],
+        "specified": true,
+        "reason": "The issue requires that for DuckDB and Postgres a bare name in an ORDER BY expression that matches a projection alias must bind to the input column, so qualify and Scope must treat it as a source column. The test's `email || ''` case is that exact scenario. Its Coalesce expectation comes from qualify's existing expansion of USING columns, which a fix that qualifies the column would produce. The DuckDB execution checks verify the sort semantics the issue describes. The test is consistent with the issue's stated behavior."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_order_by_using_column_collision",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_order_by_using_column_collision"
+        ],
+        "new_strings": [
+          "Ambiguous column: email",
+          "CROSS JOIN (VALUES ('z')) v(email) ORDER BY email || '', t.id",
+          "JOIN (VALUES ('a'), ('b')) u(email) USING (email) ",
+          "SELECT t.id AS email FROM (VALUES (1, 'b'), (2, 'a')) t(id, email) "
+        ],
+        "behaviors_checked": [
+          "Postgres qualify must reject an ORDER BY expression column that collides with an output alias and is ambiguous among sources (test expects OptimizeError matching 'Ambiguous column: email')",
+          "DuckDB qualify of the same ORDER BY must resolve the bare name to the input column and keep the query result [(2,), (1,)]",
+          "Issue's flag-based fix: alias references inside expressions for postgres/duckdb should bind to source columns"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact error message 'Ambiguous column: email' (colon, no quotes). The existing code in sqlglot/optimizer/qualify_columns.py:177 raises \"Ambiguous column '<name>'\" with quotes, and the issue does not ask for a message change.",
+          "That the Postgres case with a USING join plus a CROSS JOIN producing an ambiguous 'email' must raise an error at all; the issue only describes which column a name binds to, not raising on ambiguity."
+        ],
+        "specified": false,
+        "reason": "The DuckDB part of the test follows from the issue: a name inside an ORDER BY expression should bind to the input column, not the alias. The Postgres part is different. The test expects OptimizeError with the regex \"Ambiguous column: email\". The existing code in sqlglot/optimizer/qualify_columns.py raises \"Ambiguous column '<name>'\" (with quotes), and the existing test at tests/test_optimizer.py:1375 matches that format. The issue never mentions an ambiguity error or its wording. The failure before the fix is simply that no error is raised, and a reasonable fix could resolve the Postgres case differently, for example by binding to a source column without raising, or by raising with the existing quoted message. So the test checks an exact message and an error behavior the issue does not specify, which makes it not specified."
+      }
+    ],
+    "needs_review": [
+      "tests/test_optimizer.py::TestOptimizer.test_qualify_order_by_using_column"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

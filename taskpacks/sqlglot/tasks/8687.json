@@ -27,8 +27,81 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 41.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:38+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "mysql"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:00:26+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_mysql.py::TestMySQL.test_not_precedence",
+        "tests": [
+          "tests.dialects.test_mysql.TestMySQL::test_not_precedence"
+        ],
+        "new_strings": [
+          "SELECT ! !2 + 1",
+          "SELECT !(2 + 1)",
+          "SELECT !-2 + 1",
+          "SELECT !0 * 2",
+          "SELECT !2 != 1",
+          "SELECT !2 = 1",
+          "SELECT !2 BETWEEN 0 AND 1",
+          "SELECT !2 IN (0, 1)",
+          "SELECT !2 ^ 1",
+          "SELECT !NULL IS NULL",
+          "SELECT (NOT (2 + 1))",
+          "SELECT (NOT (NOT 2)) + 1",
+          "SELECT (NOT -2) + 1",
+          "SELECT (NOT 0) * 2",
+          "SELECT (NOT 2) + 1",
+          "SELECT (NOT 2) <> 1",
+          "SELECT (NOT 2) = 1",
+          "SELECT (NOT 2) BETWEEN 0 AND 1",
+          "SELECT (NOT 2) IN (0, 1)",
+          "SELECT (NOT 2) ^ 1",
+          "SELECT (NOT NULL) IS NULL",
+          "SELECT -!0",
+          "SELECT -(NOT 0)",
+          "SELECT 1 + !2",
+          "SELECT 1 + (NOT 2)",
+          "SELECT NOT !2 + 1",
+          "SELECT NOT (NOT 2) + 1",
+          "SELECT ~!0",
+          "SELECT ~(NOT 0)"
+        ],
+        "behaviors_checked": [
+          "MySQL `!` operand grouping is preserved on output (e.g. `SELECT !2 + 1` must not become `SELECT NOT 2 + 1`), which the issue describes",
+          "Parenthesizing the NOT operand, or preserving `!`, are both named as acceptable fixes in the issue",
+          "Exact output strings the test pins: `(NOT 2) + 1` for MySQL and SQLite, `(NOT 2) <> 1` for `!=`, `-(NOT 0)`, `~(NOT 0)`, `(NOT (2 + 1))`, `NOT (NOT 2) + 1`, and `SELECT NOT 2 + 1` round-trip",
+          "Round-trip equality of parsed trees via `parse_one(expected)`"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact parenthesization style for each operator context (comparison, unary minus, bitwise NOT, IS, IN, BETWEEN, nested NOT, parenthesized operand)",
+          "That `!=` is rendered as `<>` after a NOT operand",
+          "That the SQLite output is parenthesized the same way as MySQL",
+          "That `NOT !2 + 1` renders as `NOT (NOT 2) + 1` rather than another equivalent grouping"
+        ],
+        "specified": false,
+        "reason": "The issue establishes the core bug: MySQL `!` is emitted as lower-precedence `NOT` and loses its grouping, so `SELECT !2 + 1` must keep `(!2) + 1`. It explicitly allows either preserving `!` or emitting parentheses around the operand. The hidden test, however, pins one specific rendering: parentheses around the NOT operand in many contexts (`(NOT 2) + 1`, `-(NOT 0)`, `~(NOT 0)`, `(NOT (2 + 1))`, `NOT (NOT 2) + 1`), `<>` for `!=`, and identical SQLite output. The issue does not choose among these reasonable output forms, so a correct fix that parenthesizes differently (for example, not wrapping a parenthesized operand again, or not wrapping in some contexts) would fail. The test is therefore not fully specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "cb1f7efa69a7"
 }

@@ -28,8 +28,77 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 47.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:21+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "snowflake",
+        "duckdb",
+        "oracle"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:23:20+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_base64_alphabet",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_base64_alphabet"
+        ],
+        "new_strings": [
+          "SELECT BASE64_DECODE_STRING('4KC/', '/+=')",
+          "SELECT BASE64_ENCODE(TO_BINARY('FBFF', 'HEX'), 0, '/+=')",
+          "SELECT DECODE(FROM_BASE64(TRANSLATE('4KC/', '/+', '+/')))",
+          "SELECT TRANSLATE(TO_BASE64(UNHEX('FBFF')), '+/', '/+')"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "Snowflake BASE64_ENCODE with custom alphabet emits TRANSLATE(TO_BASE64(...), source, target) instead of nested REPLACE",
+          "BASE64_DECODE_BINARY with overlapping alphabet emits FROM_BASE64(TRANSLATE(encoded, custom, standard)) with the exact string given in the issue",
+          "BASE64_DECODE_STRING with alphabet '/+=' emits DECODE(FROM_BASE64(TRANSLATE('4KC/', '/+', '+/')))",
+          "Partial alphabets ('-', '-_', '+/%') map positionally, with the same pairs for encode and decode"
+        ],
+        "behaviors_not_in_issue": [
+          "Omitting identity pairs (e.g. '=' to '=') from the TRANSLATE argument lists; this is already the existing behavior in _apply_base64_alphabet_replacements, which skips pairs where new_char equals default_char"
+        ],
+        "reason": "The issue explicitly asks for a simultaneous character mapping via TRANSLATE and gives the exact decode output form `FROM_BASE64(TRANSLATE('-_8+', '-_+', '+/='))`, which matches the test. The issue also states Snowflake's positional alphabet mapping, which the test's partial-alphabet cases follow (custom[i] maps to standard '+/=' [i]). The argument order and the omission of identity pairs follow the existing code in `_apply_base64_alphabet_replacements` (zip over '+/=', skipping unchanged pairs), so a fix that swaps the REPLACE chain for TRANSLATE built from the same pairs produces exactly the expected strings. The failure before the fix is just the REPLACE-vs-TRANSLATE form, which the issue calls for."
+      },
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_snowflake"
+        ],
+        "new_strings": [
+          "SELECT DECODE(FROM_BASE64(TRANSLATE('U25vd2ZsYWtl', '-_+', '+/=')))",
+          "SELECT FROM_BASE64(TRANSLATE(x, '-_+', '+/='))"
+        ],
+        "behaviors_checked": [
+          "Snowflake BASE64_DECODE_BINARY / BASE64_DECODE_STRING with a custom alphabet transpiled to DuckDB must use a simultaneous character mapping instead of nested REPLACE calls, so overlapping alphabets decode correctly.",
+          "The exact DuckDB output for the custom-alphabet decode cases is FROM_BASE64(TRANSLATE(input, '-_+', '+/=')) (and DECODE(...) wrapper for the string variant), as the issue spells out the TRANSLATE form and argument order."
+        ],
+        "behaviors_not_in_issue": [
+          "Changing the wrapping of DECODE for BASE64_DECODE_STRING; this is existing behavior not altered by the diff."
+        ],
+        "specified": true,
+        "reason": "The diff only changes the expected DuckDB output for two custom-alphabet decode cases, from nested REPLACE calls to TRANSLATE(input, '-_+', '+/='). The issue names this exact fix: it shows the expected form `FROM_BASE64(TRANSLATE('-_8+', '-_+', '+/='))` and says a simultaneous character mapping avoids the collision. The current failure is just the REPLACE-vs-TRANSLATE string mismatch, which the issue's described fix determines. The argument order and alphabet are given by the issue's example, and the DECODE wrapper for the string variant is pre-existing. A competent fix following the issue would produce this exact output, so the test is specified."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_base64_alphabet",
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake"
+    ],
+    "review": null
+  },
   "env": "ad571b7185e8"
 }

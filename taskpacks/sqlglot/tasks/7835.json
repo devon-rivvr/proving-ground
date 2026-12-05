@@ -29,8 +29,51 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 49.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T15:59:45+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "dialects": [
+        "tsql"
+      ],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:13:43+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_tsql.py::TestTSQL.test_tsql",
+        "tests": [
+          "tests.dialects.test_tsql.TestTSQL::test_tsql"
+        ],
+        "new_strings": [
+          "EXEC @RC = dbo.MyProc @id = 7",
+          "EXECUTE @RC = dbo.MyProc @id = 7",
+          "EXECUTE @return_status = dbo.MyProc @a, @b"
+        ],
+        "behaviors_checked": [
+          "EXECUTE @return_status = proc @a, @b parses and round-trips unchanged (issue's reported case)",
+          "EXEC @RC = dbo.MyProc @id = 7 parses and is written back as EXECUTE @RC = dbo.MyProc @id = 7, which follows from the existing EXEC-to-EXECUTE normalization already tested for EXEC MyProc",
+          "Parsing with the return-status assignment and named/positional args, which the issue covers (EXEC @RC = dbo.MyProc @a, @b; EXEC @RC = dbo.MyProc; EXECUTE @RC = ...)"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact internal AST shape used to represent the return-status variable (the test only checks the SQL round-trip, which a reasonable fix would reproduce)"
+        ],
+        "specified": true,
+        "reason": "The issue asks that EXEC/EXECUTE accept the optional `@return_status =` prefix before the procedure name, with the same arguments as the already-working form. The hidden test's new checks are round-trip identities: `EXECUTE @return_status = dbo.MyProc @a, @b` and `EXEC @RC = dbo.MyProc @id = 7` -> `EXECUTE @RC = dbo.MyProc @id = 7`. The output form follows from the existing tsql generator, which always writes `EXECUTE {this}{expressions}` and already normalizes EXEC to EXECUTE for the tested `EXEC MyProc @id = 7` case. Any reasonable fix that parses the prefix and keeps it in the procedure call would emit this same text, so the test is determined by the issue."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_tsql.py::TestTSQL.test_tsql"
+    ],
+    "review": null
+  },
   "env": "867bbe27a810"
 }

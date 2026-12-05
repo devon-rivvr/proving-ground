@@ -27,8 +27,48 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 44.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:00:04+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:21:07+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_pushdown_predicates"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A WHERE predicate on the preserved right side of a RIGHT JOIN must not move into the ON clause (the direct-table case).",
+          "A WHERE predicate on the preserved right side of a RIGHT JOIN with an isolated subquery source is pushed into that subquery, and the WHERE becomes TRUE.",
+          "An ON predicate on a RIGHT JOIN's own preserved subquery source is not pushed into that source as a filter.",
+          "An ON predicate on a FULL JOIN's preserved subquery source is not pushed into that source.",
+          "A WHERE predicate on either side of a FULL JOIN is not pushed into ON."
+        ],
+        "behaviors_not_in_issue": [
+          "The FULL JOIN ON-origin and FULL JOIN left-side WHERE variants are explicitly excluded from the issue's claimed fix.",
+          "The RIGHT JOIN ON-origin variant (ON predicate on the preserved subquery source) is described by the issue as a separate, unclaimed variant."
+        ],
+        "specified": true,
+        "reason": "The failing assertion is the RIGHT JOIN case where a WHERE predicate on the preserved right side, with an isolated subquery source, was wrongly moved into ON. The issue states the required behavior: keep direct or unisolated preserved-right-side WHERE filters after the join, and keep deterministic right-side-local pushdown into a simple isolated source. The first test case (direct table, WHERE stays) and the isolated-source case both follow from that. The ON-origin and FULL JOIN cases are not clearly covered by the issue. They expect unchanged output, which is the conservative behavior a reasonable fix would keep, so they are unlikely to be where a fix diverges. Some residual risk remains because the issue says the ON-origin and FULL JOIN variants are not claimed fixed, but the expected outputs there do not require a new choice from the implementer."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "67c2067690e4"
 }

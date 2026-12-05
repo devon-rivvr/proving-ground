@@ -28,8 +28,97 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 51.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:55+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "postgres",
+        "mysql"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:18:19+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_interval_arithmetic_execution",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_interval_arithmetic_execution"
+        ],
+        "new_strings": [
+          "SELECT CAST('2024-01-15 10:00:00' AS TIMESTAMP) + INTERVAL '1 week'",
+          "SELECT CAST('2024-01-15 10:00:00' AS TIMESTAMP) - INTERVAL '2 hours'",
+          "SELECT CAST('2024-01-15' AS DATE) + INTERVAL '1 day'",
+          "SELECT CAST('2024-01-15' AS DATE) + INTERVAL 1 DAY",
+          "SELECT CAST('2024-01-15' AS DATE) - INTERVAL 1 MONTH",
+          "SELECT INTERVAL 1 DAY + CAST('2024-01-15' AS DATE)",
+          "SELECT TIME '14:30:00' - INTERVAL '1 hour'",
+          "SELECT t.ts + INTERVAL '1 day' FROM t",
+          "WITH t AS (SELECT TIMESTAMP '2024-01-15 14:30:00' AS ts) "
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "x + INTERVAL n unit and x - INTERVAL n unit in SQLite output (mysql DAY/MONTH, postgres 'n unit' string form), which the issue describes",
+          "DATE vs DATETIME choice for sub-day units via the existing dateadd_sql path (generators/sqlite.py lines 287-320)",
+          "Week unit conversion to days (existing dateadd_sql handles WEEK by multiplying by 7)"
+        ],
+        "behaviors_not_in_issue": [
+          "Reversed operand form: duckdb 'INTERVAL 1 DAY + CAST(... AS DATE)' with the interval on the left",
+          "TIME-typed operand: postgres 'TIME ... - INTERVAL' expecting '13:30:00'",
+          "Timestamp operand output: postgres 'TIMESTAMP + INTERVAL 1 day' expecting '2024-01-16 14:30:00' (time retained)",
+          "Postgres DATE + INTERVAL '1 day' expecting '2024-01-16 00:00:00' (DATETIME output), whereas the existing DATE_ADD path for DAY emits DATE(...) and the issue's mysql example emits a date-only result",
+          "Exact output format choice (DATE vs DATETIME) for the postgres operator form, which the issue does not decide"
+        ],
+        "reason": "The issue asks only that `x + INTERVAL n unit` and `x - INTERVAL n unit` be routed through the existing DATE/DATETIME modifier path. The hidden test also checks behaviour the issue never mentions: an interval on the left (duckdb `INTERVAL 1 DAY + date`), TIME-typed operands, and timestamp results that keep the time. For the postgres `CAST(... AS DATE) + INTERVAL '1 day'` case it expects '2024-01-16 00:00:00' (DATETIME output). The existing dateadd_sql path emits DATE(...) for DAY, and the issue's mysql example yields a date-only result, so the expected output depends on a type-driven DATE/DATETIME choice the issue leaves open. A reasonable fix could produce a different but valid string, so the expected values are not determined by the issue."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+        ],
+        "new_strings": [
+          "SELECT CAST(d AS TIMESTAMP) + INTERVAL '1 day' FROM t",
+          "SELECT CURRENT_TIMESTAMP - INTERVAL '7 days'",
+          "SELECT DATE(d, '-1 MONTH') FROM t",
+          "SELECT DATE(d, '1 DAY') FROM t",
+          "SELECT DATETIME(CURRENT_TIMESTAMP, '-7 DAYS')",
+          "SELECT DATETIME(DATETIME(d), '1 DAY') FROM t",
+          "SELECT DATETIME(d, '-2 HOURS') FROM t",
+          "SELECT INTERVAL 1 DAY + d FROM t",
+          "SELECT d + INTERVAL '1 day' FROM t",
+          "SELECT d + INTERVAL 1 DAY FROM t",
+          "SELECT d - INTERVAL '2 hours' FROM t",
+          "SELECT d - INTERVAL 1 MONTH FROM t"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "Operator form `x + INTERVAL n unit` / `x - INTERVAL n unit` in SQLite should become DATE(...)/DATETIME(...) modifier calls (stated in the issue)",
+          "Choice between DATE and DATETIME based on the unit (sub-day units use DATETIME), already implemented in sqlite dateadd_sql",
+          "DATETIME(DATETIME(d), '1 DAY') for CAST(d AS TIMESTAMP) + INTERVAL '1 day'",
+          "DATETIME(CURRENT_TIMESTAMP, '-7 DAYS') for CURRENT_TIMESTAMP - INTERVAL '7 days'",
+          "Plural unit names such as '2 hours' rendered as '-2 HOURS' in DATETIME"
+        ],
+        "behaviors_not_in_issue": [
+          "DATETIME chosen over DATE for a timestamp-typed operand even when the unit is DAY (CURRENT_TIMESTAMP - INTERVAL '7 days' -> DATETIME(CURRENT_TIMESTAMP, '-7 DAYS')); the existing dateadd_sql picks DATE/DATETIME only from the unit, so this would yield DATE(...) under the existing rule",
+          "DATETIME(DATETIME(d), '1 DAY') for a CAST to TIMESTAMP operand, where the operand type decides the function rather than the unit",
+          "Plural unit spelling 'HOURS'/'DAYS' being kept in the modifier string, which the existing unit-name check (HOUR/MINUTE/SECOND only) would not route to DATETIME"
+        ],
+        "reason": "The issue asks for `x +/- INTERVAL n unit` to reuse the existing DATE_ADD modifier path. The existing sqlite dateadd_sql chooses DATE vs DATETIME purely from the unit name (HOUR/MINUTE/SECOND give DATETIME, everything else DATE). The hidden test's new cases go beyond that. It expects DATETIME(CURRENT_TIMESTAMP, '-7 DAYS') and DATETIME(DATETIME(d), '1 DAY'), where a day unit yields DATETIME because the operand is a timestamp. Under the existing unit-based rule these would be DATE(...), so the expectation needs a timestamp-operand rule the issue never states. The plural-unit output ('-2 HOURS' via DATETIME) also depends on interval unit normalization that the issue does not mention. A reasonable fix that follows the issue's stated path would produce DATE(...) for the day-unit timestamp cases and fail these assertions, so the test is not fully specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

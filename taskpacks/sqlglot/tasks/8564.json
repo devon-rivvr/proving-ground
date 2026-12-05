@@ -33,8 +33,111 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 59.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:07+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "dialects": [
+        "trino"
+      ],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:51:28+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_presto.py::TestPresto.test_cast",
+        "tests": [
+          "tests.dialects.test_presto.TestPresto::test_cast"
+        ],
+        "new_strings": [
+          "CAST(x AS TIME WITH TIME ZONE)",
+          "CAST(x AS TIMESTAMP WITH TIME ZONE)"
+        ],
+        "behaviors_checked": [
+          "Presto/Trino generation of CAST(x AS TIME(5) WITH TIME ZONE) should drop the precision and emit TIME WITH TIME ZONE",
+          "Presto/Trino generation of CAST(x AS TIMESTAMP(9) WITH TIME ZONE) should drop the precision and emit TIMESTAMP WITH TIME ZONE",
+          "Unchanged cross-dialect expectations (postgres, redshift, duckdb, bigquery, spark, hive, snowflake outputs) in test_cast"
+        ],
+        "behaviors_not_in_issue": [
+          "Presto generator dropping explicit precision from TIME(p) WITH TIME ZONE types in CAST",
+          "Presto generator dropping explicit precision from TIMESTAMP(p) WITH TIME ZONE types in CAST",
+          "Trino temporal literal precision handling for CAST types with explicit precision"
+        ],
+        "specified": false,
+        "reason": "The issue is an open question: it asks whether the Trino parser should set explicit precision for all temporal literals or keep <=3 digits unparameterized. It does not decide the question. The hidden test changes the Presto output for explicitly typed casts, CAST(x AS TIME(5) WITH TIME ZONE) and CAST(x AS TIMESTAMP(9) WITH TIME ZONE), from keeping the precision to dropping it. The failing assertion is exactly this line ('CAST(x AS TIME(5) WITH TIME ZONE)' != 'CAST(x AS TIME WITH TIME ZONE)'). The issue never asks for precision to be removed from explicit casts in the Presto/Trino generator. A reasonable fix could keep the precision, as the issue's framing allows, and fail this test. So the test depends on an unstated design choice and is not specified."
+      },
+      {
+        "key": "tests/dialects/test_presto.py::TestPresto.test_temporal_precision",
+        "tests": [
+          "tests.dialects.test_presto.TestPresto::test_temporal_precision"
+        ],
+        "new_strings": [
+          "Presto only supports millisecond precision for temporal types"
+        ],
+        "behaviors_checked": [
+          "Trino TIMESTAMP/TIME literals with precision 0,1,2,6 must be generated for Presto without the precision and with an unsupported-level warning/error",
+          "Precision '' and (3) generate unadorned output with no warning under ErrorLevel.RAISE",
+          "Exact warning text 'Presto only supports millisecond precision for temporal types' and UnsupportedError raised with it",
+          "TIME WITH TIME ZONE and TIMESTAMP WITH TIME ZONE variants with the same precision rules"
+        ],
+        "behaviors_not_in_issue": [
+          "Presto generator dropping explicit precision (0,1,2,6) from temporal casts",
+          "Emitting an UnsupportedError/log warning with the exact message 'Presto only supports millisecond precision for temporal types'",
+          "Behavior for TIME precision as well as TIMESTAMP precision"
+        ],
+        "specified": false,
+        "reason": "The issue is an open question about whether the Trino parser should attach explicit precision to temporal literals, and it does not decide the behavior. The hidden test checks much more. Before the fix, Presto output for TIMESTAMP(0) is \"TIMESTAMP(0)\" and the test expects \"TIMESTAMP\" plus a logged warning. The test also requires that precision values 0, 1, 2 and 6 are dropped in the Presto output, that ErrorLevel.RAISE raises UnsupportedError, and that the message is exactly \"Presto only supports millisecond precision for temporal types\". I searched the repo and that message does not exist anywhere in the code. A reasonable fix could choose a different warning text, a different level of logging, or a different treatment of precision, so the test checks details the issue never states."
+      },
+      {
+        "key": "tests/dialects/test_trino.py::TestTrino.test_temporal_literal_precision",
+        "tests": [
+          "tests.dialects.test_trino.TestTrino::test_temporal_literal_precision"
+        ],
+        "new_strings": [
+          "SELECT CAST('2020-01-01' AS TIMESTAMP(0))",
+          "SELECT DATE_ADD('MILLISECOND', 1, CAST('2020-01-01 00:00:00' AS TIMESTAMP(0)))",
+          "SELECT DATE_ADD('MILLISECOND', 1, TIMESTAMP '2020-01-01 00:00:00')",
+          "SELECT TIMESTAMP '2020-01-01'"
+        ],
+        "behaviors_checked": [],
+        "behaviors_not_in_issue": [],
+        "specified": false,
+        "reason": "Duplicate submission; the first call above is the answer."
+      },
+      {
+        "key": "tests/dialects/test_trino.py::TestTrino.test_trino",
+        "tests": [
+          "tests.dialects.test_trino.TestTrino::test_trino"
+        ],
+        "new_strings": [
+          "SELECT CAST('01:02:03.456 -08:00' AS TIME(3) WITH TIME ZONE)",
+          "SELECT CAST('01:02:03.456' AS TIME(3))",
+          "SELECT CAST('2012-10-31 01:00 +2' AS TIMESTAMP(0) WITH TIME ZONE)",
+          "SELECT CAST('2012-10-31 01:00 -2' AS TIMESTAMP(0) WITH TIME ZONE)",
+          "SELECT CAST('2012-10-31 01:00:00 +02:00' AS TIMESTAMP(0) WITH TIME ZONE)"
+        ],
+        "behaviors_checked": [
+          "Trino TIMESTAMP literal with whole seconds ('2012-10-31 01:00 -2') must generate TIMESTAMP(0) WITH TIME ZONE",
+          "Trino TIME literal with 3 fractional digits ('01:02:03.456') must generate TIME(3)",
+          "Trino TIMESTAMP literal with 4 and 9 fractional digits generates TIMESTAMP(4) and TIMESTAMP(9) (already existing behavior per the issue's PR #8538)"
+        ],
+        "behaviors_not_in_issue": [
+          "Whether literals with <= 3 fractional digits (including whole seconds) should get an explicit precision parameter, e.g. TIMESTAMP(0) or TIME(3), rather than the bare TIMESTAMP/TIME type"
+        ],
+        "specified": false,
+        "reason": "The issue explicitly poses an open design question: should the Trino parser set explicit precision for all temporal literals (including TIMESTAMP(0)), or keep <= 3 digits unparameterized so output stays plain TIMESTAMP? It does not choose. The hidden test (and the diff) takes the explicit-precision side: whole-second timestamps become TIMESTAMP(0) and 3-digit times become TIME(3). The pre-fix failure is exactly this change (expected \"TIMESTAMP(0) WITH TIME ZONE\" vs produced \"TIMESTAMP WITH TIME ZONE\"). A reasonable fix could keep the unparameterized form, which the issue lists as a valid alternative, so the test checks a choice the issue does not settle."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a657e99b058a"
 }

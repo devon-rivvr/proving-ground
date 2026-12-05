@@ -27,8 +27,48 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 47.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:16+00:00",
+      "snippets": 2,
+      "scripts": 2,
+      "dialects": [
+        "databricks",
+        "oracle",
+        "trino",
+        "exasol"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script",
+        "block2 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:21:55+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_spark.py::TestSpark.test_spark",
+        "tests": [
+          "tests.dialects.test_spark.TestSpark::test_spark"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "LISTAGG(DISTINCT x, '-') keeps '-' as the separator and round-trips unchanged for spark and databricks",
+          "LISTAGG(DISTINCT x, '-') WITHIN GROUP (ORDER BY x DESC) round-trips unchanged for spark and databricks"
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue states the bug and the expected behavior: LISTAGG(DISTINCT x, '-') must keep '-' as the separator, and databricks->databricks round-trips must be stable. It gives the exact first-pass WITHIN GROUP output, SELECT LISTAGG(DISTINCT x, '-') WITHIN GROUP (ORDER BY x DESC) FROM t, which is what the hidden test expects. The failing assertion (LISTAGG(DISTINCT x, '-', ',') != LISTAGG(DISTINCT x, '-')) is exactly the bogus-third-argument symptom the issue describes. The issue also identifies the fix path: route Spark's LISTAGG through the existing _parse_string_agg() as oracle, trino and exasol already do. The hidden test's spark and databricks writes follow from that existing behavior, so a competent fix passes them."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "ad571b7185e8"
 }

@@ -27,8 +27,47 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 40.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:00:46+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "databricks"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:31:44+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Qualified star exclusion (`* EXCEPT (y.b)`) removes the column only from the named source table, so `x.b` stays in the output.",
+          "Mixed exclusion list (`* EXCEPT (b, y.c)`): the unqualified `b` removes the column from every source that has it, and the qualified `y.c` removes only from `y`.",
+          "The existing `_add_except_columns` in qualify_columns.py assigns the same name set to every table in the star expansion, which is the bug the issue describes."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact handling of an unqualified exclusion that matches columns in several sources (the second case). It keeps the current apply-to-all behavior, which a reasonable fix would not change."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug directly: a table-qualified exclusion such as `source_b.visit_id` is applied to every source in the star expansion, and the expected behavior is that only that source's column is excluded. The added fixture `SELECT * EXCEPT (y.b)` expecting `x.a, x.b, y.c` is exactly that behavior, and the failure before the fix (`x.b` missing) matches the reported bug. The second fixture, `EXCEPT (b, y.c)`, mixes an unqualified name, which keeps its existing apply-to-all behavior, with a qualified name that the issue covers. A competent fix that scopes qualified exclusions to their table and leaves unqualified ones unchanged would pass it."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "08f571bc2ca1"
 }

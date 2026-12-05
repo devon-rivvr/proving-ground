@@ -30,8 +30,77 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 59.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:02+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "clickhouse",
+        "spark",
+        "postgres",
+        "oracle"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:59:19+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_logical_and_or",
+        "tests": [
+          "tests.dialects.test_clickhouse.TestClickhouse::test_logical_and_or"
+        ],
+        "new_strings": [
+          "SELECT BOOLAND_AGG(x), BOOLOR_AGG(x) FROM t"
+        ],
+        "behaviors_checked": [
+          "ClickHouse generates min(x)/max(x) for LogicalAnd/LogicalOr (explicit in the issue's expected output)",
+          "Reads of BOOL_AND/BOOL_OR (postgres) and BOOLAND_AGG/BOOLOR_AGG (snowflake), plus duckdb BOOL_AND/BOOL_OR, already parse to LogicalAnd/LogicalOr in the repo, so the test only depends on the ClickHouse generator mapping"
+        ],
+        "behaviors_not_in_issue": [
+          "Snowflake and DuckDB read paths are not named in the issue, but they already work through existing parsing of the same expression nodes"
+        ],
+        "specified": true,
+        "reason": "The issue explicitly gives the expected ClickHouse output 'SELECT min(x), max(x) FROM t' for BOOL_AND/BOOL_OR input and cites min/max as the approach. The other read dialects (duckdb, snowflake) already parse to the same LogicalAnd/LogicalOr nodes in the repo, so the only required change is the ClickHouse generator mapping, which the issue describes. The before-fix failure (LOGICAL_AND/LOGICAL_OR instead of min/max) is exactly the bug reported."
+      },
+      {
+        "key": "tests/dialects/test_dialect.py::TestDialect.test_array",
+        "tests": [
+          "tests.dialects.test_dialect.TestDialect::test_array"
+        ],
+        "new_strings": [
+          "ClickHouse's arraySort does not support a comparator.",
+          "arraySort and arrayReverseSort put NULLs last",
+          "arraySort only takes literal orders"
+        ],
+        "behaviors_checked": [
+          "ClickHouse generation of ArraySort as arraySort (ascending, NULLs last) and arrayReverseSort (descending, NULLs last) instead of ARRAY_SORT / ARRAY_REVERSE_SORT",
+          "Parsing single-argument arraySort / arrayReverseSort into ArraySort (the issue says this is part of the patch)",
+          "Cases where NULLS FIRST or a comparator can't be expressed in ClickHouse, which the test expects to produce a WARNING log",
+          "Exact warning substrings such as 'arraySort and arrayReverseSort put NULLs last', 'arraySort only takes literal orders', and \"ClickHouse's arraySort does not support a comparator.\""
+        ],
+        "behaviors_not_in_issue": [
+          "The specific wording of the unsupported-case warnings the test asserts with assertIn",
+          "Requirement that unsupported NULL placement or comparator cases emit a WARNING via generator_logger rather than being silently generated or raised",
+          "Warning text for non-literal ordering ('only takes literal orders')"
+        ],
+        "specified": false,
+        "reason": "The core mappings are specified by the issue: ClickHouse should emit arraySort for ascending NULLS LAST and arrayReverseSort for descending NULLS LAST, and single-argument arraySort/arrayReverseSort should parse to ArraySort. But the hidden test also requires the generator to log a WARNING for NULLS FIRST cases, non-literal orders, and comparator cases, and checks specific substrings of those messages (e.g. \"does not support a comparator\", \"put NULLs last\"). The issue says NULLS FIRST can't be expressed and that the lambda form is a key function, but it never asks for a warning, and it gives no wording. A reasonable fix could silently generate, raise, or word the warning differently, so the test checks details the issue does not determine."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_clickhouse.py::TestClickhouse.test_logical_and_or"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

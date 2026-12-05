@@ -32,8 +32,86 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 48.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:29+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:47:53+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_tokens.py::TestTokens.test_comment_inside_space_keywords",
+        "tests": [
+          "tests.test_tokens.TestTokens::test_comment_inside_space_keywords"
+        ],
+        "new_strings": [
+          ", TokenType.GROUP_BY, [",
+          "GROUP /* c */ x",
+          "GROUP /* c1 */ /* c2 */ BY a",
+          "GROUP/*c*/BY a"
+        ],
+        "behaviors_checked": [
+          "Multi-word keywords GROUP BY, ORDER BY and PARTITION BY are tokenized as a single keyword token when a comment (block or line) sits between the words",
+          "Comments between the words are attached to the keyword token, with text preserved as-is (including surrounding spaces and multiple comments)",
+          "A comment after a keyword that is not part of a multi-word keyword (GROUP /* c */ x) still yields a GROUP VAR token with the comment attached"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact choice of which token carries the comment is not fixed by the issue, but the test's expectation matches the tokenizer's existing rule that comments attach to the preceding token, which the issue's suggested trie-skipping fix would produce"
+        ],
+        "specified": true,
+        "reason": "The issue states the bug directly: a comment between the words of GROUP BY, ORDER BY or PARTITION BY splits the keyword and breaks parsing, and the expected behavior is that the comment does not change parsing. The hidden test checks exactly that at the tokenizer level: the phrase becomes one GROUP_BY/ORDER_BY/PARTITION_BY token followed by the VAR. The comment-attachment details (for example [\" c \"] for \"/* c */\" and [\" c\"] for \"-- c\") follow the tokenizer's existing convention that comments attach to the preceding token, so a reasonable fix that lets the multi-word keyword trie skip comments, as the issue suggests, produces the same result. The failure before the fix (three VAR tokens instead of GROUP_BY and VAR) is the bug the issue describes. I did not find any new name, message or option that the test requires."
+      },
+      {
+        "key": "tests/test_transpile.py::TestTranspile.test_comments",
+        "tests": [
+          "tests.test_transpile.TestTranspile::test_comments"
+        ],
+        "new_strings": [
+          "SELECT * FROM t ORDER BY a /* c */ NULLS LAST",
+          "SELECT CAST(x AS TIMESTAMP WITH /* a */ LOCAL /* b */ TIME ZONE)",
+          "SELECT CAST(x AS TIMESTAMP WITH /* c */ LOCAL TIME ZONE)",
+          "SELECT CAST(x AS TIMESTAMP WITH TIME /* c */ ZONE)",
+          "SELECT CAST(x AS TIMESTAMP WITH TIME ZONE /* c */)",
+          "SELECT CAST(x AS TIMESTAMPLTZ) /* a */ /* b */",
+          "SELECT CAST(x AS TIMESTAMPLTZ) /* c */",
+          "SELECT CAST(x AS TIMESTAMPTZ) /* c */",
+          "SELECT ROW_NUMBER() OVER (PARTITION BY /* c */ a) FROM t",
+          "SELECT ROW_NUMBER() OVER (PARTITION BY a /* c */) FROM t",
+          "SELECT a FROM t /* c */ GROUP BY a /* d */ ORDER BY a"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "Comments between GROUP and BY, ORDER and BY, and PARTITION and BY no longer break parsing (issue's main bug)",
+          "Exact output placement of the comment in the transpiled SQL for GROUP BY, ORDER BY and PARTITION BY cases",
+          "Comments inside CAST(... AS TIMESTAMP WITH [LOCAL] TIME ZONE) types, expecting TIMESTAMPLTZ/TIMESTAMPTZ output",
+          "Comment before NULLS LAST after ORDER BY a"
+        ],
+        "behaviors_not_in_issue": [
+          "CAST of TIMESTAMP WITH LOCAL TIME ZONE / WITH TIME ZONE with comments inside the type name, and the expected TIMESTAMPLTZ/TIMESTAMPTZ output. The issue never mentions these types.",
+          "The exact expected placement of comments in the output, e.g. 'FROM t /* c */ GROUP BY a /* d */ ORDER BY a' and 'PARTITION BY a /* c */'. The issue explicitly says the exact place of the comment is not important, so a reasonable fix could produce a different placement and still be correct.",
+          "NULLS LAST handling after a comment in ORDER BY, which the issue does not discuss."
+        ],
+        "reason": "The core bug is clear from the issue: a comment between words of GROUP BY, ORDER BY or PARTITION BY should not change parsing. But the hidden test diff checks more than that. It asserts exact output strings in which the comment lands in a specific place, such as \"SELECT a FROM t /* c */ GROUP BY a /* d */ ORDER BY a\". The issue says \"The exact place of the comment is not important\", so a reasonable fix could legitimately emit the comment elsewhere and fail the test. The diff also adds CAST(... AS TIMESTAMP WITH [LOCAL] TIME ZONE) cases with comments inside the type name, expecting TIMESTAMPLTZ/TIMESTAMPTZ output. The issue never mentions these types. Because the test pins exact comment placement and covers scenarios outside the issue, it is not fully specified."
+      }
+    ],
+    "needs_review": [
+      "tests/test_tokens.py::TestTokens.test_comment_inside_space_keywords"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

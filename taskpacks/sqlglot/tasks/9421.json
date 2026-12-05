@@ -31,8 +31,91 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 60.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:39+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:54:14+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_date_interval_timestamp",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_date_interval_timestamp"
+        ],
+        "new_strings": [
+          "SELECT t.i + CAST('2024-01-30' AS DATE) + INTERVAL '1 DAY' FROM t AS t",
+          "SELECT t.i + DATE '2024-01-30' + INTERVAL '1 day' FROM t AS t"
+        ],
+        "behaviors_checked": [
+          "simplify must not re-associate date + interval arithmetic when the result changes month-end clamping results (issue example: DATE + (INTERVAL MONTH + INTERVAL MONTH) and the flattened chain)",
+          "simplify of `t.i + DATE '2024-01-30' + INTERVAL '1 day'` keeps the date and interval unfolded, producing `t.i + CAST('2024-01-30' AS DATE) + INTERVAL '1 DAY'`",
+          "The test's earlier assertions (TIMESTAMP typing, optimize/simplify outputs for simple date+interval cases such as CAST('2024-01-02' AS TIMESTAMP)) are unchanged and already pass"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact generated string form of the non-folded result, beyond what the issue describes (the issue's proposed fix explicitly yields `t.i + CAST('2024-01-01' AS DATE) + INTERVAL '1 DAY'`, the same shape as the hidden test's expectation)"
+        ],
+        "specified": true,
+        "reason": "The issue states the bug precisely: simplify re-associates date + interval chains, changing month-end results, so the simplified SQL must match the original evaluation. The failure before the fix shows the simplifier folding the date with the interval into `CAST('2024-01-31' AS TIMESTAMP)`, which is the wrong result the issue describes. The expected output in the hidden test, `t.i + CAST('2024-01-30' AS DATE) + INTERVAL '1 DAY'`, is the shape the issue itself reports as the outcome of its proposed fix (it says the test \"then stays\" as the unfolded date + interval form). The rest of the test, including the optimize/simplify cases for simple date + interval, is unchanged and already passes. A reasonable fix that stops folding non-adjacent date + interval operands yields this output, so the test is determined by the issue."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Parenthesized date + INTERVAL + INTERVAL chains must not be re-associated (DuckDB month-end result), covered by the issue's Add examples",
+          "Plain DATE + INTERVAL + INTERVAL chains without parentheses should still fold (issue says these keep folding)",
+          "Non-date Add parentheses x.a + (x.b + x.a) being flattened to x.a + x.b + x.a (diff case, consistent with existing behavior)",
+          "TIMESTAMP - DATE - INTERVAL 1 MONTH must keep the interval unfolded and output CAST('2024-04-01' AS TIMESTAMP) - CAST('2024-03-31' AS DATE) - INTERVAL '1' MONTH (the failing assertion)"
+        ],
+        "behaviors_not_in_issue": [
+          "Subtraction chains: TIMESTAMP minus DATE minus INTERVAL must not fold the INTERVAL into the TIMESTAMP. The issue only discusses addition (+) re-association and never mentions subtraction or a TIMESTAMP left operand.",
+          "Exact output form for the Sub case: the test pins the precise un-folded string, which a reasonable fix to the Add-only problem described in the issue may not produce."
+        ],
+        "specified": false,
+        "reason": "The issue is about `+` re-association: parenthesized `d + (INTERVAL + INTERVAL)` and flattened `INTERVAL + INTERVAL + DATE` chains. The diff's Add cases (the DuckDB month-end examples and `x.a + (x.b + x.a)`) are covered by that description. The failing assertion is different. It is the last added case, `TIMESTAMP '2024-04-01' - DATE '2024-03-31' - INTERVAL 1 MONTH`. Before the fix it simplifies to `CAST('2024-03-01 00:00:00' AS TIMESTAMP) - CAST('2024-03-31' AS DATE)`, and the test requires the interval to stay unfolded with an exact output string. The issue never mentions subtraction, TIMESTAMP left operands, or this chain shape. A reasonable Add-focused fix could leave this case folded, or reach a different form, so the exact expectation is not determined by the issue."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify_interval_addition_without_types",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify_interval_addition_without_types"
+        ],
+        "new_strings": [
+          "SELECT d + (i + i) FROM (VALUES (DATE '2024-01-31', INTERVAL 1 MONTH)) AS t(d, i)"
+        ],
+        "behaviors_checked": [
+          "simplify must not change the result of `d + (i + i)` when d is a DATE and i is an INTERVAL MONTH, so the simplified SQL returns the same rows as the original in DuckDB",
+          "Expected value for the example query is 2024-03-31, as the issue states"
+        ],
+        "behaviors_not_in_issue": [
+          "The test compares execution results, not the exact simplified SQL string, so it does not fix a particular output form",
+          "The test relies on self.conn, a DuckDB connection, which is presumably already set up by the existing test class; no new name or option is needed"
+        ],
+        "specified": true,
+        "reason": "The issue describes the bug exactly: simplify re-associates date + interval + interval, so DATE '2024-01-31' + (1 MONTH + 1 MONTH) gives 2024-03-29 after simplification, while DuckDB gives 2024-03-31 for the original query. The hidden test checks the same property with a column-based query (d + (i + i) with i an INTERVAL MONTH). It asserts that the simplified SQL returns the same DuckDB result as the original, which is the behavior the issue asks for. The test does not pin the simplified SQL text, so any semantics-preserving fix passes. The failure (3/29 vs 3/31) is the bug the issue describes. Nothing extra is required beyond the issue's described behavior."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_postgres.py::TestPostgres.test_date_interval_timestamp",
+      "tests/test_optimizer.py::TestOptimizer.test_simplify_interval_addition_without_types"
+    ],
+    "review": null
+  },
   "env": "c05cd254768a"
 }

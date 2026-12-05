@@ -29,8 +29,54 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 53.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:38+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script",
+        "block2 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:52:37+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_convert",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_convert"
+        ],
+        "new_strings": [
+          "CONVERT(DECODE('e9', 'hex'), 'LATIN1', 'UTF8')",
+          "SELECT CONVERT(bytes, src_encoding, dest_encoding) FROM (VALUES (DECODE('e9', 'hex'), 'LATIN1', 'UTF8')) AS t(bytes, src_encoding, dest_encoding)",
+          "], exp.Literal.string("
+        ],
+        "behaviors_checked": [
+          "Round-trip identity of ENCODE(CONVERT(DECODE(...), 'UTF8', 'UTF8'), 'hex') in postgres",
+          "Round-trip identity of CONVERT(bytes, src_encoding, dest_encoding) inside a VALUES-aliased query",
+          "CONVERT(...) with three args parses to exp.ConvertToCharset with source/dest args",
+          "annotate_types on that node yields VARBINARY"
+        ],
+        "behaviors_not_in_issue": [
+          "Parsing the three-argument postgres CONVERT into the existing exp.ConvertToCharset class (Oracle-oriented node) with source/dest args",
+          "Type annotation of the converted expression as VARBINARY via annotate_types"
+        ],
+        "specified": false,
+        "reason": "The issue requires that the three-argument PostgreSQL convert() parse and regenerate as equivalent SQL, which covers the two identity round-trips. The test also asserts that the node is exp.ConvertToCharset with specific source/dest args, and that annotate_types returns VARBINARY. The issue names no expression class, and nothing in annotate_types handles ConvertToCharset today, so a reasonable fix (e.g. an Anonymous function or a new node) would fail those assertions."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

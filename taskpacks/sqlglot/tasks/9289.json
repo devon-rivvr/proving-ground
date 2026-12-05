@@ -41,8 +41,174 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 57.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:11+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:23:37+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_unicode_identifier",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_unicode_identifier"
+        ],
+        "new_strings": [
+          " /* escape */",
+          " /* escape */ uescape '.'",
+          " AS (SELECT 1 AS U&",
+          " UESCAPE '+'",
+          " UESCAPE 'ab'",
+          ", 2 AS ",
+          ", 2 AS u&",
+          "SELECT \"bases\" FROM (VALUES (42)) AS t(bases)",
+          "SELECT 1 AS U&",
+          "SELECT u & \"bits\", u & \"bits\", mu & \"bits\" FROM (VALUES (3, 2, 1)) AS t(u, mu, bits)",
+          "SELECT u &\"bits\", u& \"bits\", mu&\"bits\" FROM (VALUES (3, 2, 1)) AS t(u, mu, bits)",
+          "U&\"x\" UESCAPE",
+          "WITH \"T\" AS (SELECT 1 AS \"a\"\"b!c\ud83d\ude00\") SELECT \"T\".\"a\"\"b!c\ud83d\ude00\" FROM \"T\"",
+          "WITH u&"
+        ],
+        "behaviors_checked": [
+          "Decoding of U&\"...\" identifiers with \\XXXX and \\+XXXXXX escapes, matching existing U&'...' string handling (specified by the issue).",
+          "Optional UESCAPE 'c' clause on U&\"...\" identifiers, including custom escape characters and the '!' example (specified by the issue).",
+          "Lowercase u& prefix and quoted-identifier output formatting (follows from the issue).",
+          "Invalid escape handling: TokenError for \\123, \\+110000, lone surrogate \\D800, \\0000, multi-char or '+' UESCAPE, and dangling UESCAPE (not in the issue).",
+          "Surrogate-pair combining of \\D83D\\DE00 into a single code point (not in the issue).",
+          "Whitespace sensitivity: 'u &\"bits\"' and 'u& \"bits\"' parse as bitwise AND (not stated in the issue)."
+        ],
+        "behaviors_not_in_issue": [
+          "Error behavior for invalid Unicode escapes and invalid UESCAPE characters, including the exception type TokenError.",
+          "Surrogate-pair combination into one code point.",
+          "Requirement that U& be immediately followed by a quote with no intervening whitespace to be treated as an identifier rather than bitwise AND."
+        ],
+        "specified": false,
+        "reason": "The issue specifies decoding of U&\"...\" identifiers like U&'...' strings and an optional UESCAPE clause, which covers the first assertions. The test also requires TokenError for several invalid escape sequences and invalid UESCAPE characters, surrogate-pair combining, and whitespace-sensitive bitwise-AND parsing. The issue states none of these, and a reasonable fix could choose different error handling or treat these inputs differently."
+      },
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_unicode_identifier_continued_uescape",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_unicode_identifier_continued_uescape"
+        ],
+        "new_strings": [
+          "SELECT 1 AS \"xa\"",
+          "SELECT 1 AS U&\"x!0061\" UESCAPE ",
+          "] + 1], sql[len(",
+          "] : alias.meta["
+        ],
+        "behaviors_checked": [
+          "U&\"...\" identifiers decode \\XXXX and \\+XXXXXX escapes like U&'...' strings",
+          "Optional UESCAPE 'c' clause changes the escape character",
+          "UESCAPE followed by continued string literals across newlines, \\r\\n, and E'' forms",
+          "Comments between continued UESCAPE literals are attached to the projection",
+          "Alias meta start/end spans the full identifier plus UESCAPE clause",
+          "Malformed continuations (gaps, same-line literals, $$ strings, E'' after newline) raise TokenError"
+        ],
+        "behaviors_not_in_issue": [
+          "UESCAPE clause accepting multiple continued string literals separated by newlines",
+          "UESCAPE literal continuation rules, including which separators are allowed and which forms are rejected",
+          "Comment collection from within the UESCAPE continuation onto the projection",
+          "Source position metadata of the alias node covering the UESCAPE clause",
+          "Specific TokenError rejection cases for invalid UESCAPE continuations"
+        ],
+        "specified": false,
+        "reason": "The issue specifies only the basic behavior: U&\"...\" identifiers should decode Unicode escapes like U&'...' strings, with an optional UESCAPE 'c' clause. The hidden test also checks UESCAPE continuation rules (multiple literals joined across newlines and \\r\\n, E'' forms), comment attachment to the projection, alias source-position metadata, and a specific set of inputs that must raise TokenError. The issue says nothing about any of these, and a reasonable fix could differ on each, so the test is not specified."
+      },
+      {
+        "key": "tests/test_anonymize.py::TestAnonymize.test_tokenize_error_keeps_delimiter",
+        "tests": [
+          "tests.test_anonymize.TestAnonymize::test_tokenize_error_keeps_delimiter"
+        ],
+        "new_strings": [
+          ", 'u.........",
+          ", 'unfinished"
+        ],
+        "behaviors_checked": [
+          "Postgres tokenizer must recognize U&\"...\" as a single identifier token, as the issue requests (parallel to U&'...' strings).",
+          "The anonymizer keeps the U& prefix and replaces the identifier body with same-width aliases (\"secret\" -> \"aaaaaa\"), following from the existing _alias/_fit logic once the identifier is tokenized.",
+          "Length preservation of the rendered output and the existing unterminated-string handling ('u.........) already in the codebase."
+        ],
+        "behaviors_not_in_issue": [
+          "Anonymizer-specific rendering details (preserving the U& prefix in the redacted output) are not spelled out in the issue, but any fix that keeps the token's source span and only replaces the identifier body would produce them."
+        ],
+        "specified": true,
+        "reason": "The issue asks that Postgres tokenize U&\"...\" identifiers the same way it handles U&'...' strings, decoding escapes and yielding the decoded name (the issue's expected result is the column `bases`). The hidden test's new case adds U&\"secret\" to the anonymizer, which tokenizes via the same dialect tokenizer. Once that identifier is tokenized with decoded text \"secret\", the existing _alias logic yields \"aaaaaa\" (six letters, length-preserving), and render/_fit keep the source span with the U& prefix and fit the alias between the quotes, which is the natural result. The unterminated-string tail ('u.........) is existing behavior. The failure before the fix (`a&\"aaaaab\"`) reflects the missing tokenizer support the issue describes, so the expectation follows from the issue's requested behavior."
+      },
+      {
+        "key": "tests/test_anonymize.py::TestAnonymize.test_unicode_identifier_references",
+        "tests": [
+          "tests.test_anonymize.TestAnonymize::test_unicode_identifier_references"
+        ],
+        "new_strings": [
+          "\"aaa\" ",
+          "', 'U&",
+          ", \"\"\"u&\"aaa\"  UESCAPE ",
+          ", \"bases\", ",
+          "U&\"aaa\" "
+        ],
+        "behaviors_checked": [
+          "Postgres U&\"...\" identifiers are decoded by the tokenizer (the issue's core bug)",
+          "anonymize masks decoded identifier text with length-preserving aliases inside the U&\"...\" delimiters",
+          "UESCAPE clause on U&\"...\" identifiers is preserved in anonymized output",
+          "escaped doubled quotes inside U&\"a\"\"b\" are masked to 'U&\"aaa\" ' with a trailing space"
+        ],
+        "behaviors_not_in_issue": [
+          "The anonymize() / render() output format for masked Unicode identifiers, including exact padding and the trailing-space rendering for doubled quotes",
+          "Aliasing the decoded text (not the raw spelling) when masking"
+        ],
+        "specified": false,
+        "reason": "The issue is about the Postgres tokenizer decoding U&\"...\" identifiers so they parse as identifiers. It never mentions anonymize(), render(), or masking. The hidden test checks anonymize/render output, which the current code does not support for U& identifiers (the failure shows it is anonymized as a bitwise AND, not as an identifier). Beyond the decoding fix, the test pins exact masked output: the masked length and padding, aliasing of the decoded text, the UESCAPE clause being kept, and the odd 'U&\"aaa\" ' with a trailing space for the doubled-quote case. The issue does not determine these, and a reasonable fix could render them differently. So the test is not specified by the issue."
+      },
+      {
+        "key": "tests/test_anonymize.py::TestAnonymize.test_unicode_identifier_uescape",
+        "tests": [
+          "tests.test_anonymize.TestAnonymize::test_unicode_identifier_uescape"
+        ],
+        "new_strings": [
+          "     UESCAPE '!' FROM (VALUES (3)) AS d(aaaaa)",
+          "     UESCAPE '!', aaaaag",
+          "     u&",
+          " UESCAPE '!' FROM (VALUES (1)) AS t(bases)",
+          " UESCAPE '!', 'u.........",
+          " UESCAPE '!', 'unfinished",
+          " UESCAPE '!', aaaaag",
+          " UESCAPE 'g', secret",
+          "SELECT a, b, c, d, e, f, U&",
+          "SELECT u&"
+        ],
+        "behaviors_checked": [
+          "Postgres tokenizer/parser recognizes U&\"...\" quoted identifiers (from the issue)",
+          "U&\"...\" with UESCAPE clause decoded as in U&'...' strings (from the issue)",
+          "anonymize() output for U&\"...\" identifiers, including masked lengths, the UESCAPE character replaced with '!', comment masking, and masking of trailing literals (from the hidden test)"
+        ],
+        "behaviors_not_in_issue": [
+          "The anonymize() function and its masking rules: identifier masking to 'a' characters, length preservation, and comment masking to '.'",
+          "Replacement of the UESCAPE string literal with '!' regardless of its original value",
+          "Masking of the trailing literal forms ($tag$...$tag$, E'\\147', E'g', '' -- comment, E'' with CRLF)",
+          "Output of the first failing assertion, which is the anonymized SQL string, not the parsed AST the issue describes"
+        ],
+        "specified": false,
+        "reason": "The issue asks for the Postgres tokenizer/parser to treat U&\"...\" identifiers as identifiers (decoding them with an optional UESCAPE clause). The hidden test, however, checks only the output of anonymize(sql, \"postgres\"), and the failure shows the anonymized string, not a parse result. The issue never mentions anonymize(). The expected output depends on details the issue does not give: identifiers become runs of 'a' with length preserved, comments become '.' runs, the UESCAPE character literal is replaced with '!', and several trailing literal forms are masked to fixed widths. A reasonable fix to the tokenizer would not by itself produce these masked strings, so the test checks behavior beyond what the issue specifies."
+      }
+    ],
+    "needs_review": [
+      "tests/test_anonymize.py::TestAnonymize.test_tokenize_error_keeps_delimiter"
+    ],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

@@ -31,8 +31,82 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 59.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:14+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:04:53+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_unary_plus",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_unary_plus"
+        ],
+        "new_strings": [
+          "SELECT +(x + 1) FROM t",
+          "SELECT ++x, +-x, -+x FROM t",
+          "SELECT +t.x FROM t",
+          "SELECT +x COLLATE NOCASE FROM t",
+          "SELECT +x FROM t",
+          "SELECT 5 IS +TRUE, 5 IS NOT +TRUE, 0 IS +FALSE"
+        ],
+        "behaviors_checked": [
+          "SQLite parsing of unary + must be preserved so that it round-trips (the issue's core bug: unary + is dropped, changing query results)",
+          "Round-trip identity for unary + in the SELECT list (failure shows 'SELECT +x FROM t' becomes 'SELECT x FROM t')",
+          "Unary + combined with other unary operators (++x, +-x, -+x), parenthesized expressions, COLLATE, and IS +TRUE/FALSE, all of which are unary + occurrences that a general fix to preserve unary + in SQLite would round-trip unchanged"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact handling of unary + in IS / IS NOT comparisons with booleans as a distinct case",
+          "Specific output for COLLATE applied to a unary + expression"
+        ],
+        "specified": true,
+        "reason": "The issue states that SQLite parsing drops unary `+`, which changes query semantics. The hidden test checks that unary `+` survives an identity round-trip in SQLite. The failure before the fix ('SELECT +x FROM t' becomes 'SELECT x FROM t') is exactly the dropping behavior the issue describes, and the fix is to keep unary + as a node in SQLite. The other cases in the test (nested unary operators, parentheses, COLLATE, IS +TRUE) are all still unary `+` occurrences, so a reasonable fix that preserves unary + generally would round-trip them unchanged. The output for these forms follows from the unary + being preserved, not from an arbitrary choice. The main residual risk is that a narrow fix (only in WHERE) would fail the SELECT-list cases, but the issue describes unary + being dropped in general, so those cases are covered by the issue."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_unary_plus_preserves_affinity",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_unary_plus_preserves_affinity"
+        ],
+        "new_strings": [
+          "CREATE TABLE t (x TEXT); INSERT INTO t VALUES ('1'), ('2'), ('01'), (NULL);",
+          "SELECT 5 IS +TRUE, 5 IS TRUE, 0 IS +FALSE",
+          "SELECT x FROM t WHERE +x < 2 ORDER BY x",
+          "SELECT x FROM t WHERE +x = '1'",
+          "SELECT x FROM t WHERE +x IN (1, 2)",
+          "SELECT x FROM t WHERE +x IS 1"
+        ],
+        "behaviors_checked": [
+          "SQLite output must keep unary + so that WHERE +x = 1 returns the same rows as the original query (issue's expected behavior)",
+          "Round-trip of +x in IN, <, IS, and = '1' comparisons, checked by comparing SQLite results of original and regenerated SQL",
+          "Unary + on TRUE/FALSE literals in IS comparisons, which follows from preserving unary + generally in SQLite output"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact generated SQL string: the test compares SQLite query results, not output text, so any output that keeps the + and gives matching rows passes"
+        ],
+        "specified": true,
+        "reason": "The issue states that SQLGlot drops unary + when parsing SQLite, which changes query results, and that the expected result is the same rows as the original query. The parser currently treats unary + as a no-op (parser.py line 1225), so the bug is confirmed. The hidden test checks only that the regenerated SQLite query returns the same rows as the original, not any particular string. Any fix that keeps unary + in SQLite output passes all six subtests, including the +TRUE literal cases, which the issue's general \"drops unary +\" framing covers. No specific message, name or interface is required."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_sqlite.py::TestSQLite.test_unary_plus",
+      "tests/dialects/test_sqlite.py::TestSQLite.test_unary_plus_preserves_affinity"
+    ],
+    "review": null
+  },
   "env": "62114677be27"
 }

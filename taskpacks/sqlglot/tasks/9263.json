@@ -34,8 +34,99 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 52.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:03+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "postgres"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script",
+        "block2 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:21:34+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_bigquery.py::TestBigQuery.test_annotate_datetime_arithmetic",
+        "tests": [
+          "tests.dialects.test_bigquery.TestBigQuery::test_annotate_datetime_arithmetic"
+        ],
+        "new_strings": [
+          "DATETIME_ADD(DATETIME '2024-01-31 00:00:00', INTERVAL 1 DAY)",
+          "DATETIME_ADD(TIMESTAMP '2024-01-31 00:00:00+00', INTERVAL 1 DAY)",
+          "DATETIME_SUB('2024-02-01 00:00:00', INTERVAL 1 DAY)",
+          "TIMESTAMP_ADD(DATE '2024-01-31', INTERVAL 1 DAY)"
+        ],
+        "behaviors_checked": [
+          "BigQuery DATETIME_ADD on a DATETIME literal annotates as TIMESTAMP",
+          "DATETIME_SUB on a string literal annotates as TIMESTAMP",
+          "TIMESTAMP_ADD on a DATE literal annotates as TIMESTAMP",
+          "DATETIME_ADD on a TIMESTAMP with +00 annotates as TIMESTAMPTZ"
+        ],
+        "behaviors_not_in_issue": [
+          "BigQuery type annotation of DATETIME_ADD / DATETIME_SUB / TIMESTAMP_ADD return types",
+          "The DATETIME vs TIMESTAMP result type choice for BigQuery date/time arithmetic functions"
+        ],
+        "specified": false,
+        "reason": "The issue is about simplify folding TIMESTAMP vs DATE literal comparisons with Python date/datetime. It never mentions BigQuery or the type annotation of BigQuery's DATETIME_ADD, DATETIME_SUB, or TIMESTAMP_ADD. The hidden test asserts that these functions annotate as TIMESTAMP (and TIMESTAMPTZ in one case). The current code in sqlglot/typing/bigquery.py (_annotate_datetime_or_timestamp_add) deliberately annotates DATE/DATETIME/TIMESTAMP inputs as DATETIME, and the failure shows \"DATETIME\" where TIMESTAMP is expected. Making the test pass means reversing that existing choice, which the issue does not ask for. A reasonable fix to the simplify bug need not touch BigQuery annotators, so a competent engineer could fail this test."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "DATE vs TIMESTAMP literal equality folds to TRUE (issue examples)",
+          "DATE + INTERVAL = DATE folds to TRUE (issue example)",
+          "TIMESTAMP > DATE no longer raises TypeError (issue example)",
+          "Exact rewritten CAST-based outputs for TIMESTAMPTZ, DATETIME, TIMESTAMP_NS and bigquery/duckdb cases",
+          "Timezone-aware and sub-second precision comparison outputs"
+        ],
+        "behaviors_not_in_issue": [
+          "Rewriting DATE vs TIMESTAMPTZ/DATETIME/TIMESTAMP_NS comparisons into specific CAST(... AS TIMESTAMPTZ) = CAST(... AS DATE) forms",
+          "Bigquery DATETIME_ADD comparison being rewritten to a single CAST DATETIME literal",
+          "Exact output for the postgres sub-second precision case",
+          "Which operand gets cast when comparing a DATE to a timestamp-like type"
+        ],
+        "specified": false,
+        "reason": "The issue specifies the core bug: a DATE vs TIMESTAMP literal comparison folds incorrectly (= gives FALSE, < and > raise TypeError), and the expected results are TRUE for matching values. The added fixture cases, however, pin exact simplified outputs that the issue never describes: CAST-based rewrites for TIMESTAMPTZ, DATETIME, TIMESTAMP_NS and bigquery DATETIME_ADD comparisons, including which operand gets cast. A reasonable fix could correctly leave these unfolded or fold them to an equivalent but different string, and then fail the exact-output assertions. So the test checks behavior the issue does not determine."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify_temporal_comparison_without_types",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify_temporal_comparison_without_types"
+        ],
+        "new_strings": [
+          "TO_DATE('2024-02-01') < TO_DATE('2024-02-02')"
+        ],
+        "behaviors_checked": [
+          "Simplify must leave an untyped TO_DATE(...) < TO_DATE(...) comparison (Databricks) unchanged, since the test compares the result to the input expression.",
+          "After annotate_types, the same Databricks TO_DATE comparison must simplify to TRUE."
+        ],
+        "behaviors_not_in_issue": [
+          "Databricks TO_DATE (TsOrDsToDate) comparisons are never mentioned in the issue.",
+          "The issue does not say simplify must refuse to fold comparisons whose operands lack type annotations.",
+          "The issue does not mention annotate_types as a prerequisite for folding date comparisons.",
+          "The issue does not say the expression must come back unchanged (same object equality) when types are missing."
+        ],
+        "specified": false,
+        "reason": "The issue is about DATE vs TIMESTAMP literal comparisons being folded incorrectly (wrong FALSE, TypeError). The hidden test instead checks a different scenario: Databricks TO_DATE(...) function calls, which are not literals and are not mentioned in the issue. Its first assertion requires that simplify leave an untyped TO_DATE comparison completely unchanged, and its second requires folding to TRUE only after annotate_types has run. Neither the Databricks/TO_DATE scenario nor the requirement that folding depend on type annotation is stated in the issue. A reasonable fix to the literal-type bug could legitimately leave these expressions in another form, or fold them without annotation, so the test pins down a design choice the issue does not make."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

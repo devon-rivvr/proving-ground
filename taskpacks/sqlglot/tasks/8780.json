@@ -27,8 +27,44 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 48.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:55+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:08:26+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_snowflake"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Parsing `TRANSFORM(x, a INT -> a + a)` in Snowflake yields distinct DataType nodes for each cast (the identity check that fails before the fix).",
+          "After an in-place `transform(..., copy=False)` replacing DataType nodes with BIGINT, the Snowflake output shows both casts as BIGINT."
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The added test lines check the behavior the issue reports directly: the two casts should not share one DataType node (the issue's `print(first is second)` should print False), and after the in-place transform the Snowflake output should be `TRANSFORM(x, a -> CAST(a AS BIGINT) + CAST(a AS BIGINT))`, which the issue gives as the expected output. The failure before the fix (\"unexpectedly identical\") is the same shared-node bug. Any reasonable fix that gives each cast its own type copy would satisfy this, so no unstated name, message or option is needed."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "568cffacfe94"
 }

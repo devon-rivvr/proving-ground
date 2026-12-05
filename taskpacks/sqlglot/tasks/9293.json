@@ -31,8 +31,56 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 60.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:19+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "clickhouse"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:26:10+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "ClickHouse dotted alias reference (`ambig.x`) resolving to the projection alias instead of the source column, as in the issue",
+          "ClickHouse `src.ambig.x` staying a source-column reference",
+          "ClickHouse nested dotted paths on a computed alias (`obj.a.b.c.\"X\"`) being rewritten to `getSubcolumn(..., 'a.b.c.X') AS \"X\"`",
+          "ClickHouse tuple-alias field access (`v.x` -> `(t.s.n).x`) with a dotted tuple field name",
+          "ClickHouse alias-field expansion inside WHERE (`obj.nested.\"Field Name\"` -> `src.payload.nested.\"Field Name\"`)",
+          "ClickHouse correlated subquery qualifier matching a projection alias (`src.x` inside a scalar subquery)",
+          "ClickHouse independent resolution of the same dotted name in a scalar subquery"
+        ],
+        "behaviors_not_in_issue": [
+          "Rewriting nested dotted paths on JSON/tuple aliases into `getSubcolumn(expr, 'a.b.c.X')` form",
+          "Emitting tuple field access as parenthesized `(expr).field`",
+          "Alias-field expansion in WHERE clauses for ClickHouse",
+          "Correlated subquery scoping rules for ClickHouse aliases with the same name as a table",
+          "Scalar subquery independence for dotted alias names",
+          "Handling of tuple fields whose names contain dots"
+        ],
+        "specified": false,
+        "reason": "The issue describes one case: in ClickHouse, `ambig.x` in the select list should resolve to the projection alias `ambig` (producing `CAST(...).x`) rather than to the source column `src.ambig`. The hidden test diff adds seven ClickHouse fixture cases, and most go beyond that. They cover nested JSON paths rewritten to `getSubcolumn(..., 'a.b.c.X')`, tuple access emitted as `(t.s.n).x` with dotted field names, WHERE-clause expansion of `obj.nested.\"Field Name\"`, correlated subquery qualifiers that shadow a projection alias, and independent resolution inside scalar subqueries. The issue says nothing about any of these, and a reasonable fix could produce different output for each. The failure before the fix (`Column 'x' could not be resolved for table: 'obj'`) also comes from one of these added cases, not only from the issue's example. The exact expected SQL strings are therefore not determined by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

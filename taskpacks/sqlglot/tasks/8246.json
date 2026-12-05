@@ -35,8 +35,94 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 43.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:00:45+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "dialects": [
+        "starrocks"
+      ],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:30:59+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_starrocks.py::TestStarrocks.test_table_function",
+        "tests": [
+          "tests.dialects.test_starrocks.TestStarrocks::test_table_function"
+        ],
+        "new_strings": [
+          "SELECT * FROM TABLE(GENERATE_SERIES(0, 10))",
+          "SELECT * FROM t, GENERATE_SERIES(t.s, t.e)",
+          "SELECT generate_series FROM TABLE(GENERATE_SERIES(0, 10, 2)) AS t",
+          "SELECT x FROM TABLE(GENERATE_SERIES(0, 10)) AS t(x)"
+        ],
+        "behaviors_checked": [
+          "StarRocks TABLE(func(...)) should be recognized as a table-valued function source instead of an empty-named Table (issue core).",
+          "The hidden test requires TABLE(GENERATE_SERIES(0, 10)) to parse to exp.TableFromRows whose .this is exp.GenerateSeries; this is the failing assertion before the fix.",
+          "Round-trip identity of SELECT generate_series FROM TABLE(GENERATE_SERIES(0, 10, 2)) AS t, SELECT x FROM TABLE(...) AS t(x), and SELECT * FROM t, GENERATE_SERIES(t.s, t.e)."
+        ],
+        "behaviors_not_in_issue": [
+          "The specific AST shape: the test requires the StarRocks parser to produce exp.TableFromRows wrapping exp.GenerateSeries. The issue never names this node type or says how TABLE(...) should be represented. The repo has TableFromRows, but only the Snowflake parser maps TABLE to it; StarRocks does not.",
+          "The lateral comma-join form SELECT * FROM t, GENERATE_SERIES(t.s, t.e) round-tripping unchanged. The issue never mentions it.",
+          "Parsing GENERATE_SERIES as exp.GenerateSeries inside a TABLE() wrapper, versus leaving it as Anonymous. The issue offers two options (resolve against an output schema, or skip validation) and neither fixes the AST."
+        ],
+        "specified": false,
+        "reason": "The issue says TABLE(func(...)) should be recognized as a table-valued function source and that columns should be resolved or skipped. It does not say how the parser should represent it. The test's failing assertion requires the StarRocks parser to produce exp.TableFromRows wrapping exp.GenerateSeries, and the current StarRocks parser has no TABLE handling. A reasonable fix could represent the TVF differently, for example as Table(Anonymous) with a schema-side fix, and still resolve the issue. The test also checks the lateral GENERATE_SERIES comma-join form, which the issue does not mention. So the test checks AST choices the issue does not determine."
+      },
+      {
+        "key": "tests/test_lineage.py::TestLineage.test_table_udtfs",
+        "tests": [
+          "tests.test_lineage.TestLineage::test_table_udtfs"
+        ],
+        "new_strings": [
+          "TABLE(GENERATE_SERIES(0, 8000)) AS _0(generate_series)"
+        ],
+        "behaviors_checked": [
+          "lineage with validate_qualify_columns=True no longer raises on TABLE(generate_series(...)) in StarRocks",
+          "TVF column resolution to a named source with alias _0 and column list",
+          "exact lineage node name '_0.generate_series' and source SQL 'TABLE(GENERATE_SERIES(0, 8000)) AS _0(generate_series)'"
+        ],
+        "behaviors_not_in_issue": [
+          "The TVF is aliased as _0 with a column list (generate_series)",
+          "The lineage node name _0.generate_series",
+          "The exact generated source SQL string for the TVF source",
+          "The four-level downstream chain shape of the lineage graph"
+        ],
+        "specified": false,
+        "reason": "The issue only says the error should go away, either by resolving TVF columns against the TVF's output schema or by skipping their validation. The test instead asserts an exact lineage node name (_0.generate_series), an exact source SQL string with an alias and column list (TABLE(GENERATE_SERIES(0, 8000)) AS _0(generate_series)), and a fixed downstream-chain shape. The _0 alias comes from the existing canonicalize_table_aliases option, but nothing in the issue says the TVF should be rewritten that way. A reasonable fix that only skips validation would pass the no-error part but fail these assertions, so the test checks details the issue does not specify."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_tables + tests/fixtures/optimizer/qualify_tables.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_tables"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "TABLE(GENERATE_SERIES(...)) unqualified column 'generate_series' resolves to the TVF's default output column and is qualified without error (the issue's core bug)",
+          "Qualifying TABLE(GENERATE_SERIES(0, 10)) without an alias rewrites the source to AS _0(generate_series)",
+          "Qualifying TABLE(GENERATE_SERIES(0, 10)) AS t rewrites it to AS t(generate_series)",
+          "Qualifying TABLE(GENERATE_SERIES(0, 10)) AS t(g) keeps the explicit column alias g"
+        ],
+        "behaviors_not_in_issue": [
+          "Rewriting a TVF source to add a generated table alias (_0) and an explicit column list such as _0(generate_series)",
+          "Adding a column list to a table alias that has no column list (AS t becomes AS t(generate_series))",
+          "The exact qualify_tables output format for StarRocks TABLE(...) sources"
+        ],
+        "specified": false,
+        "reason": "The issue says only that a TVF column reference should be resolved against the TVF's output schema or skipped during validation, so that qualification no longer fails. The hidden test, however, pins one specific SQL rewrite: it expects the unaliased TABLE(GENERATE_SERIES(0, 10)) to become AS _0(generate_series), and the aliased AS t to become AS t(generate_series). The failure shows exactly this difference (output AS t versus expected AS t(generate_series)). The issue never mentions adding alias or column-list rewrites to the output. A reasonable fix that skips validation would leave the SQL unchanged and fail these assertions, so the test checks behavior the issue does not determine."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "08f571bc2ca1"
 }

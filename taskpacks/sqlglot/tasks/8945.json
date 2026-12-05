@@ -27,8 +27,58 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 59.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:01+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "snowflake",
+        "trino",
+        "presto"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:36:56+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_presto.py::TestPresto.test_date_trunc_preserves_input_type",
+        "tests": [
+          "tests.dialects.test_presto.TestPresto::test_date_trunc_preserves_input_type"
+        ],
+        "new_strings": [
+          "CAST(DATE_TRUNC('HOUR', CAST('1970-01-01' AS DATE) + CAST('10:11:12' AS TIME)) AS TIME)",
+          "DATE_TRUNC('HOUR', CAST('10:11:12' AS TIME))",
+          "SELECT CAST(DATE_TRUNC('MONTH', t.d) AS DATE) FROM t",
+          "SELECT DATE_TRUNC('MONTH', t.d) FROM t"
+        ],
+        "behaviors_checked": [
+          "Presto/Trino/Athena DATE_TRUNC should preserve input type on DuckDB output (CAST(... AS <input type>)), matching the Snowflake parser's input_type_preserved behavior described in the issue",
+          "Input types DATE, TIMESTAMP and NULL cast to DATE, and units MONTH and HOUR",
+          "TIME input with HOUR wrapped in CAST to TIME, which follows from the existing DuckDB generator's TIME handling once the flag is set",
+          "annotate_types on a DATE column gives CAST(... AS DATE) on DuckDB output"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact DuckDB output for TIME inputs (dummy 1970-01-01 date addition) is existing generator behavior, not stated in the issue but not a new choice by the fix"
+        ],
+        "specified": true,
+        "reason": "The issue asks that Trino/Presto DATE_TRUNC set input_type_preserved=True the same way Snowflake does. In the repo, Presto's DATE_TRUNC uses date_trunc_to_time (dialect.py:1923), which does not set the flag; Athena and Trino inherit this parser (no separate DATE_TRUNC entry in their parsers). The DuckDB generator (generators/duckdb.py ~4639 and ~4687) already wraps output in CAST(... AS <input type>) when the flag is set and the input is temporal, so the expected outputs for DATE, TIMESTAMP and NULL inputs and for the TIME case follow from setting the flag. The failure shown (missing CAST wrapper on DuckDB output) is exactly what the issue describes. The annotate_types check also follows from the same flag. No new names, messages or options are needed."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_presto.py::TestPresto.test_date_trunc_preserves_input_type"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

@@ -29,8 +29,104 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 64.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:26+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "postgres",
+        "duckdb",
+        "mysql"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:27:52+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_month_end_interval_arithmetic",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_month_end_interval_arithmetic"
+        ],
+        "new_strings": [
+          "FROM (SELECT DATE '2024-05-31' AS d, 1 AS n) AS t",
+          "Requires SQLite's floor modifier",
+          "SELECT DATE_ADD(DATE '2024-01-31', INTERVAL 1 QUARTER)",
+          "SELECT DATE_SUB(t.d, INTERVAL t.n QUARTER) ",
+          "SELECT INTERVAL '2 months' + TIMESTAMP '2023-12-31 12:34:56'"
+        ],
+        "behaviors_checked": [
+          "Postgres `DATE + INTERVAL '1 month'` at month end must produce the clamped last day (2024-02-29), as PostgreSQL and DuckDB do.",
+          "Postgres `DATE + INTERVAL '1 year'` from Feb 29 must clamp to Feb 28 (2025-02-28).",
+          "Postgres `INTERVAL '2 months' + TIMESTAMP` keeps the time component and clamps the day.",
+          "MySQL `DATE_ADD` with QUARTER unit clamps (2024-01-31 + 1 quarter -> 2024-04-30).",
+          "MySQL `DATE_SUB` with a non-literal column quantity and QUARTER unit clamps (2024-05-31 minus 1 quarter -> 2024-02-29), so the fix must handle non-constant counts."
+        ],
+        "behaviors_not_in_issue": [
+          "The test does not check the generated SQL text, only the executed result, so the mechanism (floor modifier, explicit MIN/start-of-month template, etc.) is free.",
+          "The version skip for SQLite < 3.46 is an environment guard, not a behavior requirement."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug precisely: SQLite's month/year modifiers roll an overflowing day into the next month, while PostgreSQL/DuckDB clamp to month end, and it covers `x + INTERVAL` and DATE_ADD/DATE_SUB with MONTH, QUARTER and YEAR. The hidden test checks exactly that clamped result, matching the PostgreSQL/DuckDB values the issue cites (2024-02-29 and 2025-02-28), and it executes the generated SQL on SQLite. The issue offers clamping as a concrete option, and the test does not depend on SQL text. The only extra detail is the non-literal quantity case in DATE_SUB, which falls under the issue's stated scope. The failure shown (2024-03-02 instead of 2024-02-29) is exactly the bug described. A competent fix that clamps month-end overflow passes all subtests."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_month_end_interval_before_sqlite_3_46",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_month_end_interval_before_sqlite_3_46"
+        ],
+        "new_strings": [
+          "SELECT DATE(d, '-1 MONTH') FROM t",
+          "SELECT d - INTERVAL 1 MONTH FROM t",
+          "sqlite, version=3.45"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "SQLite month/year interval subtraction raises UnsupportedError at ErrorLevel.RAISE",
+          "Under version=3.45, IGNORE level output is DATE(d, '-1 MONTH')",
+          "Existence of a SQLite version dialect option (version=3.45)"
+        ],
+        "behaviors_not_in_issue": [
+          "A SQLite version parameter / version-gated behavior at 3.45 vs 3.46",
+          "Unsupported flagging specifically for subtraction (MONTH) while addition is handled differently",
+          "Exact unchanged output string for IGNORE level"
+        ],
+        "reason": "The issue describes month-end overflow for SQLite DATE modifiers and offers either explicit clamping or flagging as unsupported. The hidden test instead requires a `version=3.45` SQLite dialect option, which does not exist in the codebase (only DuckDB and ClickHouse have version options) and is never mentioned in the issue. It also requires subtraction of INTERVAL 1 MONTH to raise UnsupportedError under RAISE while keeping the plain DATE(d, '-1 MONTH') output under IGNORE, a version-dependent split the issue does not choose. A reasonable fix could flag all cases, clamp, or gate differently, and would fail this test."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+        ],
+        "new_strings": [
+          "SELECT DATE(d, '-1 MONTH', 'floor') FROM t",
+          "SELECT DATE(d, (-n) || ' MONTH', 'floor') FROM t"
+        ],
+        "behaviors_checked": [
+          "SQLite DATE(x, 'N MONTH') and 'N YEAR' month-end overflow should clamp instead of normalizing into the next month (issue's bug).",
+          "Expected output for MONTH/YEAR date modifiers in the test now includes a 'floor' modifier: SELECT DATE(d, '-1 MONTH', 'floor') and DATE(d, (-n) || ' MONTH', 'floor')."
+        ],
+        "behaviors_not_in_issue": [
+          "Appending a 'floor' date modifier as the mechanism for month/year clamping. The issue only suggests an explicit MIN(...) clamp or flagging as unsupported, and does not mention 'floor' at all.",
+          "The exact SQL text the generator must emit for MONTH/YEAR intervals (the specific string the test asserts)."
+        ],
+        "specified": false,
+        "reason": "The issue describes the month-end overflow bug and offers two possible fixes (explicit MIN clamp, or flag as unsupported), without choosing one. The updated test expects a specific output: the SQLite 'floor' date modifier appended to MONTH/YEAR DATE() calls. That exact string is not given by the issue, and a reasonable fix using the clamp or unsupported option would produce different SQL, so the first failing assertion (missing ', 'floor'') checks an unspecified implementation choice."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_sqlite.py::TestSQLite.test_month_end_interval_arithmetic"
+    ],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

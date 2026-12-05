@@ -30,8 +30,66 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 58.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:22+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:06:49+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_group_concat_null_separator",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_group_concat_null_separator"
+        ],
+        "new_strings": [
+          "CAST(NULL AS TEXT)",
+          "GROUP_CONCAT(x, '')",
+          "GROUP_CONCAT(x, ',')",
+          "GROUP_CONCAT(x, 'NULL')",
+          "LISTAGG(x, '')",
+          "LISTAGG(x, ',')",
+          "LISTAGG(x, 'NULL')",
+          "SELECT GROUP_CONCAT(x, NULL ORDER BY y) FILTER(WHERE z > 0) FROM t",
+          "SELECT GROUP_CONCAT(x, NULL) FROM t",
+          "SELECT LISTAGG(x, COALESCE(NULL, '') ORDER BY y NULLS FIRST) FILTER(WHERE z > 0) FROM t",
+          "SELECT LISTAGG(x, COALESCE(NULL, '')) FROM t",
+          "SELECT STRING_AGG(x, NULL) FROM t"
+        ],
+        "behaviors_checked": [
+          "GROUP_CONCAT with a NULL separator should translate to DuckDB so the result matches SQLite (the issue's core bug)",
+          "Parameter/column separators (:separator) and CAST(NULL AS TEXT) separators are handled the same way as a literal NULL",
+          "Exact DuckDB output for NULL separators: LISTAGG(x, COALESCE(sep, ''))",
+          "Exact DuckDB output when ORDER BY and FILTER are present: ORDER BY y NULLS FIRST",
+          "STRING_AGG(x, NULL) from SQLite-style input, and the GROUP_CONCAT default separator and literal separators mapping to LISTAGG"
+        ],
+        "behaviors_not_in_issue": [
+          "The specific COALESCE(separator, '') rewrite used to fix the NULL-separator mismatch",
+          "Adding an explicit NULLS FIRST to the ORDER BY inside LISTAGG when translating to DuckDB",
+          "Exact string form of the DuckDB output for each separator variant (including COALESCE(NULL, '') for literal NULL)",
+          "Whether STRING_AGG(x, NULL) is round-tripped to SQLite as GROUP_CONCAT with the NULL separator preserved"
+        ],
+        "specified": false,
+        "reason": "The issue states the behavior to fix: a NULL separator in GROUP_CONCAT must produce a DuckDB query whose result matches SQLite, which returns the joined text. It does not say how the fix should be expressed. The hidden test asserts exact DuckDB SQL strings: each NULL-like separator is wrapped in COALESCE(..., ''), an ORDER BY inside LISTAGG gains an explicit NULLS FIRST, and STRING_AGG(x, NULL) is expected to produce a specific SQLite and DuckDB pair. A reasonable fix could make the result match with a different rewrite, such as a CASE expression or no ORDER BY change, and would then fail these string comparisons. The failure shown (`LISTAGG(x, NULL)` vs `LISTAGG(x, COALESCE(NULL, ''))`) is exactly this choice of output form, which the issue does not determine. The test is therefore not specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

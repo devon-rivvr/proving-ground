@@ -28,8 +28,62 @@
     "oracle_regressions": [],
     "suite_seconds": 32.4,
     "failing_at_base": [],
-    "github_merge_commit": "e65b853f1d69bc780f94b96f6bb17e929880a0ab"
+    "github_merge_commit": "e65b853f1d69bc780f94b96f6bb17e929880a0ab",
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:01:25+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:39:28+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+        ],
+        "new_strings": [
+          "SELECT DATE(d, '-1 DAY') FROM t",
+          "SELECT DATE(d, (-n) || ' MONTH') FROM t",
+          "SELECT DATE(d, (NULL) || ' DAY') FROM t",
+          "SELECT DATE(d, (n + 1) || ' DAY') FROM t",
+          "SELECT DATE(d, (n) || ' DAY') FROM t",
+          "SELECT DATE_ADD(d, INTERVAL (-1) DAY) FROM t",
+          "SELECT DATE_ADD(d, INTERVAL (-n) MONTH) FROM t",
+          "SELECT DATE_ADD(d, INTERVAL (NULL) DAY) FROM t",
+          "SELECT DATE_ADD(d, INTERVAL (n + 1) DAY) FROM t",
+          "SELECT DATE_ADD(d, INTERVAL (n) DAY) FROM t"
+        ],
+        "behaviors_checked": [
+          "DATE_ADD with a column interval amount should produce a value-dependent SQLite modifier instead of a quoted literal",
+          "Literal INTERVAL 3 DAY continues to work",
+          "Parenthesized negative literal INTERVAL (-1) DAY is rendered as '-1 DAY' (pre-fix failure point)",
+          "Exact output form for column, expression, unary-minus, and NULL amounts: (n) || ' DAY', (n + 1) || ' DAY', (-n) || ' MONTH', (NULL) || ' DAY'"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact string shape of the generated modifier, including the parentheses around the amount before || ' UNIT'",
+          "Folding a parenthesized negative literal (-1) into the plain string '-1 DAY'",
+          "Exact handling of a NULL interval amount in the generated SQL"
+        ],
+        "specified": false,
+        "reason": "The issue establishes that a column interval amount must be evaluated at query time (e.g. n || ' DAY') and that literal INTERVAL 3 DAY already works. The hidden test asserts exact generated strings: it requires the parenthesized literal (-1) to fold to '-1 DAY' (the pre-fix failure is '(-1) DAY' vs '-1 DAY'), and requires the column, expression, unary-minus and NULL cases to be emitted as (expr) || ' UNIT' with the parentheses kept. The issue gives only 'n || ' DAY'' as an example and does not choose between these forms, so a reasonable fix could fail the exact-string assertions."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "6be81e98469a"
 }

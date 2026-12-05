@@ -27,8 +27,67 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 26.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:01:19+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "postgres",
+        "duckdb"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:37:01+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+        ],
+        "new_strings": [
+          "SELECT GREATEST(NULL, 1)",
+          "SELECT GREATEST(a, b) FROM t",
+          "SELECT GREATEST(a, b, c) FROM t",
+          "SELECT LEAST(3, NULL, 1)",
+          "SELECT LEAST(a, b) FROM t",
+          "SELECT LEAST(a, b, c) FROM t",
+          "SELECT MAX(COALESCE(NULL, 1), COALESCE(1, NULL))",
+          "SELECT MAX(COALESCE(a, b), COALESCE(b, a)) FROM t",
+          "SELECT MAX(COALESCE(a, b, c), COALESCE(b, c, a), COALESCE(c, a, b)) FROM t",
+          "SELECT MAX(a, b) FROM t",
+          "SELECT MIN(COALESCE(3, NULL, 1), COALESCE(NULL, 1, 3), COALESCE(1, 3, NULL))",
+          "SELECT MIN(COALESCE(a, b), COALESCE(b, a)) FROM t",
+          "SELECT MIN(COALESCE(a, b, c), COALESCE(b, c, a), COALESCE(c, a, b)) FROM t",
+          "SELECT MIN(a, b) FROM t"
+        ],
+        "behaviors_checked": [
+          "Postgres/DuckDB GREATEST/LEAST written to SQLite must wrap each argument in a rotation of COALESCEs over the argument list, so NULLs are skipped (issue's 'Possible emission' gives the exact form for LEAST(a, b) and a three-argument GREATEST).",
+          "Literal NULL arguments follow the same rotation (follows from the same rule).",
+          "MySQL GREATEST/LEAST (which propagate NULL) translate to plain MAX/MIN without COALESCE. Not named in the issue, but the parser already records per-dialect ignore_nulls (MySQL sets it False, Postgres/DuckDB/Spark/TSQL set it True), so a fix can key off that flag.",
+          "The CONCAT-to-|| expectations in the test are unchanged from the existing convert_concat_args behavior from #8283."
+        ],
+        "behaviors_not_in_issue": [
+          "MySQL source GREATEST/LEAST producing no COALESCE wrapping is not stated in the issue, but it follows from the ignore_nulls flag the parser already sets per dialect."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug (SQLite MAX/MIN return NULL if any argument is NULL, while Postgres/DuckDB GREATEST/LEAST skip NULLs) and gives the exact COALESCE-rotation emission for LEAST(a, b) and GREATEST(a, b, c). The new test expectations match that rotation for 2- and 3-argument cases and for literal NULLs. The current sqlite generator is a bare rename, which is exactly the failure shown. The MySQL case is the one point not spelled out in the issue, but the AST already carries an ignore_nulls flag that is False for MySQL, so a reasonable fix can distinguish it. Overall the test's behavior follows from the issue."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite"
+    ],
+    "review": null
+  },
   "env": "db10df923b86"
 }

@@ -28,8 +28,85 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 60.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:27+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:28:47+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_interval_arithmetic_text_column",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_interval_arithmetic_text_column"
+        ],
+        "new_strings": [
+          "SELECT DATE_ADD(t.ts, INTERVAL 1 DAY) FROM t",
+          "SELECT t.ts + INTERVAL 1 DAY FROM t",
+          "may discard the time"
+        ],
+        "behaviors_checked": [
+          "SQLite generator for day intervals (`_date_delta_sql` in sqlglot/generators/sqlite.py) picks DATE() for non-temporal/unknown types, dropping time.",
+          "Test expects UnsupportedError for `t.ts + INTERVAL 1 DAY` and `DATE_ADD(t.ts, INTERVAL 1 DAY)` when ts is annotated VARCHAR(32), with message matching 'may discard the time'.",
+          "Issue's suggestion: flag unknown-type case as unsupported, while annotated DATE/TIMESTAMP columns already work."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact warning text 'may discard the time' is not given anywhere in the issue or codebase.",
+          "That an annotated VARCHAR column (text type, not DATE/TIMESTAMP) must raise UnsupportedError; the issue only discusses unknown-type expressions and says annotated DATE/TIMESTAMP columns are already handled, leaving the annotated text case unaddressed.",
+          "The specific ErrorLevel.RAISE behavior for this path, and that it applies to the DATE_ADD form as well, are not spelled out."
+        ],
+        "specified": false,
+        "reason": "The test fails before the fix because no UnsupportedError is raised for a VARCHAR-annotated column with a DAY interval. The issue does suggest flagging the ambiguous case as unsupported, so raising is plausibly in scope. But the test requires the exact message regex \"may discard the time\", which the issue never gives and which no existing code uses. A reasonable fix could raise UnsupportedError with different wording and fail this test. The test also applies the raise to an annotated VARCHAR column, which the issue does not clearly address, since it only distinguishes unknown types from annotated DATE/TIMESTAMP columns. Because the test depends on an unspecified message and on an unspecified behavior for annotated text columns, it is not specified."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_interval_arithmetic_unknown_type",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_interval_arithmetic_unknown_type"
+        ],
+        "new_strings": [
+          ": dtype}}, dialect=",
+          "SELECT DATE(t.ts, '1 DAY') FROM t",
+          "SELECT DATE_ADD(ts, INTERVAL 1 YEAR) FROM t",
+          "SELECT INTERVAL 1 WEEK + ts FROM t",
+          "SELECT t.ts + INTERVAL 1 DAY FROM t",
+          "SELECT ts + INTERVAL 1 QUARTER FROM t",
+          "SELECT ts - INTERVAL 1 MONTH FROM t",
+          "may discard the time"
+        ],
+        "behaviors_checked": [
+          "Unknown-type day/week/month/year interval on SQLite raises UnsupportedError (issue suggests flagging as unsupported)",
+          "Unknown-type case logs a WARNING at default level containing 'may discard the time' (message text not in issue or codebase)",
+          "Schema-annotated DATE -> DATE() and TIMESTAMP -> DATETIME() output (issue states DATE/TIMESTAMP columns already handled correctly)",
+          "QUARTER and DATE_ADD(..., YEAR) variants also flagged (not mentioned in issue)"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact warning/error text 'may discard the time'",
+          "Warning logged via generator_logger at WARNING level for the default (non-raising) path in the unknown-type case",
+          "QUARTER unit handling in the unknown-type case",
+          "DATE_ADD function form with YEAR being flagged",
+          "Whether the unknown-type case raises or only warns (the test requires both behaviors across different unsupported_level settings)"
+        ],
+        "specified": false,
+        "reason": "The issue describes the bug (DATE() drops the time for unknown-type operands) and suggests flagging the unknown-type case as unsupported, but it does not specify the error or warning text. The test requires the exact fragment \"may discard the time\", which exists nowhere in the repository or issue, so a reasonable fix could choose a different message and fail. The test also requires a WARNING log at default settings, a raise at ErrorLevel.RAISE, and cases (QUARTER, DATE_ADD with YEAR) the issue never mentions. The schema-annotated DATE/DATETIME expectations do follow from existing behavior, but the unknown-type message and warning-versus-raise contract do not."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

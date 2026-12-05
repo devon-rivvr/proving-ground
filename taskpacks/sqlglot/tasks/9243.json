@@ -30,8 +30,80 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 55.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:57+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:19:04+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_stage_path_tokenization",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_stage_path_tokenization"
+        ],
+        "new_strings": [
+          "/x; SELECT 1', read=",
+          "@\"my stage\"/a--b",
+          "COPY INTO t FROM 's3://b/p'",
+          "COPY INTO t FROM file:///tmp/a--b",
+          "LIST @\"my stage\"/a--b",
+          "LIST @s/a /* keep */",
+          "LIST @stg/p\"x\"",
+          "LIST @stg/ppattern='.*'",
+          "LIST @~/a--b",
+          "PUT file:///dir/a\"b.csv @stg",
+          "PUT file:///tmp/a--b @s/p",
+          "PUT file://a\"b.csv @stg; SELECT 1 -- \"",
+          "SELECT $1 FROM '@s/a--b'",
+          "SELECT $1 FROM @%t/a--b",
+          "SELECT $1 FROM @db.sch.stg/a--b",
+          "SELECT $1 FROM @s/a -- note",
+          "SELECT $1 FROM @s/a /* keep */ WHERE 1 = 1",
+          "SELECT $1 FROM @s/a /* note */",
+          "SELECT $1 FROM @s/a/*b*/c",
+          "SELECT $1 FROM @~/a--b",
+          "SELECT * FROM (SELECT $1 FROM @s/a--b) AS x",
+          "SELECT * FROM @s /* keep */ (PATTERN => 'x')",
+          "SELECT * FROM @s/a--b (FILE_FORMAT => 'f')",
+          "SELECT * FROM @s/a--b, @t/c--d",
+          "SELECT * FROM DIRECTORY(@s /* keep */)",
+          "SELECT @",
+          "SELECT BUILD_SCOPED_FILE_URL(@s /* keep */, 'x')",
+          "b.csv' @stg"
+        ],
+        "behaviors_checked": [
+          "Unquoted stage paths (@s/a--b, //, /*) should not start comments and should be kept as one token",
+          "Trailing ' -- note' after whitespace remains a comment",
+          "file:// URIs in PUT/COPY keep -- inside them",
+          "Quoted and parameter cases (SELECT @, LIST @stg/ppattern='.*')"
+        ],
+        "behaviors_not_in_issue": [
+          "A token type named TokenType.STAGE_PATH; the issue names no token type and the repo has none (only URI_START exists)",
+          "Exact token boundaries and comment attachment for the STAGE_PATH token, e.g. @stg/ppattern= split before a quote, and PARAMETER for bare @",
+          "Line/column positions of tokens after a multiline quoted stage name @\"a\\nb\"/x",
+          "Exact generated output for PUT and COPY/LIST validate_identity calls, including PUT quoting the file URI as 'file:///tmp/a--b'"
+        ],
+        "specified": false,
+        "reason": "The hidden test asserts on TokenType.STAGE_PATH, which does not exist in the repo (grep finds only URI_START in tokenizer_core.py). The issue never names a token type, so a reasonable fix could use a different name or structure and fail on the first line with AttributeError. Beyond the name, the test pins token boundaries, comment attachment, line/col positions, and PARAMETER handling for a bare '@' that the issue only partly describes. The issue's described behavior (paths end at whitespace or listed delimiters, comments after whitespace still work) is specified, but the test's interface choices are not."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

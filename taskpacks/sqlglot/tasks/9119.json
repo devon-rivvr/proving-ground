@@ -35,8 +35,54 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 60.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:10+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "dialects": [
+        "sqlite",
+        "duckdb",
+        "postgres",
+        "bigquery"
+      ],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:03:14+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+        ],
+        "new_strings": [
+          "SELECT CHAR(72) + CHAR(105) + CHAR(x)",
+          "SELECT CHAR(72, 105, x)",
+          "SELECT CHR(72) || CHR(105) || CHR(x)"
+        ],
+        "behaviors_checked": [
+          "SQLite CHAR(72, 105, x) with several arguments transpiles to CHR(72) || CHR(105) || CHR(x) for single-argument-CHR dialects (duckdb, postgres, snowflake, bigquery, oracle, spark, trino)",
+          "SQLite CHAR(...) round-trips unchanged to sqlite, mysql and clickhouse",
+          "tsql output is CHAR(72) + CHAR(105) + CHAR(x)"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact tsql rendering using CHAR(...) joined with '+'",
+          "Keeping CHAR(...) unchanged for mysql and clickhouse",
+          "The exact multi-argument chaining form for every dialect, beyond the issue's 'something like CHR(72) || CHR(105)' suggestion"
+        ],
+        "specified": false,
+        "reason": "The issue establishes the core bug: a multi-argument SQLite CHAR() loses arguments when written to single-argument-CHR dialects, and it suggests a `CHR(72) || CHR(105)` style fix. That covers the duckdb/postgres/snowflake/bigquery/oracle/spark/trino expectations reasonably. However, the hidden test also pins down exact outputs the issue does not give: tsql must render as `CHAR(72) + CHAR(105) + CHAR(x)`, using the `+` operator and keeping the CHAR name. A reasonable fix could instead produce CONCAT or another form for tsql. The test also expects mysql and clickhouse to keep `CHAR(72, 105, x)` unchanged, which the issue never states. The issue only says \"something like\" for the concatenation form, so the exact output is not determined. The test is therefore not fully specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

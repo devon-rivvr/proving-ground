@@ -27,8 +27,53 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 60.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:07+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "clickhouse"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:50:29+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_sample",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_sample"
+        ],
+        "new_strings": [
+          "SELECT a, COUNT(*) OVER w AS c FROM tbl WHERE a > 0 GROUP BY a HAVING COUNT(*) > 0 WINDOW w AS (ORDER BY a) QUALIFY c > 0 USING SAMPLE SYSTEM (50 PERCENT) ORDER BY a LIMIT 3 OFFSET 1"
+        ],
+        "behaviors_checked": [
+          "USING SAMPLE on DuckDB must be generated before ORDER BY and LIMIT, not after them (the bug the issue describes).",
+          "Sample placement after WHERE, GROUP BY, HAVING and QUALIFY, as the issue says the DuckDB docs require.",
+          "Round-trip of the sample clause with its existing formatting: SYSTEM (50 PERCENT) for a percent sample, RESERVOIR for a row sample.",
+          "The WINDOW clause and OFFSET appearing in the same query; the issue names WINDOW as a case to check, and OFFSET is part of the LIMIT modifier."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact SYSTEM sampling method for a percent sample. The issue gives no example of a percent sample, but the existing test in the file already maps `10%` to SYSTEM, so a fix that keeps the current behavior gets it right."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug clearly: DuckDB's USING SAMPLE is emitted after ORDER BY/LIMIT, and DuckDB rejects that. It gives the expected position (after WHERE, GROUP BY, HAVING and QUALIFY, before ORDER BY and LIMIT) and says the same applies to WINDOW. The hidden test's new assertion is a query with WHERE, GROUP BY, HAVING, WINDOW, QUALIFY, USING SAMPLE, ORDER BY and LIMIT with OFFSET. The expected output is the identity round-trip with the sample placed before ORDER BY. The only formatting detail beyond the issue is the SYSTEM (50 PERCENT) rendering, which the existing assertions in the same test already establish and which a fix that does not change sample rendering keeps. The failure before the fix is exactly the misplacement the issue describes, so a reasonable fix that moves the sample before ORDER BY/LIMIT passes the test."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_duckdb.py::TestDuckDB.test_sample"
+    ],
+    "review": null
+  },
   "env": "a657e99b058a"
 }

@@ -29,8 +29,55 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 68.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:06+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "mysql"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:49:35+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_mysql.py::TestMySQL.test_weight_string",
+        "tests": [
+          "tests.dialects.test_mysql.TestMySQL::test_weight_string"
+        ],
+        "new_strings": [
+          "SELECT WEIGHT_STRING('1' AS CHAR(1))",
+          "SELECT WEIGHT_STRING('ab' AS BINARY(4))",
+          "SELECT WEIGHT_STRING('ab')",
+          "SELECT WEIGHT_STRING('ab', 0, 3, 0)",
+          "SELECT weight_string('ab', 0, 3, 0)"
+        ],
+        "behaviors_checked": [
+          "WEIGHT_STRING('1' AS CHAR(1)) and WEIGHT_STRING('ab' AS BINARY(4)) parse and round-trip in MySQL",
+          "WEIGHT_STRING with extra numeric arguments stays an exp.Anonymous named weight_string",
+          "The expression class for WEIGHT_STRING is exp.WeightString"
+        ],
+        "behaviors_not_in_issue": [
+          "The expression class must be named exp.WeightString",
+          "The AS CHAR/BINARY form must produce a dedicated expression class rather than Anonymous",
+          "Extra-argument WEIGHT_STRING calls must remain Anonymous"
+        ],
+        "specified": false,
+        "reason": "The issue reports a parse error for `weight_string('1' as char(1))` in MySQL and says nothing about the AST node used. The hidden test first asserts `selects[0]` is `exp.WeightString`, and the pre-fix failure is `AttributeError: module 'sqlglot.expressions' has no attribute 'WeightString'`. A grep of the repo finds no existing WEIGHT_STRING, WeightString or weight_string references, so that class name is new and not given by the issue. A reasonable fix could parse the form into an Anonymous node or a differently named class, and would then fail this test. The round-trip output for the AS CHAR/BINARY forms is implied by the issue, but the required class name is not, so the test is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a657e99b058a"
 }

@@ -34,8 +34,118 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 53.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:54+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "postgres",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:17:23+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_duckdb"
+        ],
+        "new_strings": [
+          "SELECT IF(FALSE, ARRAY(), SEQUENCE(1, 1))",
+          "SELECT IF(FALSE, ARRAY(), SEQUENCE(1, 3, 2))",
+          "SELECT IF(FALSE, ARRAY(), SEQUENCE(1, 4))",
+          "SELECT IF(FALSE, ARRAY(), SEQUENCE(5, 2, -1))",
+          "SELECT IF(TRUE, ARRAY(), SEQUENCE(1, 0))",
+          "SELECT IF(TRUE, ARRAY(), SEQUENCE(5, 1, 0))"
+        ],
+        "behaviors_checked": [
+          "Spark output for DuckDB RANGE(...) changes from SEQUENCE(...) / ARRAY() to IF(FALSE, ARRAY(), SEQUENCE(...)) / IF(TRUE, ARRAY(), SEQUENCE(...)), as shown in the test diff and failure.",
+          "The issue's CASE/IF simplification behavior: collapsing a constant CASE/IF to one branch should preserve the unified result type, e.g. by casting the surviving branch or not collapsing."
+        ],
+        "behaviors_not_in_issue": [
+          "How DuckDB RANGE() is transpiled to Spark. The issue never mentions RANGE, Spark, or the IF(FALSE, ARRAY(), SEQUENCE(...)) wrapping.",
+          "The exact shape of the Spark IF/ARRAY/SEQUENCE expression. Nothing in the issue determines this form, and a reasonable fix could produce a different but equivalent string."
+        ],
+        "specified": false,
+        "reason": "The only behavior the failing assertion checks is the Spark SQL generated for DuckDB's RANGE function. The test diff changes the expected Spark output from `SEQUENCE(1, 4)` to `IF(FALSE, ARRAY(), SEQUENCE(1, 4))`, and similarly for the other RANGE cases. The issue is about `simplify_conditionals` dropping a CASE/IF's result type when it collapses a constant condition. It never mentions RANGE, Spark, or any change to how RANGE is generated. The new IF(...) wrapping is a specific output form that the issue does not determine, and a reasonable fix to the issue would not produce it. A competent engineer following only the issue would have no basis to emit this exact string, so the hidden test is not specified."
+      },
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_snowflake"
+        ],
+        "new_strings": [
+          "IF(FALSE, ARRAY[], SEQUENCE(0, 2))"
+        ],
+        "behaviors_checked": [
+          "Snowflake GENERATE_ARRAY/ARRAY_GENERATE_RANGE(0, 3) transpiled to presto must produce 'IF(FALSE, ARRAY[], SEQUENCE(0, 2))' instead of 'SEQUENCE(0, 2)'",
+          "The issue's requirement that a CASE/IF collapse must not lose the result type, satisfied either by casting the surviving branch or by not collapsing when branch types differ or are unknown"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact presto output 'IF(FALSE, ARRAY[], SEQUENCE(0, 2))' for a constant-false condition with an empty-array branch, which is one specific way of not collapsing the IF",
+          "Choosing to keep the uncollapsed IF rather than wrapping the surviving branch in a CAST, which the issue offers as an equal alternative"
+        ],
+        "specified": false,
+        "reason": "The issue offers two acceptable fixes: wrap the surviving branch in a CAST to the unified type, or do not collapse the CASE/IF when branch types differ or are unknown. The hidden test's only changed expectation is the presto output for the GENERATE_ARRAY case, changing from 'SEQUENCE(0, 2)' to 'IF(FALSE, ARRAY[], SEQUENCE(0, 2))'. That string is the output of the non-collapse option, with a specific form ('ARRAY[]' as the other branch). A reasonable fix that instead casts the surviving branch, or that leaves the IF in a different shape, would produce a different string and fail. The issue does not choose between these options or specify this exact output, so the test pins an implementation choice the issue leaves open."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A constant CASE/IF whose surviving branch has a different type from the CASE should not silently lose its type (fix via cast or by not collapsing).",
+          "Collapsing constant CASE/IF into a single branch is kept for same-typed or untyped branches (existing behavior the fixture still expects elsewhere in the file).",
+          "The exact simplified output of CASE/IF expressions with constant conditions (e.g. IF(TRUE, x, y) -> CASE WHEN TRUE THEN x ELSE y END, IF(FALSE, x) -> CASE WHEN FALSE THEN x END, CASE 4 WHEN ... -> CASE WHEN FALSE THEN ... WHEN TRUE THEN w END, trailing WHEN TRUE branches retained)."
+        ],
+        "behaviors_not_in_issue": [
+          "Never collapsing a CASE/IF with a constant condition, even when the branch types are identical or unknown (the fixture now expects IF(TRUE, x, y) to stay as a CASE).",
+          "Rewriting CASE <value> WHEN <literal> branches into CASE WHEN FALSE/TRUE ... form, and keeping trailing WHEN TRUE branches instead of collapsing them to ELSE.",
+          "Converting IF(FALSE, x) (no else) into CASE WHEN FALSE THEN x END rather than NULL.",
+          "The exact textual shape of the simplified output for the many constant-CASE fixtures in simplify.sql."
+        ],
+        "specified": false,
+        "reason": "The issue only says that when a constant CASE/IF is collapsed and the surviving branch's type differs from the CASE's type, the result should be cast to that type, or the CASE should not be collapsed when branch types differ or are unknown. The hidden fixture diff goes much further: it stops collapsing constant CASE/IF expressions entirely, including cases with identical or unknown-typed branches (e.g. IF(TRUE, x, y) now stays as CASE WHEN TRUE THEN x ELSE y END). It also changes exact output shapes the issue never mentions: IF(FALSE, x) becomes CASE WHEN FALSE THEN x END instead of NULL, CASE 4 WHEN 1 ... ELSE w becomes CASE WHEN FALSE ... WHEN TRUE THEN w END, and trailing WHEN TRUE branches are kept rather than folded into ELSE. The failing assertion ('CASE WHEN FALSE THEN x END' vs 'NULL') reflects this specific design choice. A reasonable cast-based fix, or a narrower no-collapse fix limited to mismatched or unknown types, would produce different text for many of these fixture lines, so the test depends on details the issue does not give."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify_conditional_result_type",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify_conditional_result_type"
+        ],
+        "new_strings": [
+          "CASE WHEN FALSE THEN 0::BIGINT ELSE 2147483647::INT END",
+          "CASE WHEN p THEN 1 WHEN TRUE THEN 2 ELSE 3 END",
+          "IF(TRUE, 7, 2)",
+          "IF(TRUE, 7::DECIMAL(5, 2), 2::DECIMAL(5, 2))"
+        ],
+        "behaviors_checked": [
+          "Unannotated IF/CASE with constant condition must not be collapsed (the issue allows not collapsing when types are unknown)",
+          "Collapsing is skipped when the surviving branch's type differs from the other branch (IF(TRUE, 7, 1.5), and BIGINT vs INT in CASE)",
+          "Collapsing still happens for IF(TRUE, 7, 2) when both branches are INT",
+          "Partially annotated CASE with a branch of unknown type is left unchanged",
+          "Same-type DECIMAL(5,2) branches are not collapsed (IF(TRUE, 7::DECIMAL(5, 2), 2::DECIMAL(5, 2)))"
+        ],
+        "behaviors_not_in_issue": [
+          "Same-type DECIMAL(5,2) branches must NOT be collapsed. The issue's rule is to avoid collapsing when branch types differ or are unknown, so a fix that collapses same-typed branches would be reasonable, yet this test rejects it."
+        ],
+        "specified": false,
+        "reason": "Most of the test follows from the issue: a CASE/IF with unknown branch types should not be collapsed, differing branch types (INT vs DECIMAL, BIGINT vs INT) should not be collapsed, and same-type INT branches may still be collapsed. The exception is the DECIMAL(5,2) case. Both branches there have the same type, and the issue's rule (\"not collapsed when branch types differ or are unknown\") would permit collapsing them. The test nonetheless expects no folding. That expectation depends on an unstated implementation detail, such as how parameterized DECIMAL types are compared or annotated. A reasonable fix that collapses same-typed branches would fail this subtest, so the test is not fully specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

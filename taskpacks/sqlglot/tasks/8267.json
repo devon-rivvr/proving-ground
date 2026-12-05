@@ -27,8 +27,52 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 38.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:00:50+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:32:28+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+        ],
+        "new_strings": [
+          "SELECT RANK() OVER (ORDER BY x RANGE BETWEEN CURRENT ROW AND 1 + 1 FOLLOWING) FROM tbl",
+          "SELECT RANK() OVER (RANGE BETWEEN CURRENT ROW AND CURRENT ROW) FROM tbl",
+          "SELECT RANK() OVER (RANGE BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING) FROM tbl"
+        ],
+        "behaviors_checked": [
+          "RANGE BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING round-trips in SQLite (BETWEEN form kept)",
+          "RANGE BETWEEN CURRENT ROW AND CURRENT ROW round-trips unchanged",
+          "RANGE BETWEEN CURRENT ROW AND 1 + 1 FOLLOWING with ORDER BY round-trips unchanged",
+          "Existing short form RANGE CURRENT ROW still round-trips"
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue states the expected behavior directly: when a RANGE frame starting at CURRENT ROW has an end bound, the generator must keep the BETWEEN form, and only frames with no end bound may use the short form. The current windowspec_sql in sqlglot/generators/sqlite.py collapses any RANGE frame starting at CURRENT ROW, ignoring `end`, which is exactly the failure shown. The hidden test's three BETWEEN cases all have an explicit end, so the issue's rule (\"keep the BETWEEN form whenever end is set\") covers them, including CURRENT ROW AND CURRENT ROW. The \"1 + 1 FOLLOWING\" case falls to the base generator's existing windowspec rendering, which any fix that stops the short-form collapse would reuse. The remaining short-form assertion already passes. Nothing in the test requires an unstated name, message or option."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite"
+    ],
+    "review": null
+  },
   "env": "08f571bc2ca1"
 }

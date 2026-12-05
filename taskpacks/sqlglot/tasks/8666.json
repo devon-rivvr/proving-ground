@@ -27,8 +27,50 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 45.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:30+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "teradata",
+        "snowflake",
+        "duckdb",
+        "postgres"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:56:25+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_teradata.py::TestTeradata.test_locking",
+        "tests": [
+          "tests.dialects.test_teradata.TestTeradata::test_locking"
+        ],
+        "new_strings": [],
+        "specified": true,
+        "behaviors_checked": [
+          "Transpiling 'LOCKING ROW FOR ACCESS SELECT * FROM t' from teradata to duckdb and snowflake yields 'SELECT * FROM t' (the modifier is dropped, query kept)",
+          "Teradata-to-Teradata round trip of the LOCKING statement stays unchanged (already works via the existing lockingstatement_sql generator)",
+          "The existing identity tests (LOCKING variants, CREATE VIEW ... AS LOCKING) continue to pass"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact warning text or whether the warning is emitted (validate_all does not check warnings)"
+        ],
+        "reason": "The issue states the expected behavior for non-Teradata targets: the LOCKING modifier is dropped with an unsupported warning and the query is kept, giving SELECT * FROM t. The hidden test's new validate_all asserts exactly that output for duckdb and snowflake, and the Teradata identity output is already produced by the existing lockingstatement_sql generator. The failure before the fix is the ValueError from the base generator for LockingStatement, which the issue describes. The other identity assertions in the test already pass before the fix, so they are not new requirements. Nothing in the test depends on an unstated message or name."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "cb1f7efa69a7"
 }

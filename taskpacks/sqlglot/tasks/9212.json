@@ -30,8 +30,102 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 51.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:51+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "postgres",
+        "duckdb"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script",
+        "block2 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:16:33+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_regexp_full_match_to_postgres",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_regexp_full_match_to_postgres"
+        ],
+        "new_strings": [
+          "SELECT 'a_c%' SIMILAR TO 'a_c%'",
+          "SELECT 'abc' SIMILAR TO 'a.c'",
+          "SELECT 'abc' SIMILAR TO 'abc', 'xabc' SIMILAR TO 'abc'",
+          "SELECT 'abc' SIMILAR TO p FROM (VALUES ('abc')) AS t(p)",
+          "SELECT 'xabc' NOT SIMILAR TO 'abc'",
+          "SELECT ('abc' SIMILAR TO 'abc') || '!', '!' || ('abc' SIMILAR TO 'abc')",
+          "SELECT ('abc' SIMILAR TO 'abc'), ('xabc' SIMILAR TO 'abc')",
+          "SELECT NOT ('xabc' SIMILAR TO 'abc')",
+          "SELECT REGEXP_FULL_MATCH('ABC', 'abc', 'i')",
+          "SELECT REGEXP_FULL_MATCH('abc', 'abc') || '!', '!' || REGEXP_FULL_MATCH('abc', 'abc')"
+        ],
+        "behaviors_checked": [
+          "DuckDB SIMILAR TO parsed as regex-style RegexpFullMatch (issue's proposed fix)",
+          "Postgres output of RegexpFullMatch as parenthesized SIMILAR TO, including NOT and concatenation",
+          "UnsupportedError for regex-style DuckDB patterns, non-literal patterns, and flags when writing Postgres",
+          "Postgres -> DuckDB conversion of SIMILAR TO to REGEXP_FULL_MATCH (issue example)"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact Postgres output format: parentheses around 'x SIMILAR TO y' and 'NOT (...)' wrapping",
+          "Writing DuckDB REGEXP_FULL_MATCH to Postgres as SIMILAR TO at all, rather than another conversion or unsupported",
+          "Raising UnsupportedError for DuckDB regex patterns such as 'a.c' and 'a_c%' when writing Postgres",
+          "Raising UnsupportedError for the 'i' flag form of REGEXP_FULL_MATCH when writing Postgres"
+        ],
+        "specified": false,
+        "reason": "The issue describes the bug (SIMILAR TO patterns passed through unchanged) and proposes parsing DuckDB SIMILAR TO as RegexpFullMatch, with conversion to regex in the DuckDB direction. The hidden test instead checks the reverse direction: writing RegexpFullMatch to Postgres produces an exact parenthesized 'x SIMILAR TO y' form, including NOT (...) and concatenation with parentheses. The issue never states that output format, and the current code has no such Postgres generation. The test also requires UnsupportedError for several specific cases (regex-style 'a.c', 'a_c%' literals, flags), which the issue does not spell out for the Postgres writer. A reasonable fix could produce a different Postgres form (e.g. a POSIX ~ operator or no parentheses) and fail these exact assertions."
+      },
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_similar_to",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_similar_to"
+        ],
+        "new_strings": [
+          "NOT REGEXP_FULL_MATCH(x, 'a.c')",
+          "NOT x LIKE '%b%'",
+          "REGEXP_FULL_MATCH(x, 'a_c%')",
+          "x LIKE 'a.c^$'",
+          "x LIKE 'a_c%'",
+          "x NOT SIMILAR TO '%b%'",
+          "x NOT SIMILAR TO 'a.c'",
+          "x SIMILAR TO '(a|b)%'",
+          "x SIMILAR TO '[[:digit:]%]'",
+          "x SIMILAR TO 'a!_c' ESCAPE '!'",
+          "x SIMILAR TO 'a_c%'",
+          "x SIMILAR TO ('a.c^$')",
+          "x SIMILAR TO y"
+        ],
+        "behaviors_checked": [
+          "DuckDB parses SIMILAR TO as a regex (REGEXP_FULL_MATCH) on identity round-trip",
+          "Postgres SIMILAR TO with only % and _ wildcards and no regex metacharacters is emitted as LIKE (and NOT SIMILAR TO as NOT LIKE)",
+          "Postgres SIMILAR TO with '.', '^', '$' literal characters emitted as LIKE",
+          "Postgres SIMILAR TO patterns containing '(a|b)', '\\d', '[[:digit:]%]' raise UnsupportedError",
+          "Custom ESCAPE clause raises UnsupportedError",
+          "Non-literal pattern (column y) raises UnsupportedError",
+          "Redshift SIMILAR TO read as LIKE"
+        ],
+        "behaviors_not_in_issue": [
+          "Choosing LIKE as the output when the SIMILAR TO pattern has only SQL wildcards; the issue's expected output is a regex (REGEXP_FULL_MATCH) conversion for the example.",
+          "Raising UnsupportedError for regex-valid constructs such as alternation '(a|b)%' and escapes '\\d' and POSIX classes; the issue only says non-literal patterns and custom ESCAPE characters would be unsupported, so the test's specific set of rejected patterns goes beyond the issue.",
+          "Redshift as a read dialect for SIMILAR TO, which the issue never mentions.",
+          "Exact output form for NOT SIMILAR TO (NOT REGEXP_FULL_MATCH vs NOT LIKE) is determined by the test's chosen conversion strategy rather than the issue."
+        ],
+        "specified": false,
+        "reason": "The issue asks for SIMILAR TO to be converted to an equivalent DuckDB form, and its example expects a regex output (REGEXP_FULL_MATCH('abc', 'a.c')). The hidden test instead requires a specific strategy: patterns made only of SQL wildcards must become LIKE (e.g. 'a_c%' -> x LIKE 'a_c%', NOT SIMILAR TO '%b%' -> NOT x LIKE '%b%'), while others become REGEXP_FULL_MATCH. The issue does not choose between these outputs, so a reasonable regex-only fix would fail the test. The test also requires UnsupportedError for regex-valid patterns like '(a|b)%', '\\d' and '[[:digit:]%]', which the issue never lists as unsupported (it only names non-literal patterns and custom ESCAPE characters). The identity expectation that DuckDB's SIMILAR TO parses to RegexpFullMatch is implied by the issue, but the output-form and unsupported-set choices are not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

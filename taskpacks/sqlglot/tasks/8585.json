@@ -30,8 +30,71 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 61.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:11+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "doris"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:52:32+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_doris.py::TestDoris.test_match",
+        "tests": [
+          "tests.dialects.test_doris.TestDoris::test_match"
+        ],
+        "new_strings": [
+          "SELECT * FROM t WHERE NOT c MATCH_ALL 'word1 word2'",
+          "SELECT * FROM t WHERE NOT c MATCH_ANY 'x' AND d MATCH_ALL 'y' OR e = 1",
+          "SELECT * FROM t WHERE c MATCH 'hello world' USING ANALYZER std_analyzer",
+          "SELECT * FROM t WHERE c MATCH 'x'",
+          "SELECT * FROM t WHERE c MATCH_ALL 'x'",
+          "SELECT * FROM t WHERE c MATCH_ANY 'x' USING ANALYZER",
+          "SELECT * FROM t WHERE c MATCH_ANY 'x' USING ANALYZER `kw_analyzer`",
+          "SELECT * FROM t WHERE c MATCH_PHRASE 'word1 word2 ~3'",
+          "SELECT * FROM t WHERE c MATCH_PHRASE 'word1 word2 ~3+'",
+          "SELECT * FROM t WHERE c MATCH_REGEXP '^key_word.*'",
+          "SELECT * FROM t WHERE c NOT LIKE 'x%'",
+          "SELECT * FROM t WHERE c NOT MATCH_ALL 'word1 word2'",
+          "SELECT * FROM t WHERE c match_regexp '^key_word.*'",
+          "SELECT c AS `match_any` FROM t",
+          "SELECT c AS match_any FROM t"
+        ],
+        "behaviors_checked": [
+          "Parsing of MATCH, MATCH_ANY, MATCH_ALL, MATCH_PHRASE, MATCH_PHRASE_PREFIX, MATCH_PHRASE_EDGE, MATCH_REGEXP as infix operators in the Doris dialect (stated in issue)",
+          "Trailing USING ANALYZER <name> clause (stated in issue)",
+          "Representation of the operator variant as a 'kind' arg on exp.Match (not stated in issue; existing exp.Match in expressions/core.py has no kind arg)",
+          "Analyzer argument representation and ParseError on missing analyzer name (not stated in issue)",
+          "Cross-dialect generation: sqlite output for MATCH passthrough and UnsupportedError for MATCH_ALL (not mentioned in issue)",
+          "NOT placement normalization (c NOT MATCH_ALL -> NOT c MATCH_ALL), regexp uppercasing, and identifier quoting of match_any alias (not mentioned in issue)"
+        ],
+        "behaviors_not_in_issue": [
+          "AST 'kind' argument values (ANY, ALL, PHRASE, PHRASE_PREFIX, PHRASE_EDGE, REGEXP) on the Match node",
+          "sqlite generation behavior and UnsupportedError for MATCH_ALL",
+          "ParseError on a dangling USING ANALYZER with no name",
+          "NOT c MATCH_ALL normalization in output",
+          "Uppercasing of match_regexp to MATCH_REGEXP",
+          "Exact round-trip output strings for the Doris identity checks"
+        ],
+        "specified": false,
+        "reason": "The issue specifies that the Doris full-text operators should parse as infix operators with a string right operand and an optional trailing USING ANALYZER clause. The current code has exp.Match with no kind or analyzer arg, and the generator just emits MATCH. The hidden test additionally requires a specific AST representation (match.args['kind'] with values like ANY, PHRASE_PREFIX), specific analyzer handling including a ParseError on a missing name, and specific cross-dialect behavior (MATCH passes to sqlite, MATCH_ALL raises UnsupportedError). None of these are stated in the issue, and a reasonable fix could choose differently, so the test is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "fbb984668e7c"
 }

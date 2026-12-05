@@ -29,8 +29,71 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 59.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:23+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:27:02+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_create_trigger",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_create_trigger"
+        ],
+        "new_strings": [
+          "EXPLAIN QUERY PLAN ",
+          "SELECT CASE WHEN NEW.x THEN 1 END; SELECT 2; END"
+        ],
+        "behaviors_checked": [
+          "In SQLite, a bare trailing END in a statement sequence must parse as COMMIT (the issue's core bug), so 'BEGIN; ...; END' should yield 'COMMIT' rather than 'END' as a column.",
+          "BEGIN in SQLite is rendered as 'BEGIN TRANSACTION', which matches existing behavior and the issue's comparison with COMMIT TRANSACTION.",
+          "A CREATE TEMP TRIGGER body with inner semicolons falls back to a Command with a parser-logger warning, and the EXPLAIN QUERY PLAN prefix variant is handled the same way. The failure output shows these parts already match before the fix, so they are existing behavior, not new requirements."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact handling of EXPLAIN QUERY PLAN prefixed CREATE TEMP TRIGGER statements and the Command-fallback logging for TEMP triggers. These are existing behavior that the issue does not mention, but a reasonable fix would not change them."
+        ],
+        "specified": true,
+        "reason": "The only failing part before the fix is the trailing bare END, which should be COMMIT. The issue states exactly that END should parse as a commit in SQLite, so the expected 'COMMIT' output follows from the issue. The rest of the test (BEGIN to BEGIN TRANSACTION, the trigger falling back to Command, and the logger warning) is existing behavior that a reasonable fix leaves unchanged. The test is therefore specified."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_end_transaction",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_end_transaction"
+        ],
+        "new_strings": [
+          "BEGIN TRANSACTION; COMMIT"
+        ],
+        "behaviors_checked": [
+          "END parses as a Commit and regenerates as COMMIT in SQLite, as the issue asks for COMMIT-equivalent parsing",
+          "END TRANSACTION parses as a Commit, as the issue states both should",
+          "Inside a BEGIN block, END as the final statement yields a Commit, and output is 'BEGIN TRANSACTION; COMMIT' via existing BEGIN/COMMIT generation",
+          "END used as a column in an expression (end + 1) still round-trips unchanged, which a reasonable fix keeps since END is only a statement keyword"
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue states that END and END TRANSACTION are SQLite aliases for COMMIT and should parse to a Commit like COMMIT does, with the expected output being COMMIT. The test's expected outputs (\"COMMIT\" and \"BEGIN TRANSACTION; COMMIT\") follow from the existing generation of exp.Commit and exp.Begin, which the issue's COMMIT TRANSACTION example already shows. The final check, that \"end + 1\" round-trips unchanged, is a natural constraint: END must still be usable as an identifier outside statement position, and any reasonable fix that makes END a statement keyword preserves this. Nothing in the test requires an unstated message, name, or option."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_sqlite.py::TestSQLite.test_create_trigger",
+      "tests/dialects/test_sqlite.py::TestSQLite.test_end_transaction"
+    ],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

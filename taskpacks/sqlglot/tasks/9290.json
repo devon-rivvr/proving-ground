@@ -28,8 +28,53 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 59.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:14+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:24:23+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_current_time_precision",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_current_time_precision"
+        ],
+        "new_strings": [
+          "SELECT CURRENT_TIME, CURRENT_TIME(0), CURRENT_TIME(3)",
+          "SELECT CURRENT_TIMESTAMP, CURRENT_TIMESTAMP(0), CURRENT_TIMESTAMP(3)"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "CURRENT_TIME with no argument must generate without parentheses (issue's expected output 'SELECT CURRENT_TIME').",
+          "CURRENT_TIME(3) and CURRENT_TIME(0) must round-trip with their precision argument preserved.",
+          "CURRENT_TIMESTAMP with no argument must round-trip without parentheses.",
+          "CURRENT_TIMESTAMP(3) must keep its precision argument (issue's expected output 'SELECT CURRENT_TIMESTAMP(3)')."
+        ],
+        "behaviors_not_in_issue": [
+          "CURRENT_TIMESTAMP(0) round-trip is not named literally in the issue, but it is the same precision-preservation behavior the issue asks for, so any fix that keeps the argument handles it."
+        ],
+        "reason": "The issue states the exact expected Postgres output: CURRENT_TIME must not gain empty parentheses, and CURRENT_TIMESTAMP(3) must keep its precision argument. The hidden test checks those same round-trips, plus the (0) precision variants, which follow from the same fix. In the current code, the Postgres generator maps CurrentTimestamp to a fixed \"CURRENT_TIMESTAMP\" string, which drops the argument, and CurrentTime falls through to the generic function path, which emits \"CURRENT_TIME()\". Fixing both to preserve the optional precision gives the test's expected output, so nothing beyond the issue is required."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_postgres.py::TestPostgres.test_current_time_precision"
+    ],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

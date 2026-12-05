@@ -29,8 +29,69 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 44.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:00:08+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "bigquery",
+        "duckdb",
+        "snowflake",
+        "postgres"
+      ],
+      "jobs": 3,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:23:36+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_bigquery.py::TestBigQuery.test_week",
+        "tests": [
+          "tests.dialects.test_bigquery.TestBigQuery::test_week"
+        ],
+        "new_strings": [
+          "SELECT (DATE_TRUNC('WEEK', CAST('2008-11-10 14:30:00+00' AS TIMESTAMPTZ) AT TIME ZONE 'America/New_York' + INTERVAL '1' DAY) + INTERVAL '-1' DAY) AT TIME ZONE 'America/New_York'",
+          "SELECT DATETIME_TRUNC(CAST('2008-11-10 14:30:00' AS DATETIME), WEEK)",
+          "SELECT DATETIME_TRUNC(DATETIME '2008-11-10 14:30:00', WEEK(SUNDAY))",
+          "SELECT DATETIME_TRUNC(DATETIME '2008-11-10 14:30:00', WEEK)",
+          "SELECT DATE_TRUNC('WEEK', CAST('2008-11-10 14:30:00' AS TIMESTAMPTZ) + INTERVAL '1' DAY) + INTERVAL '-1' DAY",
+          "SELECT DATE_TRUNC('WEEK', CAST(CAST('2008-11-10 14:30:00' AS TIMESTAMP) AS TIMESTAMP) + INTERVAL '1' DAY) + INTERVAL '-1' DAY",
+          "SELECT DATE_TRUNC(CAST('2008-11-10' AS DATE), WEEK)",
+          "SELECT TIMESTAMP_TRUNC(CAST('2008-11-10 14:30:00' AS TIMESTAMP), WEEK)",
+          "SELECT TIMESTAMP_TRUNC(CAST('2008-11-10 14:30:00+00' AS TIMESTAMP), WEEK, 'America/New_York')",
+          "SELECT TIMESTAMP_TRUNC(TIMESTAMP '2008-11-10 14:30:00', WEEK(SUNDAY))",
+          "SELECT TIMESTAMP_TRUNC(TIMESTAMP '2008-11-10 14:30:00', WEEK)",
+          "SELECT TIMESTAMP_TRUNC(TIMESTAMP '2008-11-10 14:30:00+00', WEEK, 'America/New_York')"
+        ],
+        "behaviors_checked": [
+          "LAST_DAY(x, WEEK(<day>)) and LAST_DAY(x, WEEK) transpile to DuckDB with the Sunday/Monday week-start shift (the first validate_all blocks)",
+          "Bare WEEK in DATE_TRUNC/TIMESTAMP_TRUNC/DATETIME_TRUNC from BigQuery is treated as WEEK(SUNDAY), so DuckDB emits the Sunday-shifted form (the failing assertion)",
+          "Bare WEEK in BigQuery DATE_TRUNC emits UnsupportedError for snowflake, mysql, spark, exasol and clickhouse, with warnings for dialects lacking week-start syntax",
+          "DATE_DIFF and LAST_DAY with WEEK(SUNDAY) change snowflake output to UnsupportedError, and tsql DATEDIFF is kept",
+          "TIMESTAMP_TRUNC with WEEK and a time zone argument emits a specific DuckDB AT TIME ZONE form",
+          "DATE_TRUNC(x, ISOWEEK) emits DuckDB DATE_TRUNC('WEEK', ...) with no warning",
+          "EXTRACT(WEEK(THURSDAY)) emits UnsupportedError for hive, snowflake and spark"
+        ],
+        "behaviors_not_in_issue": [
+          "Which dialects should emit UnsupportedError versus a degraded plain-unit output for WEEK(<day>) and bare WEEK (the issue explicitly leaves this shape open and asks for direction)",
+          "The exact DuckDB SQL shape for the bare-WEEK TIMESTAMP_TRUNC case with a time zone argument",
+          "Snowflake output for bare WEEK and WEEK(SUNDAY) in DATE_DIFF and LAST_DAY changing to UnsupportedError; the issue says the Snowflake path should not be shared and pins its existing reading",
+          "Whether bare WEEK in LAST_DAY means Sunday-based weeks; the issue states this as an open question and does not assert it",
+          "Exact expected DuckDB output for TIMESTAMP_TRUNC/DATETIME_TRUNC with WEEK(SUNDAY) and the cast forms used"
+        ],
+        "specified": false,
+        "reason": "The failing assertion is the bare-WEEK DATE_TRUNC case, which is item 2 of the issue. The issue does not settle that behavior: it says it is not asking for a patch without steering, leaves the fix shape open (parser normalisation vs. BigQuery/DuckDB-only handling), and explicitly flags the bare-WEEK-as-Sunday reading for LAST_DAY as an unverified open question. A reasonable fix could legitimately take a different route and still meet the issue, so the test's exact expectation is not pinned by the issue.\n\nThe test also asserts many behaviours the issue never states: UnsupportedError for snowflake, mysql, spark, exasol and clickhouse on bare and WEEK(SUNDAY) forms; a changed snowflake output for DATE_DIFF and LAST_DAY; exact DuckDB SQL for TIMESTAMP_TRUNC with a time zone argument and for DATETIME_TRUNC; and the EXTRACT(WEEK(THURSDAY)) warnings. The issue explicitly says the Snowflake path should not be shared, and its own write-up shows that the naive fix alters many of these outputs, so the test's specific choices are design decisions the issue does not make. Item 1 (LAST_DAY with WEEK(<day>) dropping the unit) is specified, but the test as a whole is not."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "67c2067690e4"
 }

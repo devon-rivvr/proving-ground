@@ -27,8 +27,49 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 44.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:00:28+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "sqlite"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:26:52+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+        ],
+        "new_strings": [
+          "SELECT * FROM t WHERE a REGEXP 'x'"
+        ],
+        "behaviors_checked": [
+          "SQLite round-trip of `a REGEXP 'x'` in a WHERE clause must output `a REGEXP 'x'` rather than `REGEXP_LIKE(a, 'x')`. The issue requests rendering exp.RegexpLike as the REGEXP binary operator for SQLite. The failure output confirms the parser already produces RegexpLike and only the generator is wrong."
+        ],
+        "behaviors_not_in_issue": [
+          "Other assertions in test_sqlite were already passing before the fix and are not part of the diff."
+        ],
+        "specified": true,
+        "reason": "The issue directly asks for exp.RegexpLike to render as the REGEXP operator for SQLite, so a same-dialect round-trip of `a REGEXP 'x'` must come back unchanged. The failing assertion is exactly the behavior the issue describes, and the expected output is the operator spelling the issue says is canonical. A reasonable fix would produce `a REGEXP 'x'`, so the test is specified."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite"
+    ],
+    "review": null
+  },
   "env": "0b8e22913a4b"
 }

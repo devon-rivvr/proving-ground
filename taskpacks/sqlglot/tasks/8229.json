@@ -38,8 +38,109 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 46.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:00:36+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "mysql"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:29:30+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_mysql.py::TestMySQL.test_analyze",
+        "tests": [
+          "tests.dialects.test_mysql.TestMySQL::test_analyze"
+        ],
+        "new_strings": [
+          "ANALYZE LOCAL TABLE db.t1, db.t2, t3"
+        ],
+        "behaviors_checked": [
+          "MySQL ANALYZE accepts multiple comma-separated table names (ANALYZE TABLE t1, t2 and ANALYZE LOCAL TABLE db.t1, db.t2, t3) without a parse error",
+          "Round-trip output of those statements keeps the TABLE keyword, the LOCAL option, and the comma-separated table list",
+          "Existing ANALYZE forms (LOCAL/NO_WRITE_TO_BINLOG TABLE tbl, UPDATE HISTOGRAM, DROP HISTOGRAM, etc.) continue to round-trip"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact output for the TABLE-less form 'ANALYZE t1, t2' (not asserted by the test)",
+          "A specific internal representation of multiple tables (not checked by the test beyond the generated SQL)"
+        ],
+        "specified": true,
+        "reason": "The issue reports that MySQL ANALYZE with multiple comma-separated tables fails to parse. The hidden test's new lines check that 'ANALYZE TABLE t1, t2' and 'ANALYZE LOCAL TABLE db.t1, db.t2, t3' parse and round-trip. The current parser (sqlglot/parser.py _parse_analyze) matches TABLE as the kind and parses only one table via _parse_table_parts, so it stops at the comma, which matches the reported failure at 't2'. Fixing this means accepting a comma-separated list after TABLE and emitting it back, with the existing kind/options handling already producing the TABLE and LOCAL prefixes. The test's expected strings are the natural round-trip of MySQL's documented syntax (ANALYZE [NO_WRITE_TO_BINLOG | LOCAL] TABLE tbl_name [, tbl_name] ...), which the issue's example is a shorthand for. The only subtle point is the TABLE-less example in the issue, but the test does not assert output for it, so a reasonable fix passes the test."
+      },
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_analyze",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_analyze"
+        ],
+        "new_strings": [
+          "ANALYZE VERBOSE t1, t2"
+        ],
+        "behaviors_checked": [
+          "ANALYZE with a comma-separated list of tables (\"ANALYZE t1, t2\") must parse instead of raising a ParseError, as the issue reports.",
+          "The parsed statement must regenerate as the same text \"ANALYZE t1, t2\" (validate_identity round trip).",
+          "\"ANALYZE VERBOSE t1, t2\" must also round-trip; VERBOSE is already an existing ANALYZE style option in the parser, so this is the same list fix with an option prefix."
+        ],
+        "behaviors_not_in_issue": [
+          "The test runs under the postgres dialect while the issue reports mysql; the failing path is the shared base-parser _parse_analyze, so a fix there covers both."
+        ],
+        "specified": true,
+        "reason": "The issue reports that `ANALYZE t1, t2` fails to parse. The hidden test checks that this input and `ANALYZE VERBOSE t1, t2` round-trip to identical text. The failure happens at the comma after the first table in the shared base-parser `_parse_analyze`, which only consumes a single table via `_parse_table_parts`. Any reasonable fix that accepts a comma-separated table list and regenerates it will produce the same text, since the generator simply prints `this`. VERBOSE is already in ANALYZE_STYLES, so its handling follows from the existing code. The test's postgres dialect is not named in the issue, but postgres uses the same base parser path, so the fix covers it. The expected output is the canonical input itself, so no alternative output is being chosen between."
+      },
+      {
+        "key": "tests/dialects/test_tsql.py::TestTSQL.test_tsql",
+        "tests": [
+          "tests.dialects.test_tsql.TestTSQL::test_tsql"
+        ],
+        "new_strings": [
+          "DROP VIEW a.b.c, a.b.d",
+          "DROP VIEW b.c, b.d"
+        ],
+        "behaviors_checked": [
+          "T-SQL DROP VIEW with multiple comma-separated names parses and round-trips to 'DROP VIEW b.c, b.d' (the only behavior the PR diff adds to test_tsql)"
+        ],
+        "behaviors_not_in_issue": [
+          "T-SQL DROP VIEW accepting multiple comma-separated view names",
+          "Dropping schema-qualified names being reduced to the last two parts in T-SQL DROP VIEW with a comma-separated list"
+        ],
+        "specified": false,
+        "reason": "The issue reports a MySQL parse error for \"ANALYZE t1, t2\". The hidden test that the PR changed adds a T-SQL check, \"DROP VIEW a.b.c, a.b.d\", which fails before the fix with a parse error at the comma. Nothing in the issue mentions T-SQL, DROP VIEW, or multi-name drops, so a competent fix to the MySQL ANALYZE issue would not be expected to make this T-SQL DROP VIEW test pass. The test checks a behavior the issue does not ask for."
+      },
+      {
+        "key": "tests/test_parser.py::TestParser.test_parse_drop_schema",
+        "tests": [
+          "tests.test_parser.TestParser::test_parse_drop_schema"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "ANALYZE TABLE with multiple comma-separated tables in MySQL parsing (the issue's behavior)",
+          "DROP SCHEMA [IF EXISTS] catalog.schema parsing to exp.Drop with tables=[exp.Table(...)] instead of this=exp.Table(...) (the hidden test's behavior)",
+          "Round-trip SQL generation for DROP SCHEMA in None/bigquery/snowflake/duckdb dialects"
+        ],
+        "behaviors_not_in_issue": [
+          "DROP SCHEMA AST shape: the test requires the table under the 'tables' key rather than 'this', which the issue never mentions",
+          "DROP SCHEMA IF EXISTS handling with catalog and single-part names, which the issue does not describe"
+        ],
+        "specified": false,
+        "reason": "The issue reports that MySQL 'ANALYZE t1, t2' fails to parse. The hidden test instead checks that 'DROP SCHEMA ...' produces exp.Drop with the table stored under 'tables=[...]' rather than 'this='. The Drop class already has a 'tables' arg (sqlglot/expressions/ddl.py), but the parser currently fills 'this' for DROP SCHEMA, which is what the failure shows. The issue does not mention DROP at all, so a competent fix for ANALYZE would have no reason to change DROP SCHEMA's AST representation. Passing the test requires a change to DROP parsing that the issue does not ask for, so the test is not specified by the issue."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_mysql.py::TestMySQL.test_analyze",
+      "tests/dialects/test_postgres.py::TestPostgres.test_analyze"
+    ],
+    "review": null
+  },
   "env": "08f571bc2ca1"
 }

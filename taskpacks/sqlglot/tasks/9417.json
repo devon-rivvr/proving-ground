@@ -41,8 +41,97 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 61.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:35+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "postgres",
+        "mysql"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:52:30+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_dialect.py::TestDialect.test_nullsafe_eq",
+        "tests": [
+          "tests.dialects.test_dialect.TestDialect::test_nullsafe_eq"
+        ],
+        "new_strings": [
+          "SELECT a <=> b"
+        ],
+        "behaviors_checked": [
+          "Postgres parsing of <=> must not produce a null-safe comparison (issue's core request)",
+          "Postgres output of IS NOT DISTINCT FROM round-trips as expected (existing behavior)",
+          "MySQL, ClickHouse and Hive read <=> as null-safe equality (existing or newly listed behavior)",
+          "Trino parsing of <=> must raise ParseError (added by the PR's new assertion)"
+        ],
+        "behaviors_not_in_issue": [
+          "Trino must raise ParseError on <=>; the issue never mentions Trino",
+          "ClickHouse and Hive must keep reading <=> as null-safe equality; the issue never mentions these dialects",
+          "The fix must move NULLSAFE_EQ out of the shared base tokenizer so that Trino rejects <=>; the issue does not ask for this structural change"
+        ],
+        "specified": false,
+        "reason": "The issue asks only that <=> stop being read as a null-safe comparison in the postgres dialect, ideally round-tripping as exp.CosineDistance. The hidden test's added content goes further. Its new `with self.assertRaises(ParseError): parse_one(\"SELECT a <=> b\", read=\"trino\")` is the only part the failure actually hits (\"ParseError not raised\"), and the issue says nothing about Trino. A reasonable postgres-only fix would leave Trino inheriting the base tokenizer's NULLSAFE_EQ, so Trino would still parse <=> and the test would fail. Passing it requires a structural change to the shared tokenizer, which the issue does not describe. The clickhouse and hive read cases added by the diff are also unmentioned in the issue. Nothing in the issue determines whether Trino should reject <=>, so the test is not specified."
+      },
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_duckdb"
+        ],
+        "new_strings": [
+          "SELECT LIST_COSINE_DISTANCE([1, 0], [0, 1]) < 0.5",
+          "SELECT [1, 0] <=> [0, 1] < 0.5"
+        ],
+        "behaviors_checked": [
+          "Postgres <=> should not be parsed as a null-safe comparison (issue's subject)",
+          "Round-trip of <=> as exp.CosineDistance (issue's 'ideally' suggestion, applied to postgres)",
+          "DuckDB parsing of <=> as LIST_COSINE_DISTANCE, with <=> binding tighter than < (hidden test's added assertion)"
+        ],
+        "behaviors_not_in_issue": [
+          "DuckDB's <=> operator semantics and its mapping to LIST_COSINE_DISTANCE",
+          "Operator precedence of <=> relative to < in DuckDB",
+          "The exact expected output 'SELECT LIST_COSINE_DISTANCE([1, 0], [0, 1]) < 0.5'"
+        ],
+        "specified": false,
+        "reason": "The issue is about the postgres dialect: <=> should not be read as MySQL's null-safe equality there, and ideally it should round-trip as exp.CosineDistance. The only added assertion in the diff is in test_duckdb, and it checks DuckDB behavior the issue never mentions. It expects DuckDB to parse `[1, 0] <=> [0, 1] < 0.5` as `LIST_COSINE_DISTANCE([1, 0], [0, 1]) < 0.5`. That requires DuckDB to map <=> to cosine distance, and it requires <=> to bind tighter than <. The issue says nothing about DuckDB, precedence, or the LIST_COSINE_DISTANCE output form. The failure shown is exactly this: before the fix, DuckDB outputs `[1, 0] IS NOT DISTINCT FROM ([0, 1] < 0.5)`. A reasonable postgres-only fix would not be expected to produce that DuckDB output, so the test goes beyond what the issue specifies."
+      },
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_extension_distance_operator",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_extension_distance_operator"
+        ],
+        "new_strings": [
+          "a + b <=> c < 0.5",
+          "a OPERATOR(public.<=>) b"
+        ],
+        "behaviors_checked": [
+          "Postgres `<=>` round-trips unchanged in ORDER BY (the first assertion that fails before the fix)",
+          "`a + b <=> c < 0.5` parses as LT over an exp.Operator whose operator arg is '<=>' and whose left side is Add",
+          "`OPERATOR(public.<=>)` round-trips in postgres"
+        ],
+        "behaviors_not_in_issue": [
+          "Parse tree shape: that <=> produces exp.Operator (with `operator` arg and `this`/`expression` children) rather than exp.CosineDistance or another node",
+          "Precedence of <=> relative to + (binds tighter) and < (binds looser), which the issue never mentions",
+          "Qualified OPERATOR(schema.op) syntax round-tripping for <=>"
+        ],
+        "specified": false,
+        "reason": "The issue asks only that <=> in Postgres not be read as a null-safe comparison, optionally round-tripping it, and suggests exp.CosineDistance as a possible target. The hidden test goes further: it requires the node to be exp.Operator with operator == \"<=>\", requires specific precedence (a + b <=> c parses as (a + b) <=> c, and the whole comparison sits under <), and requires OPERATOR(public.<=>) round-tripping. None of these are stated in the issue. The repo already has exp.Operator and generic OPERATOR(...) parsing, so a reasonable fix could map <=> to CosineDistance or a different node, or pick a different precedence, and still satisfy the issue but fail this test."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

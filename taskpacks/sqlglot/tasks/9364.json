@@ -34,8 +34,92 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 51.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:05+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "spark"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:43:06+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries + tests/fixtures/optimizer/merge_subqueries.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_merge_subqueries"
+        ],
+        "new_strings": [],
+        "specified": false,
+        "behaviors_checked": [
+          "Keeping a CTE/subquery unmerged when its UUID() projection is referenced twice in the outer query (the first failing assertion; the issue covers this)",
+          "Keeping a subquery unmerged when a RAND()/RANDOM() projection is referenced twice in the outer query, including inside arithmetic (issue covers this)",
+          "Merging a volatile projection that is referenced only once in the outer query (the issue's proposed rule implies this)",
+          "Keeping a subquery unmerged when a single reference sits in a CROSS JOIN that repeats rows (not in the issue; the issue's suggested rule is reference-count based and would merge it)",
+          "Keeping a subquery unmerged for a parenthesized join, a LATERAL VIEW EXPLODE, and a set-returning UNNEST that repeat the value per emitted row (not in the issue)",
+          "Still merging a volatile projection when the outer query has a join inside a scalar subquery (not in the issue)",
+          "Keeping a subquery unmerged for a correlated scalar subquery reading the outer random value (not in the issue)"
+        ],
+        "behaviors_not_in_issue": [
+          "Single-reference random projection on the repeating side of a CROSS JOIN must keep the subquery",
+          "Parenthesized join, LATERAL VIEW EXPLODE and UNNEST row-repetition cases must keep the subquery",
+          "A join inside a scalar subquery must not block merging of the outer random projection",
+          "Correlated subquery reading a random projection must keep the subquery",
+          "Expected exact rendered outputs for these edge cases (e.g. RANGE(0, 1) AS _0 and COUNT(DISTINCT ...) forms) depend on the particular fix"
+        ],
+        "reason": "The issue describes the core bug: inlining a RAND()/RANDOM()/UUID() projection that the outer query references more than once evaluates it several times, and a fix should keep the subquery in that case. The first failing assertion (the UUID CTE referenced twice) is covered. The hidden test diff, however, adds many more cases the issue never mentions: a single-reference random projection under a CROSS JOIN that repeats rows must stay unmerged, parenthesized joins, LATERAL VIEW EXPLODE and UNNEST must stay unmerged, a join inside a scalar subquery must still merge, and a correlated subquery must stay unmerged. The issue's suggested rule counts outer references, so a reasonable fix following it would merge the single-reference CROSS JOIN case and fail the test. Those cases, and their exact expected outputs, go beyond what the issue specifies, so the test is not fully specified."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_pushdown_predicates"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Predicate on a RANDN()-based projection (s.r < 0.5) is not pushed into the subquery, while a predicate on a deterministic column (s.a = 1) still is, in spark.",
+          "A predicate on a projection that is a scalar subquery containing RAND() is not pushed down, so the random call is not copied into the filter.",
+          "Existing pushdown_predicates fixture cases stay unchanged; the new cases only add the nondeterministic-projection guard."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact output shape of the pushed predicate (TRUE placeholder and AND ordering) beyond what the existing pushdown code already produces.",
+          "Whether a RAND() nested in a scalar subquery counts as a nondeterministic projection; the issue's wording 'projection contains' covers it, though it is not an explicit example."
+        ],
+        "specified": true,
+        "reason": "The issue asks that pushdown not duplicate nondeterministic projections (RAND/RANDOM/RANDN/UUID), and proposes guarding predicates that reference such projections in nodes_for_predicate while still pushing unrelated predicates such as `x > 1`. The new fixture cases follow from that: the spark RANDN predicate stays outside while `s.a = 1` is pushed, and the predicate on a RAND-containing projection is not pushed. The scalar-subquery case is the same duplication bug, since the issue's \"projection contains\" wording covers a nested RAND. The rest of the expected output is the existing pushdown behavior, so a reasonable fix following the issue would pass."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "merge_subqueries/pushdown_predicates must not duplicate RANDOM()/UUID() projections (issue's main bug)",
+          "simplify must not fold `CAST(UUID() AS TEXT) > 'a' OR CAST(UUID() AS TEXT) > 'b'` into a single comparison (the hidden test's new case)",
+          "simplify's existing NONDETERMINISTIC guard (exp.Rand, exp.Randn) is the reference point the issue gives"
+        ],
+        "behaviors_not_in_issue": [
+          "simplify's comparison-range folding (x > a OR x > b -> x > a) must be blocked for nondeterministic UUID() operands inside a CAST",
+          "The simplify fixture case itself, which checks the exact simplified output of a boolean OR over a CAST(UUID()) comparison"
+        ],
+        "specified": false,
+        "reason": "The issue is about merge_subqueries and pushdown_predicates inlining a nondeterministic projection into several places, which changes query results. The hidden test's only change is a new simplify.sql fixture: `CAST(UUID() AS TEXT) > 'a' OR CAST(UUID() AS TEXT) > 'b'` must stay unchanged. Before the fix, simplify folds it to `CAST(UUID() AS TEXT) > 'a'`. That is a predicate-simplification path, not subquery merging or predicate pushdown. The issue does not mention simplify's range/OR folding. It only says simplify already guards Rand/Randn, and the test needs that guard to cover Uuid under a CAST and in OR comparisons. A reasonable fix that addresses the issue's merge/pushdown bug could leave this folding unchanged and still fail the test. Extending the guard to UUID is plausible, but the issue does not say to do it, so the exact simplify output is a separate, unstated requirement."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

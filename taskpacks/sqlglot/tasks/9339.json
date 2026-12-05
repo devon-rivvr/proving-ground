@@ -32,8 +32,100 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 54.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:50+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "postgres"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:37:12+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_tpcds + tests/fixtures/optimizer/tpc-ds/tpc-ds.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_tpcds"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Scalar subquery next to a window function in an ungrouped query should not get MAX() (issue's core bug)",
+          "Scalar subquery in a query whose only aggregate is in HAVING should not get MAX() (issue's second example)",
+          "Hidden fixture changes to TPC-DS expected optimizer output, including queries with uncorrelated scalar subqueries in JOIN ON and WHERE clauses that the PR now leaves as scalar subqueries instead of hoisting them into CROSS JOIN/LEFT JOIN _u_ aliases"
+        ],
+        "behaviors_not_in_issue": [
+          "Uncorrelated scalar subqueries in JOIN ON conditions are no longer unnested into a _u_ join (e.g. my_revenue in TPC-DS 'my_revenue' query now keeps '(SELECT DISTINCT ...)' inline)",
+          "Uncorrelated scalar subqueries in WHERE/HAVING of aggregate queries are no longer hoisted (e.g. TPC-DS 'd_month_seq = (SELECT DISTINCT ...)' and '0.9 * (SELECT ...) < AVG(...)' now left as scalar subqueries)",
+          "Self-join/CTE reuse changes such as dropping the duplicate v2 CTE and rewriting ORDER BY to 'ss_items.item_id'",
+          "Exact output shape of many unrelated TPC-DS queries (CTE ordering, alias numbering like _u_3/_u_5 collapsing into _u_1)"
+        ],
+        "specified": false,
+        "reason": "The hidden test is the whole tpc-ds fixture compared by exact generated SQL. The issue only asks that scalar subqueries next to window functions (and HAVING-only aggregates) not get MAX() wrapping, and its suggested fix only changes the aggregate-detection guard. But the PR's fixture diff changes far more: many TPC-DS queries whose uncorrelated scalar subqueries previously became CROSS/LEFT JOIN _u_ aliases (in JOIN ON clauses, WHERE, and HAVING of ordinary grouped queries) are now left as inline scalar subqueries, CTEs are reshuffled, and an ORDER BY qualifier changes. The failure output confirms this: the my_revenue query's JOIN ON scalar subqueries are expected to stay inline, which is a different unnesting behavior the issue never describes. A reasonable fix following the issue would not reproduce these exact outputs, so the test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_scalar_cardinality",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_unnest_scalar_cardinality"
+        ],
+        "new_strings": [
+          "CREATE TABLE x(a INT); INSERT INTO x VALUES (1), (2); CREATE TABLE y(b INT)",
+          "DELETE FROM y",
+          "INSERT INTO y VALUES (?)",
+          "SELECT (SELECT y.b FROM y) + 1 AS c, RANK() OVER (ORDER BY x.a) AS r FROM x ORDER BY x.a"
+        ],
+        "behaviors_checked": [
+          "An ungrouped query with a window function (RANK() OVER) and a hoisted scalar subquery must not get MAX() wrapped around the subquery column, so the optimized query keeps one row per input row.",
+          "The optimized query returns the same rows as the original when the scalar subquery's table is empty (NULL result), has a NULL value, or has repeated values.",
+          "The rewrite is checked by running the original and optimized SQL on sqlite, so the expected rows come from the original query's semantics."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact generated SQL text is not compared; the test only compares executed rows.",
+          "The multi-row scalar subquery case uses identical values, so it does not depend on how the rewrite picks among rows."
+        ],
+        "specified": true,
+        "reason": "The issue describes the bug exactly: an ungrouped query with a window function (RANK) plus a hoisted scalar subquery gets MAX() wrapped around the subquery column, collapsing rows. The hidden test's failure (one row returned instead of two) is that same collapse. The expected output is the original query's result, which the issue treats as the correct semantics. The test does not check any new name, message or option, and it compares executed results rather than exact SQL text. The NULL-on-empty and repeated-value cases follow from the original query's semantics, which the issue's \"same rows as the input\" requirement covers."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
+        ],
+        "new_strings": [],
+        "specified": false,
+        "behaviors_checked": [
+          "Scalar subquery next to a window function in an ungrouped query gets no MAX() wrapper (the issue's core bug)",
+          "Scalar subquery in a query whose only aggregate is in HAVING is not wrapped in MAX() (issue example)",
+          "Scalar subquery in an aggregate query with a quantified (ALL) comparison, which fails before the fix (failure output)",
+          "Changed expectation: 'SUM(x.a) + (SELECT MAX(y.b)...)' now preserved as a subquery instead of being unnested with MAX()",
+          "Changed expectation: nested 'Aggregate ancestor search stops at the current query' now preserves the inner scalar subquery instead of unnesting it",
+          "Many new fixture cases: DISTINCT ON, named WINDOW, FILTER over grouped rows, whole-row COUNT(x.*), anonymous FAVG in DISTINCT ON, GROUP BY expression matching, set-operation scalar subqueries, HAVING with no aggregates"
+        ],
+        "behaviors_not_in_issue": [
+          "Quantified comparison (`3 < ALL (subquery)`) in an aggregate query: the issue never mentions ALL/ANY quantified subqueries in aggregate queries, yet the first failing assertion is this case",
+          "Scalar subqueries next to a plain aggregate projection (`SUM(x.a) + (SELECT ...)`) are now expected to stay un-unnested; the issue's suggested fix would still produce MAX() there, so this is a different and unexplained change in output",
+          "Nested-aggregate-ancestor case: the expected output changes from unnesting the inner scalar subquery to leaving it in place, which the issue does not describe",
+          "Whole-row reference (`COUNT(x.*)`) making a sibling aggregate group the parent query, DISTINCT ON handling, named-window aggregates, FILTER over GROUP BY rows, and set-operation scalar subqueries: none are in the issue",
+          "Exact output shape for each of these new fixtures (which subqueries are hoisted, which are left alone, alias names) is determined by the reference patch's specific design choices, not by the issue"
+        ],
+        "reason": "The hidden test is the whole fixture file, and the PR changes many expectations beyond what the issue describes. The first failing assertion is `SELECT 3 < ALL (SELECT y.b AS b FROM y) AS c, COUNT(*) AS n FROM x`, a quantified-subquery case in an aggregate query. The issue never mentions ALL or quantified comparisons, so a reasonable fix that follows the issue would still produce `MAX(_u_0.b)` there, and that output would not match the expected output.\n\nThe diff also changes two existing expectations that the issue does not cover. `SUM(x.a) + (SELECT MAX(y.b)...)` used to be unnested to `MAX(_u_0.b)`, and it is now expected to stay as a subquery. The issue's suggested fix would keep the unnesting, so the expected output here comes from a different design choice. The nested-aggregate case has the same problem: the expectation changes from unnesting to not unnesting, and the issue doesn't say which is correct.\n\nMany new fixtures also test behavior the issue never mentions: DISTINCT ON, named WINDOW clauses, FILTER over GROUP BY rows, `COUNT(x.*)`, anonymous `FAVG`, GROUP BY expression matching, set-operation scalar subqueries, and HAVING without aggregates. Their exact expected outputs depend on choices the issue does not make. The issue covers only the window-function and HAVING-only cases, and the test checks much more than that.The hidden test is not specified by the issue. It checks the whole fixture file, and the PR changes behavior the issue does not describe.\n\n- **The first failing assertion is out of scope.** It is `3 < ALL (SELECT ...)` in an aggregate query. The issue never mentions quantified comparisons, so a fix that follows the issue would still produce `MAX(_u_0.b)` there.\n- **Two existing expectations change in ways the issue doesn't cover.** `SUM(x.a) + (SELECT MAX(y.b)...)` used to unnest to `MAX(_u_0.b)` and is now expected to stay a subquery. The issue's suggested fix would keep the unnesting. The nested-aggregate case also flips from unnesting to not unnesting, and the issue doesn't say which is right.\n- **Many new fixtures test unrelated scenarios.** These include DISTINCT ON, named WINDOW clauses, FILTER over grouped rows, `COUNT(x.*)`, anonymous `FAVG`, GROUP BY expression matching, set-operation scalar subqueries, and HAVING without aggregates. Their expected outputs depend on design choices the issue doesn't make.\n\nThe issue does specify the window-function and HAVING-only cases, but the test checks far more than that.\n\n"
+      }
+    ],
+    "needs_review": [
+      "tests/test_optimizer.py::TestOptimizer.test_unnest_scalar_cardinality"
+    ],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

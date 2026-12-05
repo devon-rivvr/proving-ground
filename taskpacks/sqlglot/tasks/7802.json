@@ -27,8 +27,61 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 47.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T15:59:41+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "spark"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 sql",
+        "block2 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:12:14+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+        ],
+        "new_strings": [
+          "SELECT \"_0\".\"pos\" AS \"pos\", \"_0\".\"val\" AS \"val\" FROM \"t\" AS \"t\" CROSS JOIN LATERAL (SELECT \"_t0\".\"pos\" - 1 AS \"pos\", \"_t0\".\"val\" AS \"val\" FROM UNNEST(\"t\".\"arr\") WITH ORDINALITY AS \"_t0\"(\"val\", pos)) AS \"_0\"",
+          "SELECT \"t\".\"k\" AS \"k\", \"foo\".\"x\" AS \"x\", \"foo\".\"y\" AS \"y\" FROM \"t\" AS \"t\" CROSS JOIN LATERAL (SELECT 1 AS \"x\", 2 AS \"y\") AS \"foo\"",
+          "SELECT \"t\".\"k\" AS \"k\", \"x\".\"c\" AS \"c\", \"x\".\"b\" AS \"b\" FROM \"t\" AS \"t\" CROSS JOIN LATERAL (SELECT 1 AS \"a\", 2 AS \"b\") AS \"x\"(\"c\")",
+          "SELECT \"x\".\"c\" AS \"c\", \"x\".\"d\" AS \"d\" FROM \"t\" AS \"t\" CROSS JOIN LATERAL (SELECT 1 AS \"a\", 2 AS \"b\") AS \"x\"(\"c\", \"d\")",
+          "SELECT * FROM t CROSS JOIN LATERAL (SELECT 1 AS a, 2 AS b) AS x(c)",
+          "SELECT * FROM t CROSS JOIN LATERAL (SELECT 1 AS x, 2 AS y) AS foo",
+          "SELECT c, d FROM t CROSS JOIN LATERAL (SELECT 1 AS a, 2 AS b) AS x(c, d)"
+        ],
+        "behaviors_checked": [
+          "qualify() should not raise OptimizeError on the DuckDB LATERAL subquery with WITH ORDINALITY alias _t0(val, pos) and projection `pos - 1 AS pos` (the issue's bug).",
+          "Exact qualified SQL output for that DuckDB query, including the `_0` derived-table alias, the `_t0` qualification, and the unquoted `pos` in the column alias list.",
+          "Exact qualified output for `SELECT * FROM t CROSS JOIN LATERAL (SELECT 1 AS x, 2 AS y) AS foo` (star expansion through a lateral alias).",
+          "Exact qualified output for `SELECT c, d FROM t CROSS JOIN LATERAL (...) AS x(c, d)` (column alias list on a lateral subquery).",
+          "Exact qualified output for `SELECT * FROM t CROSS JOIN LATERAL (SELECT 1 AS a, 2 AS b) AS x(c)` where the alias list is partial and the unaliased column `b` must still be exposed as `x.b`."
+        ],
+        "behaviors_not_in_issue": [
+          "Star expansion through a LATERAL subquery alias with a partial column alias list (x(c)) exposing the remaining column b.",
+          "Column alias list handling for lateral subqueries (AS x(c, d)) beyond the POSEXPLODE case.",
+          "Specific output alias and quoting choices (`_0`, unquoted `pos` in `_t0(\"val\", pos)`) that the issue does not specify."
+        ],
+        "specified": false,
+        "reason": "The issue specifies one behavior: qualify() should stop raising OptimizeError on the generated DuckDB SQL for LATERAL VIEW POSEXPLODE, resolving `pos` against the WITH ORDINALITY column. The hidden test's diff adds four more qualify() cases, each with an exact expected SQL string, covering star expansion through a lateral alias, column alias lists on lateral subqueries, and a partial alias list (`AS x(c)`) that must still expose `x.b`. None of these is mentioned in the issue. The exact expected output strings, including the `_0` derived-table alias and the quoting of `pos` in the alias list, are also choices the issue does not determine. A reasonable fix could produce different but valid qualified SQL for these cases, so the test goes beyond what the issue asks for."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "e568771c0d4c"
 }

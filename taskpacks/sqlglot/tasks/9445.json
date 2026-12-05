@@ -29,8 +29,77 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 61.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:44+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "spark"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:55:01+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_spark.py::TestSpark.test_predicate_precedence",
+        "tests": [
+          "tests.dialects.test_spark.TestSpark::test_predicate_precedence"
+        ],
+        "new_strings": [
+          "'true' NOT LIKE (1 = 2)",
+          "'true' NOT LIKE 1 = 2",
+          "(1 < 2) == TRUE",
+          "(1 <> 2) < TRUE",
+          "(1 = 2) RLIKE '^false$'",
+          "(1 == 2) NOT IN (TRUE)",
+          "(FALSE <=> TRUE) < FALSE",
+          "1 < 2 == TRUE",
+          "1 <> 2 < TRUE",
+          "1 = 1 BETWEEN FALSE AND TRUE",
+          "1 = 2 IN (FALSE)",
+          "1 = 2 RLIKE '^false$'",
+          "1 == 2 NOT IN (TRUE)",
+          "FALSE <=> TRUE < FALSE",
+          "FALSE = TRUE < FALSE",
+          "FALSE BETWEEN (1 = 2) AND (1 < 3)",
+          "FALSE BETWEEN 1 = 2 AND 1 < 3",
+          "SELECT (('1' LIKE '1') = TRUE) < TRUE",
+          "SELECT (1 = 2) ILIKE 'FALSE'",
+          "SELECT 1 = 2 ILIKE 'FALSE'",
+          "SELECT FALSE = (TRUE < FALSE)",
+          "SELECT LIKE('1', '1') = TRUE < TRUE",
+          "SELECT TRUE = ('a' ILIKE 'A' ESCAPE '!')",
+          "SELECT TRUE = ILIKE('a', 'A', '!')"
+        ],
+        "behaviors_checked": [
+          "Spark (spark2, spark, databricks) parses =, ==, <>, != and <, <=, >, >= at one left-associative level, so `FALSE = TRUE < FALSE` groups as `(FALSE = TRUE) < FALSE` and `1 <> 2 < TRUE` as `(1 <> 2) < TRUE`.",
+          "IN, NOT IN, BETWEEN, LIKE, ILIKE, RLIKE bind looser than comparisons, so `1 = 2 IN (FALSE)`, `1 == 2 NOT IN (TRUE)`, `1 = 1 BETWEEN FALSE AND TRUE`, `'a' = 'b' LIKE 'false'`, `1 = 2 RLIKE '^false$'` group as the issue describes.",
+          "BETWEEN bounds are parsed as full comparisons: `FALSE BETWEEN 1 = 2 AND 1 < 3` groups the bounds, a natural consequence of moving range predicates below comparisons.",
+          "Round-trip output of ILIKE with escape (`ILIKE('a','A','!')` -> `'a' ILIKE 'A' ESCAPE '!'`) and LIKE(...) as a function call, which are existing behaviours that the precedence change should not alter.",
+          "<=> (null-safe equality) placed at the same level as the other comparison operators, which follows from merging the EQUALITY and COMPARISON levels."
+        ],
+        "behaviors_not_in_issue": [
+          "Explicit listing of <=> among the comparison operators; the issue omits it from its enumerated list, though it is a comparison operator in Spark's table and falls out of merging the levels.",
+          "Exact ILIKE ESCAPE round-trip output format; this relies on existing generator behaviour rather than anything the issue describes."
+        ],
+        "specified": true,
+        "reason": "The issue states the required behaviour: for Spark dialects, comparison operators should share one left-associative level, and IN/BETWEEN/LIKE should bind looser than comparisons, with the IS handling already correct. The hidden test's failing assertion (`FALSE = TRUE < FALSE` parsed as `FALSE = (TRUE < FALSE)`) is exactly the bug described. The test also covers NOT IN, RLIKE, ILIKE, BETWEEN bounds, and the databricks/spark2 dialects, which are all direct consequences of the same precedence change for the Spark dialect family. The only minor gap is <=>, which the issue does not list, but a reasonable fix that merges the equality and comparison levels would place it at the same level, so a competent engineer would pass it. The ILIKE escape round trip relies on existing generator behaviour."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_spark.py::TestSpark.test_predicate_precedence"
+    ],
+    "review": null
+  },
   "env": "c05cd254768a"
 }

@@ -30,8 +30,56 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 44.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:41+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "snowflake",
+        "tsql",
+        "hive"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:02:23+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_hive.py::TestHive.test_add_columns",
+        "tests": [
+          "tests.dialects.test_hive.TestHive::test_add_columns"
+        ],
+        "new_strings": [
+          "ALTER TABLE Payments ADD (Stock NUMBER(38, 0), dropid VARCHAR2(500))",
+          "ALTER TABLE Payments ADD COLUMNS (Stock DECIMAL(38, 0), dropid VARCHAR(500))",
+          "ALTER TABLE Payments ADD Stock DECIMAL(38, 0), dropid VARCHAR(500)",
+          "ALTER TABLE Payments ADD Stock NUMERIC(38, 0), dropid VARCHAR(500)"
+        ],
+        "behaviors_checked": [
+          "Hive ALTER TABLE ADD COLUMNS round-trips unchanged for hive and spark",
+          "Oracle output for grouped ADD is ADD (...) with NUMBER/VARCHAR2 types",
+          "Snowflake grouped ADD output drops the COLUMNS keyword",
+          "T-SQL grouped ADD output drops the COLUMNS keyword",
+          "Snowflake/T-SQL grouped ADD output wraps the column list in parentheses"
+        ],
+        "behaviors_not_in_issue": [
+          "Snowflake and T-SQL output for grouped ADD without parentheses: 'ADD Stock DECIMAL(38, 0), dropid VARCHAR(500)'"
+        ],
+        "specified": false,
+        "reason": "The issue says the valid form for adding several columns in Snowflake and T-SQL is `ADD (a INT, b VARCHAR(5))`, with the parentheses kept and only the COLUMN/COLUMNS keyword dropped. The hidden test instead expects `ALTER TABLE Payments ADD Stock DECIMAL(38, 0), dropid VARCHAR(500)` for both dialects, with no parentheses. That is a different output shape from the one the issue points to. The failure before the fix is this same mismatch: the current output keeps `ADD COLUMNS (...)`, and the expected string has neither the keyword nor the parentheses. A reasonable fix that follows the issue would emit `ADD (...)` and fail the test. The Hive/Spark round-trip and Oracle expectations follow from existing behavior, but the Snowflake and T-SQL expectations choose a form the issue does not specify."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a716a041fef4"
 }

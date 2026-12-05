@@ -27,8 +27,61 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 60.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:12+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "snowflake",
+        "duckdb",
+        "mysql"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:18:48+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_listagg",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_listagg"
+        ],
+        "new_strings": [
+          " WITHIN GROUP (ORDER BY col)",
+          "SELECT LISTAGG(col ORDER BY col) FROM t",
+          "SELECT LISTAGG(col) OVER (PARTITION BY k) FROM t",
+          "SELECT LISTAGG(col, '') OVER (PARTITION BY k) FROM t",
+          "SELECT LISTAGG(col, ',' ORDER BY col) FROM t"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "Snowflake LISTAGG without a delimiter transpiles to DuckDB with an empty string separator ('') (the failing assertion), including the DISTINCT and WITHIN GROUP variants",
+          "Postgres STRING_AGG output uses '' as the separator for the same inputs",
+          "Parsed Snowflake LISTAGG without a delimiter carries an empty-string separator, and round-trips through Snowflake generation",
+          "Window form LISTAGG(col) OVER (...) emits '' as the DuckDB separator",
+          "Explicit separators (including the trino/duckdb reads with '|SEPARATOR|') keep working",
+          "DuckDB-source LISTAGG(col ORDER BY col) keeps the ',' default when written to DuckDB"
+        ],
+        "behaviors_not_in_issue": [
+          "Asserting the parsed GroupConcat's separator arg is exactly exp.Literal.string('') (an AST shape detail, though it follows from the issue's 'pass the empty separator' expectation)",
+          "DuckDB-to-DuckDB LISTAGG without separator still defaulting to ',' (existing behavior, not changed by the fix)"
+        ],
+        "reason": "The issue states the core requirement: Snowflake's LISTAGG with no delimiter should join with an empty string, so the DuckDB output must pass '' as the separator. The failing assertion (`LISTAGG(col, ',')` vs expected `LISTAGG(col, '')`) is exactly that behavior. The codebase already has the Snowflake generator with `groupconcat_sql(self, e, sep=\"\")`, and the Snowflake parser uses `_parse_string_agg`, so the natural fix is to default the parsed separator to an empty string for Snowflake's LISTAGG. That gives the AST shape the test checks (separator == Literal.string(\"\")), and the round-trip and Postgres STRING_AGG expectations follow from it. The DuckDB-source ',' default and the window-function case are existing or direct consequences of the same fix, not separate unstated scenarios. The issue's explicit mention of passing '' as the separator makes the AST-level expectation a reasonable reading of the requirement."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_listagg"
+    ],
+    "review": null
+  },
   "env": "44b113e59bb0"
 }

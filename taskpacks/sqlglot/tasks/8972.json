@@ -30,8 +30,52 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 66.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:13+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "dialects": [
+        "postgres",
+        "duckdb",
+        "bigquery"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:41:18+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Outer column vs. inner table alias precedence for a scalar subquery in the SELECT list, with PostgreSQL resolving the outer column first (the issue's two examples).",
+          "Whole-row reference to an inner table alias when no outer column matches (issue's second example).",
+          "The failing case: a column inside a derived table in FROM of a subquery, where the name x matches a sibling FROM item (u) in the enclosing query and an outer-outer column (t.x)."
+        ],
+        "behaviors_not_in_issue": [
+          "Postgres visibility rules for derived tables: a non-LATERAL FROM subquery cannot see the columns of its sibling FROM items, so x must skip the enclosing query's u.x and resolve to the outermost t.x.",
+          "LATERAL visibility rules, JOIN ON subquery scoping, comma-separated join group visibility, and nested join operand visibility.",
+          "Propagation of outer column references through several nested subquery levels, and aliases in sibling subqueries.",
+          "The DuckDB whole-row case added in the same fixture block."
+        ],
+        "specified": false,
+        "reason": "The issue states the general Postgres search order (current-query columns, then outer columns innermost first, then current-query aliases, then outer aliases). The hidden fixture adds many cases that go well beyond that. The failing assertion is one of them: a derived table in FROM inside a subquery references x, which matches a sibling FROM item u in the enclosing query and an outer column t.x. The expected output requires that sibling-source columns are invisible to a non-LATERAL derived table, so x resolves to the outermost t.x. The issue never mentions sibling visibility or derived-table scoping, and a reasonable fix following the stated order would resolve x differently (for example to u.x, or to the wrong scope). Other added cases (LATERAL, JOIN ON subqueries, nested joins, multi-level propagation) likewise depend on Postgres scoping rules the issue does not describe. So the test checks behavior the issue does not specify."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

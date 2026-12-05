@@ -50,8 +50,129 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 66.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:02+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "trino",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:48:35+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_hive.py::TestHive.test_hive",
+        "tests": [
+          "tests.dialects.test_hive.TestHive::test_hive"
+        ],
+        "new_strings": [
+          "CAST(TRUNCATE(CAST(x AS DOUBLE) / y) AS BIGINT)"
+        ],
+        "behaviors_checked": [
+          "Integer division (Div with typed=False) written to Presto/Trino must truncate toward zero rather than round, as described in the issue.",
+          "The hidden test's exact Presto output string for Hive 'x DIV y': CAST(TRUNCATE(CAST(x AS DOUBLE) / y) AS BIGINT)."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact SQL form used to truncate (TRUNCATE(...) wrapped in a BIGINT cast) for Presto output.",
+          "That Presto output uses BIGINT rather than INTEGER as the target cast type."
+        ],
+        "specified": false,
+        "reason": "The issue requires that integer division truncate toward zero when transpiled to a dialect without typed division (the DuckDB case). It does not say how to express truncation in the target SQL, and it explicitly admits it does not know the proper cross-dialect approach. The hidden test's failing assertion is the exact Presto string 'CAST(TRUNCATE(CAST(x AS DOUBLE) / y) AS BIGINT)', which is one of several equivalent outputs (for example a different cast, a floor/ceil form, or a DuckDB-style operator). A reasonable fix that truncates correctly could still emit a different string and fail this test, so the exact expected output is not determined by the issue."
+      },
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_trunc",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_trunc"
+        ],
+        "new_strings": [
+          "TRUNCATE(3.14159, 0)"
+        ],
+        "behaviors_checked": [
+          "MySQL generation of TRUNC(3.14159) with no precision argument should become TRUNCATE(3.14159, 0) (the only changed expectation in the diff)",
+          "Other expectations in test_trunc (Oracle identity, cross-dialect TRUNC with two arguments, date and timestamp TRUNC with units) are unchanged by the diff and already pass before the fix"
+        ],
+        "behaviors_not_in_issue": [
+          "Generating an explicit precision argument of 0 when MySQL TRUNCATE receives a single argument",
+          "Any change to how TRUNC or TRUNCATE is parsed or generated across dialects"
+        ],
+        "specified": false,
+        "reason": "The issue is about integer division: Trino `Div(typed=True)` being written to DuckDB as `CAST(a / b AS BIGINT)`, which rounds instead of truncating. It never mentions TRUNC, TRUNCATE, MySQL, or Oracle. The hidden test's only changed expectation is that MySQL output for a one-argument `TRUNC(3.14159)` becomes `TRUNCATE(3.14159, 0)` rather than `TRUNCATE(3.14159)`. The failure before the fix confirms this: `'TRUNCATE(3.14159)' != 'TRUNCATE(3.14159, 0)'`. Nothing in the issue asks for the MySQL TRUNCATE generator to add a default precision argument, so a reasonable fix to the division issue would not produce this output. The test therefore checks behavior the issue does not describe."
+      },
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_trunc",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_trunc"
+        ],
+        "new_strings": [
+          "TRUNCATE(3.14159, 0)"
+        ],
+        "behaviors_checked": [
+          "MySQL generation of single-argument numeric TRUNC: expected TRUNCATE(3.14159, 0) instead of TRUNCATE(3.14159), which is the only assertion the diff changes and the one that fails before the fix."
+        ],
+        "behaviors_not_in_issue": [
+          "How single-argument TRUNC/TRUNCATE is written for MySQL (an explicit second argument of 0 is added)."
+        ],
+        "specified": false,
+        "reason": "The issue is about integer division (Trino `/` on integers, transpiled to DuckDB as CAST(a / b AS BIGINT), which rounds rather than truncates). It never mentions TRUNC, TRUNCATE, MySQL, or single-argument truncation. The only change the pull request made to this test is the MySQL expectation for single-argument TRUNC, going from \"TRUNCATE(3.14159)\" to \"TRUNCATE(3.14159, 0)\". The failure before the fix shows exactly that mismatch: the current output is 'TRUNCATE(3.14159)' and the test expects 'TRUNCATE(3.14159, 0)'. Nothing in the issue says that MySQL output should gain an explicit precision argument, so a reasonable fix for the integer-division bug could leave this output unchanged and still fail the test. The exact output form is therefore not determined by the issue."
+      },
+      {
+        "key": "tests/test_build.py::TestBuild.test_build",
+        "tests": [
+          "tests.test_build.TestBuild::test_build"
+        ],
+        "new_strings": [
+          "CAST(1 / x AS BIGINT)",
+          "CAST(x / 1 AS BIGINT)"
+        ],
+        "behaviors_checked": [
+          "Default-dialect rendering of `x // 1` and `1 // x` (Div typed=False) as a CAST expression",
+          "The cast target type in that rendering changing from INT to BIGINT, which is the only change the hidden test diff makes",
+          "Whether the issue's Trino-to-DuckDB truncation bug requires changing the cast type"
+        ],
+        "behaviors_not_in_issue": [
+          "The default-dialect output must read `CAST(x / 1 AS BIGINT)` instead of `CAST(x / 1 AS INT)`",
+          "Changing the integer-division cast target from INT to BIGINT for all dialects"
+        ],
+        "specified": false,
+        "reason": "The hidden test's only change is the expected output of the default-dialect `x // 1` rendering, from `CAST(x / 1 AS INT)` to `CAST(x / 1 AS BIGINT)`. The failure before the fix is exactly that mismatch (`'CAST(x / 1 AS INT)' != 'CAST(x / 1 AS BIGINT)'`). The issue describes a truncation bug: DuckDB's `/` yields a float and casting it rounds instead of truncating. It asks for correct integer-division semantics and mentions DuckDB's `//` operator as one possible route. It never mentions the INT-versus-BIGINT cast type. A reasonable fix could keep INT and address rounding another way, for example by emitting a truncating form or DuckDB's `//`. Such a fix would fail this test, so the exact BIGINT expectation is a detail the issue does not determine."
+      },
+      {
+        "key": "tests/test_executor.py::TestExecutor.test_integer_division_truncates_towards_zero",
+        "tests": [
+          "tests.test_executor.TestExecutor::test_integer_division_truncates_towards_zero"
+        ],
+        "new_strings": [
+          "SELECT DIV(x, y), DIV(-x, y), DIV(x, -y), DIV(-x, -y), DIV(NULL, y) FROM t",
+          "SELECT x // y, -x // y, x // -y, -x // -y, NULL // y FROM t",
+          "SELECT x DIV y, -x DIV y, x DIV -y, -x DIV -y, NULL DIV y FROM t"
+        ],
+        "behaviors_checked": [
+          "Integer division with negative operands truncates toward zero (-7 // 2 == -3), as the issue says Trino integer division does",
+          "The executor evaluates DIV (BigQuery, MySQL) and // (DuckDB) with truncating semantics on integer operands",
+          "NULL operands of integer division yield NULL"
+        ],
+        "behaviors_not_in_issue": [
+          "The Python executor (tests/test_executor.py `execute`) must compute integer division by truncation for BigQuery DIV, DuckDB //, and MySQL DIV",
+          "Executor results for these dialects are checked directly; the issue only describes transpiled SQL run in DuckDB, not sqlglot's in-memory executor"
+        ],
+        "specified": false,
+        "reason": "The issue describes a transpilation bug (Trino integer division written as CAST(a / b AS BIGINT) in DuckDB, which rounds instead of truncating) and states that Trino integer division truncates toward zero. The hidden test instead exercises sqlglot's in-memory executor (`execute`) on BigQuery DIV, DuckDB //, and MySQL DIV. The failure before the fix is in that executor: it returns -4 for -7 // 2 where the test expects -3, so the executor's integer-division evaluation must change. The issue never mentions the executor. A reasonable fix that changes only generation (e.g., emitting a truncating expression for DuckDB) would leave the executor's floor behavior unchanged and fail this test. The required executor behavior, and the choice of which three dialect spellings are checked, are therefore not determined by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a657e99b058a"
 }

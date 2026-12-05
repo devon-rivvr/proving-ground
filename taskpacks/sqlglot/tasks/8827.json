@@ -27,8 +27,52 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 51.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:14+00:00",
+      "snippets": 2,
+      "scripts": 2,
+      "dialects": [
+        "tsql"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script",
+        "block2 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:20:51+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_tsql.py::TestTSQL.test_tsql",
+        "tests": [
+          "tests.dialects.test_tsql.TestTSQL::test_tsql"
+        ],
+        "new_strings": [
+          "WITH c AS (SELEC - 1) SELECT * FROM c"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "A tsql CTE whose body is not a query (`WITH c AS (SELEC1) SELECT * FROM c`) must not crash with AttributeError and must round-trip to the same SQL",
+          "A CTE body that is a subtraction (`WITH c AS (SELEC - 1) SELECT * FROM c`) must round-trip unchanged",
+          "Existing tsql CTE/derived-table alias behavior in the rest of test_tsql, which already passes and is not changed by the diff"
+        ],
+        "behaviors_not_in_issue": [
+          "The issue allows either a round-trip or a sqlglot.error.SqlglotError for this input, so a fix that raises SqlglotError would fail the identity assertion; the test picks round-trip, but this is the issue's first-listed expectation and the natural guard fix (only qualify outputs when the CTE/subquery body is a Query) produces exactly that output"
+        ],
+        "reason": "The issue states the expected behavior for these malformed inputs as round-tripping (\"should round-trip ... or raise SqlglotError\"), and the hidden test's new assertions are exactly the two round-trip identity checks. The crash comes from tsql's qualify_derived_table_outputs reading `.selects` on a non-Query body; the straightforward fix is to skip the output-qualification when the body is not a query, which leaves generation untouched and yields the identical input string for both cases. The only ambiguity is that the issue also permits raising SqlglotError, but round-tripping is the primary stated expectation and the one a reasonable guard-based fix naturally gives, so the test's requirement is covered by the issue."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_tsql.py::TestTSQL.test_tsql"
+    ],
+    "review": null
+  },
   "env": "ad571b7185e8"
 }

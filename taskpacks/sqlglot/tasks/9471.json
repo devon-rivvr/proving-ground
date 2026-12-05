@@ -32,8 +32,90 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 60.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:58+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "snowflake",
+        "databricks",
+        "presto",
+        "spark2"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:56:40+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_presto.py::TestPresto.test_time",
+        "tests": [
+          "tests.dialects.test_presto.TestPresto::test_time"
+        ],
+        "new_strings": [
+          "((DAYOFWEEK(CAST('2012-08-08 01:00:00' AS TIMESTAMP)) + 5) % 7 + 1)"
+        ],
+        "behaviors_checked": [
+          "Spark/Databricks generation of DAY_OF_WEEK (ISO day of week) from Presto/Trino, which the issue says should use ((DAYOFWEEK(d) + 5) % 7) + 1 and match DAYOFWEEK_ISO on Databricks",
+          "Exact Spark output string the hidden test expects for DAY_OF_WEEK(CAST('2012-08-08 01:00:00' AS TIMESTAMP))"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact parenthesization of the generated Spark SQL: the test expects \"((DAYOFWEEK(...) + 5) % 7 + 1)\" with no parentheses around the modulo, while the issue's formula is \"((DAYOFWEEK(d) + 5) % 7) + 1\" with them"
+        ],
+        "specified": false,
+        "reason": "The issue fixes the behavior (the ISO formula is ((DAYOFWEEK(d) + 5) % 7) + 1, and the output should match Databricks' DAYOFWEEK_ISO). The hidden test, however, compares exact generated strings. Its expected Spark output is \"((DAYOFWEEK(CAST(...AS TIMESTAMP)) + 5) % 7 + 1)\", which drops the parentheses around the modulo that the issue's own formula includes. The semantics are the same, but a reasonable fix that follows the issue's formula literally would emit \"((DAYOFWEEK(...) + 5) % 7) + 1\" and fail this string comparison. The issue does not choose between these equivalent renderings, so the exact expected string is not specified.</reason>\n"
+      },
+      {
+        "key": "tests/dialects/test_singlestore.py::TestSingleStore.test_date_parts_functions",
+        "tests": [
+          "tests.dialects.test_singlestore.TestSingleStore::test_date_parts_functions"
+        ],
+        "new_strings": [
+          "SELECT ((DAYOFWEEK('2014-04-18') + 5) % 7 + 1)"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "SingleStore generates DAYOFWEEK_ISO with the corrected ISO formula (DAYOFWEEK(d) + 5) % 7 + 1 instead of (DAYOFWEEK(d) % 7) + 1",
+          "SingleStore parses the new ISO form back, and the default dialect's DAYOFWEEK_ISO is rendered as the same string",
+          "Existing WEEKDAY and DAY expectations in the same test are unchanged"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact parenthesization of the output string: the test expects ((DAYOFWEEK(d) + 5) % 7 + 1), while the issue writes the formula as ((DAYOFWEEK(d) + 5) % 7) + 1",
+          "The singlestore round-trip of the parenthesized form ((DAYOFWEEK(x) + 5) % 7 + 1) as an exact string"
+        ],
+        "reason": "The issue gives the correct semantics: the ISO form is ((DAYOFWEEK(d) + 5) % 7) + 1, with the mod term wrapped in its own parentheses. The hidden test instead asserts the exact string \"SELECT ((DAYOFWEEK('2014-04-18') + 5) % 7 + 1)\", where the inner mod has no parentheses around it. The two are semantically equivalent, but a fix that follows the issue's stated formula literally would produce \"((DAYOFWEEK(d) + 5) % 7) + 1\" and fail the exact-string comparison. The current SingleStore generator (singlestore.py line 181) emits \"(({DAYOFWEEK} % 7) + 1)\", so the generator's output shape is a choice the issue does not pin down. The test's expected string is therefore an exact format detail the issue does not specify."
+      },
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_snowflake"
+        ],
+        "new_strings": [
+          "SELECT ((DAYOFWEEK(CAST('2024-01-15' AS DATE)) + 5) % 7 + 1)"
+        ],
+        "behaviors_checked": [
+          "Databricks/Spark2 generation of DayOfWeekIso uses the ISO formula ((DAYOFWEEK(d) + 5) % 7) + 1, so Monday maps to 1",
+          "Test expects the exact generated string SELECT ((DAYOFWEEK(CAST('2024-01-15' AS DATE)) + 5) % 7 + 1) for the databricks write"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact parenthesisation of the generated SQL: the test string has no parentheses around the modulo term, while the issue's formula does have them",
+          "Exact placement of parentheses in the generated expression, which a reasonable fix could choose differently"
+        ],
+        "specified": false,
+        "reason": "The issue specifies the correct ISO semantics (((DAYOFWEEK(d) + 5) % 7) + 1, matching Databricks' DAYOFWEEK_ISO), but the hidden test asserts an exact SQL string, \"((DAYOFWEEK(CAST(...) AS DATE)) + 5) % 7 + 1)\", whose parenthesisation differs from the formula the issue gives. A fix that follows the issue's formula literally would produce the parenthesised form and fail the string comparison, so the exact output is not determined by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "c05cd254768a"
 }

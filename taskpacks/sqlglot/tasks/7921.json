@@ -29,8 +29,78 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 43.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T15:59:51+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "trino",
+        "snowflake"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:16:03+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_pushdown_projection + tests/fixtures/optimizer/pushdown_projections.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_pushdown_projection"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Snowflake star-expanded subquery columns from unquoted `a, b` now keep lowercase aliases `a AS a, b AS b` instead of `a AS A, b AS B`, in the OBJECT_CONSTRUCT(*) and COUNT(* EXCLUDE) cases",
+          "Synthesized `_COL_0` aliases for function-over-star projections remain normalized to uppercase in Snowflake",
+          "Rest of the pushdown_projections fixture already passes before the fix"
+        ],
+        "behaviors_not_in_issue": [
+          "Snowflake unquoted source names: the issue only explicitly discusses quoted sources, so preserving case for unquoted derived aliases is an extrapolation"
+        ],
+        "specified": true,
+        "reason": "The only changed expectations are Snowflake subquery aliases derived from unquoted column names (`a`, `b`). Before the fix, qualify_columns (lines ~1022-1031 of qualify_columns.py) calls dialect.normalize_identifier on the alias, so Snowflake folds `a` to `A`. The fixture now expects `a AS a`. The issue asks that aliases derived from an existing output name preserve the query's output-name case, and that only synthesized `_col_{i}` aliases be normalized. It says \"at least when the source is quoted\", which is a floor rather than a limit, so preserving unquoted-derived case is the issue's suggested rule applied consistently. The `_COL_0` expectation for function-over-star stays normalized, which matches the synthesized-alias rule. A reasonable fix following the issue's stated distinction would produce these outputs. The residual risk is that an implementer restricts preservation to quoted sources only, which would fail this test."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+        ],
+        "new_strings": [
+          ": 'STRUCT(",
+          "SELECT \"C1\" AS \"C1\" FROM t",
+          "SELECT \"C1\" FROM t",
+          "SELECT (\"C1\") AS \"C1\" FROM t",
+          "SELECT (\"C1\") FROM t",
+          "SELECT Cc FROM (SELECT Cc FROM t) AS s",
+          "SELECT s.Cc AS Cc FROM (SELECT Cc AS Cc FROM t) AS s",
+          "SELECT t.s.\"Ff\" AS \"Ff\" FROM t",
+          "SELECT t.s.\"Ff\" FROM t"
+        ],
+        "behaviors_checked": [
+          "Bare quoted column projection on Trino (`SELECT \"C1\" FROM t`) keeps its alias spelling as \"C1\" instead of folding to \"c1\" under qualify_columns.",
+          "Parenthesized quoted projection (`SELECT (\"C1\") FROM t`) on Trino gets alias \"C1\", preserving the source spelling.",
+          "DuckDB struct field access with quoted name (`t.s.\"Ff\"`) yields alias \"Ff\" with the original case preserved.",
+          "Unquoted Snowflake projection `Cc` inside a derived table keeps its alias as `Cc` (not folded), and the outer reference is qualified as `s.Cc`."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact handling of the unquoted Snowflake case is only loosely described (\"at least when the source is quoted\"), so a fix that folds unquoted aliases would differ there; this is a minor point since the issue's suggested distinction covers preserving case for aliases derived from an existing output name."
+        ],
+        "specified": true,
+        "reason": "The hidden test's only new assertions concern qualify_columns preserving the spelling of aliases derived from existing projections (the case the issue reports). The failing assertion (`SELECT \"C1\"` on Trino producing alias \"c1\" instead of \"C1\") is exactly the issue's Problem 1, and the issue explicitly asks that aliases derived from an existing output name keep their original case, at least for quoted sources. The parenthesized and DuckDB quoted variants follow the same rule. The unquoted Snowflake case is consistent with the issue's suggested distinction (preserve case for derived aliases, normalize only synthesized `_col_{i}` names), though the issue's \"at least when quoted\" wording leaves a little room there. The remaining assertions in the test are pre-existing and already pass."
+      }
+    ],
+    "needs_review": [
+      "tests/test_optimizer.py::TestOptimizer.test_qualify_columns"
+    ],
+    "review": null
+  },
   "env": "7c0892e34ce8"
 }

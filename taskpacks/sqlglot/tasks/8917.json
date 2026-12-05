@@ -29,8 +29,55 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 66.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:48+00:00",
+      "snippets": 3,
+      "scripts": 2,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 sql",
+        "block2 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:33:47+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_create_view_ignore_grants",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_create_view_ignore_grants"
+        ],
+        "new_strings": [
+          "CREATE OR REPLACE TABLE t (a INT) IGNORE GRANTS AS SELECT 1 AS a",
+          "CREATE OR REPLACE VIEW v (a INT) IGNORE GRANTS AS SELECT 1 AS a",
+          "CREATE OR REPLACE VIEW v COPY GRANTS AS SELECT 1 AS a"
+        ],
+        "behaviors_checked": [
+          "CREATE OR REPLACE VIEW with IGNORE GRANTS parses to exp.Create instead of falling back to Command (issue's core bug)",
+          "Round-trip of 'CREATE OR REPLACE VIEW v IGNORE GRANTS AS SELECT 1 AS a' in Snowflake produces identical SQL",
+          "IGNORE GRANTS after a column list on a view, and on a table with a column list, round-trips exactly",
+          "COPY GRANTS on a view continues to round-trip (already passes)"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact placement of IGNORE GRANTS relative to the column list for views and tables beyond what the COPY GRANTS analogue gives; the issue says it's the new variant of COPY GRANTS, so mirroring its placement is the natural fix"
+        ],
+        "specified": true,
+        "reason": "The issue asks that CREATE OR REPLACE ... IGNORE GRANTS parse as a Create instead of a Command in Snowflake, and says it should behave like the existing COPY GRANTS support. The hidden test checks that the three IGNORE GRANTS statements parse to exp.Create and regenerate exactly as the input, plus an existing COPY GRANTS round-trip. The current code (parsers/snowflake.py _parse_copy_property, generators/snowflake.py createable_sql, and CopyGrantsProperty in expressions/properties.py) shows COPY GRANTS placed after the column list for views and tables. Mirroring that for IGNORE GRANTS yields exactly the expected strings. The only choice a fix makes is how to represent the property, which the test does not check. The expected output follows from the issue plus the existing COPY GRANTS behavior, so a competent fix would pass."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_create_view_ignore_grants"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

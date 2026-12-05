@@ -27,8 +27,47 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 44.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:31+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:57:21+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Qualifying a query whose UNPIVOT source is an aliased CTE (FROM base AS m UNPIVOT(...) AS p) must not raise 'Ambiguous column', which is the bug the issue reports and the failure shown (Ambiguous column 'JAN') in the hidden test.",
+          "The qualified output for that query: outer columns become P.AMOUNT, the CTE is still BASE, and the IN list stays unqualified (JAN, FEB). The issue asks for qualification to succeed and does not state the exact output, but the sibling duckdb case added in the same diff (FROM c AS m UNPIVOT(revenue FOR month IN (jan, feb)) AS piv) keeps the IN list unqualified in the same way, so the expected form follows from existing conventions.",
+          "Snowflake identifier upper-casing in the expected output is the dialect's normal normalization, so it follows from the issue's Snowflake framing."
+        ],
+        "behaviors_not_in_issue": [
+          "The two other new cases in the diff (a duckdb qualified star over an aliased pivoted CTE) are not described by the issue explicitly. They are the same bug family, and their expected output matches the existing pattern for table and derived-table sources, so I judged them as following from the issue rather than as separate requirements."
+        ],
+        "specified": true,
+        "reason": "The issue describes exactly the new fixture: an UNPIVOT over an aliased CTE that also has an UNPIVOT alias, raising 'Ambiguous column'. The fix needed is to stop the table alias and the UNPIVOT alias from both exposing the CTE's columns. The expected output in the diff matches the existing qualification conventions for sibling UNPIVOT cases in the same fixture file (the unqualified IN list when the source is aliased, and uppercase under Snowflake), so a competent fix that resolves the ambiguity should produce it. The rest of the hidden test already passes before the fix, as the failure shows."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "cb1f7efa69a7"
 }

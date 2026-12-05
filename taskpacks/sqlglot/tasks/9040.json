@@ -46,8 +46,301 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 51.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:47+00:00",
+      "snippets": 2,
+      "scripts": 2,
+      "dialects": [
+        "snowflake",
+        "duckdb",
+        "clickhouse"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:55:29+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse",
+        "tests": [
+          "tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse"
+        ],
+        "new_strings": [
+          "SELECT 2 <> ANY(SELECT 1)",
+          "SELECT 2 = ANY(SELECT 1 UNION ALL SELECT 2)",
+          "SELECT 2 = ANY(SELECT 2)"
+        ],
+        "behaviors_checked": [
+          "ClickHouse round-trip of `SELECT 2 = ANY(SELECT 2)` (currently generated as `SELECT has(SELECT 2, 2)`)",
+          "ClickHouse round-trip of `SELECT 2 <> ANY(SELECT 1)`",
+          "ClickHouse round-trip of `SELECT 2 = ANY(SELECT 1 UNION ALL SELECT 2)`"
+        ],
+        "behaviors_not_in_issue": [
+          "Translating `= ANY(subquery)` in ClickHouse so it is preserved rather than rewritten to `has(...)`",
+          "Handling `<>  ANY(subquery)` and `= ANY(UNION subquery)` forms",
+          "Anything about ClickHouse array-membership or ANY-subquery generation"
+        ],
+        "specified": false,
+        "reason": "The issue is about pushdown_predicates pushing WHERE filters into ASOF/POSITIONAL/ANY JOIN ON clauses. The hidden test diff adds three ClickHouse identity checks for `= ANY(subquery)` and `<> ANY(subquery)`. The failure before the fix is that `SELECT 2 = ANY(SELECT 2)` is generated as `SELECT has(SELECT 2, 2)`. Nothing in the issue mentions ANY-subquery predicates, the `has()` rewrite, or ClickHouse expression generation. A competent fix for the issue would not be expected to change this behavior, so the test checks a separate scenario that the issue never mentions."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_eliminate_positional_joins",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_eliminate_positional_joins"
+        ],
+        "new_strings": [
+          "SELECT 1 AS b",
+          "SELECT COUNT(*) AS b FROM y"
+        ],
+        "behaviors_checked": [
+          "eliminate_joins must leave POSITIONAL joins (DuckDB) and PASTE joins (ClickHouse) unchanged when the right-hand subquery is a single-row or aggregate source (e.g. SELECT 1 AS b, SELECT COUNT(*) AS b FROM y)"
+        ],
+        "behaviors_not_in_issue": [
+          "eliminate_joins behavior: the issue never mentions the eliminate_joins optimizer rule, subquery join elimination, or the optimizer's handling of POSITIONAL/PASTE joins in that rule",
+          "Test checks that the join is kept in the output of eliminate_joins, which is a different optimizer rule from pushdown_predicates the issue describes"
+        ],
+        "specified": false,
+        "reason": "The issue is about pushdown_predicates moving WHERE filters into ON clauses for ASOF, POSITIONAL, ANY, and PASTE/NEAREST joins. The hidden test instead targets the separate eliminate_joins rule: it requires that a POSITIONAL (DuckDB) or PASTE (ClickHouse) join against a subquery is not removed by eliminate_joins. The failure before the fix is that eliminate_joins drops the join, which the issue never mentions. A reasonable fix to pushdown_predicates would not necessarily change eliminate_joins, so the test checks behavior the issue does not ask for and a competent engineer could miss."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_merge_any_join_inputs",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_merge_any_join_inputs"
+        ],
+        "new_strings": [
+          "ON x.id = s.id",
+          "RIGHT ANY JOIN y ON s.id = y.id",
+          "SELECT s.v, y.id FROM (SELECT id, val + 1 AS v FROM x) AS s ",
+          "SELECT x.id, s.v FROM x LEFT ANY JOIN (SELECT id, val + 1 AS v FROM y) AS s ",
+          "SELECT x.id, s.v FROM x LEFT ANY JOIN s ON x.id = s.id",
+          "WITH s AS (SELECT id, val + 1 AS v FROM y) "
+        ],
+        "behaviors_checked": [
+          "merge_subqueries must leave subqueries unmerged when they feed a LEFT ANY JOIN, a named CTE in an ANY JOIN, or a RIGHT ANY JOIN on the subquery side",
+          "Expected output of merge_subqueries equals the unmerged input expression for each of the three ClickHouse ANY JOIN queries"
+        ],
+        "behaviors_not_in_issue": [
+          "The optimizer's merge_subqueries rule is never mentioned in the issue; the issue is only about pushdown_predicates moving WHERE filters into ON clauses",
+          "Whether subqueries or CTEs joined with ANY/ASOF/POSITIONAL joins may be merged into the outer query is not stated",
+          "The hidden test's failure shows merge_subqueries producing an Add expression (val + 1) merged into the outer select, a behavior the issue never describes"
+        ],
+        "specified": false,
+        "reason": "The hidden test checks the merge_subqueries rule, not pushdown_predicates. It asserts that subqueries and CTEs feeding ANY joins (LEFT ANY JOIN and RIGHT ANY JOIN on ClickHouse) are not merged into the outer query. The failure before the fix shows merge_subqueries inlining the `val + 1 AS v` projection into the outer SELECT. The issue only describes predicate pushdown moving WHERE filters into ON clauses for ASOF, POSITIONAL, and ANY joins. It has one tangential sentence about pushing into non-table source subqueries being unsafe, but that is about predicate pushdown, not about whether merge_subqueries may inline a subquery. Nothing in the issue tells a solver that merge_subqueries must change or that it must refuse to merge into ANY joins. A reasonable fix to pushdown_predicates would not make this test pass, so the test requires behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_merge_asof_join_inputs",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_merge_asof_join_inputs"
+        ],
+        "new_strings": [
+          "CREATE TABLE x (id INT, ts INT); INSERT INTO x VALUES (1, 20), (2, 20); ",
+          "CREATE TABLE y (id INT, ts INT, val INT); ",
+          "INSERT INTO y VALUES (1, 10, 100), (1, 15, 5)",
+          "MATCH_CONDITION (x.ts >= s.ts) ON x.id = s.id",
+          "ON x.id = s.id AND x.ts >= s.ts",
+          "SELECT id, ts, COALESCE(val, 0) AS val FROM y",
+          "SELECT id, ts, val FROM y WHERE val > 10"
+        ],
+        "behaviors_checked": [
+          "pushdown_predicates must not push WHERE filters from the right-hand side of ASOF/POSITIONAL/ANY/PASTE/NEAREST joins into ON (the issue's stated bug)",
+          "Optimized results for ASOF joins over derived-table and CTE right-hand sides match unoptimized results on DuckDB (second half of the test)",
+          "merge_subqueries must return the expression unchanged for ASOF joins with subquery or CTE right-hand sides, including subqueries with no WHERE filter (first assertion, the one that fails before the fix)"
+        ],
+        "behaviors_not_in_issue": [
+          "merge_subqueries leaving ASOF join subqueries unmerged, including the COALESCE projection case with no WHERE clause; the issue only discusses pushdown_predicates and does not mention merge_subqueries",
+          "Structural equality of merge_subqueries output on ASOF joins; the issue specifies result correctness, not which rewrite passes must skip these joins"
+        ],
+        "specified": false,
+        "reason": "The failing assertion is the first one: merge_subqueries(expression) must equal the input unchanged for ASOF joins. The issue is about pushdown_predicates pushing WHERE filters into ON, and never mentions merge_subqueries. The code already has a nearest-join guard in merge_subqueries.py (line 436) but none for ASOF, so the test requires a change in a different optimizer rule. It also requires the subquery to stay unmerged even when it has no filter (the COALESCE case), which the issue does not ask for. A reasonable fix limited to pushdown_predicates would fail this first assertion, so the test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_merge_positional_join_inputs",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_merge_positional_join_inputs"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "merge_subqueries leaves subqueries unmerged when the outer query joins them with POSITIONAL (DuckDB) or PASTE (ClickHouse) joins, across seven query shapes (WHERE filters, COALESCE projections, ORDER BY in the subquery, CTEs, both sides)",
+          "pushdown_predicates should not push WHERE filters into ASOF/POSITIONAL/ANY/PASTE/NEAREST join ON clauses (the issue's described bug)"
+        ],
+        "behaviors_not_in_issue": [
+          "merge_subqueries must not merge subqueries into POSITIONAL or PASTE joins; the issue never mentions merge_subqueries",
+          "The exact set of query shapes that must stay unmerged, including COALESCE projections and ORDER BY subqueries",
+          "Behavior for ClickHouse PASTE joins in the merge step"
+        ],
+        "specified": false,
+        "reason": "The issue is about pushdown_predicates pushing WHERE filters into ON clauses of ASOF, POSITIONAL, and ANY joins. The hidden test instead checks that merge_subqueries leaves subqueries unmerged for POSITIONAL (DuckDB) and PASTE (ClickHouse) joins, across seven query shapes. The issue never mentions merge_subqueries or PASTE joins in that role. It only hints that pushing into a non-table subquery is unsafe for these joins. The repo confirms that merge_subqueries only guards NEAREST joins (merge_subqueries.py line 436-437), so a reasonable fix limited to pushdown_predicates would fail this test. Whether the fix must also block merging, and which shapes must stay unmerged, is not determined by the issue."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize + tests/fixtures/optimizer/optimizer.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "WHERE predicates on the right-hand table of POSITIONAL JOIN are not pushed into ON (the issue's bug)",
+          "The fixture 'Preserve POSITIONAL JOIN' expected output: the x and y sources are now wrapped in CTEs x_2 and y_2 and referenced as \"x_2\" / \"y_2\""
+        ],
+        "behaviors_not_in_issue": [
+          "Subqueries feeding a POSITIONAL JOIN must not be merged/inlined, so the optimizer emits CTEs named x_2 and y_2",
+          "The specific CTE naming scheme (x_2, y_2) and the resulting exact SQL layout"
+        ],
+        "specified": false,
+        "reason": "The hidden test's only change is to the expected output of the 'Preserve POSITIONAL JOIN' fixture, which has no WHERE clause at all. The fixture's input is just `SELECT x.a, y.c FROM x POSITIONAL JOIN y;`, so the predicate-pushdown bug in the issue never comes into play. The diff instead expects the optimizer to wrap both sides of the POSITIONAL JOIN in CTEs (x_2, y_2) rather than inlining them. The failure output confirms this: the only differences are the added WITH block and the renamed FROM/POSITIONAL JOIN references. The issue says nothing about subquery merging or CTE generation for positional joins. A reasonable fix that only blocks predicate pushdown into ON would leave this output unchanged and fail the test. Getting the exact CTE naming and structure requires a specific implementation choice (for example, blocking merge_subqueries for positional joins) that the issue does not specify, so the test is not specified by the issue."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_match_selecting_joins",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize_match_selecting_joins"
+        ],
+        "new_strings": [
+          "x.a >= y.b",
+          "x.a >= y.b AND x.b = y.c"
+        ],
+        "behaviors_checked": [
+          "optimize_joins must leave ASOF/ANY joins unchanged when a CROSS JOIN or other join precedes them (CROSS JOIN z ASOF JOIN y ON ...)",
+          "reorder_joins must leave ASOF/ANY joins unchanged, i.e. not move the preceding join past them",
+          "Round-trip equality of the parsed expression after each rule, for duckdb ASOF and clickhouse ASOF/ANY"
+        ],
+        "behaviors_not_in_issue": [
+          "Join reordering behavior of optimize_joins and reorder_joins (the issue only discusses pushdown_predicates)",
+          "Any requirement that optimize_joins or reorder_joins avoid moving joins across ASOF or ANY joins",
+          "The CROSS JOIN before the ASOF/ANY join scenario, which the issue never mentions"
+        ],
+        "specified": false,
+        "reason": "The issue is about pushdown_predicates pushing WHERE filters into the ON clause of ASOF/POSITIONAL/ANY joins. The hidden test instead checks optimize_joins and reorder_joins, which the issue never mentions. Its failing case shows those rules reordering a CROSS JOIN past an ASOF JOIN (the expression changes from `CROSS JOIN z` to `CROSS JOIN y` ordering). Nothing in the issue says join reordering must avoid ASOF/ANY joins, and a reasonable pushdown_predicates fix would not necessarily change these rules. Passing the test requires a separate behavior change in different optimizer rules, so it is not specified by the issue."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_snowflake_asof_without_on",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize_snowflake_asof_without_on"
+        ],
+        "new_strings": [
+          "SELECT x.a, y.b FROM x ASOF JOIN y MATCH_CONDITION (x.a >= y.b)"
+        ],
+        "behaviors_checked": [
+          "ASOF join with no ON should not be rewritten by optimize_joins (optimize_joins currently adds ON TRUE via optimize_joins.py line 111; its guard at line 98 covers PASTE/POSITIONAL/nearest but not ASOF)",
+          "optimized ASOF join has no ON clause after optimize()",
+          "optimized query returns the same rows as the original in DuckDB"
+        ],
+        "behaviors_not_in_issue": [
+          "optimize_joins must not add ON TRUE to ASOF joins that lack an ON clause",
+          "the ASOF-without-ON case is never mentioned in the issue"
+        ],
+        "specified": false,
+        "reason": "The failure is in optimize_joins, which the issue does not mention. Before the fix, optimize_joins adds ON TRUE to a Snowflake ASOF JOIN ... MATCH_CONDITION with no ON clause, and the test expects that join to come back unchanged. The issue only describes pushdown_predicates moving WHERE filters into ON for ASOF, POSITIONAL and ANY joins. A reasonable fix to that pushdown guard would not necessarily change optimize_joins, so the test's expectation is not determined by the issue."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_special_joins",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize_special_joins"
+        ],
+        "new_strings": [
+          "AND y.b = ANY (SELECT z.b FROM y AS z WHERE z.b = 3) POSITIONAL JOIN w",
+          "AND y.b = ANY (SELECT z.b FROM y AS z WHERE z.b > 100) POSITIONAL JOIN w",
+          "AND y.b IN (SELECT z.b FROM y AS z WHERE z.b = 3) POSITIONAL JOIN w",
+          "AND y.b IN (SELECT z.b FROM y AS z WHERE z.b > 100) POSITIONAL JOIN w",
+          "JOIN y AS z ON x.a = z.b WHERE y.b = 2",
+          "SELECT x.a, w.d FROM x JOIN y ON x.a = y.b ",
+          "SELECT x.a, y.b FROM ((SELECT a FROM x WHERE a = 2) AS x POSITIONAL JOIN y)",
+          "SELECT x.a, y.b FROM (SELECT a FROM x WHERE a = 2) AS x POSITIONAL JOIN y",
+          "SELECT x.a, y.b FROM (SELECT a FROM x) AS x POSITIONAL JOIN y WHERE x.a = 3",
+          "SELECT x.a, y.b FROM (x ASOF JOIN y ON x.a >= y.b) ",
+          "SELECT x.a, y.b FROM (x POSITIONAL JOIN (SELECT b FROM y WHERE b = 3) AS y)",
+          "SELECT x.a, y.b FROM (x POSITIONAL JOIN y) JOIN y AS z ON x.a = z.b ",
+          "SELECT x.a, y.b FROM (x POSITIONAL JOIN y) JOIN y AS z ON x.a = z.b WHERE y.b = 3",
+          "SELECT x.a, y.b FROM x ASOF JOIN (SELECT b FROM y) AS y ON x.a >= y.b WHERE y.b = 2",
+          "SELECT x.a, y.b FROM x ASOF JOIN y ON x.a >= y.b WHERE y.b = 2",
+          "SELECT x.a, y.b FROM x ASOF LEFT JOIN y ON x.a >= y.b ",
+          "SELECT x.a, y.b FROM x CROSS JOIN y AS z ASOF JOIN y ON x.a >= y.b AND z.c = y.c",
+          "SELECT x.a, y.b FROM x POSITIONAL JOIN (SELECT b FROM y ORDER BY b DESC) AS y",
+          "SELECT x.a, y.b FROM x POSITIONAL JOIN (SELECT b FROM y WHERE b = 3) AS y",
+          "SELECT x.a, y.b FROM x POSITIONAL JOIN (SELECT b FROM y) AS y WHERE y.b = 3",
+          "SELECT x.a, y.b FROM x POSITIONAL JOIN y ",
+          "SELECT x.a, y.b FROM x POSITIONAL JOIN y WHERE y.b = 3",
+          "SELECT x.v, y.b FROM (SELECT COALESCE(a, 0) AS v FROM x) AS x POSITIONAL JOIN y",
+          "SELECT y.b, x.v FROM y POSITIONAL JOIN (SELECT COALESCE(a, 0) AS v FROM x) AS x",
+          "SELECT z.b FROM z POSITIONAL JOIN (SELECT 1 AS a) AS x",
+          "WHERE (x.a = 2 AND y.b = 2) OR (x.a = 3 AND y.b = 2)",
+          "WHERE (x.a = 2 AND y.b = 2) OR (x.a = 3 AND y.b = 4)",
+          "WHERE (x.a = 2 AND y.b = 3) OR (x.a = 3 AND y.b = 4)",
+          "WITH s AS (SELECT a FROM x WHERE a = 2) SELECT s.a, y.b FROM (s POSITIONAL JOIN y)",
+          "WITH s AS (SELECT a FROM x WHERE a = 2) SELECT s.a, y.b FROM s POSITIONAL JOIN y",
+          "WITH s AS (SELECT b FROM y WHERE b = 3) SELECT x.a, s.b FROM x POSITIONAL JOIN s"
+        ],
+        "behaviors_checked": [
+          "WHERE filters on right-hand table of ASOF/POSITIONAL joins are not pushed into ON",
+          "WHERE filters are not pushed into non-table subquery sources of these joins",
+          "ANY/PASTE/NEAREST joins treated like ASOF/POSITIONAL",
+          "nested/parenthesized join semantics",
+          "CTE sources of POSITIONAL joins",
+          "ORDER BY / constant subquery sources",
+          "IN and = ANY subqueries in ON of a regular join preceding POSITIONAL JOIN",
+          "CROSS JOIN followed by ASOF JOIN with extra ON predicate"
+        ],
+        "behaviors_not_in_issue": [
+          "nested/parenthesized join pushdown behavior",
+          "CTE sources treated as unsafe for pushdown",
+          "IN / = ANY subqueries in ON of a preceding regular join",
+          "ORDER BY and constant-select subquery sources",
+          "CROSS JOIN then ASOF JOIN with z.c predicate"
+        ],
+        "specified": false,
+        "reason": "The issue specifies the core fix: do not push WHERE filters on the right-hand table of ASOF, POSITIONAL, ANY/PASTE/NEAREST joins into ON or into non-table subquery sources. The hidden test also checks many cases the issue never mentions: parenthesized and nested joins, CTE sources, ORDER BY inside a subquery source, constant subquery sources, IN/= ANY subqueries in the ON of a preceding regular join, and a CROSS JOIN followed by ASOF JOIN. Those outcomes depend on choices the issue leaves open, so a reasonable fix could pass the core cases and still fail this test."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_pushdown_predicates"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "ASOF JOIN: WHERE predicates on the right-hand table stay in WHERE (not pushed into ON), including with subquery sources and OR/DNF predicates",
+          "Snowflake ASOF JOIN with MATCH_CONDITION: RHS WHERE predicate not pushed into ON",
+          "ClickHouse ANY JOIN: RHS WHERE predicate not pushed into ON or into a subquery source",
+          "POSITIONAL JOIN and PASTE JOIN: RHS/LHS WHERE predicates not pushed into a subquery source or an ON clause",
+          "Predicates inside independent subqueries and parenthesized join operands still get ordinary handling",
+          "Join kinds the issue does not name (plain INNER/CROSS/RIGHT/FULL behaviour) are unchanged"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact placement of predicates in the nested-join and separate-scope cases (e.g. ON operand reordering to 'p.b = s.a') is an existing-behaviour detail rather than something the issue states"
+        ],
+        "specified": true,
+        "reason": "The issue states the core rule: for ASOF, POSITIONAL, ANY, PASTE and NEAREST joins (identified by kind, method, or nearest), WHERE filters on the right-hand table must not move into ON. It also explicitly says pushing into a non-table source subquery is unsafe for these joins. The failing assertion (PASTE JOIN with a subquery source, expected to keep WHERE x.a = 3 rather than push it into the subquery) is exactly that stated rule. The new fixture cases (ASOF, Snowflake MATCH_CONDITION, ClickHouse ANY, POSITIONAL, PASTE) all follow from the same principle. The current code only checks node.side in nodes_for_predicate (pushdown_predicates.py:259), so the bug the issue describes is present and the test's expectations follow from fixing it. The remaining edge cases (nested parenthesized joins, separate-scope special joins) follow from applying the same rule per join node, and the output format is the existing generator output."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_positional_join_predicates",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_unnest_positional_join_predicates"
+        ],
+        "new_strings": [
+          "JOIN y ON x.a = y.b AND y.b IN (SELECT z.b AS b FROM z)",
+          "y.b = ANY (SELECT z.b AS b FROM z)",
+          "y.b IN (SELECT z.b AS b FROM z)"
+        ],
+        "behaviors_checked": [
+          "unnest_subqueries leaves an IN / = ANY subquery predicate in the ON clause of a POSITIONAL (DuckDB) or PASTE (ClickHouse) join unchanged",
+          "unnest_subqueries removes all exp.In nodes when the IN subquery sits in the ON clause of a POSITIONAL/PASTE join"
+        ],
+        "behaviors_not_in_issue": [
+          "Behavior of unnest_subqueries (the subquery-unnesting rule) on POSITIONAL or PASTE joins with IN / ANY subqueries in ON",
+          "Expectation that IN subqueries in ON clauses of positional/paste joins are left as-is rather than unnested"
+        ],
+        "specified": false,
+        "reason": "The issue is about pushdown_predicates moving WHERE filters into the ON clause of ASOF, POSITIONAL, ANY/PASTE/NEAREST joins. It never mentions unnest_subqueries or IN / = ANY subqueries in ON clauses. The hidden test, however, asserts that unnest_subqueries must not rewrite an IN subquery in the ON clause of a POSITIONAL or PASTE join (and must remove IN nodes only in some other arrangement). The failure before the fix shows unnest_subqueries currently rewrites the IN predicate, which is a different rule than the predicate pushdown described in the issue. Nothing in the issue states that the subquery-unnesting rule should skip these join kinds, so a reasonable fix to pushdown_predicates would not necessarily pass this test. The test checks behavior the issue does not ask for."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

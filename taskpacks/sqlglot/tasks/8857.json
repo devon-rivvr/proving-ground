@@ -27,8 +27,52 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 46.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:24+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:25:33+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+        ],
+        "new_strings": [
+          "SELECT DATE('2020-03-15', 'start of month', '+1 day')"
+        ],
+        "behaviors_checked": [
+          "SQLite DATE(x, modifier) must not be read as a time zone (zone arg)",
+          "Modifiers after the first DATE argument must not be dropped when writing to another dialect",
+          "validate_all round trip: sqlite read and write of DATE('2020-01-31', '+1 month') stays identical",
+          "DuckDB output for DATE('2020-01-31', '+1 month') and DATE('2020-03-15', 'start of month', '+1 day') is the same SQL text"
+        ],
+        "behaviors_not_in_issue": [
+          "DuckDB output must be the unchanged DATE(...) call with its modifiers, i.e. a pass-through, rather than date arithmetic (DATE_ADD / interval form)",
+          "Exact duckdb text of the passed-through call"
+        ],
+        "specified": false,
+        "reason": "The issue says the modifiers must not be read as a time zone and must not be dropped, and it lists several acceptable fixes: translate literal modifiers into date arithmetic, pass the call through, or report it as unsupported. The hidden test fixes one of these. Its duckdb expectation, SELECT DATE('2020-01-31', '+1 month') and SELECT DATE('2020-03-15', 'start of month', '+1 day'), is only reached by passing the call through unchanged. A fix that does date arithmetic, which the issue explicitly offers, would write different duckdb SQL and fail. Unsupported reporting would also fail the duckdb write. The test therefore checks a choice the issue leaves open, so it is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "ad571b7185e8"
 }

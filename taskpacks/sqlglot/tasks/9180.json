@@ -29,8 +29,108 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 54.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:38+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:13:10+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_unannotated_integer_division_does_not_mutate_expression",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_unannotated_integer_division_does_not_mutate_expression"
+        ],
+        "new_strings": [
+          "SELECT 5 // NULLIF(2, 0)"
+        ],
+        "behaviors_checked": [
+          "SQLite unannotated integer literal division transpiled to DuckDB should yield integer division (the failure shows the output must change from '/' to '//' for SELECT 5 / 2)",
+          "Decimal operands keep floating-point division and division by zero returns NULL (from the issue)",
+          "Generating DuckDB SQL with copy=False must leave the expression unchanged across repeated calls (asserted by the test, not mentioned in the issue)",
+          "SQLite round-trip output stays 'SELECT 5 / 2' (existing behavior)"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact DuckDB output string 'SELECT 5 // NULLIF(2, 0)' is not given by the issue; the issue only requires integer results, and a fix could emit CAST/TRUNC-based forms instead of '//'.",
+          "Repeated generation with copy=False leaving the input expression unmutated is not mentioned anywhere in the issue."
+        ],
+        "specified": false,
+        "reason": "The issue describes the result-level bug (SQLite integer division should stay integer when transpiled to DuckDB) but does not specify the generated SQL. The test asserts the exact string 'SELECT 5 // NULLIF(2, 0)', which is one of several reasonable outputs (e.g. '//' via the existing IntDiv path, or a CAST/TRUNC wrapper around '/'). The test also requires that generating with copy=False leaves the expression unchanged across repeated calls; the issue never mentions mutation. The existing generator code (div_sql, nullif_zero_divisor) does mutate the tree via replace, so this non-mutation requirement is a separate behavior a reasonable fix could miss. Both the exact output form and the non-mutation check go beyond what the issue states."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_unannotated_integer_division_targets",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_unannotated_integer_division_targets"
+        ],
+        "new_strings": [
+          "SELECT 5 // NULLIF(2, 0)",
+          "SELECT CAST(TRUNC(5 / NULLIF(2, 0)) AS BIGINT)",
+          "SELECT DIV(5, NULLIF(2, 0))"
+        ],
+        "behaviors_checked": [
+          "SQLite `SELECT 5 / 2` with unannotated integer literals must transpile to integer-division forms in DuckDB, BigQuery and Snowflake, instead of plain `/ NULLIF(2, 0)`.",
+          "SQLite output for the same SQL stays `SELECT 5 / 2`."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact target forms (`//`, `DIV(...)`, `CAST(TRUNC(...) AS BIGINT)`) are not spelled out in the issue, but they match the existing annotated-path output for the same kind of expression in tests/dialects/test_sqlite.py test_safe_div (e.g. `SELECT 7 / 0` gives the same DuckDB, Snowflake and BigQuery strings), so a fix that routes unannotated integer literals through the existing integer-division path produces them."
+        ],
+        "specified": true,
+        "reason": "The issue asks that unannotated integer-literal division behave as SQLite integer division when transpiled, matching the already-working annotated path. The hidden test's expected strings are the same forms the existing annotated `SELECT 7 / 0` test in test_sqlite.py produces for DuckDB, Snowflake and BigQuery, so a reasonable fix that makes literals take the existing integer-division path yields exactly these outputs. The issue's failure example (`5 / NULLIF(2, 0)` versus integer division) is the same case the test covers."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_unannotated_integer_literal_division",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_unannotated_integer_literal_division"
+        ],
+        "new_strings": [
+          "-2147483648 / NULLIF(-1, 0)",
+          "-5 // NULLIF(-2, 0)",
+          "-5 // NULLIF(2, 0)",
+          "-9223372036854775808 / NULLIF(-1, 0)",
+          "5 / NULLIF(2.0, 0)",
+          "5 // NULLIF(-2, 0)",
+          "5 // NULLIF(0, 0)",
+          "5 // NULLIF(2, 0)",
+          "5.0 / NULLIF(2, 0)",
+          "9223372036854775807 // NULLIF(3, 0)",
+          "9223372036854775808 / NULLIF(2, 0)",
+          "a / NULLIF(b, 0)"
+        ],
+        "behaviors_checked": [
+          "Unannotated integer literal division in SQLite transpiled to DuckDB emits `//` with NULLIF on the divisor (e.g. `5 / 2` -> `5 // NULLIF(2, 0)`), including negative operands and division by zero.",
+          "Decimal literal operands (`5.0 / 2`, `5 / 2.0`) keep floating-point `/`.",
+          "Unannotated column division (`a / b`) emits `/ NULLIF(b, 0)`.",
+          "Integer literals beyond int64 range (`9223372036854775808 / 2`, `-9223372036854775808 / -1`) keep `/`.",
+          "`-2147483648 / -1` keeps `/`."
+        ],
+        "behaviors_not_in_issue": [
+          "Integer literals beyond the 64-bit range must be treated as non-integer (floating-point) division.",
+          "`-2147483648 / -1` must stay floating-point division, even though the quotient fits in int64 and the issue names no such case.",
+          "Column operands `a / b` stay on the NULLIF path with `/`, though the issue only discusses literals."
+        ],
+        "specified": false,
+        "reason": "The issue covers the main behavior: unannotated SQLite integer literal division should become `//` in DuckDB, with decimal operands staying `/` and division by zero still returning NULL. The test also pins several cases the issue never mentions. Integer literals beyond the int64 range (`9223372036854775808 / 2`, `-9223372036854775808 / -1`) are expected to stay `/`, which needs a specific overflow boundary that the issue does not give. `-2147483648 / -1` is expected to stay `/` even though its quotient fits in int64, which looks like an implementation choice rather than something the issue implies. A reasonable fix could pick a different range cutoff or treat these literals differently, so the test is not fully specified."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_sqlite.py::TestSQLite.test_unannotated_integer_division_targets"
+    ],
+    "review": null
+  },
   "env": "62114677be27"
 }

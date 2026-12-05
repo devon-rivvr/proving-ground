@@ -28,8 +28,53 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 51.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:11+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "databricks"
+      ],
+      "jobs": 3,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:45:38+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_databricks.py::TestDatabricks.test_current_path",
+        "tests": [
+          "tests.dialects.test_databricks.TestDatabricks::test_current_path"
+        ],
+        "new_strings": [
+          "SELECT \"current_path\", t.\"current_path\" FROM (SELECT 42 AS \"current_path\") AS t",
+          "SELECT CURRENT_PATH, CURRENT_PATH",
+          "SELECT CuRrEnT_PaTh, CURRENT_PATH()",
+          "SELECT `current_path`, t.`current_path` FROM (SELECT 42 AS `current_path`) AS t",
+          "SELECT current_path, t.current_path FROM (SELECT 42 AS current_path) AS t"
+        ],
+        "behaviors_checked": [
+          "Databricks parsing of `CuRrEnT_PaTh` and `CURRENT_PATH()` as the CurrentPath expression, with output `CURRENT_PATH` and no parentheses",
+          "Databricks identifier quoting for a column/alias named `current_path` (backticked in output)",
+          "Postgres read and write round-trip for the `current_path` identifier in Databricks-quoted and Postgres-quoted output"
+        ],
+        "behaviors_not_in_issue": [
+          "CURRENT_PATH function parsing and generation (the failing assertion before the fix)",
+          "Quoting `current_path` as an identifier in Databricks output",
+          "Any mention of CURRENT_PATH or current_path anywhere in the issue"
+        ],
+        "specified": false,
+        "reason": "The issue is about Databricks reserved words (join, left, union, anti, and null/true/false/default) not being quoted as aliases or column names. It never mentions CURRENT_PATH, CurrentPath, or the word current_path. The hidden test's first failing assertion is that `CuRrEnT_PaTh, CURRENT_PATH()` must parse to the CurrentPath expression and generate `CURRENT_PATH, CURRENT_PATH` without parentheses. That is a separate function-parsing behavior the issue does not ask for, and a fix for the reserved-word issue would not be expected to produce it. The test's quoting expectation for `current_path` is also not implied: the issue's reserved-word list does not include current_path. So the test checks behavior the issue does not specify."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

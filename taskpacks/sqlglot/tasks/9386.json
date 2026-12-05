@@ -28,8 +28,67 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 53.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:23+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "postgres",
+        "duckdb"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:47:55+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_extract_date_parts",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_extract_date_parts"
+        ],
+        "new_strings": [
+          "SELECT CAST((STRFTIME('%m', DATE('2024-04-01')) + 2) / 3 AS REAL)",
+          "SELECT CAST(STRFTIME('%Y', DATE(d)) AS REAL) FROM t",
+          "SELECT CAST(STRFTIME('%j', DATE('2024-03-31')) AS REAL)",
+          "SELECT EXTRACT(DAY FROM t.d) FROM t",
+          "SELECT EXTRACT(DAYOFYEAR FROM DATE '2024-03-31')",
+          "SELECT EXTRACT(DOY FROM DATE '2024-03-31')",
+          "SELECT EXTRACT(QUARTER FROM DATE '2024-04-01')"
+        ],
+        "behaviors_checked": [],
+        "behaviors_not_in_issue": [],
+        "specified": false,
+        "reason": "duplicate call"
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_extract_quarter_and_day_of_year",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_extract_quarter_and_day_of_year"
+        ],
+        "new_strings": [
+          "5 / EXTRACT(MONTH FROM CAST(d AS DATE)), EXTRACT(DOY FROM CAST(d AS DATE)) ",
+          "FROM t ORDER BY d NULLS LAST",
+          "SELECT 5 / EXTRACT(QUARTER FROM CAST(d AS DATE)), ",
+          "WITH t(d) AS (VALUES ('2024-03-31'), ('2024-04-01'), ('2024-12-31'), (NULL)) "
+        ],
+        "behaviors_checked": [],
+        "behaviors_not_in_issue": [],
+        "specified": false,
+        "reason": "Duplicate call; the first StructuredOutput call above already records the decision."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

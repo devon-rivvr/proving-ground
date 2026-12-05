@@ -58,8 +58,309 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 66.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:37+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "dialects": [
+        "spark",
+        "postgres",
+        "databricks"
+      ],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:32:40+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_bigquery.py::TestBigQuery.test_string_agg",
+        "tests": [
+          "tests.dialects.test_bigquery.TestBigQuery::test_string_agg"
+        ],
+        "new_strings": [
+          "\"), (\"x, ",
+          "ARRAY_JOIN(NULLIF(SORT_ARRAY(COLLECT_LIST(IF(x IS NULL, NULL, ",
+          "STRING_AGG(x, ',' LIMIT 2)",
+          "databricks, version=16.3",
+          "spark, version=3.5"
+        ],
+        "behaviors_checked": [
+          "Unordered STRING_AGG written to spark/databricks as ARRAY_JOIN(COLLECT_LIST(x), sep), which the issue describes as working on Spark 3.5",
+          "Ordered STRING_AGG(x, sep ORDER BY y) written to spark as an exact ARRAY_JOIN(NULLIF(SORT_ARRAY(COLLECT_LIST(IF(x IS NULL, NULL, STRUCT(y AS sort_key, x AS value)))).value, ARRAY()), sep) expression",
+          "A write target option 'spark, version=3.5' / 'databricks, version=16.3' selecting the Spark version",
+          "STRING_AGG with LIMIT raising UnsupportedError for spark version 3.5",
+          "Identity round-trips for STRING_AGG variants (already passing before the fix)"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact SQL shape for ordered aggregation (sort_key struct, SORT_ARRAY, NULLIF(..., ARRAY()) pipeline, IF null-guard)",
+          "A version= option syntax on the spark and databricks write dialects",
+          "Raising UnsupportedError for LIMIT in STRING_AGG on Spark 3.5",
+          "Databricks version 16.3 being a supported target"
+        ],
+        "specified": false,
+        "reason": "The issue asks only that STRING_AGG not produce LISTAGG on Spark 3.5, and gives one working unordered form, ARRAY_JOIN(COLLECT_LIST(x), ','). The hidden test requires much more. The failure shows the expected ordered output is one exact long expression: ARRAY_JOIN(NULLIF(SORT_ARRAY(COLLECT_LIST(IF(x IS NULL, NULL, STRUCT(y AS sort_key, x AS value)))).value, ARRAY()), ','). The issue never specifies how ordering should be expressed, and several reasonable translations would differ. The test also depends on a version=3.5 / version=16.3 write option, which the issue only hints at (\"the dialect has no way to say which Spark version it writes for\") without defining any syntax. It further expects LIMIT to raise UnsupportedError on Spark 3.5, which the issue never mentions. A competent fix could pass the unordered case and still fail this test, so it is not specified."
+      },
+      {
+        "key": "tests/dialects/test_databricks.py::TestDatabricks.test_listagg_default_separator",
+        "tests": [
+          "tests.dialects.test_databricks.TestDatabricks::test_listagg_default_separator"
+        ],
+        "new_strings": [
+          "ARRAY_JOIN(NULLIF(SORT_ARRAY(COLLECT_LIST(IF(x IS NULL, NULL, ",
+          "STRUCT(x AS sort_key, x AS value)))).value, ARRAY()), '')",
+          "databricks, version=16.3",
+          "spark, version=3.5"
+        ],
+        "behaviors_checked": [
+          "Spark 3.5 and Databricks 16.3 must not emit LISTAGG for LISTAGG/STRING_AGG with WITHIN GROUP (version-gated rewrite)",
+          "Unordered STRING_AGG on Spark 3.5 rewritten to ARRAY_JOIN(COLLECT_LIST(x), ',') (drops nulls)",
+          "Exact ordered rewrite string using SORT_ARRAY, STRUCT, IF null filter and NULLIF over ARRAY()",
+          "Default empty separator when LISTAGG/STRING_AGG has no separator argument"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact ordered-case SQL shape: SORT_ARRAY over STRUCT(sort_key, value), IF null filter, NULLIF(..., ARRAY()) wrapper",
+          "Default separator of '' when none is given",
+          "Databricks 16.3 producing the same ordered string as Spark 3.5"
+        ],
+        "specified": false,
+        "reason": "placeholder"
+      },
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_duckdb"
+        ],
+        "new_strings": [
+          "ARRAY_JOIN(NULLIF(COLLECT_LIST(x), ARRAY()), NULL)",
+          "LISTAGG(x, NULL)",
+          "STRING_AGG(x, NULL)",
+          "spark, version=3.5"
+        ],
+        "behaviors_checked": [
+          "STRING_AGG(x, NULL) written to duckdb stays LISTAGG(x, NULL)",
+          "STRING_AGG(x, NULL) written to spark version 3.5 becomes ARRAY_JOIN(NULLIF(COLLECT_LIST(x), ARRAY()), NULL)",
+          "The target Spark version is selected through a dialect option written as \"spark, version=3.5\""
+        ],
+        "behaviors_not_in_issue": [
+          "A \"spark, version=3.5\" dialect-string option for choosing the Spark version at generation time",
+          "The exact output form ARRAY_JOIN(NULLIF(COLLECT_LIST(x), ARRAY()), NULL) for a NULL separator",
+          "The NULLIF(..., ARRAY()) wrapper that removes empty arrays"
+        ],
+        "specified": false,
+        "reason": "The hidden test's only changed behavior is a new write target, \"spark, version=3.5\", whose expected output is ARRAY_JOIN(NULLIF(COLLECT_LIST(x), ARRAY()), NULL). The issue does describe the need for a Spark 3.5 path and gives ARRAY_JOIN(COLLECT_LIST(x), ',') as a working unordered form. However, it does not name any mechanism for selecting a Spark version through the dialect string. It also does not specify the NULLIF(..., ARRAY()) wrapper or the NULL-separator output. The failure shows that the current output is ARRAY_JOIN(COLLECT_LIST(x), NULL), and the test requires a version-specific option plus an exact expression form that the issue never gives. A reasonable fix could choose a different option syntax or output, so the test is not specified."
+      },
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_string_agg_spark_versions",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_string_agg_spark_versions"
+        ],
+        "new_strings": [
+          "ARRAY_JOIN(NULLIF(COLLECT_LIST(x), ARRAY()), ',')",
+          "ARRAY_JOIN(NULLIF(SORT_ARRAY(COLLECT_LIST(IF(x IS NULL, NULL, ",
+          "ASC NULLS FIRST",
+          "ASC NULLS LAST",
+          "DESC NULLS LAST",
+          "FROM t GROUP BY sep",
+          "SELECT ARRAY_JOIN(NULLIF(SORT_ARRAY(COLLECT_LIST(IF(x IS NULL, NULL, ",
+          "SELECT STRING_AGG(x, sep ORDER BY y) FROM t GROUP BY sep",
+          "STRING_AGG(DISTINCT x, ',' ORDER BY x)",
+          "STRING_AGG(x, ',' ORDER BY y, z DESC)",
+          "STRING_AGG(x, ',') FILTER (WHERE ok)",
+          "STRING_AGG(x, ',') OVER (PARTITION BY g)",
+          "STRUCT(y IS NULL, y AS sort_key, x AS value)))).value, ARRAY()), COALESCE(sep, '')) ",
+          "databricks, version=15.4",
+          "databricks, version=16.3",
+          "databricks, version=16.4",
+          "spark, version=3.5",
+          "spark, version=4.0",
+          "y IS NULL, "
+        ],
+        "behaviors_checked": [
+          "Postgres STRING_AGG with ORDER BY written for spark 3.5 and databricks 16.3 must produce an exact ARRAY_JOIN(NULLIF(SORT_ARRAY(COLLECT_LIST(IF(x IS NULL, NULL, STRUCT(...)))...)) rewrite that handles null ordering",
+          "Dialect version selection via write options such as \"spark, version=3.5\", \"spark, version=4.0\", \"databricks, version=16.4\" to choose LISTAGG versus the array-based rewrite",
+          "Unordered STRING_AGG for databricks version=15.4 producing ARRAY_JOIN(NULLIF(COLLECT_LIST(x), ARRAY()), ',')",
+          "Nullable separator case (STRING_AGG(x, sep ORDER BY y) with GROUP BY) producing COALESCE(sep, '') in the join",
+          "Unsupported cases (multiple ORDER BY keys, DISTINCT with ORDER BY, FILTER, OVER) raising UnsupportedError for spark 3.5"
+        ],
+        "behaviors_not_in_issue": [
+          "A dialect version option (version=...) in the write dialect string; the issue explicitly says the dialect has no way to specify the Spark version, so the test's version-keyed output is a new interface",
+          "The exact SQL shape of the ordered fallback for Spark 3.5: the SORT_ARRAY/STRUCT/NULLIF/IF combination with null-key sorting trick, which the issue never describes",
+          "Specific NULLS FIRST/LAST handling mapped into a helper struct field (y IS NULL, sort_key, DESC sort flag FALSE), which is an implementation choice among several valid rewrites",
+          "Exact version thresholds (Databricks 15.4 vs 16.3 vs 16.4; Spark 4.0 native LISTAGG) and which versions get native LISTAGG",
+          "The exact error behavior (UnsupportedError) for the listed unsupported forms on spark 3.5"
+        ],
+        "specified": false,
+        "reason": "The issue asks that STRING_AGG not produce LISTAGG for Spark 3.5 and that the unordered case use ARRAY_JOIN(COLLECT_LIST(x), ','). It does not ask for the ordered rewrite's exact SQL shape (SORT_ARRAY over a STRUCT with null-ordering keys, NULLIF(..., ARRAY()), IF(x IS NULL...)), nor for COALESCE of a nullable separator. The test also keys its expectations on version strings like \"spark, version=3.5\" and \"databricks, version=16.4\". The issue states the dialect has no way to choose a Spark version, so this version-selection interface is new and not given. The failure output confirms the ordered expectation is a precise string a reasonable fix could write differently. A competent fix that correctly avoids LISTAGG on 3.5 could still fail this test, so it is not specified."
+      },
+      {
+        "key": "tests/dialects/test_redshift.py::TestRedshift.test_listagg_comments",
+        "tests": [
+          "tests.dialects.test_redshift.TestRedshift::test_listagg_comments"
+        ],
+        "new_strings": [
+          "SELECT LISTAGG(x, '|') /* values */ WITHIN GROUP (ORDER BY x) /* sorted */ AS xs FROM t",
+          "SELECT LISTAGG(x, '|') WITHIN GROUP (ORDER BY x) AS xs /* values */ /* sorted */ FROM t"
+        ],
+        "behaviors_checked": [
+          "Redshift LISTAGG with inline /* */ comments round-trips with comments relocated to after the WITHIN GROUP clause and the alias/end of statement"
+        ],
+        "behaviors_not_in_issue": [
+          "Comment placement in Redshift LISTAGG parsing/generation",
+          "Comments being moved to the end of the SELECT or after the alias",
+          "Redshift dialect behavior at all (the issue is about Postgres-to-Spark/Databricks STRING_AGG output)"
+        ],
+        "specified": false,
+        "reason": "The issue is about the spark and databricks generators writing STRING_AGG as LISTAGG, which Spark 3.5 lacks. It says nothing about Redshift, LISTAGG parsing, or comments. The hidden test asserts a specific comment-relocation result for a Redshift LISTAGG round-trip: the /* values */ and /* sorted */ comments move to after \"WITHIN GROUP (ORDER BY x) AS xs\". The failure before the fix is exactly this comment placement mismatch. A reasonable fix to the Spark issue would not be expected to produce this output, and the issue gives no basis for choosing where comments go. So the test checks behavior the issue does not ask for."
+      },
+      {
+        "key": "tests/dialects/test_redshift.py::TestRedshift.test_listagg_default_separator",
+        "tests": [
+          "tests.dialects.test_redshift.TestRedshift::test_listagg_default_separator"
+        ],
+        "new_strings": [
+          "ARRAY_JOIN(NULLIF(COLLECT_LIST(x), ARRAY()), '')",
+          "ARRAY_JOIN(NULLIF(SORT_ARRAY(COLLECT_LIST(IF(x IS NULL, NULL, ",
+          "LISTAGG(DISTINCT x, '|') WITHIN GROUP (ORDER BY x)",
+          "LISTAGG(x) WITHIN GROUP (ORDER BY x)",
+          "LISTAGG(x, '') WITHIN GROUP (ORDER BY x)",
+          "STRUCT(x IS NULL, x AS sort_key, x AS value)))).value, ARRAY()), '')",
+          "databricks, version=16.3",
+          "spark, version=3.5"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "Redshift/Oracle/Exasol/Trino LISTAGG(x, '') WITHIN GROUP reading with default separator",
+          "Spark/Databricks ordered LISTAGG fallback exact SQL (SORT_ARRAY/COLLECT_LIST/STRUCT form)",
+          "Spark version-3.5 unordered LISTAGG(x) fallback ARRAY_JOIN(NULLIF(COLLECT_LIST(x), ARRAY()), '')",
+          "Write-dialect option syntax 'spark, version=3.5' and 'databricks, version=16.3'",
+          "LISTAGG(DISTINCT x, '|') WITHIN GROUP identity round-trip"
+        ],
+        "behaviors_not_in_issue": [
+          "Default separator '' when LISTAGG has no separator argument on read from redshift/oracle/exasol/trino",
+          "Exact fallback SQL for ordered aggregation on Spark 3.5 (SORT_ARRAY over STRUCT with NULL-handling IF wrapper and NULLIF(..., ARRAY()) wrapping)",
+          "A 'version=' dialect option syntax for choosing Spark/Databricks version at transpile time",
+          "Databricks version 16.3 producing the same fallback",
+          "Unordered fallback form NULLIF(COLLECT_LIST(x), ARRAY()) wrapped in ARRAY_JOIN with '' separator",
+          "Identity round trip of LISTAGG(DISTINCT x, '|') WITHIN GROUP (ORDER BY x)"
+        ],
+        "reason": "The issue asks only that Spark/Databricks stop emitting LISTAGG for STRING_AGG and that unordered aggregation use ARRAY_JOIN(COLLECT_LIST(x), ','). The hidden test goes much further and requires exact outputs the issue never specifies: a version-qualified write dialect syntax (\"spark, version=3.5\"), which does not exist in sqlglot/dialects/dialect.py, plus an exact ordered fallback built from SORT_ARRAY/STRUCT/IF with NULLIF(..., ARRAY()) wrapping, and a Redshift/Oracle/Exasol/Trino default-separator read behavior. A reasonable fix could produce different but valid SQL for these, so the test is not specified by the issue."
+      },
+      {
+        "key": "tests/dialects/test_redshift.py::TestRedshift.test_redshift",
+        "tests": [
+          "tests.dialects.test_redshift.TestRedshift::test_redshift"
+        ],
+        "new_strings": [
+          "ARRAY_JOIN(NULLIF(COLLECT_LIST(sellerid), ARRAY()), ', ')",
+          "spark, version=3.0.0"
+        ],
+        "behaviors_checked": [
+          "Spark 3.x (version=3.0.0) rendering of STRING_AGG/LISTAGG for unordered aggregation should avoid LISTAGG and use ARRAY_JOIN(COLLECT_LIST(x), sep)",
+          "Expected output ARRAY_JOIN(NULLIF(COLLECT_LIST(sellerid), ARRAY()), ', ') for Spark 3.0.0 in the hidden test",
+          "Spark 4.0 and default spark/databricks dialects continue to emit LISTAGG (unchanged)"
+        ],
+        "behaviors_not_in_issue": [
+          "Wrapping COLLECT_LIST in NULLIF(..., ARRAY()) so that an empty group yields NULL instead of an empty string; the issue never mentions empty-input or NULL-result behavior and only gives ARRAY_JOIN(COLLECT_LIST(x), ',') as the working form"
+        ],
+        "specified": false,
+        "reason": "The issue asks that Spark 3.x output for unordered STRING_AGG avoid LISTAGG and gives ARRAY_JOIN(COLLECT_LIST(x), ',') as the form that works on Spark 3.5. The hidden test's only change from the pre-fix expectation is the added NULLIF(COLLECT_LIST(sellerid), ARRAY()) wrapper, which is what the failure output shows (the pre-fix output lacks exactly that NULLIF). The issue never mentions empty-group or NULL-result semantics, so nothing in it implies this extra wrapper. A reasonable fix that emits ARRAY_JOIN(COLLECT_LIST(x), ',') as the issue describes would fail this assertion, so the exact expected string is not determined by the issue."
+      },
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_listagg",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_listagg"
+        ],
+        "new_strings": [
+          "databricks, version=16.3",
+          "spark, version=3.5"
+        ],
+        "behaviors_checked": [
+          "Spark dialect with version=3.5 writes LISTAGG(x, sep) as ARRAY_JOIN(COLLECT_LIST(x), sep) (unordered case, from the issue's 'What works on Spark 3.5' section)",
+          "Databricks with version=16.3 writes the same ARRAY_JOIN(COLLECT_LIST(x), ',') form (issue says Databricks has the same problem)",
+          "Version-keyed dialect strings like 'spark, version=3.5' are already supported by the Dialect base class (dialect.py parses a 'version' kwarg; test_dialect.py already uses 'duckdb, version=1.0')",
+          "Default (latest) Spark output still uses LISTAGG, which matches the issue's statement that LISTAGG exists in Spark 4.0"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact Databricks version threshold at which LISTAGG becomes available is not given; the test only needs 16.3 to map to ARRAY_JOIN, which any reasonable gating (or an unconditional databricks ARRAY_JOIN) satisfies"
+        ],
+        "specified": true,
+        "reason": "The issue states Spark 3.5 lacks LISTAGG (added in 4.0), that the dialect has no way to express the target Spark version, that the unordered form ARRAY_JOIN(COLLECT_LIST(x), ',') works on Spark 3.5, and that Databricks has the same problem. The test's expectations follow from these: the version-keyed dialect syntax already exists in the base Dialect class, so a fix only needs to gate Spark's LISTAGG output on version below 4.0 and emit the unordered ARRAY_JOIN form. The Databricks 16.3 expectation is consistent with the issue's statement that Databricks lacks LISTAGG too; the precise threshold is not pinned down, but the test only checks 16.3, which any reasonable fix handles. The default-version output is unchanged, so the rest of the existing test passes."
+      },
+      {
+        "key": "tests/dialects/test_spark.py::TestSpark.test_spark",
+        "tests": [
+          "tests.dialects.test_spark.TestSpark::test_spark"
+        ],
+        "new_strings": [
+          "ARRAY_JOIN(NULLIF(COLLECT_LIST(x), ARRAY()), ', ')",
+          "spark, version=3.0.0"
+        ],
+        "behaviors_checked": [
+          "Spark 3.x (pre-4.0) rendering of unordered STRING_AGG(x, sep) must be ARRAY_JOIN(COLLECT_LIST(x), sep), as the issue describes.",
+          "The test now expects the output ARRAY_JOIN(NULLIF(COLLECT_LIST(x), ARRAY()), ', ') for spark version 3.0.0, which is the only changed expectation in the diff.",
+          "Whether the issue specifies the NULLIF(..., ARRAY()) wrapper that makes an empty group produce NULL rather than an empty string."
+        ],
+        "behaviors_not_in_issue": [
+          "Wrapping COLLECT_LIST in NULLIF(..., ARRAY()) so that an empty input yields NULL instead of ''. The issue only says COLLECT_LIST drops nulls, like STRING_AGG; it never mentions empty groups or the NULL result for them.",
+          "The exact NULLIF/ARRAY() SQL shape for the Spark 3 fallback. A reasonable fix that emits plain ARRAY_JOIN(COLLECT_LIST(x), ', ') would match the issue's stated 'works on Spark 3.5' form but fail this exact string."
+        ],
+        "specified": false,
+        "reason": "The issue asks for the Spark 3.5 unordered form to be ARRAY_JOIN(COLLECT_LIST(x), ','), and that part is specified. The hidden test changes the expectation to ARRAY_JOIN(NULLIF(COLLECT_LIST(x), ARRAY()), ', '). The failure before the fix shows exactly this difference. The NULLIF wrapper is what makes an empty group return NULL, as Postgres STRING_AGG does, rather than the empty string that ARRAY_JOIN returns. The issue never mentions empty groups or NULL results for them, so a competent fix that emits plain ARRAY_JOIN(COLLECT_LIST(x), sep) would be reasonable and would fail this exact-string assertion. The test therefore checks an unstated output detail."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_group_concat_null_separator",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_group_concat_null_separator"
+        ],
+        "new_strings": [
+          "SELECT ARRAY_JOIN(NULLIF(COLLECT_LIST(x), ARRAY()), COALESCE(NULL, '')) FROM t",
+          "spark, version=3.5"
+        ],
+        "behaviors_checked": [
+          "Spark 3.5 write of unordered STRING_AGG as ARRAY_JOIN(COLLECT_LIST(x), sep) (from issue)",
+          "Exact expected output ARRAY_JOIN(NULLIF(COLLECT_LIST(x), ARRAY()), COALESCE(NULL, '')) for STRING_AGG(x, NULL)",
+          "Version-selection write key 'spark, version=3.5' in Dialect.get_or_raise"
+        ],
+        "behaviors_not_in_issue": [
+          "A version option for the spark dialect (syntax 'spark, version=3.5'); the repo's spark dialect has no version support, only duckdb does",
+          "NULLIF(..., ARRAY()) wrapping to make an empty group return NULL instead of ''",
+          "COALESCE(sep, '') wrapping of a NULL separator for the Spark 3.5 output",
+          "The exact string layout of the Spark 3.5 output"
+        ],
+        "specified": false,
+        "reason": "The added assertion expects a Spark 3.5 output via a `spark, version=3.5` dialect key. The repo's spark dialect has no version option (only duckdb does, see test_dialect.py lines 327-331), and the issue never names a version-selection syntax; it only complains that there is no way to say which version to write for. The expected string also contains NULLIF(COLLECT_LIST(x), ARRAY()) to keep the empty-group result NULL, and COALESCE(NULL, '') for the separator. The issue mentions only the basic ARRAY_JOIN(COLLECT_LIST(x), ',') form and does not ask for empty-group NULL preservation or NULL-separator coalescing. A reasonable fix could produce a different string or use a different option name, so the test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/dialects/test_trino.py::TestTrino.test_listagg",
+        "tests": [
+          "tests.dialects.test_trino.TestTrino::test_listagg"
+        ],
+        "new_strings": [
+          "SELECT LISTAGG(col, '') WITHIN GROUP (ORDER BY col DESC) FROM tbl"
+        ],
+        "behaviors_checked": [
+          "Trino/Presto LISTAGG with no separator now generates an empty-string separator '' instead of ','",
+          "Spark/Databricks STRING_AGG to LISTAGG output (the issue's subject) and the WITHIN GROUP handling"
+        ],
+        "behaviors_not_in_issue": [
+          "The default separator for LISTAGG when none is given changes from ',' to ''. The issue never mentions Trino, Presto, or LISTAGG defaults.",
+          "The hidden test's Trino expectation for LISTAGG(col) with no separator."
+        ],
+        "specified": false,
+        "reason": "The only change the pull request made to this test is the expected output for `LISTAGG(col) WITHIN GROUP (ORDER BY col DESC)`, which moves from a default separator of ',' to ''. The failure before the fix shows exactly this: the output is `LISTAGG(col, ',')` where the test now expects `LISTAGG(col, '')`. The issue is about Spark and Databricks writing STRING_AGG as LISTAGG, which Spark 3.5 lacks. It says nothing about the Trino dialect or about what separator to use when none is given. A reasonable fix to the Spark issue would not need to touch the Trino default separator, so a competent engineer could easily keep ','. The required '' default therefore cannot be derived from the issue, and the test is not specified."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_listagg"
+    ],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

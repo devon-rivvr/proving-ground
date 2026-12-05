@@ -31,8 +31,62 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 75.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T15:59:27+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:10:31+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_undrop",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_undrop"
+        ],
+        "new_strings": [
+          "UNDROP ACCOUNT my_account",
+          "UNDROP DATABASE my_db",
+          "UNDROP DYNAMIC TABLE my_table",
+          "UNDROP EXTERNAL VOLUME my_vol",
+          "UNDROP ICEBERG TABLE my_table",
+          "UNDROP NOTEBOOK my_nb",
+          "UNDROP SCHEMA my_schema",
+          "UNDROP SNAPSHOT my_snap",
+          "UNDROP STREAMLIT my_app",
+          "UNDROP TABLE db.schema.my_table",
+          "UNDROP TABLE my_table",
+          "UNDROP TAG my_tag",
+          "UNDROP TYPE my_type"
+        ],
+        "behaviors_checked": [
+          "UNDROP <object-kind> <name> parses and regenerates identically in the Snowflake dialect (round-trip via validate_identity)",
+          "Object kinds covered: TABLE, SCHEMA, DATABASE, ACCOUNT, NOTEBOOK, SNAPSHOT, STREAMLIT, TAG, TYPE, DYNAMIC TABLE, EXTERNAL VOLUME, ICEBERG TABLE",
+          "Qualified multi-part names such as db.schema.my_table after UNDROP TABLE"
+        ],
+        "behaviors_not_in_issue": [
+          "Any specific AST class name or expression node for UNDROP",
+          "Exact generated text beyond the identity round-trip of the input"
+        ],
+        "specified": true,
+        "reason": "The issue asks for Snowflake's UNDROP statement, linking to the Snowflake UNDROP reference, which enumerates exactly the object kinds the test uses (table, schema, database, account, notebook, snapshot, streamlit, tag, type, dynamic table, external volume, iceberg table). The test only checks that each \"UNDROP <kind> <name>\" string parses and regenerates unchanged, so the output format is fully determined by the input. A reasonable fix that generically accepts UNDROP followed by a supported object kind and a (possibly qualified) name would pass. The failure shows only that UNDROP is currently unparseable, which the issue describes. Nothing in the test depends on an unstated name, message, or option."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_undrop"
+    ],
+    "review": null
+  },
   "env": "095193a1448b"
 }

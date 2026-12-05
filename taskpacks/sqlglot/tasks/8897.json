@@ -38,8 +38,180 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 47.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:43+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "postgres",
+        "mysql"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:31:41+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_dialect.py::TestDialect.test_table_query",
+        "tests": [
+          "tests.dialects.test_dialect.TestDialect::test_table_query"
+        ],
+        "new_strings": [
+          "(SELECT * FROM t EXCEPT ALL SELECT * FROM u)",
+          "(SELECT * FROM t ORDER BY x LIMIT 1) UNION ALL SELECT * FROM u",
+          "(TABLE t EXCEPT ALL TABLE u)",
+          "(TABLE t ORDER BY x LIMIT 1) UNION ALL TABLE u",
+          "(TABLE t)",
+          "/* comment */ SELECT * FROM t",
+          ": 'TABLE ",
+          "CREATE TABLE t AS SELECT * FROM u",
+          "CREATE TABLE t AS TABLE u",
+          "INSERT INTO t (SELECT * FROM u)",
+          "INSERT INTO t (TABLE u)",
+          "INSERT INTO t SELECT * FROM u",
+          "INSERT INTO t TABLE u",
+          "SELECT (SELECT * FROM t)",
+          "SELECT (TABLE t)",
+          "SELECT * FROM \"table\"",
+          "SELECT * FROM (SELECT * FROM t) AS s",
+          "SELECT * FROM (TABLE t) AS s",
+          "SELECT * FROM [table]",
+          "SELECT * FROM db.t",
+          "SELECT * FROM t EXCEPT ALL SELECT * FROM u",
+          "SELECT * FROM t INTERSECT SELECT 1",
+          "SELECT * FROM t UNION (SELECT * FROM u INTERSECT SELECT * FROM v)",
+          "SELECT * FROM t UNION ALL SELECT * FROM u",
+          "SELECT * FROM t UNION ALL SELECT * FROM u ORDER BY x LIMIT 1",
+          "SELECT 1 = ANY (SELECT * FROM t)",
+          "SELECT 1 = ANY(TABLE t)",
+          "SELECT 1 EXCEPT SELECT * FROM t",
+          "SELECT 1 EXCEPT TABLE t",
+          "SELECT 1 IN (SELECT * FROM t)",
+          "SELECT 1 IN (TABLE t)",
+          "SELECT EXISTS(SELECT * FROM t)",
+          "SELECT EXISTS(TABLE t)",
+          "TABLE \"table\"",
+          "TABLE /* comment */ t",
+          "TABLE `table`",
+          "TABLE db.t",
+          "TABLE t EXCEPT ALL TABLE u",
+          "TABLE t INTERSECT SELECT 1",
+          "TABLE t UNION ALL TABLE u",
+          "TABLE t UNION ALL TABLE u ORDER BY x LIMIT 1",
+          "TABLE t UNION TABLE u INTERSECT TABLE v",
+          "WITH t AS (SELECT * FROM u) SELECT * FROM t",
+          "WITH t AS (TABLE u) TABLE t"
+        ],
+        "behaviors_checked": [
+          "TABLE t parses as SELECT * FROM t in duckdb, postgres, mysql (from the issue)",
+          "TABLE t after UNION/EXCEPT/INTERSECT and inside parentheses (from the issue)",
+          "TABLE t in the base dialect, presto and trino (not in the issue)",
+          "TABLE t inside CREATE TABLE AS, INSERT INTO, EXISTS(), ANY(), IN and CTE bodies (not in the issue)",
+          "Exact placement of comments in TABLE /* comment */ t (not in the issue)",
+          "ORDER BY / LIMIT on TABLE subqueries and tree equality with the SELECT form (not in the issue)"
+        ],
+        "behaviors_not_in_issue": [
+          "Base dialect, presto and trino support for TABLE t",
+          "CREATE TABLE AS TABLE u, INSERT INTO t TABLE u and INSERT INTO t (TABLE u)",
+          "SELECT EXISTS(TABLE t), SELECT 1 = ANY(TABLE t), IN (TABLE t) and WITH ... AS (TABLE u) TABLE t",
+          "Comment placement: TABLE /* comment */ t becomes /* comment */ SELECT * FROM t",
+          "Exact tree equality of TABLE ... ORDER BY ... LIMIT with the explicit SELECT form across dialects"
+        ],
+        "specified": false,
+        "reason": "The issue asks for TABLE t shorthand to parse in duckdb, postgres and mysql, including after UNION/EXCEPT and in parentheses. The hidden test also requires TABLE t to work in the base dialect, presto and trino; in CREATE TABLE AS, INSERT INTO, EXISTS(), ANY(), IN and CTE bodies; with a specific comment placement; and with exact tree equality for ORDER BY/LIMIT forms. None of these is stated in the issue, and a reasonable fix could differ on them, for example in comment placement or in whether INSERT/CREATE are handled. The failing assertion is the first one (the duckdb-style TABLE t case), but the later assertions depend on the unmentioned behaviors."
+      },
+      {
+        "key": "tests/dialects/test_mysql.py::TestMySQL.test_table_query_identifier",
+        "tests": [
+          "tests.dialects.test_mysql.TestMySQL::test_table_query_identifier"
+        ],
+        "new_strings": [
+          "INSERT INTO t (`table`) SELECT * FROM u",
+          "INSERT INTO t (`table`) TABLE u",
+          "SELECT (`table`.x) FROM (SELECT 1 AS x) AS `table`",
+          "SELECT (table.x) FROM (SELECT 1 AS x) AS `table`"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "MySQL parses `TABLE u` as a query and generates it as `SELECT * FROM u`, in the INSERT ... query position",
+          "The backticked `table` identifier is preserved (`table`.x) and the AS `table` alias round-trips; this already passes before the fix"
+        ],
+        "behaviors_not_in_issue": [
+          "INSERT INTO ... TABLE u as a specific case; the issue only shows SELECT-level examples, but the INSERT query position goes through the same query parsing (_parse_ddl_select) so a general fix covers it"
+        ],
+        "reason": "The issue asks that `TABLE t` be parsed as `SELECT * FROM t` (its stated expected output, with examples like `SELECT 1 EXCEPT ALL SELECT * FROM t`), and the hidden test's expectation `TABLE u` -> `SELECT * FROM u` matches that. The issue does also offer a dedicated-node alternative that would regenerate `TABLE u`, which is a mild ambiguity, but the primary expected output is the SELECT form. The INSERT ... TABLE case is not spelled out in the issue but follows from the same query-level handling. The first assertion (backtick identifier `table`) already passes before the fix, so the only required change is the TABLE shorthand parse."
+      },
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_table_query",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_table_query"
+        ],
+        "new_strings": [
+          "SELECT * FROM ONLY t",
+          "SELECT * FROM t FOR UPDATE",
+          "SELECT * FROM t ORDER BY x OFFSET 1 FETCH FIRST 1 ROWS ONLY",
+          "TABLE ONLY (t)",
+          "TABLE ONLY t",
+          "TABLE t *",
+          "TABLE t FOR UPDATE",
+          "TABLE t ORDER BY x OFFSET 1 FETCH FIRST 1 ROW ONLY"
+        ],
+        "behaviors_checked": [
+          "`TABLE t` shorthand parses as `SELECT * FROM t` for postgres/duckdb (named in the issue)",
+          "`TABLE ONLY t` and `TABLE ONLY (t)` parse to `SELECT * FROM ONLY t` (not in the issue)",
+          "`TABLE t *` parses to `SELECT * FROM t` (not in the issue)",
+          "`TABLE t FOR UPDATE` keeps the FOR UPDATE clause (not in the issue)",
+          "`TABLE t ORDER BY x OFFSET 1 FETCH FIRST 1 ROW ONLY` parses and generates `FETCH FIRST 1 ROWS ONLY` (not in the issue)"
+        ],
+        "behaviors_not_in_issue": [
+          "The ONLY modifier after TABLE, including the parenthesized form and the expected `FROM ONLY t` output",
+          "Trailing `*` after the TABLE name",
+          "Row-locking clause FOR UPDATE carried through the TABLE shorthand",
+          "ORDER BY / OFFSET / FETCH handling after the TABLE shorthand, including the ROW to ROWS normalization in the output"
+        ],
+        "specified": false,
+        "reason": "The issue only asks that `TABLE t` be read as `SELECT * FROM t`, including after UNION/EXCEPT and inside parentheses. The hidden test also checks several other behaviors the issue never mentions: `TABLE ONLY t` and `TABLE ONLY (t)` producing `SELECT * FROM ONLY t`, a trailing `*` after the table name, `FOR UPDATE` being preserved, and ORDER BY/OFFSET/FETCH after the shorthand with the output normalized to `ROWS ONLY`. A reasonable fix that handles only the basic `TABLE t` form could fail these assertions, so the test is not fully specified by the issue."
+      },
+      {
+        "key": "tests/dialects/test_trino.py::TestTrino.test_table_query_function",
+        "tests": [
+          "tests.dialects.test_trino.TestTrino::test_table_query_function"
+        ],
+        "new_strings": [
+          "SELECT * FROM TABLE(SEQUENCE(start => 1, stop => 2))",
+          "SELECT * FROM TABLE(sequence(start => 1, stop => 2))",
+          "WITH t AS (SELECT * FROM TABLE(SEQUENCE(start => 1, stop => 2))) SELECT * FROM t",
+          "WITH t AS (SELECT * FROM TABLE(sequence(start => 1, stop => 2))) TABLE t"
+        ],
+        "behaviors_checked": [
+          "TABLE t shorthand parsing as SELECT * FROM t (issue's expected behavior, in duckdb/postgres/mysql)",
+          "TABLE t after UNION/EXCEPT and inside parentheses (issue examples)",
+          "Trino TABLE(sequence(...)) table function with named args (already passes before fix; not in issue)",
+          "WITH cte AS (...) TABLE t in trino dialect expecting SELECT * FROM t (the actual failing assertion)"
+        ],
+        "behaviors_not_in_issue": [
+          "Trino dialect support for the TABLE shorthand (issue names duckdb, postgres, mysql only)",
+          "TABLE shorthand following a WITH clause (CTE before TABLE), which the issue never mentions",
+          "Trino TABLE(...) table-function syntax with named arguments, which the issue does not mention"
+        ],
+        "specified": false,
+        "reason": "The hidden test's failing assertion is `WITH t AS (SELECT ...) TABLE t` parsed in the Trino dialect, expected to produce `SELECT * FROM t`. The issue only describes the `TABLE t` shorthand in DuckDB, Postgres and MySQL, with examples after UNION/EXCEPT and inside parentheses. It says nothing about a WITH clause preceding TABLE, nor about Trino. A reasonable fix that makes TABLE t work after UNION/EXCEPT could still reject a CTE-prefixed TABLE t in Trino, so the test checks behavior the issue does not ask for. The Trino TABLE(sequence(...)) assertion is also not in the issue, though it already passes before the fix."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_mysql.py::TestMySQL.test_table_query_identifier"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

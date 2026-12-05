@@ -27,8 +27,56 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 52.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:00+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "postgres",
+        "mysql",
+        "oracle"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:19:55+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_postgres"
+        ],
+        "new_strings": [
+          "SELECT JSON_OBJECTAGG(k: v ABSENT ON NULL) FROM t",
+          "SELECT JSON_OBJECTAGG(k: v FORMAT JSON) FROM t",
+          "SELECT JSON_OBJECTAGG(k: v RETURNING BYTEA FORMAT JSON ENCODING UTF8) FROM t",
+          "SELECT JSON_OBJECTAGG(k: v WITHOUT UNIQUE KEYS) FROM t"
+        ],
+        "behaviors_checked": [
+          "Postgres transpile of JSON_OBJECTAGG(k VALUE v) (read postgres, write postgres) produces JSON_OBJECT_AGG(k, v)",
+          "MySQL JSON_OBJECTAGG(k, v) written for Postgres produces JSON_OBJECT_AGG(k, v)",
+          "Oracle JSON_OBJECTAGG(KEY k VALUE v) written for Postgres produces JSON_OBJECT_AGG(k, v)",
+          "Round-trip identity of JSON_OBJECTAGG(k: v ABSENT ON NULL), WITHOUT UNIQUE KEYS, FORMAT JSON, and RETURNING ... FORMAT JSON ENCODING UTF8 under postgres"
+        ],
+        "behaviors_not_in_issue": [
+          "Output name and syntax for a key/value JSON_OBJECTAGG that has ABSENT ON NULL, WITHOUT UNIQUE KEYS, FORMAT JSON, or RETURNING clauses: the test expects the JSON_OBJECTAGG name with k: v kept, but the issue only fixes the plain k, v case and does not say what these clauses should generate",
+          "Whether the k: v colon form is kept for clause-bearing cases or rewritten"
+        ],
+        "specified": false,
+        "reason": "The issue pins down the expected output only for the plain key/value case: JSON_OBJECT_AGG(k, v). The hidden test's added read cases for Postgres, MySQL and Oracle follow from that. But the diff also adds identity round-trips such as \"SELECT JSON_OBJECTAGG(k: v ABSENT ON NULL) FROM t\", \"... WITHOUT UNIQUE KEYS\", \"... FORMAT JSON\" and \"... RETURNING BYTEA FORMAT JSON ENCODING UTF8\". These require the Postgres generator to emit the JSONObjectAgg name JSON_OBJECTAGG with the k: v colon form and the trailing clauses unchanged. The issue never says what these clause-bearing forms should generate. It only reports that the current output \"JSON_OBJECT_AGG(k: v, ABSENT ON NULL)\" is wrong, and gives no replacement. A reasonable fix could emit JSON_OBJECT_AGG(k, v) with the clause dropped, a different name, or a different arrangement, so the exact expected strings are not determined by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

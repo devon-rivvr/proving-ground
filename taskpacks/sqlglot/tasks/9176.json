@@ -39,8 +39,140 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 52.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:35+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "bigquery",
+        "spark",
+        "sqlite"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:12:20+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_dialect.py::TestDialect.test_format",
+        "tests": [
+          "tests.dialects.test_dialect.TestDialect::test_format"
+        ],
+        "new_strings": [
+          "PRINTF('str fmt1 fmt2', 1, 'a')"
+        ],
+        "behaviors_checked": [
+          "DuckDB PRINTF(...) is read as exp.Format, so it round-trips to the same generic FORMAT for other dialects",
+          "exp.Format written for DuckDB produces PRINTF (not FORMAT) for a format string with no %s-only specifier",
+          "BigQuery, Postgres, Spark, and other write targets keep emitting FORMAT / FORMAT_STRING unchanged"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact output for a format string with no specifiers beyond what the issue describes (the issue offers PRINTF as the default for DuckDB)"
+        ],
+        "specified": true,
+        "reason": "The issue states that exp.Format is printf-style for BigQuery/Spark/SQLite/Postgres, that DuckDB has PRINTF for this, and proposes parsing DuckDB PRINTF into exp.Format and generating PRINTF for DuckDB. The hidden test's only changes are to the DuckDB read and write expectations for the same 'str fmt1 fmt2' format, changing FORMAT to PRINTF. That is the direction the issue prescribes. The current code shows that DuckDB's format_sql only special-cases a single '%s' and otherwise falls back to FORMAT, so the failure (FORMAT vs PRINTF) is exactly the behavior the issue describes. The only minor ambiguity is the issue's \"or FORMAT with {} when %s is the only specifier\" alternative, but the test's input has no %s, so PRINTF is the default the issue points to."
+      },
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_format",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_format"
+        ],
+        "new_strings": [
+          "FORMAT('%04d-%.2f-%%', 1, 1.25)",
+          "FORMAT('%s', 1)",
+          "PRINTF('%04d-%.2f-%%', 1, 1.25)",
+          "SELECT PRINTF(fmt, 1, 'a') FROM (VALUES ('%d-%s')) AS t(fmt)"
+        ],
+        "behaviors_checked": [
+          "DuckDB FORMAT with {} placeholders round-trips and is distinguished from printf-style exp.Format (via an is_fmt arg)",
+          "DuckDB PRINTF parses to exp.Format with printf style (is_fmt false)",
+          "Printf-style exp.Format from BigQuery/Spark/SQLite/Postgres written as DuckDB PRINTF and round-trips",
+          "Fmt-style exp.Format raises UnsupportedError when written to bigquery, spark, sqlite, postgres, snowflake",
+          "Postgres %-escape conversion to {} placeholders (e.g. %% -> %, { -> {{)"
+        ],
+        "behaviors_not_in_issue": [
+          "The internal flag name `is_fmt` on exp.Format, which the test asserts directly and which does not exist in the codebase (exp.Format only has this/expressions args)",
+          "Raising UnsupportedError for fmt-style Format when writing to snowflake and the other listed dialects, rather than some other fallback",
+          "Exact escaping rules for Postgres format strings translated into {} form (literal braces doubled, %% kept as %), which the issue does not spell out"
+        ],
+        "specified": false,
+        "reason": "The issue describes the bug (printf-style FORMAT written as DuckDB FORMAT, which uses {} placeholders) and suggests directions, but leaves the representation open. The hidden test asserts a specific internal flag `is_fmt` on exp.Format, which does not exist in the repo (sqlglot/expressions/string.py defines Format with only this/expressions) and is not named in the issue. The test also requires UnsupportedError for writing fmt-style Format to snowflake, bigquery, spark, sqlite and postgres, and an exact Postgres-to-{} escaping scheme (e.g. '{%s}' -> '{{{}}}', '%%s-%s' -> '%s-{}'). The issue does not choose any of these, and a reasonable fix could represent the distinction differently (e.g. a separate expression class) and still be correct, so the test checks details the issue does not determine.</reason>\n"
+      },
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_format_literal",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_format_literal"
+        ],
+        "new_strings": [
+          "'it''s %s'",
+          "FORMAT('hello', NULL)"
+        ],
+        "behaviors_checked": [
+          "DuckDB FORMAT('<literal>') round-trips unchanged when read and written as DuckDB (validate_identity).",
+          "A DuckDB FORMAT with only a string literal and no arguments is written as the bare literal in bigquery, spark, sqlite, postgres and snowflake (e.g. FORMAT('hello') -> 'hello', FORMAT('%%s') -> '%%s').",
+          "FORMAT('hello', NULL) raises UnsupportedError when written to bigquery, spark, sqlite, postgres and snowflake."
+        ],
+        "behaviors_not_in_issue": [
+          "Simplifying a argument-less FORMAT(literal) to the bare literal in other dialects; the issue only discusses mapping printf vs fmt specifiers and PRINTF.",
+          "Keeping '%%s' and other literal percent sequences unescaped when a format string has no arguments.",
+          "Raising UnsupportedError for FORMAT with a NULL argument in other dialects; the issue does not mention NULL or unsupported errors."
+        ],
+        "specified": false,
+        "reason": "The issue asks for printf-style and fmt-style FORMAT to map correctly across dialects (e.g. DuckDB PRINTF, FORMAT('{}-{}') handling). The hidden test instead fails on FORMAT('hello') being written as FORMAT('hello') where the test expects the bare literal 'hello' for bigquery, spark, sqlite, postgres and snowflake. Nothing in the issue says a format call with no arguments should collapse to its literal string. The test also requires FORMAT('hello', NULL) to raise UnsupportedError in those dialects, and the issue never mentions NULL arguments or unsupported-level errors. A reasonable fix that maps FORMAT to printf-style or PRINTF would still output FORMAT(...) or PRINTF(...) for these inputs and fail this test, so the exact expected output is not determined by the issue."
+      },
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_format_uppercase",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_format_uppercase"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Spark FORMAT_STRING with a '%S' (uppercase S) specifier reads as printf-style and is written to DuckDB as FORMAT('{}', ...) with the value still in the output",
+          "Spark FORMAT_STRING with '%S' is wrapped in UPPER(...) in the DuckDB output, for numeric, string and boolean arguments"
+        ],
+        "behaviors_not_in_issue": [
+          "Treating uppercase '%S' as an uppercase-conversion specifier",
+          "Wrapping the DuckDB FORMAT output in UPPER(...) when reading from Spark FORMAT_STRING",
+          "Mapping Spark FORMAT_STRING's '%S' specifier to a DuckDB UPPER() call"
+        ],
+        "specified": false,
+        "reason": "The issue covers converting printf-style FORMAT (e.g. %s, %d) from BigQuery/Spark/SQLite/Postgres into DuckDB output that works, and suggests writing %s-only formats as FORMAT('{}', ...). It says nothing about the uppercase '%S' specifier or about wrapping the result in UPPER(). The hidden test's expected output `UPPER(FORMAT('{}', arg))` for a Spark `FORMAT_STRING('%S', arg)` input is a specific translation choice the issue does not state. The failure confirms this: the current output is `FORMAT('{}', 1)` with no UPPER, so the fix must add an UPPER wrapper for %S that a reasonable fix could implement differently, or not at all. Nothing in the issue determines this output."
+      },
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_snowflake"
+        ],
+        "new_strings": [
+          "(SELECT LOWER(SUBSTRING(h, 1, 8) || '-' || SUBSTRING(h, 9, 4) || '-' || '5' || SUBSTRING(h, 14, 3) || '-' || PRINTF('%02x', CAST('0x' || SUBSTRING(h, 17, 2) AS INT) & 63 | 128) || SUBSTRING(h, 19, 2) || '-' || SUBSTRING(h, 21, 12)) FROM (SELECT SUBSTRING(SHA1(UNHEX(REPLACE('fe971b24-9572-4005-b22f-351e9c09274d', '-', '')) || ENCODE('foo')), 1, 32) AS h))"
+        ],
+        "behaviors_checked": [
+          "DuckDB output for the UUID_STRING template in test_snowflake must change from FORMAT('{:02x}', ...) to PRINTF('%02x', ...), the only line the failure shows.",
+          "Whether the issue requires DuckDB's fmt-style FORMAT to be kept and the UUID template to keep producing FORMAT('{:02x}', ...), or to switch to PRINTF with %02x.",
+          "Whether the issue fixes the printf-vs-fmt mix-up for exp.Format generally (BigQuery/Spark/SQLite/Postgres to DuckDB), which the hidden test does not exercise."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact DuckDB rendering of the UUID_STRING template after the fix (PRINTF with '%02x' in the expected output).",
+          "Any choice of which expression class DuckDB's fmt-style FORMAT maps to, beyond what the issue suggests as one option."
+        ],
+        "specified": false,
+        "reason": "The only behavior the hidden test adds or changes is one DuckDB output string: the UUID_STRING template's FORMAT('{:02x}', ...) becomes PRINTF('%02x', ...). The issue does describe the underlying bug: exp.Format is printf-style from BigQuery/Spark/SQLite/Postgres but fmt-style from DuckDB, and the UUID template builds FORMAT('{:02x}') as exp.Format. It also offers PRINTF as one possible direction. However, the issue presents this as a \"possible fix\" and explicitly leaves the design open. A reasonable fix could instead keep DuckDB's fmt-style FORMAT as a separate expression, leaving the template as FORMAT('{:02x}', ...), or could emit a different PRINTF/FORMAT form. The test pins one exact string, so a competent fix could fail it for a choice the issue does not make."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_dialect.py::TestDialect.test_format"
+    ],
+    "review": null
+  },
   "env": "62114677be27"
 }

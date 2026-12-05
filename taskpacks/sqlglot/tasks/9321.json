@@ -27,8 +27,53 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 58.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:29+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "dialects": [
+        "spark",
+        "postgres",
+        "duckdb",
+        "databricks"
+      ],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:29:42+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_extract_date_parts",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_extract_date_parts"
+        ],
+        "new_strings": [
+          ": spark_sql, ",
+          "SELECT EXTRACT(DOW_ISO FROM CAST('2024-06-16' AS DATE))"
+        ],
+        "behaviors_checked": [
+          "Postgres EXTRACT(ISODOW FROM DATE ...) is written to spark and databricks as EXTRACT(DOW_ISO FROM CAST(... AS DATE))",
+          "The quoted form EXTRACT('isodow' FROM ...) is handled the same way",
+          "Existing DATE literal to CAST and DAY/MONTH/YEAR behaviour is unchanged"
+        ],
+        "behaviors_not_in_issue": [
+          "Quoted 'isodow' string form is not mentioned explicitly in the issue, but it goes through the same date-part mapping as the unquoted field and is a natural variant"
+        ],
+        "specified": true,
+        "reason": "The issue asks that EXTRACT(ISODOW FROM ...) read from Postgres/DuckDB be written for Spark/Databricks as EXTRACT(DOW_ISO FROM ...), which is exactly the first assertion in the hidden test. The failure before the fix is that Spark output keeps ISODOW, matching the issue. The DATE literal becoming CAST(... AS DATE) is existing Postgres-to-generic behaviour, not new. The quoted 'isodow' variant goes through the same date-part mapping (map_date_part handles string literals), so a reasonable fix that maps ISODOW to DAYOFWEEKISO and writes DAYOFWEEKISO as DOW_ISO for Spark would produce it. The remaining DAY/MONTH/YEAR assertions already pass and are not part of this change."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_postgres.py::TestPostgres.test_extract_date_parts"
+    ],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

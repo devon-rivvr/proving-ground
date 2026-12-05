@@ -27,8 +27,74 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 58.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:37+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "postgres",
+        "duckdb",
+        "mysql"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:53:15+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_date_timestamp_comparison",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_date_timestamp_comparison"
+        ],
+        "new_strings": [
+          "CREATE TABLE t (d DATE, ts TIMESTAMP DEFAULT '2024-02-05 00:00:00')",
+          "DATE '2024-03-05' - INTERVAL '29' DAY <= t.d",
+          "DATE '2024-03-05' - INTERVAL '29' DAY > t.d",
+          "INSERT INTO t (d) VALUES (?)",
+          "SELECT COUNT(*) FROM t WHERE t.d = t.ts",
+          "t.d < CAST((t.d + INTERVAL '0.5' SECOND) AS TIMESTAMP)",
+          "t.d <> DATE '2024-03-05' - INTERVAL '29' DAY",
+          "t.d = (t.d + INTERVAL '0.5' SECOND) - INTERVAL '0.5' SECOND",
+          "t.d = CAST(DATE '2024-03-05' - INTERVAL '29' DAY AS TIMESTAMP)",
+          "t.d = CAST(t.d + INTERVAL '0.001' SECOND AS TIMESTAMP(3))",
+          "t.d = INTERVAL '29' DAY + DATE '2024-01-07'",
+          "t.d = TIMESTAMP '2024-02-05 00:00:00.500' - INTERVAL '0.5' SECOND",
+          "t.d = t.d + INTERVAL '0.5' SECOND",
+          "t.d >= DATE '2024-03-05' - INTERVAL '29' DAY",
+          "t.d BETWEEN '2024-02-05' AND t.d + INTERVAL '1' DAY",
+          "t.d BETWEEN DATE '2024-03-05' - INTERVAL '29' DAY AND DATE '2024-02-06'",
+          "t.d BETWEEN t.d - INTERVAL '1' DAY AND '2024-02-05'",
+          "t.d IS DISTINCT FROM (DATE '2024-03-05' - INTERVAL '29' DAY)",
+          "t.d IS NOT DISTINCT FROM (DATE '2024-03-05' - INTERVAL '29' DAY)"
+        ],
+        "specified": false,
+        "reason": "The issue describes one bug: a DATE column compared with a DATE - INTERVAL timestamp drops boundary rows in SQLite. It suggests one possible fix, wrapping the DATE side in DATETIME(). The hidden test checks much more than that. It runs 16 predicate shapes, including BETWEEN, IS [NOT] DISTINCT FROM, CAST to TIMESTAMP(3), and sub-second intervals, and expects exact row counts for each. It also asserts that `SELECT COUNT(*) FROM t WHERE t.d = t.ts` is generated unchanged with no DATETIME wrapping, and that it returns 0. The issue says nothing about DATE-to-TIMESTAMP column comparisons, and nothing about which side gets wrapped or whether an unwrapped output is expected there. A reasonable fix could wrap only the DATE side of the interval comparison, or wrap column-to-column comparisons too, and so fail the exact-SQL assertion. The exact output shape the test pins down is not determined by the issue.",
+        "behaviors_checked": [
+          "DATE column vs DATE - INTERVAL comparison in SQLite returns the same row count as the source dialect",
+          "Comparison of DATE column with TIMESTAMP column is generated unchanged and returns 0 rows",
+          "BETWEEN, IS [NOT] DISTINCT FROM, <>, CAST(... AS TIMESTAMP(3)) and sub-second interval predicates give the expected counts",
+          "Reads from postgres and duckdb both produce matching results"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact generated SQL for DATE vs TIMESTAMP column comparison is left unchanged (no DATETIME wrapping)",
+          "Handling of BETWEEN, IS DISTINCT FROM, and sub-second interval predicates",
+          "Handling of CAST to TIMESTAMP(3) and fractional-second intervals",
+          "Which side of a DATE/timestamp comparison gets wrapped in SQLite output"
+        ]
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

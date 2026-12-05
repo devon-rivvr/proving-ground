@@ -29,8 +29,76 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 47.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:31+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:48:59+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_postgres"
+        ],
+        "new_strings": [
+          "SELECT INTERVAL '1 DAY' + '2024-01-01' AS dt",
+          "SELECT INTERVAL '1 DAY' + 1 * 2",
+          "SELECT INTERVAL '1 DAY' + CAST('2 hours' AS INTERVAL)",
+          "SELECT INTERVAL '1 day' + '2 hours'::interval",
+          "SELECT INTERVAL '1 day' + '2024-01-01' dt",
+          "SELECT INTERVAL '1 day' + 1 * 2"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "INTERVAL followed by '+' and a quoted date string must keep the string as an operand, not turn it into an interval (the issue's core bug, shown by the failing assertion)",
+          "'2024-01-01'::date after the interval addition must cast only the date string, yielding Add(Interval, Cast(...)) (issue's expected output)",
+          "'2 hours'::interval after the addition casts the string to INTERVAL (follows from the same cast-binding fix)",
+          "INTERVAL '1 day' + 1 * 2 stays unchanged (already passes, consistent with the fix)",
+          "INTERVAL '1 day' + '2024-01-01' dt gives an aliased plain string literal (follows from not absorbing the string into an interval)"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact alias handling for the unaliased string after an interval sum (AS dt output) is not spelled out in the issue, though it follows from the same fix"
+        ],
+        "reason": "The issue describes the bug: in Postgres, `INTERVAL '1 day' + '2024-01-01'` is parsed as a chain of intervals (the `_parse_interval` loop in parser.py consumes a STRING/NUMBER after `+` as another interval), and the `::date` cast then wraps the whole Add. The expected output in the issue (`INTERVAL '1 DAY' + CAST('2024-01-01' AS DATE)`) is exactly what the hidden test's first assertion checks, and the failure output matches the issue. The other added assertions (`'2 hours'::interval`, `1 * 2`, and the aliased `'2024-01-01' dt`) are the same scenario: a plain string operand after an interval addition must stay a string, with normal cast and alias binding. A reasonable fix that stops the interval chain from swallowing a string operand after `+` would produce these outputs, so the test is covered by the issue."
+      },
+      {
+        "key": "tests/test_parser.py::TestParser.test_parse_intervals",
+        "tests": [
+          "tests.test_parser.TestParser::test_parse_intervals"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "For `SELECT INTERVAL '1 day' + '2024-01-01'::date` parsed with the postgres dialect, the top-level expression is an Add (the `::date` cast must not wrap the whole addition).",
+          "The Add's left operand is an Interval (already true before the fix).",
+          "The Add's right operand is a Cast, i.e. the '2024-01-01'::date cast applies only to the date string.",
+          "The existing `INTERVAL '71 days'` assertions in the same test, which already pass."
+        ],
+        "behaviors_not_in_issue": [
+          "No new names, messages, or options are required; the test only checks expression node types of the parsed AST."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug directly: the postgres parser turns the date string after `+` into an interval and applies `::date` to the whole addition. It says the correct AST should be an `Add` whose right operand is the date cast, and gives the expected output `INTERVAL '1 DAY' + CAST('2024-01-01' AS DATE)`. The hidden test checks exactly that: the top-level node is `exp.Add`, its `this` is an `exp.Interval`, and its `expression` is an `exp.Cast`. The failure before the fix is the top-level `Cast` wrapping the `Add`, which is the bug the issue describes. No exact string, name or option is needed, and the node types follow from the issue's stated expected AST."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_postgres.py::TestPostgres.test_postgres"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

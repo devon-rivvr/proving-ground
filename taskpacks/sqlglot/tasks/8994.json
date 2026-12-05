@@ -27,8 +27,58 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 55.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:21+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:44:33+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify_string_comparisons",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify_string_comparisons"
+        ],
+        "new_strings": [
+          "DECIMAL(10, 2)",
+          "INSERT INTO x VALUES (9), (10), (11), (NULL)",
+          "x.a < '10'",
+          "x.a < '10' AND x.a < '9'",
+          "x.a < '10' OR x.a < '9'",
+          "x.a < '9' AND x.a = '10'",
+          "x.a > '10' AND x.a > '9'",
+          "x.a > '10' OR x.a > '9'"
+        ],
+        "behaviors_checked": [
+          "For non-string column types (no annotation, UNKNOWN, INT, DECIMAL), range comparisons against string literals are left unchanged by simplify, including AND/OR merges and the contradiction case, and the optimized query returns the same rows as the original.",
+          "For TEXT columns, string-literal comparisons are still merged as strings (e.g. x.a > '10' AND x.a > '9' becomes x.a > '9'), which is existing behavior the issue says to keep for string-typed columns.",
+          "Results of simplified and optimized SQL are checked against DuckDB execution on the same data."
+        ],
+        "behaviors_not_in_issue": [
+          "Coercing the literal to the column's numeric type is not required: the test expects predicates to be left unchanged for numeric columns, which matches the issue's primary expectation ('otherwise leave the predicates unchanged')."
+        ],
+        "specified": true,
+        "reason": "The issue states the required fix: only compare string literals as strings when the column is known to be a string type, otherwise leave the predicates unchanged. The test's expectations follow that: non-text columns (no schema, UNKNOWN, INT, DECIMAL) keep the original predicates, and TEXT columns keep the existing string-merge behavior. The reported failure (x.a > '9' produced where the original predicate should be kept, for an INT column) is exactly the issue's bug. The issue offers leaving predicates unchanged as the primary option, and the test asserts that option, so it is not an unstated choice. The remaining assertions compare DuckDB results, which follow from correct semantics."
+      }
+    ],
+    "needs_review": [
+      "tests/test_optimizer.py::TestOptimizer.test_simplify_string_comparisons"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

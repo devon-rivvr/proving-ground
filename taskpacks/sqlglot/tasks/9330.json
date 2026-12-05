@@ -30,8 +30,95 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 62.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:43+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:34:30+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_regexp_functions",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_regexp_functions"
+        ],
+        "new_strings": [
+          "SELECT CASE WHEN subject IS NULL OR pattern IS NULL OR 5 IS NULL THEN NULL WHEN pattern = '' THEN 0 WHEN LENGTH(REGEXP_EXTRACT_ALL(SUBSTRING(subject, 5), pattern)) < 1 THEN 0 ELSE 1 + COALESCE(LIST_SUM(LIST_TRANSFORM(STRING_SPLIT_REGEX(SUBSTRING(subject, 5), pattern)[1:1], LAMBDA x : LENGTH(x))), 0) + COALESCE(LIST_SUM(LIST_TRANSFORM(REGEXP_EXTRACT_ALL(SUBSTRING(subject, 5), pattern)[1:1 - 1], LAMBDA x : LENGTH(x))), 0) + (5 - 1) END"
+        ],
+        "behaviors_checked": [
+          "Python operator-built expressions wrap each operand in parentheses when that operand is the same operator class (issue's core bug), so the nested subtraction in the Snowflake-to-DuckDB REGEXP_INSTR output renders as `+ (5 - 1)` instead of `+ 5 - 1`.",
+          "The other expected outputs in test_regexp_functions are unchanged by the diff, and the diff only changes the `(5 - 1)` line for the position-5 REGEXP_INSTR case."
+        ],
+        "behaviors_not_in_issue": [
+          "No new names, messages, options or interfaces are required; the only change is parenthesization of a same-operator right operand, which the issue describes.",
+          "The exact string `+ (5 - 1)` follows from wrapping the same-operator operand in Paren, the natural result of the issue's fix."
+        ],
+        "specified": true,
+        "reason": "The issue states that _binop only wraps operands in Paren when neither operand is an instance of the operator class, so a right operand like `5 - 1` under an Add whose left side is an Add goes unparenthesized. The hidden test's only change is that the DuckDB output for REGEXP_INSTR with position 5 goes from `+ 5 - 1` to `+ (5 - 1)`. The failure before the fix shows exactly that difference. A fix that wraps each operand independently, as the issue's examples require, produces that output. The test does not depend on any new name or option."
+      },
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_snowflake"
+        ],
+        "new_strings": [
+          "SELECT CAST('00:00:00' AS TIME) + INTERVAL ((12 * 3600) + (34 * 60) + (56 + (987654321 / 1000000000.0))) SECOND"
+        ],
+        "behaviors_checked": [
+          "Operator-built binary expressions keep parentheses when an operand is the same operator (right operand, e.g. a - (b - c), a / (b / c))",
+          "Expected DuckDB output of TIME_FROM_PARTS: (12 * 3600) + (34 * 60) + (56 + (987654321 / 1000000000.0))",
+          "Left-side same-operator chain (Add of Add) is rendered without extra parentheses in the expected string"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact parenthesization of a left operand that is the same operator as the outer operator (e.g. ((x + y) + z) rendering as (x + y) + z vs x + y + z) is not stated in the issue",
+          "The changed expected string depends on that unstated left-operand choice, as the failing assertion shows the left Add chain left unwrapped"
+        ],
+        "specified": false,
+        "reason": "The issue requires parentheses when an operand is the same operator, and the right-side case (56 + ...) under + is covered by that. But the hidden test's expected string also pins the left-side chain (12 * 3600) + (34 * 60) + ... as unwrapped, with no parentheses around the left Add operand. The issue never says whether a left operand of the same class should be wrapped. The current code wraps neither side in this case, and a reasonable fix that wraps same-class operands on both sides would produce ((12 * 3600) + (34 * 60)) + (...) and fail the exact-string assertion. So the test depends on an unstated choice about left-associative chains."
+      },
+      {
+        "key": "tests/test_build.py::TestBuild.test_build",
+        "tests": [
+          "tests.test_build.TestBuild::test_build"
+        ],
+        "new_strings": [
+          "(x + 1) * (x * 2)",
+          "(x = 1) = TRUE",
+          "1 / (x / 2)",
+          "x * 2 * (x + 1)",
+          "x - (x - 1)"
+        ],
+        "behaviors_checked": [
+          "Binary operator built via Python operators wraps a same-class right operand in parentheses, e.g. x.eq(1).eq(True) -> '(x = 1) = TRUE' (the failing assertion)",
+          "Same-class left-nested chains stay unparenthesized (existing '1 + x + 2 + 3' and 'x * 1 * 2 + 3' style expectations)",
+          "Different-class operands keep the existing Paren wrapping ('1 + (x * 2) + 3', '1 + ((x * 2) / 3)')",
+          "Issue example cases: (a+b)*(c*d), a-(b-c), a/(b/c) all require parentheses on the same-class right operand"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact choice of parenthesization for a same-class left operand (e.g. '(x * 2) * (x + 1)' vs 'x * 2 * (x + 1)') is pinned only by existing chain-style tests, not stated directly by the issue",
+          "Remaining later assertions in the hidden test that were not visible in the truncated portion"
+        ],
+        "specified": true,
+        "reason": "The issue states the bug precisely: Binary operands are wrapped in Paren only when neither is an instance of the operator class, so when one side is the same operator the other side is left unwrapped and the meaning changes. The failing assertion, x.eq(1).eq(True) producing 'x = 1 = TRUE' instead of '(x = 1) = TRUE', is exactly this case: the left operand is an EQ and the right operand must be wrapped. The added cases in the diff ((x + 1) * (x * 2), x - (x - 1), 1 / (x / 2)) match the issue's examples, which require parentheses around a same-class right operand. Existing expectations such as '1 + x + 2 + 3' (no parens on a same-class left chain) and '1 + (x * 2) + 3' constrain the fix, and a natural fix that keeps left chains unwrapped while wrapping the right Binary operand produces the expected outputs. The rendering of '(x * 2) * (x + 1)' as 'x * 2 * (x + 1)' is consistent with the existing left-chain behavior, so it follows from the issue plus existing code rather than being an arbitrary choice."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_regexp_functions",
+      "tests/test_build.py::TestBuild.test_build"
+    ],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

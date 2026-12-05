@@ -29,8 +29,65 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 59.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:27+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "doris",
+        "postgres"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script",
+        "block3 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:49:42+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_doris.py::TestDoris.test_array_agg",
+        "tests": [
+          "tests.dialects.test_doris.TestDoris::test_array_agg"
+        ],
+        "new_strings": [
+          "AND 1 PRECEDING) FROM t",
+          "AND 1 PRECEDING), ARRAY()) FROM t",
+          "SELECT ARRAY_AGG(1 ORDER BY 1)",
+          "SELECT ARRAY_AGG(1) FILTER (WHERE TRUE)",
+          "SELECT ARRAY_AGG(1) WHERE FALSE",
+          "SELECT ARRAY_AGG(1), COLLECT_LIST(1)",
+          "SELECT ARRAY_AGG(x) OVER (ORDER BY x ROWS BETWEEN 1 PRECEDING ",
+          "SELECT ARRAY_AGG(x), ARRAY_AGG(DISTINCT x) ",
+          "SELECT COLLECT_LIST(1)",
+          "SELECT NULLIF(ARRAY_AGG(1), ARRAY()) WHERE FALSE",
+          "SELECT NULLIF(ARRAY_AGG(x) OVER (ORDER BY x NULLS LAST ROWS BETWEEN 1 PRECEDING ",
+          "SELECT NULLIF(ARRAY_AGG(x), ARRAY()), NULLIF(ARRAY_AGG(DISTINCT x), ARRAY()) "
+        ],
+        "behaviors_checked": [
+          "Postgres ARRAY_AGG to Doris generates NULLIF(ARRAY_AGG(x), ARRAY()) so NULL elements are kept and empty input gives SQL NULL (stated in the issue).",
+          "DISTINCT ARRAY_AGG gets the same NULLIF(ARRAY_AGG(DISTINCT x), ARRAY()) wrapping (follows from the same contract).",
+          "Aggregate without FROM (WHERE FALSE) gets the NULLIF wrapper (follows from the empty-input contract).",
+          "Window ARRAY_AGG: the test expects OVER (ORDER BY x NULLS LAST ROWS BETWEEN ...) with NULLIF wrapping, which requires adding an explicit NULLS LAST to the window ORDER BY.",
+          "Spark COLLECT_LIST and Doris COLLECT_LIST identity round-trip remains unchanged (existing behavior).",
+          "ORDER BY inside ARRAY_AGG and FILTER clauses still raise UnsupportedError (existing behavior)."
+        ],
+        "behaviors_not_in_issue": [
+          "Explicit NULLS LAST being added to the window ORDER BY when translating Postgres window ARRAY_AGG to Doris. The issue says window contexts are not solved by the reference patch, and nothing in the issue says to add NULLS LAST."
+        ],
+        "specified": false,
+        "reason": "The issue specifies the core contract: Postgres ARRAY_AGG should become Doris ARRAY_AGG wrapped in NULLIF(..., ARRAY()) so NULLs are kept and empty input gives NULL. The DISTINCT, WHERE FALSE, COLLECT_LIST and unsupported-ORDER BY/FILTER checks follow from that or from existing behavior. The window assertion is different. It expects an explicit NULLS LAST added to the window ORDER BY, and the issue says window contexts are not solved by the reference patch. A reasonable fix that wraps the window call in NULLIF but does not add NULLS LAST would fail this assertion, so the test checks behavior the issue does not ask for."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

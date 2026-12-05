@@ -27,8 +27,53 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 53.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:13+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "oracle",
+        "duckdb",
+        "snowflake"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:19:50+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_add_months",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_add_months"
+        ],
+        "new_strings": [
+          "SELECT ADD_MONTHS(CAST('2024-02-29' AS DATE), 1)",
+          "SELECT ADD_MONTHS(TO_DATE('2024-02-29', 'YYYY-MM-DD'), 1)",
+          "SELECT CAST(CASE WHEN LAST_DAY(CAST('2024-02-29' AS DATE)) = CAST('2024-02-29' AS DATE) THEN LAST_DAY(CAST('2024-02-29' AS DATE) + INTERVAL 1 MONTH) ELSE CAST('2024-02-29' AS DATE) + INTERVAL 1 MONTH END AS DATE)"
+        ],
+        "behaviors_checked": [
+          "Oracle ADD_MONTHS input that is the last day of its month should yield the last day of the resulting month when transpiled to DuckDB",
+          "The exact DuckDB SQL shape CASE WHEN LAST_DAY(x) = x THEN LAST_DAY(x + INTERVAL 1 MONTH) ELSE x + INTERVAL 1 MONTH END wrapped in CAST AS DATE",
+          "Oracle identity output ADD_MONTHS(TO_DATE('2024-02-29', 'YYYY-MM-DD'), 1) and Snowflake output ADD_MONTHS(CAST(... AS DATE), 1)"
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The issue states the required behavior: Oracle's ADD_MONTHS should return the last day of the result month when the input is the last day of its month, matching Snowflake, which already does this. In the repo, Snowflake's parser sets preserve_end_of_month=True on exp.AddMonths, and the DuckDB generator (addmonths_sql) already emits exactly the CASE WHEN LAST_DAY(...) = ... THEN LAST_DAY(...) ELSE ... END wrapped in CAST AS DATE that the test expects. Oracle's ADD_MONTHS is parsed into the same base exp.AddMonths node (no Oracle-specific override), so the natural fix is to set the same flag for Oracle. The expected DuckDB string therefore follows from reusing existing machinery that the issue points to. The Oracle and Snowflake round-trip strings are existing behavior for those generators. A competent fix reusing the Snowflake mechanism produces the exact expected output, so the test is specified."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_oracle.py::TestOracle.test_add_months"
+    ],
+    "review": null
+  },
   "env": "44b113e59bb0"
 }

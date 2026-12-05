@@ -29,8 +29,80 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 51.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:37+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "clickhouse"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:28:32+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_number_like_identifiers",
+        "tests": [
+          "tests.dialects.test_clickhouse.TestClickhouse::test_number_like_identifiers"
+        ],
+        "new_strings": [
+          "SELECT 1e_5foo FROM (SELECT 7 AS \"1e_5foo\")",
+          "SELECT 1e_5foo FROM (SELECT 7 AS `1e_5foo`)"
+        ],
+        "behaviors_checked": [
+          "DuckDB underscore digit-separator rule (issue's bug): an underscore counts as a separator only between two digits, so `1__2`, `1_`, `1e_5` do not become numbers.",
+          "`SELECT 1_000` still tokenizes as the number 1000 (already correct per the issue).",
+          "ClickHouse: `SELECT 1e_5foo FROM (SELECT 7 AS `1e_5foo`)` keeps `1e_5foo` as one identifier and generates it as double-quoted `\"1e_5foo\"`.",
+          "ClickHouse: `SELECT 1e_5` round-trips unchanged."
+        ],
+        "behaviors_not_in_issue": [
+          "ClickHouse-specific tokenization: a token starting with a digit (e.g. `1e_5foo`) is one identifier in ClickHouse. The issue only discusses DuckDB and says it has not checked ClickHouse's rule.",
+          "ClickHouse-specific output: backtick identifiers are generated as double-quoted identifiers, and `SELECT 1e_5` must round-trip unchanged. The issue gives the expected DuckDB result (`1 AS e_5`), not any ClickHouse result.",
+          "The test is written against the `clickhouse` dialect, while the issue's reproduction and expected results are all for `duckdb`. The issue never states what ClickHouse should output for these inputs."
+        ],
+        "specified": false,
+        "reason": "The hidden test is a ClickHouse test. Its first assertion requires `SELECT 1e_5foo FROM (SELECT 7 AS `1e_5foo`)` to keep `1e_5foo` as one identifier, and to generate it as `\"1e_5foo\"`. The issue never mentions this case or ClickHouse's behavior. It only says that ClickHouse shares the tokenizer flag and that its rule has not been checked. The second assertion requires `SELECT 1e_5` to round-trip unchanged in ClickHouse. The issue's expected result for `1e_5` is DuckDB's `1 AS e_5`, which is a different output, so a fix that follows the issue's DuckDB rule would not pass this assertion. The third assertion, `1_000` becoming `1000`, is already covered by the issue. Since the test depends on ClickHouse-specific identifier and output behavior that the issue does not give, a reasonable fix could get it wrong, so the test is not specified."
+      },
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_digit_separators",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_digit_separators"
+        ],
+        "new_strings": [
+          "SELECT 1000000",
+          "SELECT 123 AS x",
+          "SELECT 1_000_000",
+          "SELECT 1_2_3 AS x"
+        ],
+        "behaviors_checked": [
+          "1_000, 1_000_000, 1_2_3 AS x keep folding into one number (existing behavior, stated in the issue as already correct)",
+          "SELECT 1__2 yields number 1 with implicit alias __2",
+          "SELECT 1_ yields number 1 with implicit alias _",
+          "SELECT 1e_5 yields number 1 with implicit alias e_5",
+          "SELECT 1._5 yields 1. with implicit alias _5"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact output formatting beyond what the issue lists; the issue gives every expected output string the test checks"
+        ],
+        "specified": true,
+        "reason": "The issue states the rule (an underscore is a digit separator only between two digits; elsewhere the number ends and the rest becomes an implicit alias, following DuckDB) and gives the expected SQLGlot output for each case the test checks: 1__2 -> 1 AS __2, 1_ -> 1 AS _, 1e_5 -> 1 AS e_5, 1._5 -> 1. AS _5. The 1_000 cases are already handled and the issue says so. The failure before the fix (SELECT 12 instead of SELECT 1 AS __2) is exactly the bug described, and the tokenizer's _scan_number in tokenizer_core.py consumes any underscore when numbers_can_be_underscore_separated is set, which is the code the issue points to. A competent fix that requires an underscore to sit between two digits would pass every assertion."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_duckdb.py::TestDuckDB.test_digit_separators"
+    ],
+    "review": null
+  },
   "env": "e698f154e3d1"
 }

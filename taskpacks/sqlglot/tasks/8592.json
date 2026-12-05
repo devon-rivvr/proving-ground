@@ -27,8 +27,47 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 55.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:15+00:00",
+      "snippets": 4,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 4,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:53:27+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A bare USING column after SEMI JOIN (`SELECT b FROM x SEMI JOIN y USING (b)`) must qualify to the left table and not raise the coalesce ValueError.",
+          "A bare USING column in WHERE after ANTI JOIN (`SELECT a FROM x ANTI JOIN y USING (b) WHERE b > 0`) must qualify to `x.b` in both the join condition and WHERE.",
+          "The expected SQL output `SELECT x.b AS b FROM x AS x SEMI JOIN y AS y ON x.b = y.b` and the ANTI JOIN variant follow from the issue's stated expected output and existing SEMI/ANTI USING fixtures."
+        ],
+        "behaviors_not_in_issue": [
+          "Other assertions in test_qualify_columns (BigQuery, recursive CTE, lateral join cases) are unchanged by this PR and already pass, so they are not requirements here."
+        ],
+        "specified": true,
+        "reason": "The PR's only change to the hidden test is two new duckdb fixtures for bare USING columns after SEMI and ANTI joins. The issue describes exactly this bug: a bare USING column after SEMI/ANTI join raises the Coalesce \"this missing\" ValueError from _expand_using, which the failure trace confirms. The issue also gives the expected output for the SEMI case, and the ANTI+WHERE fixture is the same behavior with the column qualified to the left table. A reasonable fix that stops creating an empty USING entry for SEMI/ANTI joins would produce these outputs, so nothing here depends on an unstated name, message or format choice."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "fbb984668e7c"
 }

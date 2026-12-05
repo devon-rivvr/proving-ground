@@ -31,8 +31,82 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 61.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:45+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "clickhouse",
+        "snowflake",
+        "duckdb",
+        "singlestore"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script",
+        "block2 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:35:33+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_dialect.py::TestDialect.test_order_by",
+        "tests": [
+          "tests.dialects.test_dialect.TestDialect::test_order_by"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "ORDER BY ALL parses as exp.Var for ClickHouse and Snowflake (via SUPPORTS_ORDER_BY_ALL, checked in parser.py:5972)",
+          "ORDER BY ALL round-trips as ORDER BY ALL (validate_identity) in the base dialect",
+          "Existing DuckDB/Spark/Databricks ORDER BY ALL behavior unchanged"
+        ],
+        "behaviors_not_in_issue": [
+          "Any new parsing behavior beyond setting the existing SUPPORTS_ORDER_BY_ALL flag for ClickHouse and Snowflake"
+        ],
+        "specified": true,
+        "reason": "The issue asks that ClickHouse and Snowflake handle ORDER BY ALL the way DuckDB, Spark/Databricks and SingleStore already do, and proposes setting SUPPORTS_ORDER_BY_ALL = True for those two dialects. The repository's parser already turns ALL into exp.Var when that flag is set (parser.py:5972), so the hidden test's expectation that ClickHouse and Snowflake parse ALL as exp.Var follows directly from the issue's described fix. The failing assertion (\"ALL is not Var\") is exactly the behavior the flag change fixes. The other assertions (identity round-trip, databricks/duckdb/spark) already pass and match existing behavior."
+      },
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_order_by_all",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_order_by_all"
+        ],
+        "new_strings": [
+          "\"ALL\" DESC, x",
+          "ALL DESC, x",
+          "SELECT ARRAY_AGG(x ORDER BY ALL) FROM t",
+          "SELECT ROW_NUMBER() OVER (ORDER BY \"ALL\") FROM t",
+          "SELECT ROW_NUMBER() OVER (ORDER BY ALL) FROM t",
+          "SELECT x, y FROM t ORDER BY ALL DESC",
+          "SELECT x, y FROM t ORDER BY all DESC",
+          "SELECT x, y FROM t ORDER BY all DESC NULLS LAST",
+          "x, \"ALL\"",
+          "x, ALL"
+        ],
+        "behaviors_checked": [
+          "ClickHouse/Snowflake ORDER BY ALL parsed as the ALL keyword and written as ORDER BY ALL in DuckDB (the core issue, covered by the issue)",
+          "Lowercase 'all' in ClickHouse and Snowflake sorts normalized to ALL DESC (follows from the same fix)",
+          "ARRAY_AGG(x ORDER BY ALL) identity in DuckDB (existing behavior)",
+          "Qualified t.ALL and ALL DESC, x / x, ALL forms in ClickHouse yielding quoted \"ALL\" column references",
+          "Window ORDER BY ALL in ClickHouse (ROW_NUMBER() OVER (ORDER BY ALL)) expected to output quoted \"ALL\" column"
+        ],
+        "behaviors_not_in_issue": [
+          "Window-function ORDER BY ALL is treated as a column reference, not the sort-all keyword; the issue only describes query-level ORDER BY ALL sorting by the select list",
+          "Qualified or mixed-position ALL column references (t.ALL, x, ALL) being quoted rather than treated as the keyword in ClickHouse; the issue does not address these cases"
+        ],
+        "specified": false,
+        "reason": "The issue's requested behavior (ClickHouse and Snowflake ORDER BY ALL should be the sort-all keyword, written as ORDER BY ALL for DuckDB) is covered. However, the hidden test also asserts that a window-function ORDER BY ALL in ClickHouse, ROW_NUMBER() OVER (ORDER BY ALL), is output as a quoted \"ALL\" column. In this repo, _parse_ordered (parser.py:5972) is shared by window and query ORDER BY parsing, so the flag the issue proposes would turn the window case into a bare ORDER BY ALL, which the test rejects. The issue never says that window ORDER BY ALL must remain a column. A reasonable fix that enables the flag would fail this assertion, so the test checks a behavior the issue does not specify."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

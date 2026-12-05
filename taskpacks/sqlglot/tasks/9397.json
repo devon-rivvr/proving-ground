@@ -28,8 +28,56 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 56.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:25+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "clickhouse"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:48:46+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_array_join",
+        "tests": [
+          "tests.dialects.test_clickhouse.TestClickhouse::test_array_join"
+        ],
+        "new_strings": [
+          "CREATE MATERIALIZED VIEW mv TO dst AS SELECT x FROM t ",
+          "SELECT x FROM t ARRAY JOIN arr ARRAY JOIN arr AS x",
+          "SELECT x, y FROM t INNER ARRAY JOIN (identity(arr))[1] AS x, identity(tup).a AS y",
+          "SELECT x, y FROM t LEFT ARRAY JOIN tup.2 AS x, arr[1] AS y"
+        ],
+        "behaviors_checked": [
+          "ARRAY JOIN operand with a parenthesized function call followed by tuple element access (`(f(s)).2 AS x`) inside CREATE MATERIALIZED VIEW round-trips as Create, not Command",
+          "Bare function call with tuple element access (`f(s).2 AS x`) as ARRAY JOIN operand round-trips",
+          "Table-like tuple element access (`tup.2 AS x`) and subscript (`arr[1] AS y`) in LEFT ARRAY JOIN round-trip",
+          "Subscript on parenthesized function call (`(identity(arr))[1]`) and dot access on function call (`identity(tup).a`) in INNER ARRAY JOIN round-trip",
+          "Chained ARRAY JOIN clauses (`ARRAY JOIN arr ARRAY JOIN arr AS x`) round-trip"
+        ],
+        "behaviors_not_in_issue": [
+          "Chained multiple ARRAY JOIN clauses in one SELECT is a separate scenario the issue never mentions; it is most likely already handled by the existing join loop, so a reasonable fix would not break it, but it is not what the issue asks for"
+        ],
+        "specified": true,
+        "reason": "The failing assertion (CREATE MATERIALIZED VIEW ... ARRAY JOIN (JSONExtractKeysAndValuesRaw(s)).2 AS x falling back to Command) is exactly the issue's statement 1 in a view context, which the issue explicitly describes. The other added round-trips (f(s).2, tup.2, arr[1], (identity(arr))[1], identity(tup).a) correspond directly to the issue's statements 2-6 and expect unchanged round-trip output, which the issue states. The only item not named in the issue is the chained double ARRAY JOIN, which is plain existing ARRAY JOIN behavior that a fix to the operand parsing would not be expected to change. Expected outputs are the identical input strings, so there is no ambiguity in formatting choices."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_clickhouse.py::TestClickhouse.test_array_join"
+    ],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

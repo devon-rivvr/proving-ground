@@ -30,8 +30,71 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 61.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:19+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:42:25+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+        ],
+        "new_strings": [],
+        "specified": true,
+        "behaviors_checked": [
+          "A single-column USING after a FULL/RIGHT join should join the next table on the merged key, COALESCE(left, right) = next.col, instead of the first table's column.",
+          "The fixture change makes single-column USING after an inner join (x JOIN y USING (b) JOIN z USING (b)) emit ON COALESCE(x.b, y.b) = z.b. This matches the existing multi-column path in _expand_using (qualify_columns.py ~lines 314-325), which applies COALESCE for every join after the first regardless of join type. The issue points to that path as the model.",
+          "The new fixture case without a known schema (FULL JOIN t2 USING (a) JOIN t3 USING (a)) expects ON COALESCE(t1.a, t2.a) = t3.a. This is the general merged-key rule applied with no schema, and the failure output shows the pre-fix output is t2.a = t3.a, which is the bug the issue describes."
+        ],
+        "behaviors_not_in_issue": [
+          "Whether the COALESCE is also applied to inner joins, which the issue does not mention explicitly. This is inferred from the multi-column path the issue cites as the model.",
+          "Exact COALESCE argument ordering and which preceding tables are included when no schema is known. The expected output follows naturally from the merged-key rule, so a reasonable fix should match it."
+        ],
+        "reason": "The issue states the expected behavior as the second join condition using the merged key (COALESCE of the USING columns from the left side), and says this is what the multi-column _expand_using path already does. The changed fixture expectations, including the inner-join case and the no-schema case, follow from that rule. The failure shown (t2.a = t3.a before the fix) is exactly the bug described. The remaining details, such as inner-join generalization and the COALESCE argument set without a schema, are consistent with the cited multi-column behavior, so a competent fix should match them."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns_using_after_outer_join",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns_using_after_outer_join"
+        ],
+        "new_strings": [
+          "(VALUES (1, 'c1'), (2, 'c2'), (2, 'c3'), (3, 'c4'), (NULL, 'cn')) AS c(k, vc)",
+          "SELECT * FROM (VALUES (1, 'a1'), (NULL, 'an')) AS a(k, va) "
+        ],
+        "behaviors_checked": [
+          "A single-column USING join that follows a FULL or RIGHT JOIN must use the merged (COALESCE) key on the next join, not the left table's column (the issue's stated expected behavior).",
+          "Query results after qualify/optimize must match DuckDB's own results for the same SQL, which is the issue's stated criterion (original vs optimized rows).",
+          "Follow-on joins in the test (JOIN, LEFT, FULL, SEMI, ANTI, a chained ANTI+JOIN, and NATURAL JOIN) are all cases of the same principle: a later join on a key merged by an earlier outer USING should reference the merged key. The issue frames the fix as general USING semantics after an outer join."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact expanded SQL text is not asserted; the test compares executed row sets, so any correct rewrite passes.",
+          "The NATURAL JOIN and SEMI/ANTI variants are not named in the issue, but they follow from the same merged-key rule and are checked against DuckDB's own output rather than a specific string."
+        ],
+        "specified": true,
+        "reason": "The issue describes the bug precisely: after a FULL or RIGHT join with a single-column USING, the next USING join is expanded against the left table's column instead of the merged key, which drops rows that exist only on the right side. The stated expected behavior is COALESCE(a.k, b.k) = c.k, matching DuckDB's semantics. The hidden test checks that executed results match DuckDB's own results across several follow-on join forms. The failure shown (missing (2, None, 'b2', 'c2') rows) is exactly the bug the issue describes. The test does not pin exact SQL text, so any correct rewrite passes. The extra join forms (SEMI, ANTI, NATURAL) are variations of the same rule, not separate behaviors, so a reasonable fix following the issue's principle should pass them."
+      }
+    ],
+    "needs_review": [
+      "tests/test_optimizer.py::TestOptimizer.test_qualify_columns_using_after_outer_join"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

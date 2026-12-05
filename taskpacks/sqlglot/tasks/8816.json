@@ -29,8 +29,50 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 62.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:09+00:00",
+      "snippets": 2,
+      "scripts": 2,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script",
+        "block2 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:17:44+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_unreserved_keywords_as_identifiers",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_unreserved_keywords_as_identifiers"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Unreserved keywords (returning, glob, using, lateral, exclude) parse as column names in SELECT and CREATE TABLE column definitions and round-trip unchanged",
+          "Keyword words usable as implicit column aliases (SELECT 1 returning -> SELECT 1 AS returning)",
+          "Keywords (returning, glob, exclude, concurrently) usable as table names in CREATE TABLE and SELECT FROM",
+          "DESCRIBE TABLE pivot / unpivot parse as a table named by the word"
+        ],
+        "behaviors_not_in_issue": [
+          "Implicit alias without AS being normalized to 'AS name' for the keyword aliases (follows the existing generator behavior for implicit aliases)",
+          "DESCRIBE TABLE unpivot specifically (the issue names only pivot, but it is the same class of keyword)"
+        ],
+        "specified": true,
+        "reason": "The issue states the core behavior: Snowflake accepts these words unquoted as identifiers, they must parse as identifiers and round-trip unchanged. The test checks exactly the listed words (returning, glob, using, lateral, exclude) as columns, the same words plus concurrently as table names, and describe table pivot. The implicit-alias case expects the existing 'AS' normalization that sqlglot already applies to implicit aliases, so it follows from the existing code. The unpivot case is the same class of keyword as pivot. A reasonable fix that makes these words identifiers in Snowflake would pass the test; no new names, messages or options are required."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "568cffacfe94"
 }

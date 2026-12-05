@@ -27,8 +27,44 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 60.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:12+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "postgres",
+        "bigquery",
+        "spark"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:04:02+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "Placeholder duplicate call; see the first StructuredOutput call for the full verdict."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

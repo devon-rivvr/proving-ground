@@ -29,8 +29,77 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 49.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:28+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script",
+        "block2 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:55:29+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_flatten",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_flatten"
+        ],
+        "new_strings": [
+          "SELECT (SELECT 1 WHERE 1 IN (SELECT value FROM TABLE(FLATTEN(INPUT => PARSE_JSON('[1]'))))) AS nested_value",
+          "SELECT (SELECT MAX(value) FROM TABLE(FLATTEN(INPUT => PARSE_JSON('[1, 2]')))) AS max_value"
+        ],
+        "behaviors_checked": [
+          "A nested TABLE(FLATTEN(...)) inside a scalar subquery must stay in that subquery and must not be hoisted into the outer query as generated CROSS JOINs or TABLE(IFF(...)) (issue's core bug).",
+          "Round-trip identity of SELECT (SELECT 1 WHERE 1 IN (SELECT value FROM TABLE(FLATTEN(INPUT => PARSE_JSON('[1]'))))) AS nested_value, and the MAX(value) scalar-subquery variant, which the issue's expected output shows unchanged.",
+          "A LATERAL FLATTEN inside a correlated NOT IN subquery (datasource case) is emitted as LATERAL FLATTEN(...) rather than IFF(...), with no outer CROSS JOIN/WHERE added to the top-level query. This follows from the same nested-scope fix.",
+          "The top-level Explode-to-UNNEST projection rewrite (the exp.select(exp.Explode(...)) block) is unchanged by the diff, so it already passes and is not a new requirement."
+        ],
+        "behaviors_not_in_issue": [
+          "Any specific new message, option, or API name.",
+          "Exact output formatting beyond what the issue's expected output and the existing generator already produce."
+        ],
+        "specified": true,
+        "reason": "The issue reports that the Snowflake generator hoists a FLATTEN that belongs to a scalar subquery into the outer query, producing CROSS JOINs and TABLE(IFF(...)). It states the expected behavior: the nested FLATTEN stays within the subquery and the output keeps the original structure. The hidden test's new assertions are round-trip identities of exactly that shape (FLATTEN inside scalar subqueries), and the changed datasource expectation is the same bug in a correlated NOT IN subquery, where the fix means the outer query no longer gains the spurious CROSS JOINs. The failure before the fix is the hoisted IFF/CROSS JOIN output the issue describes. Nothing in the test requires an unstated name, message, or option."
+      },
+      {
+        "key": "tests/dialects/test_spark.py::TestSpark.test_explode_projection_to_unnest",
+        "tests": [
+          "tests.dialects.test_spark.TestSpark::test_explode_projection_to_unnest"
+        ],
+        "new_strings": [
+          "SELECT EXPLODE(x) AS a, (SELECT MAX(b) FROM (SELECT EXPLODE(ARRAY(1, 2)) AS b)) AS m FROM tbl",
+          "SELECT IF(_u.pos = _u_2.pos_2, _u_2.a) AS a, (SELECT MAX(b) FROM (SELECT IF(_u.pos = _u_2.pos_2, _u_2.b) AS b FROM UNNEST(SEQUENCE(1, GREATEST(CARDINALITY(ARRAY[1, 2])))) AS _u(pos) CROSS JOIN UNNEST(ARRAY[1, 2]) WITH ORDINALITY AS _u_2(b, pos_2) WHERE _u.pos = _u_2.pos_2 OR (_u.pos > CARDINALITY(ARRAY[1, 2]) AND _u_2.pos_2 = CARDINALITY(ARRAY[1, 2])))) AS m FROM tbl CROSS JOIN UNNEST(SEQUENCE(1, GREATEST(CARDINALITY(x)))) AS _u(pos) CROSS JOIN UNNEST(x) WITH ORDINALITY AS _u_2(a, pos_2) WHERE _u.pos = _u_2.pos_2 OR (_u.pos > CARDINALITY(x) AND _u_2.pos_2 = CARDINALITY(x))",
+          "SELECT IF(pos = pos_2, a, NULL) AS a, (SELECT MAX(b) FROM (SELECT IF(pos = pos_2, b, NULL) AS b FROM UNNEST(GENERATE_ARRAY(0, GREATEST(ARRAY_LENGTH([1, 2])) - 1)) AS pos CROSS JOIN UNNEST([1, 2]) AS b WITH OFFSET AS pos_2 WHERE pos = pos_2 OR (pos > (ARRAY_LENGTH([1, 2]) - 1) AND pos_2 = (ARRAY_LENGTH([1, 2]) - 1)))) AS m FROM tbl CROSS JOIN UNNEST(GENERATE_ARRAY(0, GREATEST(ARRAY_LENGTH(x)) - 1)) AS pos CROSS JOIN UNNEST(x) AS a WITH OFFSET AS pos_2 WHERE pos = pos_2 OR (pos > (ARRAY_LENGTH(x) - 1) AND pos_2 = (ARRAY_LENGTH(x) - 1))"
+        ],
+        "behaviors_checked": [
+          "Nested EXPLODE inside a scalar subquery's SELECT must not be hoisted into the outer SELECT's sources or projections (the bug in the issue).",
+          "The outer SELECT's EXPLODE is still rewritten into UNNEST/CROSS JOIN form for bigquery and presto, while spark output is unchanged.",
+          "The inner subquery's EXPLODE is rewritten within its own SELECT using the existing per-select naming (pos, pos_2, _u, _u_2), which explode_projection_to_unnest already does by computing taken names from each select."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact alias numbering in the bigquery/presto output is not spelled out in the issue, but it follows from the existing per-select name generation in explode_projection_to_unnest (taken_select_names and taken_source_names are computed from each Select), so any scope-limited fix produces it."
+        ],
+        "specified": true,
+        "reason": "The issue asks that the explode lookup be limited to the current SELECT scope so nested query expressions are handled only when their own SELECT is generated. The hidden test checks exactly that: a nested EXPLODE in a scalar subquery stays in its own SELECT. The failure before the fix is the hoisting of the inner explode (the \"pos_3, m\" output), which the issue describes. The expected output's naming follows from the existing per-select logic in transforms.py (names taken from each select's own named_selects and references), so a reasonable scope-limited fix yields the same strings. The Spark output is unchanged, as expected for a Spark passthrough."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_flatten",
+      "tests/dialects/test_spark.py::TestSpark.test_explode_projection_to_unnest"
+    ],
+    "review": null
+  },
   "env": "cb1f7efa69a7"
 }

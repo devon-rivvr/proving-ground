@@ -27,8 +27,53 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 55.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:47+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:36:21+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_alter_session",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_alter_session"
+        ],
+        "new_strings": [
+          "ALTER SESSION SET autocommit = FALSE, QUERY_TAG = 'qtag', JSON_INDENT = 1",
+          "ALTER SESSION UNSET autocommit, QUERY_TAG"
+        ],
+        "behaviors_checked": [
+          "ALTER SESSION SET parameter names are not quoted when identify=True (issue's main bug, shown by the test's identify=True round-trip)",
+          "ALTER SESSION UNSET parameter names are not quoted with identify=True",
+          "Parsed SET left-hand names and UNSET names are exp.Var nodes (the test's AST equality check)",
+          "Existing unquoted values and literals (FALSE, 'qtag', 1) still round-trip unchanged"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact AST node class choice beyond what the issue hints at (the issue says the name should be parsed like the right-hand bare word, which becomes a Var)"
+        ],
+        "specified": true,
+        "reason": "The issue reports that parameter names in ALTER SESSION are wrongly quoted under identify=True and expects unquoted output for both SET and UNSET. The failing assertion is exactly that quoting. The test also checks the AST: SET names and UNSET names must be exp.Var. The issue points at this fix directly: `_parse_set_item_assignment` already turns a bare word on the right side into a Var, and the same treatment should apply to the parameter name. The UNSET path (`_parse_id_var` returning an Identifier) is the other half of the same bug, so making it a Var is the natural fix. The remaining assertions (booleans, string literals, numeric literals) already hold in the current code. A reasonable fix following the issue's hint would produce the expected AST and output."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_alter_session"
+    ],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

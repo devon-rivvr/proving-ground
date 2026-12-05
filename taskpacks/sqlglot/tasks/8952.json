@@ -28,8 +28,61 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 61.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:07+00:00",
+      "snippets": 3,
+      "scripts": 3,
+      "dialects": [
+        "bigquery",
+        "hive",
+        "spark",
+        "databricks"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script",
+        "block2 script",
+        "block3 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:39:11+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_regexp_replace",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_regexp_replace"
+        ],
+        "new_strings": [
+          "REGEXP_REPLACE('abcb', 'b')",
+          "REGEXP_REPLACE('abcb', 'b', '')",
+          "REGEXP_REPLACE(subject, pattern)",
+          "REGEXP_REPLACE(subject, pattern, '')",
+          "REGEXP_REPLACE(subject, pattern, NULL)"
+        ],
+        "behaviors_checked": [
+          "Two-argument REGEXP_REPLACE with the target dialects bigquery, hive, spark2, spark and databricks renders the omitted replacement as '' (issue: 'An omitted replacement should be rendered as the empty string', with the exact example REGEXP_REPLACE('abc', 'b', '')).",
+          "Column-argument form REGEXP_REPLACE(subject, pattern) renders as REGEXP_REPLACE(subject, pattern, ''), which is the same defaulting rule applied to non-literal arguments.",
+          "An explicit NULL third argument is kept as NULL, since only an omitted replacement is defaulted and the issue describes only the omitted case.",
+          "The failure before the fix is the KeyError: 'replacement' raised in regexp_replace_sql, which the issue describes as the crash to fix."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact formatting of the output string beyond the ', \\'\\')' suffix is fixed by the issue's example, so nothing extra is needed."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug (KeyError on args[\"replacement\"] for BigQuery, Hive, Spark and Databricks generators) and the expected behavior: an omitted replacement is rendered as the empty string, with the example output REGEXP_REPLACE('abc', 'b', ''). The hidden test checks exactly that for the two-argument forms across the listed target dialects, including spark2 which the issue names as one of the two generator paths. The explicit-NULL case is unchanged behavior, since only an omitted replacement is defaulted. The failure output shows the same KeyError the issue describes. A reasonable fix that defaults the missing argument to '' passes the test."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_oracle.py::TestOracle.test_regexp_replace"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

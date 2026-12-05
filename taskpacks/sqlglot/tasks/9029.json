@@ -30,8 +30,58 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 48.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:43+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "snowflake",
+        "duckdb",
+        "clickhouse",
+        "postgres"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script",
+        "block3 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:54:19+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_asof_join",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_asof_join"
+        ],
+        "new_strings": [
+          "SELECT * FROM t ASOF JOIN u MATCH_CONDITION (t.ts >= u.ts) USING (id)",
+          "SELECT * FROM t ASOF LEFT JOIN u ON t.ts >= u.ts"
+        ],
+        "behaviors_checked": [
+          "DuckDB and ClickHouse output for Snowflake ASOF JOIN with MATCH_CONDITION moves the condition into ON",
+          "Omitted ON with MATCH_CONDITION emits ON <condition> in DuckDB",
+          "USING combined with MATCH_CONDITION is flagged as unsupported for DuckDB and ClickHouse",
+          "Postgres flags MATCH_CONDITION as unsupported",
+          "Exact generated SQL string for the DuckDB and ClickHouse ASOF join"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact expected string shape: the test wants `ASOF LEFT JOIN u ON (t.id = u.id AND t.category = u.category) AND t.ts <op> u.ts`, with the original ON predicates parenthesized and a LEFT join keyword added",
+          "Emitting `ASOF LEFT JOIN` when ON is omitted",
+          "Operator variants >, >=, <, <= each producing the same parenthesized form"
+        ],
+        "specified": false,
+        "reason": "The issue's own expected output contradicts the hidden test's exact strings. The issue expects `SELECT * FROM t ASOF JOIN u ON t.id = u.id AND t.ts >= u.ts` for DuckDB, with no LEFT keyword and no parentheses around the existing ON predicates. The test instead requires `ASOF LEFT JOIN u ON (t.id = u.id AND t.category = u.category) AND t.ts >= u.ts`, and `ASOF LEFT JOIN u ON t.ts >= u.ts` when ON is omitted. The LEFT keyword and the parenthesization are formatting choices the issue does not specify, and a reasonable fix could produce either form. The failure output also shows the pre-fix DuckDB output differing in exactly this shape. The unsupported-error expectations for USING and Postgres are described by the issue, but the exact generated strings are not, so the test is not fully specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

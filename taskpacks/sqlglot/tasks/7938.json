@@ -44,8 +44,136 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 43.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T15:59:57+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script",
+        "block2 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:17:53+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_dialect.py::TestDialect.test_is_unknown",
+        "tests": [
+          "tests.dialects.test_dialect.TestDialect::test_is_unknown"
+        ],
+        "new_strings": [
+          "x IS NOT UNKNOWN"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "Generic (default dialect) `x IS UNKNOWN` still parses to and generates `x IS NULL`, and `x IS NOT UNKNOWN` still generates `NOT x IS NULL`; these are unchanged from the existing test.",
+          "Postgres `x IS NOT UNKNOWN` must no longer collapse into `NOT x IS NULL`; it must produce an AST distinct from `Not(Is(x, Null))` that the default generator renders as `x IS NOT NULL`.",
+          "The failing assertion ('NOT x IS NULL' != 'x IS NOT NULL') is the postgres-read case, which is the issue's core complaint that IS NOT NULL and NOT IS NULL are indistinguishable after parsing."
+        ],
+        "behaviors_not_in_issue": [
+          "Postgres `IS NOT UNKNOWN` specifically is not named in the issue, though it is the same IS NOT construct as the issue's IS NOT NULL case.",
+          "The default-dialect spelling `x IS NOT NULL` for the new distinct node is not explicitly chosen by the issue, though the issue's suggested IsNotNull node and the existing spelling make it the natural output."
+        ],
+        "reason": "The issue's core requirement is that `IS NOT NULL` and `NOT ... IS NULL` must stay distinguishable after parsing, with a suggested fix of a separate IsNotNull node or flag. The hidden test checks exactly that: postgres `x IS NOT UNKNOWN` must yield a node that renders as `x IS NOT NULL`, while the generic `NOT x IS NULL` behavior is preserved. The failure before the fix is that postgres input collapses to `NOT x IS NULL`, which is the behavior the issue describes. The default-dialect output `x IS NOT NULL` is the existing spelling and follows naturally from a distinct node, so a reasonable fix would pass it. The main residual ambiguity is that the issue does not name UNKNOWN, but it is the same IS NOT construct the issue is about."
+      },
+      {
+        "key": "tests/dialects/test_dialect.py::TestDialect.test_is_with_dcolon",
+        "tests": [
+          "tests.dialects.test_dialect.TestDialect::test_is_with_dcolon"
+        ],
+        "new_strings": [
+          "SELECT CAST(col IS NOT NULL AS BOOLEAN) FROM (SELECT 1 AS col) AS t"
+        ],
+        "behaviors_checked": [
+          "Postgres read of `col IS NOT NULL::BOOLEAN` must round-trip to `IS NOT NULL` when written with the default dialect (new block in test).",
+          "Default-dialect read of `IS NOT NULL` still normalizes to `NOT col IS NULL` (existing block, must keep passing).",
+          "Current generator: `not_sql` always emits `NOT <expr>`; no parser distinction between the two forms exists."
+        ],
+        "behaviors_not_in_issue": [
+          "What the default dialect should output for postgres-read `IS NOT NULL` input; the issue only requires postgres\u2192postgres round-trip preservation.",
+          "That the parse-time distinction must be dialect-dependent (postgres keeps it, default normalizes), which the issue does not describe."
+        ],
+        "specified": false,
+        "reason": "The issue asks that postgres\u2192postgres round-trips preserve `IS NOT NULL` vs `NOT ... IS NULL`. The hidden test instead requires a postgres read of `IS NOT NULL` to be written by the default dialect as `CAST(col IS NOT NULL AS BOOLEAN)`, while the default-dialect read of the same SQL must still yield `NOT col IS NULL`. The issue does not say what the default dialect should emit for postgres input. A postgres-only fix that preserves the form for postgres output would emit `NOT col IS NULL` in the default dialect and fail this test, so the test checks an unstated design choice."
+      },
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_postgres"
+        ],
+        "new_strings": [
+          "SELECT id, email, CAST(deleted AS TEXT) FROM users WHERE deleted IS NOT NULL"
+        ],
+        "behaviors_checked": [
+          "`x IS NOT NULL` must round-trip as `IS NOT NULL` rather than being collapsed into `NOT x IS NULL` (issue's core bug, with the postgres reproduction).",
+          "`NOT x IS NULL` must remain distinct from `x IS NOT NULL` and keep emitting `NOT ... IS NULL` (issue: preserving the round trip must not turn NOT (x IS NULL) into x IS NOT NULL).",
+          "The changed test line: `deleted NOTNULL` (postfix spelling) now expected to emit `deleted IS NOT NULL`, which is the failing assertion before the fix."
+        ],
+        "behaviors_not_in_issue": [
+          "No new names, messages, or options are required by the test; the expected output uses only existing `IS NOT NULL` SQL syntax."
+        ],
+        "specified": true,
+        "reason": "The only behavior the diff changes is the expected output for `... WHERE deleted NOTNULL`, which goes from `NOT deleted IS NULL` to `deleted IS NOT NULL`. The issue states that `IS NOT NULL` and `NOT ... IS NULL` must not be collapsed, that a `Not(Is(x, Null))` should not be emitted as `IS NOT NULL`, and that the fix should preserve the distinction between the two predicates. `NOTNULL` is simply the postfix spelling of `IS NOT NULL`, so a fix that keeps the `IS NOT NULL` predicate distinct yields `IS NOT NULL` for it. The output form `IS NOT NULL` is the only one consistent with the issue's examples. The remaining assertions (e.g. `NOT deleted ISNULL` -> `NOT deleted IS NULL`) were already passing and continue to follow from the issue's requirement. The issue leaves the AST design open, but the test only checks the emitted SQL, so a reasonable fix passes it."
+      },
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_preserve_is_not_null",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_preserve_is_not_null"
+        ],
+        "new_strings": [
+          "SELECT NOT r IS NOT NULL FROM t",
+          "SELECT r IS NULL FROM t",
+          "SELECT r ISNULL FROM t",
+          "SELECT r NOTNULL FROM t"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "Round-trip of `SELECT r IS NOT NULL FROM t` in postgres preserves the IS NOT NULL spelling",
+          "Round-trip of `SELECT NOT r IS NULL FROM t` and `NOT r IS NOT NULL` preserved",
+          "NOTNULL and ISNULL postfix forms normalize to IS NOT NULL / IS NULL",
+          "parse_one('r IS NOT NULL') yields exp.Is with args['negate'] True"
+        ],
+        "behaviors_not_in_issue": [
+          "The AST representation: the test requires an exp.Is node with a 'negate' arg, a specific internal design the issue does not give (it suggests an IsNotNull node or a flag on Is as options)",
+          "The exact round-trip of NOTNULL/ISNULL postfix forms to IS NOT NULL / IS NULL, which the issue never mentions"
+        ],
+        "reason": "The issue clearly requires that `x IS NOT NULL` and `NOT x IS NULL` round-trip distinctly in postgres, so the first round-trip assertions are specified. However, the final assertions check an internal representation: the parsed node must be exp.Is with a 'negate' argument set to True. The issue explicitly leaves the representation open (\"an IsNotNull node, or a flag on Is\"), so a reasonable fix could choose an IsNotNull node or a different flag name and fail this test. The NOTNULL/ISNULL postfix expectations are also not mentioned in the issue. Because the test pins an unspecified AST interface, it is not specified. I could not inspect the repository (the expected sqlglot path under /work does not exist), so this judgment relies on the test code and issue text."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_simplify"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Postgres round-trip keeps `IS NOT NULL` distinct from `NOT ... IS NULL` (the core issue; the failing line `r > 5 AND r IS NOT NULL` expects the IS NOT NULL spelling to survive simplification).",
+          "`r IS NULL OR r IS NOT NULL` and `r IS NULL AND r IS NOT NULL` must not be folded by the complement or dedup rules, which follows from the two predicates being distinct.",
+          "Constant folding still works for postgres: `NULL IS NOT NULL` gives FALSE and `'a' IS NOT NULL` gives TRUE, which is existing simplifier behavior that must survive the change.",
+          "`IS NOT NULL` next to a comparison must simplify without crashing, a basic invariant of any fix that adds a new predicate form."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact operand ordering in the expected outputs (e.g. `r IS NOT NULL OR r IS NULL`), which depends on the existing simplifier's canonical sort rather than anything the issue describes.",
+          "The fixture `# title:` comment wording, which is not behavior."
+        ],
+        "specified": true,
+        "reason": "The issue asks that `x IS NOT NULL` and `NOT x IS NULL` stay distinct so a postgres round trip preserves semantics. The added fixtures check that consequence: IS NOT NULL survives simplification in postgres, complement and dedup rules do not fold IS NULL against IS NOT NULL, and existing constant folding for NULL and literal operands still holds. The failing line, `r > 5 AND r IS NOT NULL`, follows from preserving the spelling. The main residual risk is the exact operand order, which comes from the existing canonical sort and would be preserved by a reasonable fix, so I judge the test specified."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_dialect.py::TestDialect.test_is_unknown",
+      "tests/dialects/test_postgres.py::TestPostgres.test_postgres"
+    ],
+    "review": null
+  },
   "env": "67c2067690e4"
 }

@@ -28,8 +28,76 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 51.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:26+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "bigquery"
+      ],
+      "jobs": 2,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:54:28+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_order_by_expression_uncache",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_order_by_expression_uncache"
+        ],
+        "new_strings": [
+          "SELECT s.*, a + 1 AS v FROM t GROUP BY 1, 2 ORDER BY a + 1",
+          "STRUCT<x INT64>",
+          "].expressions[0].this.name, ",
+          "}}, dialect="
+        ],
+        "behaviors_checked": [
+          "After qualify(), nodes discarded from the ORDER BY expression (replaced by the alias `v` after GROUP BY 1, 2 positional handling) have a non-None type",
+          "After qualify(), none of the discarded nodes' ids remain in annotator._visited",
+          "qualify() returns ORDER BY expression resolved to the alias name 'v'"
+        ],
+        "behaviors_not_in_issue": [
+          "The ORDER BY expression being replaced during qualify_columns (GROUP BY positional references with ORDER BY a + 1 and a star expansion s.*) is a separate scenario from the pseudocolumn replacement in _separate_pseudocolumns that the issue describes",
+          "The test asserts directly on the private annotator._visited set contents for nodes discarded by a different code path (ORDER BY alias handling), which the issue does not ask for",
+          "The issue's suggested fix covers _separate_pseudocolumns; the test requires uncaching for ORDER BY expression rewrites, which a reasonable pseudocolumn-focused fix would not necessarily touch"
+        ],
+        "specified": false,
+        "reason": "The issue is about id() reuse in TypeAnnotator when _separate_pseudocolumns replaces pseudocolumn Columns, with a crash in _annotate_binary. The hidden test instead builds a query with GROUP BY 1, 2, a star expansion, and ORDER BY a + 1 aliased to v, then checks that every node discarded from the ORDER BY expression has a non-None type and is absent from annotator._visited, and that the ORDER BY resolves to 'v'. The failure shown is the _visited assertion on those ORDER BY nodes, not any pseudocolumn behavior. The ORDER BY/alias rewrite is a different code path from the one the issue describes. A competent fix following the issue (uncache before pseudocolumn replacement) would not necessarily make ORDER BY-discarded nodes leave _visited, so the test checks a behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_positional_references_uncache",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_positional_references_uncache"
+        ],
+        "new_strings": [
+          "GROUP BY 1 ORDER BY 1",
+          "STRUCT<x INT64>"
+        ],
+        "behaviors_checked": [
+          "Pseudocolumn replaced in _separate_pseudocolumns must not be left untyped / its id must not alias a visited node (the issue's crash)",
+          "Ordinal literals from ORDER BY 1 / GROUP BY 1 expansion are annotated and not in annotator._visited after qualify",
+          "Pseudocolumn type after qualify is UNKNOWN",
+          "qualify_columns.TypeAnnotator is patchable and the test-injected annotator is the one used"
+        ],
+        "behaviors_not_in_issue": [
+          "Positional references (ORDER BY 1 / GROUP BY 1) and their ordinal literals being uncached from the annotator's visited set",
+          "Checking the internal annotator._visited set directly",
+          "Patching TypeAnnotator in qualify_columns to observe the annotator instance",
+          "Expected type UNKNOWN for the pseudocolumn after qualification"
+        ],
+        "specified": false,
+        "reason": "The issue is about _separate_pseudocolumns replacing pseudocolumn Columns without uncaching them in TypeAnnotator, which can cause a None-type crash in _annotate_binary. The hidden test instead exercises positional references: it qualifies a query with ORDER BY 1 / GROUP BY 1 and asserts that the discarded ordinal Literal nodes are typed and absent from annotator._visited. Neither positional references nor the _visited internals are mentioned in the issue. It also patches qualify_columns.TypeAnnotator to inspect the annotator and expects the pseudocolumn to be UNKNOWN, none of which the issue specifies. A reasonable fix to the pseudocolumn path would not guarantee these ordinal-specific assertions, so the test checks behavior the issue does not ask for."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "cb1f7efa69a7"
 }

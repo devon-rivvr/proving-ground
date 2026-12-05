@@ -31,8 +31,88 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 56.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:14+00:00",
+      "snippets": 3,
+      "scripts": 2,
+      "dialects": [
+        "tsql",
+        "postgres"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:46:25+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_tsql.py::TestTSQL.test_extract_dow_doy",
+        "tests": [
+          "tests.dialects.test_tsql.TestTSQL::test_extract_dow_doy"
+        ],
+        "new_strings": [
+          "(DATEDIFF(DAY, '00010101', CAST(x AS DATE)) + 1) % 7",
+          "DATE_PART('doy', x)",
+          "EXTRACT('DoW' FROM x)",
+          "EXTRACT('DoY' FROM x)",
+          "SELECT ((DATEDIFF(DAY, '00010101', CAST(t.x AS DATE)) + 1) % 7) / 2 FROM t",
+          "SELECT CAST((DATEDIFF(DAY, '00010101', CAST(t.x AS DATE)) + 1) % 7 AS FLOAT) / 2 FROM t",
+          "SELECT DATE_PART(dow, x) / 2 FROM t",
+          "SELECT EXTRACT(DOW FROM CAST(x AS DATE)) / 2, EXTRACT(DOY FROM CAST(x AS DATE)) / 2 FROM t",
+          "SELECT EXTRACT(DOW FROM t.x) / 2 FROM t",
+          "SELECT EXTRACT(DOW FROM x) / 2 FROM t",
+          "postgres, version=13"
+        ],
+        "behaviors_checked": [
+          "Postgres EXTRACT(dow/doy) and DATE_PART to T-SQL DATEPART should use valid datepart names (WEEKDAY / DAYOFYEAR), as the issue states.",
+          "The hidden test also requires DOW to be rewritten as a DATEDIFF-based modulo formula, with CAST wrappers whose type depends on the input (NUMERIC vs FLOAT), with a WARNING log for TIMESTAMPTZ with an offset, and with specific output when types are unknown or come from a schema."
+        ],
+        "behaviors_not_in_issue": [
+          "DOW being rewritten as (DATEDIFF(DAY, '00010101', CAST(x AS DATE)) + 1) % 7 instead of a plain WEEKDAY datepart.",
+          "CAST(... AS NUMERIC) or CAST(... AS FLOAT) wrapping depending on the source dialect and function form (EXTRACT vs DATE_PART).",
+          "Type-annotation-dependent output (UNKNOWN vs TIMESTAMPTZ schema) and the specific WARNING log emitted for timezone-aware timestamps with offsets.",
+          "Redshift and Postgres version-specific handling (version=13) producing the same DOW formula."
+        ],
+        "specified": false,
+        "reason": "The issue specifies only that DATEPART(DOW/DOY) is invalid T-SQL and that the correct names are WEEKDAY and DAYOFYEAR. The hidden test asserts a much larger behavior set that the issue never mentions: a DATEDIFF-based day-of-week formula, type-dependent CAST wrappers (NUMERIC vs FLOAT), a logged WARNING for timezone-aware timestamps, and output that depends on type annotation and schema. A reasonable fix that maps the aliases to WEEKDAY/DAYOFYEAR would fail these assertions, so the test is not specified by the issue."
+      },
+      {
+        "key": "tests/dialects/test_tsql.py::TestTSQL.test_extract_dow_doy_session_timezone",
+        "tests": [
+          "tests.dialects.test_tsql.TestTSQL::test_extract_dow_doy_session_timezone"
+        ],
+        "new_strings": [
+          "SELECT DATEPART(DAYOFYEAR, t.x) FROM t",
+          "SELECT EXTRACT(DOY FROM t.x) FROM t",
+          "TIMESTAMP WITH TIME ZONE",
+          "t.x AT TIME ZONE 'UTC'"
+        ],
+        "behaviors_checked": [
+          "T-SQL DATEPART output for EXTRACT(DOW/DOY) should use valid datepart names (WEEKDAY / DAYOFYEAR), which the issue does state.",
+          "Raising UnsupportedError for EXTRACT(DOW/DOY) on a TIMESTAMPTZ column whose source session time zone is unknown, with an error message mentioning 'source session time zone'.",
+          "Exact T-SQL output for DOW: CAST((DATEDIFF(DAY, '00010101', CAST(... AS DATE)) + 1) % 7 AS NUMERIC) when the operand is 'AT TIME ZONE UTC'.",
+          "Presto EXTRACT(DOY) on TIMESTAMP WITH TIME ZONE rendering to DATEPART(DAYOFYEAR, t.x) without error."
+        ],
+        "behaviors_not_in_issue": [
+          "UnsupportedError raised for timezone-aware operands when the session time zone is not known (the 'source session time zone' message).",
+          "The DATEDIFF/modulo arithmetic formula used to compute day-of-week in T-SQL for DOW.",
+          "Use of annotate_types with a schema to determine TIMESTAMPTZ types before generation.",
+          "Behavior for Presto/TIMESTAMP WITH TIME ZONE inputs and the unsupported_level=ErrorLevel.RAISE mechanism."
+        ],
+        "specified": false,
+        "reason": "The issue only asks that EXTRACT(dow/doy) (and DATE_PART) produce valid T-SQL dateparts, i.e. WEEKDAY and DAYOFYEAR instead of DOW and DOY. The hidden test checks much more than that. It expects an UnsupportedError whenever DOW/DOY is applied to a TIMESTAMPTZ column without an explicit time zone, with a message matching \"source session time zone\". It also expects one specific translation for DOW, CAST((DATEDIFF(DAY, '00010101', CAST(... AS DATE)) + 1) % 7 AS NUMERIC), when the operand is wrapped in AT TIME ZONE 'UTC'. None of this is in the issue, and a reasonable fix that only remaps the datepart names would fail the first assertion. The test was added alongside a broader session-time-zone change that the issue does not describe, so it is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

@@ -32,8 +32,86 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 48.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:00:34+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "mysql"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:28:33+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_mysql.py::TestMySQL.test_ddl",
+        "tests": [
+          "tests.dialects.test_mysql.TestMySQL::test_ddl"
+        ],
+        "new_strings": [
+          "DROP TEMPORARY TABLE IF EXISTS db.t1, t2 CASCADE"
+        ],
+        "behaviors_checked": [
+          "DROP TABLE with a comma-separated list of tables (t1, t2) must parse and round-trip in the MySQL dialect, which is the issue's bug.",
+          "DROP TEMPORARY TABLE IF EXISTS db.t1, t2 CASCADE must round-trip unchanged. This combines the multi-table list with TEMPORARY, IF EXISTS, a qualified name and CASCADE.",
+          "Checked _parse_drop in parser.py: TEMPORARY, IF EXISTS, qualified table names and CASCADE/RESTRICT are already parsed for single-table DROP. Only the comma-separated table list is missing."
+        ],
+        "behaviors_not_in_issue": [
+          "The second assertion adds TEMPORARY, IF EXISTS, a db-qualified name and CASCADE on a multi-table DROP. The issue only shows the plain 'DROP TABLE t1, t2' case. These options already exist for single-table DROP, and a reasonable multi-table fix keeps them, so the expected output follows from the fix."
+        ],
+        "specified": true,
+        "reason": "The issue asks that 'DROP TABLE t1, t2' parse in MySQL, and the test's first assertion checks exactly that round-trip. The second assertion, 'DROP TEMPORARY TABLE IF EXISTS db.t1, t2 CASCADE', adds options that _parse_drop already handles for a single table (TEMPORARY, IF EXISTS, qualified names, CASCADE). The only new piece is the comma-separated list, and a reasonable fix that keeps the existing clauses yields the same identity output. The exact output format is fixed by the existing generator for DROP, so no unstated name, message or choice is needed. I judge the test specified, with moderate confidence because the combined case goes slightly beyond the issue's example."
+      },
+      {
+        "key": "tests/test_serde.py::TestSerde.test_serde + tests/fixtures/identity.sql",
+        "tests": [
+          "tests.test_serde.TestSerde::test_serde"
+        ],
+        "new_strings": [],
+        "specified": true,
+        "behaviors_checked": [
+          "DROP TABLE with a comma-separated list of tables (DROP TABLE a, b) parses in the default dialect and round-trips through serde",
+          "Parsing of DROP TABLE a.b, c.d and DROP TABLE IF EXISTS a, b CASCADE, which are the same multi-table DROP behavior with qualified names and CASCADE",
+          "Existing DROP TABLE forms (IF EXISTS, CASCADE, single table) that must keep round-tripping"
+        ],
+        "behaviors_not_in_issue": [
+          "Default-dialect (non-MySQL) support for multi-table DROP; the issue only reproduces with read='mysql'"
+        ],
+        "reason": "The issue reports that \"DROP TABLE t1, t2\" fails to parse with a ParseError. The hidden test checks that the same statement, plus a few related forms (qualified names, IF EXISTS with CASCADE), parses and round-trips through serde. It checks only that the repr before and after serialization match, not a particular generated SQL string. The failing assertion is the parse error on \"DROP TABLE a, b\". The DROP parsing lives in the shared base parser (`_parse_drop` in parser.py, which the MySQL dialect does not override), so a reasonable fix is to accept a comma-separated table list there. The one ambiguity is that the test uses the default dialect while the issue cites MySQL. A fix limited to the MySQL dialect would fail this test, but the general fix is the natural one, so the expected behavior is specified."
+      },
+      {
+        "key": "tests/test_transpile.py::TestTranspile.test_identity + tests/fixtures/identity.sql",
+        "tests": [
+          "tests.test_transpile.TestTranspile::test_identity"
+        ],
+        "new_strings": [],
+        "specified": true,
+        "behaviors_checked": [
+          "DROP TABLE with multiple comma-separated table names parses without error",
+          "Multi-table DROP TABLE round-trips with ', ' separators in the default dialect",
+          "DROP TABLE IF EXISTS a, b CASCADE parses and round-trips with the CASCADE clause kept",
+          "DROP TABLE a.b, c.d with qualified multi-table names round-trips"
+        ],
+        "behaviors_not_in_issue": [
+          "Multi-table DROP being supported in the default (base) dialect rather than only MySQL; the issue's repro uses read='mysql' while the hidden test uses the default dialect"
+        ],
+        "reason": "The issue reports that `DROP TABLE t1, t2` fails to parse. The current `_parse_drop` in sqlglot/parser.py parses only a single table via `_parse_table_parts`, so the comma causes the \"Invalid expression / Unexpected token\" error, which matches the failure before the fix. The hidden test checks exact round-trips in the default dialect: `DROP TABLE a, b`, `DROP TABLE a.b, c.d`, and `DROP TABLE IF EXISTS a, b CASCADE`. Fixing the parser to accept a comma-separated list of tables and generating it back with \", \" is the natural fix for the reported bug, and the output format matches the existing list style, so a reasonable fix should produce these strings. The one risk is that the issue names MySQL and the test runs in the base dialect; a MySQL-only fix would fail. Because the bug is about generic parsing and the repro itself uses default generation, I judge the base-dialect behavior to be implied by the issue."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_mysql.py::TestMySQL.test_ddl"
+    ],
+    "review": null
+  },
   "env": "08f571bc2ca1"
 }

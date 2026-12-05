@@ -38,8 +38,144 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 59.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:08:00+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "oracle"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:57:29+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_merge_ora_rowscn",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_merge_ora_rowscn"
+        ],
+        "new_strings": [
+          "SELECT B.ORA_ROWSCN AS \"SCN\" FROM \"X\" \"A\" CROSS JOIN \"Y\" \"B\"",
+          "SELECT D_2.ORA_ROWSCN AS \"SCN\" FROM \"X\" \"D\" CROSS JOIN \"Y\" \"D_2\"",
+          "SELECT h.scn FROM x a CROSS JOIN (SELECT ORA_ROWSCN AS scn FROM y b) h",
+          "SELECT h.scn FROM x d CROSS JOIN (SELECT d.ORA_ROWSCN AS scn FROM y d) h"
+        ],
+        "behaviors_checked": [
+          "ORA_ROWSCN in a subquery with a qualifying alias (d.ORA_ROWSCN) is rewritten to D_2.ORA_ROWSCN and kept unquoted",
+          "Unqualified ORA_ROWSCN in a subquery over a single table is rewritten to B.ORA_ROWSCN and kept unquoted",
+          "Existing alias renaming (D -> D_2) in the CROSS JOIN subquery"
+        ],
+        "behaviors_not_in_issue": [
+          "Unqualified ORA_ROWSCN being attributed to the table in scope (B.ORA_ROWSCN) rather than left as a bare pseudo-column",
+          "Table-qualifying ORA_ROWSCN with the subquery's table alias"
+        ],
+        "specified": false,
+        "reason": "The issue says ORA_ROWSCN (and CONNECT_BY_ISLEAF/ISCYCLE, USER, UID) should stay unquoted like LEVEL and \"should also not be treated as columns of t\". LEVEL, as the issue shows, is emitted bare and unqualified. The hidden test instead expects the second case to produce `B.ORA_ROWSCN` and the first to produce `D_2.ORA_ROWSCN`, i.e. ORA_ROWSCN is resolved and qualified with a table alias as if it were a column. The failure before the fix is \"Unknown column: ORA_ROWSCN\", so the fix must make the column resolve to the table in scope. A reasonable fix that follows the issue (adding it to PSEUDOCOLUMNS, like LEVEL) would leave ORA_ROWSCN unqualified and fail the expected `B.ORA_ROWSCN`. The issue does not say which qualification choice to make, so the test checks a behavior the issue does not determine."
+      },
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_ora_rowscn_source",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_ora_rowscn_source"
+        ],
+        "new_strings": [
+          "CROSS JOIN (SELECT 1 AS \"ORA_ROWSCN\" FROM dual) h",
+          "CROSS JOIN (SELECT 2 AS ORA_ROWSCN FROM dual) b CROSS JOIN dual d",
+          "FROM (SELECT 7 AS \"ORA_ROWSCN\" FROM dual) h",
+          "SELECT (SELECT 7 AS \"ORA_ROWSCN\" FROM \"DUAL\" \"DUAL\") AS \"SCN\" FROM \"DUAL\" \"DUAL_2\"",
+          "SELECT (SELECT ORA_ROWSCN FROM (SELECT dummy FROM dual) v) AS scn FROM dual h",
+          "SELECT (SELECT h.\"ORA_ROWSCN\" FROM dual) AS scn ",
+          "SELECT 1 AS \"ORA_ROWSCN\" FROM \"DUAL\" \"DUAL\"",
+          "SELECT ORA_ROWSCN FROM (SELECT 1 AS ORA_ROWSCN FROM dual) a ",
+          "SELECT d.\"ORA_ROWSCN\", h.\"ORA_ROWSCN\" FROM dual d ",
+          "SELECT h.\"ORA_ROWSCN\" FROM (SELECT 1 AS \"ORA_ROWSCN\" FROM dual) h",
+          "SELECT h.ORA_ROWSCN FROM (SELECT dummy FROM dual) h",
+          "WITH h(\"ORA_ROWSCN\") AS (SELECT 1 FROM dual) SELECT \"ORA_ROWSCN\" FROM h"
+        ],
+        "behaviors_checked": [
+          "Oracle ORA_ROWSCN treated as a pseudocolumn (not a column) in qualify, which the issue asks for via PSEUDOCOLUMNS",
+          "Qualified h.\"ORA_ROWSCN\" referring to a derived-table column named ORA_ROWSCN resolves as a Column, not a Pseudocolumn",
+          "Optimized output for derived tables/CTEs that expose an ORA_ROWSCN column (e.g. 'SELECT 1 AS \"ORA_ROWSCN\" FROM \"DUAL\" \"DUAL\"')",
+          "Pseudocolumn table qualification (optimized.find(exp.Pseudocolumn).table == 'H') for correlated subquery references",
+          "OptimizeError raised for unqualified ORA_ROWSCN ambiguous across multiple sources, and for h.ORA_ROWSCN when the derived table lacks that column"
+        ],
+        "behaviors_not_in_issue": [
+          "Scope-aware resolution: when a derived table or CTE exposes an ORA_ROWSCN column, references to it must be treated as that column rather than the pseudocolumn",
+          "Correlated subquery pseudocolumn qualification to the outer table alias (table 'H')",
+          "OptimizeError on ambiguous ORA_ROWSCN across CROSS JOINed sources and on a qualified reference to a derived table that lacks the column",
+          "Exact optimizer output strings with table aliases like \"DUAL_2\" and isolate_tables behavior"
+        ],
+        "specified": false,
+        "reason": "The issue asks only that ORA_ROWSCN, USER, UID, CONNECT_BY_ISLEAF and CONNECT_BY_ISCYCLE stay unquoted and are not treated as columns, which could be done by adding them to the pseudocolumn list. The hidden test goes much further. It requires scope-aware resolution: when a derived table or CTE exposes its own \"ORA_ROWSCN\" column, references to it must resolve to that column (not the pseudocolumn). It also checks correlated-subquery pseudocolumn qualification to the outer alias (\"H\"), exact optimized output including alias numbering such as \"DUAL_2\", and OptimizeError on ambiguous or missing-column cases. None of these behaviours are mentioned in the issue, and a reasonable fix that only extends PSEUDOCOLUMNS would not produce them. The failure (\"Unknown column: ORA_ROWSCN\" with isolate_tables) is also not explained by the issue's described behaviour alone."
+      },
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_pseudocolumns",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_pseudocolumns"
+        ],
+        "new_strings": [
+          " CONNECT BY LEVEL <= 1",
+          "\"H\".\"CONNECT_BY_ISCYCLE\" AS \"CONNECT_BY_ISCYCLE\" FROM (",
+          "CONNECT_BY_ISCYCLE AS \"CONNECT_BY_ISCYCLE\" FROM \"DUAL\" \"DUAL\" ",
+          "FROM \"DUAL\" \"DUAL\" WHERE ORA_ROWSCN > 0",
+          "SELECT \"DUAL\".\"DUMMY\" AS \"DUMMY\", ORA_ROWSCN AS \"ORA_ROWSCN\" ",
+          "SELECT \"H\".\"CONNECT_BY_ISLEAF\" AS \"CONNECT_BY_ISLEAF\", ",
+          "SELECT CONNECT_BY_ISLEAF AS \"CONNECT_BY_ISLEAF\", ",
+          "SELECT CONNECT_BY_ISLEAF, CONNECT_BY_ISCYCLE FROM dual ",
+          "SELECT dummy, ORA_ROWSCN FROM dual WHERE ORA_ROWSCN > 0",
+          "SELECT h.CONNECT_BY_ISLEAF, \"CONNECT_BY_ISCYCLE\" FROM ("
+        ],
+        "behaviors_checked": [
+          "ORA_ROWSCN in a WHERE and SELECT of a table-backed query stays unquoted and is not treated as a column of dual (issue names ORA_ROWSCN explicitly).",
+          "CONNECT_BY_ISLEAF and CONNECT_BY_ISCYCLE inside a CONNECT BY subquery stay unquoted and get an alias like ROWID does (issue names both and says they behave like LEVEL, which is already aliased as a pseudocolumn).",
+          "Outer references h.CONNECT_BY_ISLEAF / \"CONNECT_BY_ISCYCLE\" resolve as ordinary columns of derived table h, which is the normal qualify behavior for a table-qualified column.",
+          "Existing ROWID/ROWNUM expectations already pass before the fix, so they are not new requirements."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact alias format for pseudocolumns in a derived table (CONNECT_BY_ISLEAF AS \"CONNECT_BY_ISLEAF\") is not spelled out in the issue, but it follows the existing ROWID-style aliasing that the issue's LEVEL example already shows."
+        ],
+        "specified": true,
+        "reason": "The issue names ORA_ROWSCN, CONNECT_BY_ISLEAF and CONNECT_BY_ISCYCLE as pseudo-columns that qualify wrongly quotes, and says they should stay unquoted like LEVEL. The current Oracle.PSEUDOCOLUMNS set (oracle.py:55) lacks exactly these three, which explains the failure \"Column 'ORA_ROWSCN' could not be resolved\". The test's expected outputs for these names follow from treating them as pseudocolumns the same way ROWID and LEVEL are already treated, including the alias behavior. The test does not check USER/UID, and the outer h.-qualified references follow ordinary column qualification. Nothing in the test requires an unstated name, message or option."
+      },
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_user_and_uid",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_user_and_uid"
+        ],
+        "new_strings": [
+          "FROM (SELECT USER AS \"USER\", UID AS \"UID\", 1 AS \"CURRENT_USER\" FROM \"DUAL\" \"DUAL\") \"T\"",
+          "SELECT \"T\".\"USER\" AS \"USER\", \"T\".\"UID\" AS \"UID\", \"T\".\"CURRENT_USER\" AS \"CURRENT_USER\" ",
+          "SELECT \"USER\", \"UID\", current_user FROM (SELECT USER, UID, 1 AS current_user FROM dual) t",
+          "SELECT CURRENT_USER, CURRENT_USER_ID"
+        ],
+        "behaviors_checked": [
+          "Oracle USER and UID should not be quoted as columns by qualify",
+          "ORA_ROWSCN, CONNECT_BY_ISLEAF, CONNECT_BY_ISCYCLE should not be quoted",
+          "Cross-dialect translation of Oracle USER/UID to Redshift CURRENT_USER/CURRENT_USER_ID",
+          "qualify output aliasing USER/UID/CURRENT_USER inside a subquery"
+        ],
+        "behaviors_not_in_issue": [
+          "Oracle USER/UID parsing into CurrentUser/CurrentUserId expressions",
+          "Redshift output CURRENT_USER and CURRENT_USER_ID for Oracle input",
+          "Redshift read/write round trip mapping in validate_all"
+        ],
+        "specified": false,
+        "reason": "The issue asks only that USER, UID, ORA_ROWSCN and CONNECT_BY_ISLEAF/ISCYCLE stay unquoted and not be treated as columns. The hidden test's first assertion also requires Oracle 'SELECT USER, UID' to translate to Redshift 'SELECT CURRENT_USER, CURRENT_USER_ID', which means mapping these to the existing CurrentUser/CurrentUserId expressions. The issue never mentions this cross-dialect mapping, and a reasonable fix that only stops quoting would still fail it. This is the failure shown before the fix, so the test checks behavior the issue does not specify."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_oracle.py::TestOracle.test_pseudocolumns"
+    ],
+    "review": null
+  },
   "env": "c05cd254768a"
 }

@@ -28,8 +28,69 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 58.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:34+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "bigquery",
+        "duckdb"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script",
+        "block2 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:30:43+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_bigquery.py::TestBigQuery.test_null_ordering_in_value_windows",
+        "tests": [
+          "tests.dialects.test_bigquery.TestBigQuery::test_null_ordering_in_value_windows"
+        ],
+        "new_strings": [
+          "LAST_VALUE(a IGNORE NULLS)",
+          "NTH_VALUE(a, 2 RESPECT NULLS)",
+          "SELECT FIRST_VALUE(a) OVER (ORDER BY b RANGE BETWEEN 1 PRECEDING AND CURRENT ROW) FROM t",
+          "SELECT FIRST_VALUE(a) OVER (PARTITION BY b ORDER BY b RANGE BETWEEN 1 PRECEDING AND UNBOUNDED FOLLOWING) FROM t",
+          "SELECT FIRST_VALUE(a) OVER (PARTITION BY b ORDER BY c IS NULL, c), LAG(a) OVER w FROM t ",
+          "SELECT FIRST_VALUE(a) OVER (w ORDER BY b RANGE BETWEEN 1 PRECEDING AND UNBOUNDED FOLLOWING) FROM t WINDOW w AS (PARTITION BY b)",
+          "SELECT FIRST_VALUE(a) OVER v, LAG(a) OVER w FROM t WINDOW w AS (PARTITION BY b ORDER BY c), v AS (w)",
+          "SELECT FIRST_VALUE(a) OVER w FROM t WINDOW w AS (ORDER BY b NULLS LAST ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)",
+          "SELECT LAST_VALUE(a) OVER (ORDER BY (b OR c) IS NULL, b OR c RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM t",
+          "SELECT LAST_VALUE(a) OVER (ORDER BY b OR c RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM t",
+          "SELECT LAST_VALUE(a) OVER (ORDER BY b RANGE BETWEEN UNBOUNDED PRECEDING AND 1 FOLLOWING) FROM t",
+          "WINDOW w AS (PARTITION BY b ORDER BY c NULLS LAST)"
+        ],
+        "behaviors_checked": [
+          "Non-default NULLS FIRST/LAST in FIRST_VALUE/LAST_VALUE/NTH_VALUE window ORDER BY is rewritten as a 'key IS NULL' sort key for BigQuery output (matches the issue's example 'ORDER BY c IS NULL, c').",
+          "Clause dropped when the ORDER BY key is also a PARTITION BY key.",
+          "A query's own ORDER BY is left unchanged.",
+          "The DESC NULLS FIRST case becomes 'd IS NULL DESC, d DESC' (direction of the IS NULL key not stated in the issue, but the natural reading).",
+          "RANGE frame with UNBOUNDED PRECEDING AND CURRENT ROW gets the rewrite (multi-key ORDER BY accepted).",
+          "A bounded RANGE frame with a single ORDER BY key (e.g. RANGE BETWEEN 1 PRECEDING AND CURRENT ROW) is emitted with no NULLS clause and no rewrite.",
+          "A RANGE frame ending in '1 FOLLOWING' with a needed NULLS LAST raises UnsupportedError whose message contains 'NULLS LAST' when unsupported_level=RAISE.",
+          "ROWS frame with NULLS LAST is kept as identity."
+        ],
+        "behaviors_not_in_issue": [
+          "Bounded RANGE frames (e.g. 'RANGE BETWEEN 1 PRECEDING AND CURRENT ROW') are expected to pass through with no NULL-ordering rewrite or clause, even though the default NULL placement differs from BigQuery's. The issue's rule ('when the frame is not ROWS, sort on key IS NULL first') would instead add a second sort key, which is not valid in a RANGE frame with an offset.",
+          "The expected behavior for a RANGE frame with a bounded end ('RANGE BETWEEN UNBOUNDED PRECEDING AND 1 FOLLOWING') is to raise UnsupportedError with a message mentioning 'NULLS LAST'. The issue never mentions raising or any error; a reasonable fix following the issue would emit output instead.",
+          "The exact error message fragment 'NULLS LAST' is not given by the issue."
+        ],
+        "specified": false,
+        "reason": "The core behavior (rewrite to 'key IS NULL' sort key, drop clause for partition keys, leave query ORDER BY alone) is described in the issue. However, the test also checks behaviors the issue does not describe. A single-key bounded RANGE frame such as 'RANGE BETWEEN 1 PRECEDING AND CURRENT ROW' is expected to come out with no NULLS clause and no rewrite, which contradicts the issue's stated rule that non-ROWS frames get the rewrite and would require the fix to avoid a multi-key sort. A RANGE frame with a bounded end and a needed NULLS LAST is expected to raise UnsupportedError whose message contains 'NULLS LAST'. The issue never mentions raising an error or this frame-specific handling, so a reasonable fix following the issue could produce different output and fail."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

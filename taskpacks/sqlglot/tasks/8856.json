@@ -34,8 +34,79 @@
       "tests.dialects.test_sqlite.TestSQLite::test_is_precedence",
       "tests.test_optimizer.TestOptimizer::test_simplify",
       "tests.test_parser.TestParser::test_is_precedence"
-    ]
+    ],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:23+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "duckdb",
+        "postgres"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:24:30+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_is_operator_null_safe_comparison",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_is_operator_null_safe_comparison"
+        ],
+        "new_strings": [
+          "SELECT a IS NOT DISTINCT FROM b FROM t",
+          "SELECT a IS NOT DISTINCT FROM b, a IS DISTINCT FROM b FROM t",
+          "SELECT a IS NULL, NOT a IS NULL FROM t",
+          "SELECT a IS NULL, a IS NOT NULL FROM t",
+          "SELECT a IS b FROM t"
+        ],
+        "behaviors_checked": [
+          "SQLite reader turns `a IS b` with a non-keyword right side into a null-safe comparison, so DuckDB output is `a IS NOT DISTINCT FROM b`",
+          "Postgres output of `a IS b` is `a IS NOT DISTINCT FROM b`",
+          "DuckDB output of `a IS NOT b` as `a IS DISTINCT FROM b`",
+          "SQLite round trip of `a IS b, a IS NOT b` keeps `IS` / `IS NOT`",
+          "SQLite round trip of `a IS NULL, a IS NOT NULL` gives `NOT a IS NULL`"
+        ],
+        "behaviors_not_in_issue": [
+          "SQLite identity round trip keeping `a IS NOT b` (non-NULL right side) instead of emitting DISTINCT FROM or NOT form in SQLite output",
+          "Choosing `a IS DISTINCT FROM b` over `NOT a IS NOT DISTINCT FROM b` for IS NOT (the issue lists both)"
+        ],
+        "specified": false,
+        "reason": "The issue clearly specifies the core fix: SQLite's `a IS b` with a non-keyword right side should become a null-safe comparison, rendered for DuckDB and Postgres as `IS NOT DISTINCT FROM` (and `IS DISTINCT FROM` / `NOT ... IS NOT DISTINCT FROM` for IS NOT). The first failing assertion is the DuckDB transpile, and that part is covered. However, the test also requires that SQLite's own output for `a IS b, a IS NOT b` round-trips unchanged as `IS` / `IS NOT`. The issue never asks for that. Once the reader produces a null-safe node, the SQLite generator would naturally print DISTINCT FROM forms, so preserving `IS NOT` requires an extra, unstated SQLite-specific output rule. The DuckDB expectation for IS NOT also picks one of the two forms the issue offers. Because the test pins down round-trip output and a choice between reasonable outputs that the issue does not settle, a reasonable fix could fail it."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+        ],
+        "new_strings": [
+          "SELECT * FROM station WHERE city IS NOT ''",
+          "SELECT * FROM t WHERE NULL IS NOT y"
+        ],
+        "behaviors_checked": [
+          "SQLite `a IS b` with non-keyword right side should be read as a null-safe comparison and written for DuckDB/Postgres (specified)",
+          "SQLite round-trip of `city IS NOT ''` must render as `city IS NOT ''` (changed expectation in the test)",
+          "SQLite round-trip of `NULL IS NOT y` must render unchanged"
+        ],
+        "behaviors_not_in_issue": [
+          "The SQLite output form for the null-safe comparison: the test requires `city IS NOT ''` to round-trip in SQLite, while the issue only specifies the DuckDB/Postgres output",
+          "Whether the SQLite writer keeps native `IS NOT` syntax instead of `NOT x IS y` or `IS NOT DISTINCT FROM`"
+        ],
+        "specified": false,
+        "reason": "The issue specifies the fix for reading SQLite's `IS` with a non-keyword right side as a null-safe comparison and gives DuckDB/Postgres outputs. The hidden test's changed assertions are different: they require SQLite itself to round-trip `SELECT * FROM station WHERE city IS NOT ''` and `NULL IS NOT y` unchanged. The issue never says what SQLite output should look like. `NOT city IS ''` is equally valid SQLite and is the current behavior. The base generator renders a null-safe node as `IS NOT DISTINCT FROM`, which would also fail the test. A reasonable fix could therefore produce a different SQLite string than the test expects, so the exact round-trip expectation is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "ad571b7185e8"
 }

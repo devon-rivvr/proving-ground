@@ -29,8 +29,75 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 47.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T15:59:30+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "sqlite"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:11:27+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_ddl",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_ddl"
+        ],
+        "new_strings": [
+          "INSERT INTO tbl (a, b) VALUES (1, 'x') ON CONFLICT(a, LOWER(b)) DO UPDATE SET b = excluded.b"
+        ],
+        "behaviors_checked": [
+          "ON CONFLICT conflict-target list accepts function expressions such as lower(col) (the issue's bug), checked against the shared Parser._parse_on_conflict, which only accepts plain identifiers via _parse_id_var and then expects ')'",
+          "The postgres test's round-trip for INSERT ... ON CONFLICT(a, LOWER(b)) DO UPDATE SET b = excluded.b, which requires the parsed conflict keys to be regenerated as the same text. The generator (generator.py ~2302) emits the keys in parentheses with flat=True, so the identity output follows once parsing succeeds"
+        ],
+        "behaviors_not_in_issue": [
+          "That the postgres dialect specifically must parse this; the issue names only sqlite, but the parser that fails is the shared base parser that postgres uses"
+        ],
+        "specified": true,
+        "reason": "The issue reports that the ON CONFLICT conflict target rejects a function expression (lower(col_y)), which is legal per SQLite's indexed-column grammar. The failing code is the shared base parser's _parse_on_conflict, which only calls _parse_id_var for each key, so the same failure occurs for postgres. The hidden test checks that INSERT ... ON CONFLICT(a, LOWER(b)) parses and round-trips unchanged. Any reasonable fix to the shared parser that accepts expressions in the conflict key list would make this pass, and the generator already emits the keys in parentheses, so the output text \"ON CONFLICT(a, LOWER(b))\" follows from the existing generator. The only gap is that the issue names sqlite rather than postgres, but the bug is in the shared code path, so a competent fix covers postgres too."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_ddl",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_ddl"
+        ],
+        "new_strings": [
+          "INSERT INTO tbl (x, y) SELECT 1, 'a' WHERE TRUE ON CONFLICT(x, LOWER(y)) DO UPDATE SET y = excluded.y",
+          "INSERT INTO tbl (x, y) VALUES (1, 'a') ON CONFLICT(CASE WHEN x > 0 THEN x ELSE -x END) DO NOTHING",
+          "INSERT INTO tbl (x, y) VALUES (1, 'a') ON CONFLICT(x) WHERE x > 0 DO UPDATE SET y = excluded.y",
+          "INSERT INTO tbl (x, y) VALUES (1, 'a') ON CONFLICT(x, LOWER(y) COLLATE NOCASE ASC, y DESC) DO NOTHING"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "ON CONFLICT target accepting a function expression like LOWER(y) (issue's example)",
+          "ON CONFLICT target accepting expr COLLATE collation-name (named in the issue)",
+          "ON CONFLICT target accepting ASC/DESC ordering on keys (not in the issue)",
+          "ON CONFLICT target accepting a CASE expression (general expr, covered by issue wording)",
+          "ON CONFLICT(x) WHERE predicate (already supported by existing index_predicate parsing)"
+        ],
+        "behaviors_not_in_issue": [
+          "ASC/DESC ordering on conflict target keys: the issue lists only `expr` and `expr COLLATE collation-name` as the indexed-column forms and says nothing about sort order, yet the test round-trips `x, LOWER(y) COLLATE NOCASE ASC, y DESC`.",
+          "Exact round-trip output form for the mixed COLLATE/ASC/DESC key list, which a reasonable fix could render differently if it does not parse ordering."
+        ],
+        "reason": "The issue clearly asks for function expressions (e.g. `lower(name)`) in the SQLite ON CONFLICT target, which is the failure shown (`LOWER(y)` at line 298). The current parser (`_parse_on_conflict` in parser.py) parses conflict keys with `_parse_id_var`, so a fix that accepts general expressions and optional COLLATE would make the first assertion pass. However, the hidden test also round-trips `LOWER(y) COLLATE NOCASE ASC, y DESC`. The issue only lists `expr` and `expr COLLATE collation-name` as the forms, and says nothing about ASC/DESC. A reasonable fix that parses expression keys with COLLATE but not sort order would fail this assertion, so the test checks behavior the issue does not specify. The WHERE and CASE cases are either already supported or follow from \"expr\", but the ASC/DESC part makes the test not fully specified."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_postgres.py::TestPostgres.test_ddl"
+    ],
+    "review": null
+  },
   "env": "3512e5b6300f"
 }

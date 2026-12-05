@@ -28,8 +28,53 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 50.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:58+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "doris",
+        "clickhouse"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:39:39+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_doris.py::TestDoris.test_identity",
+        "tests": [
+          "tests.dialects.test_doris.TestDoris::test_identity"
+        ],
+        "new_strings": [
+          "SELECT CAST('10.0.0.1' AS IPV4), CAST('::1' AS IPV6)"
+        ],
+        "behaviors_checked": [
+          "Doris CAST(... AS LARGEINT) parses and round-trips unchanged via validate_identity (issue: 'both round-trip with .sql(dialect=\"doris\")', LARGEINT named explicitly).",
+          "Doris CAST(... AS IPV4) and CAST(... AS IPV6) parse and round-trip unchanged (issue names IPV4/IPV6 and expects round-trip).",
+          "Output of the new test lines matches the input exactly, with the same uppercase type names and string literals as written in the issue's example."
+        ],
+        "behaviors_not_in_issue": [
+          "The reserved-keyword subtests in test_identity are not in the diff; they already pass before the fix and are not requirements here.",
+          "No exact error message, option, or new interface is checked by the added lines."
+        ],
+        "specified": true,
+        "reason": "The diff adds two validate_identity calls: CAST to LARGEINT and CAST to IPV4/IPV6 in the Doris dialect. The issue states these exact types fail to parse and that both should round-trip with .sql(dialect=\"doris\"). It names LARGEINT, IPV4 and IPV6 and gives the expected Doris round-trip, which is the behavior the new assertions check. The failure before the fix is the ParseError on LARGEINT, which is the bug the issue describes. A reasonable fix that adds these types to Doris parsing and generation would pass the added lines. The rest of test_identity was already present and passing, so it is not a requirement."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_doris.py::TestDoris.test_identity"
+    ],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

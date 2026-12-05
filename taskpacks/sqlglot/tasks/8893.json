@@ -27,8 +27,48 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 46.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:39+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:29:32+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "A qualified star over a USING join (e.g. `x.*`) expands the USING column from that table itself, with no COALESCE, and keeps it in the output.",
+          "Each qualified star over the same USING column is expanded independently, so `SELECT x.*, y.* FROM x JOIN y USING(b)` keeps x.b and y.b.",
+          "`SELECT y.* FROM x LEFT JOIN y USING(b)` yields `y.b AS b, y.c AS c` with no COALESCE.",
+          "An unqualified `*` still merges USING columns via COALESCE (existing behavior, unchanged by the fix)."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact output ordering or formatting beyond what follows from the issue's own expected SQL (the issue's expected outputs match the fixture's expected outputs)."
+        ],
+        "specified": true,
+        "reason": "The issue states that a qualified `b.*` keeps all of b's columns, including the USING column, taken from b itself, and that `*` should not be affected. Its two expected outputs match the new fixture lines: `SELECT y.* FROM x LEFT JOIN y USING(b)` gives `y.b AS b, y.c AS c` without COALESCE, and `SELECT x.*, y.* FROM x JOIN y USING(b)` gives four columns with x.b and y.b. The changed `SELECT x.* FROM x JOIN y USING(b)` line also follows from the same rule. The failing assertion (COALESCE emitted for the qualified star) is exactly the behavior the issue says is wrong. Output formatting follows existing conventions in the fixture, so a reasonable fix would produce it."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "e698f154e3d1"
 }

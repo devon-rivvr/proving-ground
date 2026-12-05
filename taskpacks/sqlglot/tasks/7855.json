@@ -27,8 +27,64 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 49.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T15:59:48+00:00",
+      "snippets": 4,
+      "scripts": 1,
+      "dialects": [
+        "postgres",
+        "bigquery"
+      ],
+      "jobs": 4,
+      "showing_bug": [
+        "block1 script",
+        "block3 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:14:29+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_postgres"
+        ],
+        "new_strings": [
+          "SELECT GENERATE_SERIES(1, 2) AS a, GENERATE_SERIES(11, 13) AS b",
+          "SELECT GENERATE_SERIES(1, 5) AS x",
+          "SELECT GENERATE_SERIES(1, 5) AS x WHERE x > 2 ORDER BY x DESC LIMIT 3",
+          "SELECT _gen_series_value FROM UNNEST(GENERATE_ARRAY(1, 5)) AS _gen_series_value",
+          "SELECT a, b FROM UNNEST(GENERATE_ARRAY(1, 2)) AS a CROSS JOIN UNNEST(GENERATE_ARRAY(11, 13)) AS b",
+          "SELECT x FROM UNNEST(GENERATE_ARRAY(1, 5)) AS x",
+          "SELECT x FROM UNNEST(GENERATE_ARRAY(1, 5)) AS x WHERE x > 2 ORDER BY x DESC NULLS FIRST LIMIT 3",
+          "SELECT y, GENERATE_SERIES(1, 2) AS a, GENERATE_SERIES(11, 13) AS b FROM t",
+          "SELECT y, GENERATE_SERIES(1, 3) AS g FROM t",
+          "SELECT y, a, b FROM t CROSS JOIN UNNEST(GENERATE_ARRAY(1, 2)) AS a CROSS JOIN UNNEST(GENERATE_ARRAY(11, 13)) AS b",
+          "SELECT y, g FROM t CROSS JOIN UNNEST(GENERATE_ARRAY(1, 3)) AS g"
+        ],
+        "behaviors_checked": [
+          "Postgres GENERATE_SERIES transpiled to BigQuery should become UNNEST(GENERATE_ARRAY(...)) so it yields one row per element (the issue's core request)",
+          "Aliased form SELECT GENERATE_SERIES(1, 5) AS x -> SELECT x FROM UNNEST(GENERATE_ARRAY(1, 5)) AS x",
+          "Multiple series in one projection producing CROSS JOIN UNNEST chains",
+          "Bare GENERATE_SERIES(1, 5) with no alias gets placeholder column _gen_series_value"
+        ],
+        "behaviors_not_in_issue": [
+          "The placeholder column/alias name _gen_series_value for an unaliased series (no such name exists in the repo or issue)",
+          "CROSS JOIN UNNEST form when multiple generate_series projections appear in one SELECT",
+          "Exact ordering/NULLS FIRST behavior in the combined WHERE/ORDER BY/LIMIT case"
+        ],
+        "specified": false,
+        "reason": "The issue asks that Postgres generate_series transpile to BigQuery as UNNEST(GENERATE_ARRAY(...)) so it produces one row per element, and that core behavior is specified. But the hidden test pins exact output strings the issue does not give: the unaliased case must render as `SELECT _gen_series_value FROM UNNEST(GENERATE_ARRAY(1, 5)) AS _gen_series_value`. The name `_gen_series_value` appears nowhere in the codebase or issue, so a reasonable fix could choose a different placeholder and fail. The multi-series CROSS JOIN form is likewise an unstated output choice. The failure before the fix (`'SELECT GENERATE_ARRAY(1, 5)' != 'SELECT _gen_series_value FROM ...'`) turns on that exact name, so the test is not fully specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "7c0892e34ce8"
 }

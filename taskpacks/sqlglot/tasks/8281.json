@@ -27,8 +27,49 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 35.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:00:57+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:34:00+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_locks",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_locks"
+        ],
+        "new_strings": [
+          "LOCK TABLE foo, bar IN SHARE ROW EXCLUSIVE MODE",
+          "LOCK foo IN ACCESS EXCLUSIVE MODE NOWAIT"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "LOCK TABLE with multiple tables and IN SHARE ROW EXCLUSIVE MODE parses in the postgres dialect and round-trips to the same SQL",
+          "LOCK with IN ACCESS EXCLUSIVE MODE NOWAIT parses and round-trips",
+          "The parser logs an 'contains unsupported syntax' warning, as exp.Command fallback does (check_command_warning=True)"
+        ],
+        "behaviors_not_in_issue": [
+          "The statement must fall back to exp.Command and emit the 'contains unsupported syntax' warning; the issue only asks that it parse successfully",
+          "Exact round-trip output for LOCK statements via the Command fallback path"
+        ],
+        "reason": "The issue asks only that the LOCK TABLE ... IN SHARE ROW EXCLUSIVE MODE statement parse successfully as PostgreSQL. The hidden test goes further: validate_identity with check_command_warning=True asserts that parsing emits the parser's \"contains unsupported syntax\" warning, which is the exp.Command fallback path. A reasonable fix could instead add a structured LOCK expression that round-trips the SQL without any warning, and would then fail the assertLogs check. The issue does not choose between these approaches, so the warning/Command behavior is an unstated implementation choice and the test is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "08f571bc2ca1"
 }

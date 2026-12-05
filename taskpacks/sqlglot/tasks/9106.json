@@ -27,8 +27,46 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 61.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:05+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "clickhouse"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:01:39+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_xor_missing_arguments",
+        "tests": [
+          "tests.dialects.test_clickhouse.TestClickhouse::test_xor_missing_arguments"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "parse_one of 'SELECT xor()', 'SELECT xor(;)', 'SELECT xor(,)' and 'SELECT xor(0, xor())' in the ClickHouse dialect raises sqlglot.errors.ParseError instead of a bare ValueError, under both ErrorLevel.RAISE and ErrorLevel.IMMEDIATE."
+        ],
+        "behaviors_not_in_issue": [
+          "A specific ParseError message or wording.",
+          "Any behavior for other dialects or for valid xor calls."
+        ],
+        "specified": true,
+        "reason": "The issue names the exact four SQL inputs (xor(), xor(;), xor(,), xor(0, xor())) and states the expected result: a sqlglot.errors.ParseError, \"the same way other malformed function calls fail.\" The failure before the fix is the ValueError from _combine's unpacking of an empty list, which is the bug the issue describes. The test checks only the exception type, not its message, and it runs under both error levels, which the issue's \"expected ParseError\" covers. A reasonable fix (raising ParseError when xor gets no arguments, or in the parser's XOR builder) would pass it."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

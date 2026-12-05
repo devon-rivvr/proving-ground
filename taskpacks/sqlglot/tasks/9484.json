@@ -33,8 +33,76 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 57.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:08:02+00:00",
+      "snippets": 2,
+      "scripts": 0,
+      "dialects": [
+        "snowflake",
+        "duckdb"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 sql",
+        "block2 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:58:29+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_arg_min_max",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_arg_min_max"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "DuckDB identity round-trip of ARG_MAX_NULL(DISTINCT v, ts) and ARG_MIN_NULL(DISTINCT v, ts)",
+          "DuckDB reading MAX_BY(v, ts) / MIN_BY(v, ts) and generating ARG_MAX / ARG_MIN",
+          "Failure before fix: ARG_MIN_NULL is not recognized as a function and is rewritten into a CASE WHEN null-check wrapper around a DISTINCT tuple"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact expression class or internal representation for the _NULL variants (test is name-agnostic)",
+          "A specific Snowflake-to-DuckDB output beyond what the test checks (the test does not check Snowflake)"
+        ],
+        "specified": true,
+        "reason": "The issue says DuckDB's ARG_MAX_NULL is the correct equivalent for Snowflake MAX_BY null semantics, so DuckDB's _NULL functions must be recognized and round-trip. The hidden test checks ARG_MAX_NULL and ARG_MIN_NULL identity in DuckDB, which follows from that: MIN is the symmetric counterpart, and DISTINCT handling is existing ArgMax/ArgMin parser behavior. The MAX_BY -> ARG_MAX identity matches behavior already asserted in other tests. The pre-fix failure shows ARG_MIN_NULL being rewritten into a CASE/tuple wrapper, which a reasonable fix recognizing the _NULL function would change. The test pins no new name or message, so a competent fix passes it."
+      },
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_max_by_min_by",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_max_by_min_by"
+        ],
+        "new_strings": [
+          " FROM (SELECT NULL AS v, 2 AS ts UNION ALL SELECT 'old', 1) AS t",
+          "SELECT ARG_MAX_NULL(v, ts), ARG_MIN_NULL(v, -ts)",
+          "SELECT MAX_BY(v, ts), MIN_BY(v, -ts)"
+        ],
+        "behaviors_checked": [
+          "Snowflake MAX_BY/MIN_BY scalar 2-arg output for DuckDB as ARG_MAX_NULL/ARG_MIN_NULL (stated in the issue for MAX_BY)",
+          "Reverse read of DuckDB ARG_MAX_NULL/ARG_MIN_NULL into Snowflake MAX_BY/MIN_BY (not stated, but a natural round-trip)",
+          "MIN_BY scalar mapping to ARG_MIN_NULL (extrapolated from MAX_BY)",
+          "3-arg MAX_BY/MIN_BY (count) translated to DuckDB as FLATTEN(ARG_MAX([v], ts, 2)) with and without OVER () and DISTINCT handling",
+          "Existing parse/identity assertions for DISTINCT and count arguments"
+        ],
+        "behaviors_not_in_issue": [
+          "The count (3-argument) form of MAX_BY/MIN_BY must still translate to plain ARG_MAX/ARG_MIN wrapped in FLATTEN with array-wrapped values, not the _NULL variant",
+          "The OVER () window form of the count variant",
+          "DISTINCT inside the count variant's DuckDB output",
+          "Reading DuckDB ARG_MAX_NULL/ARG_MIN_NULL back into Snowflake MAX_BY/MIN_BY"
+        ],
+        "specified": false,
+        "reason": "The issue asks only that Snowflake MAX_BY (2-argument, scalar) translate to DuckDB ARG_MAX_NULL so NULL handling matches Snowflake. The failing assertion is this scalar case, which is specified. However, the hidden test also requires a split the issue never mentions: the 3-argument (count) form must still produce plain ARG_MAX wrapped in FLATTEN with array brackets, while the scalar form uses ARG_MAX_NULL. A reasonable fix that switches all MAX_BY/MIN_BY outputs to the _NULL variant would fail this test, and the issue gives no basis for that distinction. The test also asserts the reverse direction (DuckDB ARG_MAX_NULL read into Snowflake MAX_BY) and the MIN_BY counterpart, which are only loosely implied. Because the count-variant output and the reverse-read expectations are not determined by the issue, the test is not fully specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "c05cd254768a"
 }

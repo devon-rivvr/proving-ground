@@ -27,8 +27,50 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 44.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:00:05+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "clickhouse"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:21:55+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_agg_functions",
+        "tests": [
+          "tests.dialects.test_clickhouse.TestClickhouse::test_agg_functions"
+        ],
+        "new_strings": [
+          "SELECT quantileExactInclusive(0.25)(number) AS x FROM numbers(5)"
+        ],
+        "behaviors_checked": [
+          "ClickHouse parameterized aggregate `quantileExactInclusive(0.25)(number) AS x` parses without error and round-trips as an identity",
+          "The parsed select's aggregate is an exp.ParameterizedAgg, the same class other quantile* parameterized aggregates get"
+        ],
+        "behaviors_not_in_issue": [
+          "Other existing assertions in test_agg_functions (quantileGK, quantileGKIf, approx_top_sum) already pass before the fix and are not changed by the diff"
+        ],
+        "specified": true,
+        "reason": "The issue reports that a ClickHouse parameterized quantile aggregate with an alias fails to parse. The hidden test checks that the query round-trips unchanged and that the aggregate is exp.ParameterizedAgg. In the repo, sqlglot/parsers/clickhouse.py has a list of parameterized aggregate names (around lines 156-195) that includes quantileExactExclusive-style names such as quantilesExactExclusive, quantileExact and quantileGK, but not quantileExactInclusive. The parser's AS-alias failure at column 46 is consistent with the function being treated as a plain call that cannot take the trailing (args) suffix. Adding quantileExactInclusive to that list gives ParameterizedAgg through existing machinery and the existing generator emits the same text back, so the round-trip and class assertions follow from fixing the reported bug in the way the codebase already handles sibling functions. A reasonable fix would produce the same result."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_clickhouse.py::TestClickhouse.test_agg_functions"
+    ],
+    "review": null
+  },
   "env": "67c2067690e4"
 }

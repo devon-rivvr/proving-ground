@@ -29,8 +29,77 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 51.6,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:22+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:45:42+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries + tests/fixtures/optimizer/merge_subqueries.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_merge_subqueries"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Merging a subquery on the NULL-supplying side of a LEFT/RIGHT/FULL join must not happen when its projection is not NULL for unmatched rows (literal, COALESCE, CASE, IS NULL, CONCAT, GREATEST, NULLIF, POWER, OR TRUE, etc.), as the issue describes.",
+          "Merging still happens for NULL-propagating projections such as y.c + 1, bitwise &, arithmetic with NULL from the right operand, CAST(-(y.c + 1) AS BIGINT), NOT y.c = 1, struct field access, and a bare NULL projection, which the issue only partly names (it cites y.c + 1).",
+          "Constant projections on the preserved side of LEFT/RIGHT joins, in CTEs, in parenthesized and chained joins, and in WHERE-only references each have a specific expected merge or no-merge output.",
+          "Exact generated SQL strings in the fixtures, including alias renaming (q.c, y AS y, ON placement, and so on)."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact merge/no-merge decisions for many expression kinds the issue does not list (NULLIF, POWER, CONCAT, GREATEST, OR TRUE, IS DISTINCT FROM NULL, CAST and dialect concatenation, NOT, struct field access, bitwise &).",
+          "Merging behavior for constant projections on the preserved side of a LEFT or RIGHT join, which the issue does not discuss.",
+          "Merging behavior for chained joins, parenthesized joins, and CTE-sourced joins, which the issue does not address.",
+          "The exact rewritten SQL in each new fixture, including which subqueries stay unmerged."
+        ],
+        "specified": false,
+        "reason": "The failing assertion is the \"Left join with NULLIF\" fixture: the expected output keeps the subquery unmerged because NULLIF(1, y.c) is not NULL for unmatched rows. The issue does establish the general rule (non-NULL-propagating projections must not merge; y.c + 1 may merge). But the hidden test's added fixtures go well beyond that rule. They fix a specific merge/no-merge verdict for about 30 expression kinds (NULLIF, POWER, CONCAT, GREATEST, OR TRUE, IS DISTINCT FROM NULL, CAST, NOT, bitwise &, struct fields, bare NULL). They also cover constants on the preserved side of LEFT and RIGHT joins, which should merge, and chained, parenthesized and CTE joins, all with exact output SQL. The issue gives only a few examples and does not settle these cases. A reasonable fix could be conservative on some of them, or handle others differently, and still fail the test. So the test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries_match",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_merge_subqueries_match"
+        ],
+        "new_strings": [
+          "(SELECT y.b, y.c MATCH 'hit' AS c FROM y) AS q ON x.a = q.b ORDER BY x.a",
+          "CREATE TABLE x(a INT); INSERT INTO x VALUES (1), (2); ",
+          "CREATE TABLE y(b INT, c TEXT); INSERT INTO y VALUES (1, 'hit');",
+          "SELECT x.a, q.c FROM x LEFT JOIN ",
+          "}}, dialect="
+        ],
+        "behaviors_checked": [
+          "merge_subqueries must not inline a subquery on the NULL-supplying side of an outer join when a referenced projection is not NULL for unmatched rows (issue's stated expectation, with literal/COALESCE examples).",
+          "The hidden test's MATCH projection (sqlite custom match(term, value) returning 0 for NULL input) is a non-NULL-propagating projection of the same class, so the stated rule covers it.",
+          "Test compares query results on sqlite, not generated SQL text, so any correct fix that blocks the unsafe merge passes."
+        ],
+        "behaviors_not_in_issue": [
+          "The specific sqlite MATCH operator/function is not named in the issue; the issue only gives literal and COALESCE examples.",
+          "The test's exact expected sqlite output relies on the test-registered match function's semantics rather than anything the issue describes."
+        ],
+        "specified": true,
+        "reason": "The issue states the general requirement: a subquery on the NULL-supplying side of an outer join must not be merged when the outer query references a projection that isn't NULL-propagating, and it explicitly says literals and COALESCE are examples. The hidden test checks the same class of behavior with a MATCH projection that returns 0 rather than NULL for an unmatched row. The test asserts result rows (unmatched row must give NULL), not exact SQL text, so any reasonable fix that stops this unsafe merge passes. The only gap is that MATCH is not named, but it falls under the issue's stated general rule, so this is specified."
+      }
+    ],
+    "needs_review": [
+      "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries_match"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

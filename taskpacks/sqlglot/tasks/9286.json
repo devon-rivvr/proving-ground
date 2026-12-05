@@ -37,8 +37,132 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 53.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:07+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:22:30+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_empty_group_by",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_empty_group_by"
+        ],
+        "new_strings": [
+          "SELECT (SELECT COUNT(*) FROM u) FROM t GROUP BY ()",
+          "SELECT 1 FROM t GROUP BY ()",
+          "SELECT 1 FROM t GROUP BY () HAVING COUNT(*) > 0",
+          "SELECT COALESCE(SUM(x), 0) FROM t GROUP BY () HAVING COUNT(*) > 1",
+          "SELECT COALESCE(SUM(x), 0) FROM t HAVING COUNT(*) > 1",
+          "SELECT COUNT(*) FILTER(WHERE TRUE) OVER () FROM t GROUP BY ()",
+          "SELECT COUNT(*) FROM t GROUP BY (), x",
+          "SELECT SUM(COUNT(*)) OVER () FROM t",
+          "SELECT SUM(COUNT(*)) OVER () FROM t GROUP BY ()",
+          "SELECT SUM(COUNT(*)) OVER () FROM t GROUP BY () HAVING COUNT(*) > 1"
+        ],
+        "behaviors_checked": [
+          "GROUP BY () is dropped for SQLite when the projection has a global aggregate (COUNT(*) case)",
+          "GROUP BY () is dropped when the aggregate sits inside a window function (SUM(COUNT(*)) OVER ())",
+          "GROUP BY () is dropped when HAVING is present with a global aggregate in the projection (COALESCE(SUM(x),0) ... HAVING)",
+          "GROUP BY () is kept and raises UnsupportedError mentioning GROUP BY () for non-aggregate projections, windows with FILTER, subqueries, and extra grouping keys",
+          "Exact wording of the unsupported message (regex GROUP BY \\(\\))"
+        ],
+        "behaviors_not_in_issue": [
+          "Whether a HAVING clause alone (with no aggregate in the projection) drops GROUP BY () -- the test keeps 'SELECT 1 FROM t GROUP BY () HAVING COUNT(*) > 0' while the issue says HAVING triggers dropping",
+          "Whether an aggregate nested inside a window function counts as 'an aggregate outside a window' -- the test drops 'SUM(COUNT(*)) OVER ()' while the issue's wording suggests it should not be dropped",
+          "The exact text of the UnsupportedError message, which the test matches with regex 'GROUP BY \\(\\)'"
+        ],
+        "specified": false,
+        "reason": "The issue proposes a rule for when GROUP BY () is dropped versus kept, but the hidden test does not follow that rule cleanly. The issue says a HAVING clause triggers dropping, yet the test expects 'SELECT 1 FROM t GROUP BY () HAVING COUNT(*) > 0' to be kept and raise. The issue says aggregates must be outside a window to count, yet the test expects 'SELECT SUM(COUNT(*)) OVER () FROM t GROUP BY ()' to be dropped. Both cases depend on details the issue does not settle, so a reasonable fix could produce different output. The test also requires the unsupported message to match 'GROUP BY \\(\\)', which the issue does not specify. The test is therefore not fully determined by the issue."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_empty_group_by_min_max",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_empty_group_by_min_max"
+        ],
+        "new_strings": [
+          "SELECT MAX(0, SUM(x)) FROM t GROUP BY () HAVING SUM(x) > 0",
+          "SELECT MAX(x, y) FROM t GROUP BY () HAVING COUNT(*) > 0",
+          "SELECT MIN(COUNT(*), 7) FROM t GROUP BY ()",
+          "SELECT MIN(x), MAX(y) FROM t GROUP BY ()",
+          "SELECT MIN(x, 2) FROM t GROUP BY ()",
+          "SELECT MIN(x, y) FROM t GROUP BY ()",
+          "SELECT ROW_NUMBER() OVER w FROM t GROUP BY () WINDOW w AS (ORDER BY MAX(0, SUM(x)))",
+          "SELECT ROW_NUMBER() OVER w FROM t GROUP BY () WINDOW w AS (ORDER BY MAX(1, 2))"
+        ],
+        "behaviors_checked": [
+          "Dropping GROUP BY () for a plain global aggregate in SQLite (e.g. SELECT MIN(x), MAX(y) FROM t GROUP BY ())",
+          "Dropping GROUP BY () when an aggregate appears inside a HAVING or a nested expression (MIN(COUNT(*), 7), MAX(0, SUM(x)) with HAVING)",
+          "Keeping GROUP BY () and raising UnsupportedError for non-aggregate GROUP BY () queries, including multi-argument MIN/MAX treated as scalar",
+          "Error message must match 'GROUP BY ()' in UnsupportedError",
+          "Handling of GROUP BY () with aggregates inside a WINDOW clause definition"
+        ],
+        "behaviors_not_in_issue": [
+          "Classifying two-argument MIN/MAX as scalar functions rather than aggregates (Min and Max are AggFunc in aggregate.py regardless of argument count)",
+          "Treating aggregates inside a named WINDOW clause ORDER BY as a global aggregate that permits dropping GROUP BY ()",
+          "Exact wording of the UnsupportedError message, which the test matches with the regex 'GROUP BY \\(\\)'",
+          "Cross-dialect parsing of duckdb MIN(x, 2) with GROUP BY () as an unsupported case"
+        ],
+        "specified": false,
+        "reason": "The issue specifies the core behavior: SQLite should drop GROUP BY () for global aggregates (outside a window, or with HAVING) and report other GROUP BY () as unsupported. The test goes beyond that. It expects two-argument MIN/MAX to count as scalar, so that SELECT MIN(x, y) FROM t GROUP BY () is unsupported. But the repo's Min and Max are AggFunc subclasses regardless of argument count (sqlglot/expressions/aggregate.py), so a fix that detects aggregates by type would drop the clause and fail. The test also expects aggregates in a named WINDOW clause to count as global, and expects the error message to match 'GROUP BY ()'. The issue specifies none of these, so a reasonable fix could produce different results."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_group_by_all_having_with_unexpanded_star",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_group_by_all_having_with_unexpanded_star"
+        ],
+        "new_strings": [
+          "x.* EXCLUDE (a)"
+        ],
+        "behaviors_checked": [
+          "qualify() with GROUP BY ALL and a HAVING clause that references a select alias, with an unexpanded star (`*` and `x.* EXCLUDE (a)`) in the projection, should keep `HAVING a = 2` unchanged rather than rewriting it to `HAVING SUM(x.b) = 2`"
+        ],
+        "behaviors_not_in_issue": [
+          "The optimizer's qualify rule and how it handles GROUP BY ALL, HAVING alias references, and unexpanded stars",
+          "Any change to qualify's alias substitution in HAVING clauses",
+          "The SQLite generator's handling of GROUP BY () (the issue's actual subject)"
+        ],
+        "specified": false,
+        "reason": "The issue is about SQLite generation: a SUPPORTS_EMPTY_GROUP_BY generator flag that drops `GROUP BY ()` for global aggregates. The hidden test instead exercises the optimizer's qualify rule on `GROUP BY ALL HAVING a = 2` with an unexpanded star in the projection. The failure is that qualify rewrites the HAVING alias `a` to `SUM(x.b)`, which the issue never mentions. Nothing in the issue says that qualify should preserve HAVING alias references or how it should handle GROUP BY ALL with unexpanded stars. A competent fix for the issue would not be expected to change qualify, so the test checks behavior the issue does not describe."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Diff adds three qualify_columns fixtures for DuckDB `GROUP BY ALL HAVING`: a version=2.0.1 case, a version=2.0.0 case, and an unversioned case. Expected output depends on whether `HAVING a` is rewritten to `x.a` or `SUM(x.b)`.",
+          "Failure before fix: at the version=2.0.0 fixture, the output `HAVING x.a = 2` differs from the expected `HAVING SUM(x.b) = 2`. The version-dependent alias-expansion choice is what the test checks.",
+          "Issue scope: SQLite `GROUP BY ()` generation, a `SUPPORTS_EMPTY_GROUP_BY` generator flag, and dropping or reporting `GROUP BY ()` for global aggregates. Nothing in the issue mentions DuckDB `GROUP BY ALL`, HAVING alias resolution, or DuckDB version-gated qualification."
+        ],
+        "behaviors_not_in_issue": [
+          "DuckDB version-dependent resolution of aliases in HAVING under GROUP BY ALL (2.0.0 vs 2.0.1 behavior).",
+          "Whether a HAVING reference to a select alias is expanded to x.a or to the aggregate SUM(x.b) for GROUP BY ALL.",
+          "Any qualify_columns behavior for DuckDB GROUP BY ALL, which the issue never mentions."
+        ],
+        "specified": false,
+        "reason": "The hidden test's diff only adds DuckDB `GROUP BY ALL HAVING` qualification fixtures, including a version-gated expectation. The issue is about SQLite rejecting `GROUP BY ()` and proposes a generator flag for that. Nothing in the issue mentions DuckDB alias resolution in HAVING, GROUP BY ALL, or version-dependent qualify_columns behavior. A competent fix for the SQLite issue would not produce the expected `HAVING SUM(x.b) = 2` output for DuckDB version 2.0.0, so the test checks behavior the issue never asks for."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

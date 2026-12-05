@@ -29,8 +29,60 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 61.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:05+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "mysql",
+        "duckdb",
+        "postgres",
+        "spark"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:15:39+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_mysql.py::TestMySQL.test_mysql",
+        "tests": [
+          "tests.dialects.test_mysql.TestMySQL::test_mysql"
+        ],
+        "new_strings": [
+          "SELECT '2024-01-01 12:00:00' + INTERVAL '30 SECOND'",
+          "SELECT '2024-01-31' + INTERVAL '1 MONTH'",
+          "SELECT CAST('2024-01-01 12:00:00' AS TIMESTAMP) + INTERVAL 30 SECOND",
+          "SELECT CAST('2024-01-31' AS TIMESTAMP) + INTERVAL 1 MONTH",
+          "SELECT DATE_ADD('2024-01-01 12:00:00', INTERVAL 30 SECOND)",
+          "SELECT DATE_ADD('2024-01-31', INTERVAL 1 MONTH)",
+          "SELECT TIMESTAMPADD(SECOND, 30, '2024-01-01 12:00:00')"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "MySQL TIMESTAMPADD parses to TimestampAdd and round-trips to DATE_ADD in mysql",
+          "mysql -> duckdb output for TIMESTAMPADD",
+          "mysql -> postgres output for TIMESTAMPADD",
+          "TIMESTAMPADD with a datetime string including a time component (SECOND unit)"
+        ],
+        "behaviors_not_in_issue": [
+          "duckdb output casts the string operand to TIMESTAMP rather than DATE",
+          "the exact postgres output format for TimestampAdd"
+        ],
+        "reason": "The MySQL parser mapping for TIMESTAMPADD is specified by the issue, and the mysql round-trip to DATE_ADD follows from it. The duckdb expectation does not. The issue states that adding the parser mapping yields `CAST('2024-01-31' AS DATE) + INTERVAL 1 MONTH` for duckdb. The hidden test instead expects `CAST(... AS TIMESTAMP)`, and the second case with a time component depends on that TIMESTAMP cast. The current duckdb generator (`date_delta_to_binary_interval_op`) casts string operands to DATE for TimestampAdd, so a reasonable fix following the issue produces DATE and fails the test. The issue never asks for a TIMESTAMP cast. The postgres expectation is also not fully pinned down: the issue asks for a postgres transform but does not say what form it takes. The test's `'2024-01-31' + INTERVAL '1 MONTH'` form matches the existing `_date_add_sql` pattern, but other reasonable outputs exist. Because the test checks a DATE-vs-TIMESTAMP cast the issue contradicts, it is not specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "568cffacfe94"
 }

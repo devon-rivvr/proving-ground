@@ -29,8 +29,78 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 55.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:58+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "oracle",
+        "spark",
+        "postgres"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:58:33+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_duckdb"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Oracle generator rewrites SEMI joins to WHERE EXISTS(SELECT 1 FROM ... WHERE ...) form",
+          "ANTI joins map to NOT EXISTS for Oracle, as the issue states",
+          "The exact expected string in the diff matches the issue's stated expected output format (EXISTS(SELECT 1 FROM ...))"
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The diff changes one assertion: Oracle's output for the SEMI/ANTI join matrix goes from `SEMI JOIN` to `WHERE EXISTS(SELECT 1 FROM t2 WHERE t1.x = t2.x)` (and `NOT EXISTS` for ANTI). The issue explicitly asks for this: it gives the expected Oracle output `SELECT a FROM t WHERE EXISTS(SELECT 1 FROM u WHERE t.id = u.id)` and states that LEFT ANTI JOIN should become NOT EXISTS. The failure output shows the same mismatch. The EXISTS(...) format is the one Postgres already produces via the existing eliminate_semi_and_anti_joins transform, so a fix that follows the issue yields the same string."
+      },
+      {
+        "key": "tests/dialects/test_oracle.py::TestOracle.test_oracle",
+        "tests": [
+          "tests.dialects.test_oracle.TestOracle::test_oracle"
+        ],
+        "new_strings": [
+          "SELECT * FROM t1 ANTI JOIN t2 ON t1.x = t2.x",
+          "SELECT * FROM t1 SEMI JOIN t2 ON t1.x = t2.x",
+          "SELECT * FROM t1 WHERE EXISTS(SELECT 1 FROM t2 WHERE t1.x = t2.x)",
+          "SELECT * FROM t1 WHERE NOT EXISTS(SELECT 1 FROM t2 WHERE t1.x = t2.x)",
+          "SELECT APPROX_COUNT_DISTINCT(a) FROM t",
+          "SELECT APPROX_DISTINCT(a) FROM t",
+          "SELECT VARIANCE_POP(a) FROM t",
+          "SELECT VAR_POP(a) FROM t"
+        ],
+        "behaviors_checked": [
+          "Oracle generator renders exp.VariancePop as VAR_POP (issue: 'SELECT VAR_POP(x) FROM t' expected, currently VARIANCE_POP)",
+          "Oracle generator renders exp.ApproxDistinct as APPROX_COUNT_DISTINCT (issue: expected 'SELECT APPROX_COUNT_DISTINCT(x) FROM t')",
+          "Oracle renders SEMI JOIN as WHERE EXISTS(SELECT 1 FROM ... WHERE ...) (issue: expected form given explicitly)",
+          "Oracle renders ANTI JOIN as WHERE NOT EXISTS(SELECT 1 FROM ... WHERE ...) (issue states LEFT ANTI JOIN expected NOT EXISTS)",
+          "Identity round-trip for SELECT VAR_POP(a) FROM t and SELECT APPROX_COUNT_DISTINCT(a) FROM t in Oracle"
+        ],
+        "behaviors_not_in_issue": [
+          "Whether VARIANCE / VAR_SAMP map to VAR_POP (the issue explicitly excludes this as a separate question and the hidden test does not check it)",
+          "Exact spacing or parenthesis style beyond the expected strings already given in the issue (the test's EXISTS(...) form matches the issue's example)"
+        ],
+        "reason": "The issue spells out the exact expected Oracle output for each new behavior: VARIANCE_POP -> VAR_POP, APPROX_DISTINCT -> APPROX_COUNT_DISTINCT, and SEMI/ANTI joins -> WHERE [NOT] EXISTS(SELECT 1 FROM u WHERE ...). The hidden test's added assertions match those strings exactly, and the failure before the fix (VARIANCE_POP instead of VAR_POP) is one of the behaviors the issue describes. The test's bare SEMI/ANTI JOIN inputs are a slight variant of the issue's spark LEFT SEMI JOIN example, but the issue's described behavior (rewrite to EXISTS/NOT EXISTS, as Postgres already does via eliminate_semi_and_anti_joins) determines the same output. The issue also declines to cover VARIANCE/VAR_SAMP, and the test does not check them, so nothing in the test goes beyond what the issue asks for.",
+        "specified": true
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_oracle.py::TestOracle.test_oracle"
+    ],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

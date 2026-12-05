@@ -27,8 +27,58 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 52.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:47+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "duckdb",
+        "postgres",
+        "tsql"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:15:41+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_negative_limit",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_negative_limit"
+        ],
+        "new_strings": [
+          "SELECT x FROM t LIMIT 5, -2",
+          "SELECT x FROM t LIMIT ALL",
+          "SELECT x FROM t LIMIT ALL OFFSET 5"
+        ],
+        "behaviors_checked": [
+          "SQLite source 'LIMIT -1 OFFSET 5' writes back as 'LIMIT -1 OFFSET 5' for sqlite (existing generator behaviour)",
+          "Negative LIMIT in SQLite is treated as no limit: duckdb and postgres output 'LIMIT ALL OFFSET 5'",
+          "T-SQL output for offset without limit: 'ORDER BY (SELECT NULL) OFFSET 5 ROWS' (existing offset handling)",
+          "Comma-form 'LIMIT 5, -2' (offset 5, negative count) is normalised to no limit, giving 'LIMIT -1 OFFSET 5' for sqlite and 'LIMIT ALL OFFSET 5' for duckdb",
+          "'LIMIT -1' alone drops the limit for sqlite and gives 'LIMIT ALL' for duckdb"
+        ],
+        "behaviors_not_in_issue": [
+          "Comma-form 'LIMIT offset, count' with a negative count is not mentioned explicitly in the issue; it is only covered by applying the stated rule to any negative LIMIT value"
+        ],
+        "specified": true,
+        "reason": "The issue states the core rule: a negative SQLite LIMIT means no limit and should be transpiled like LIMIT ALL. It gives the expected duckdb/postgres output (LIMIT ALL OFFSET 5) and the T-SQL offset form. The sqlite-side outputs ('LIMIT -1 OFFSET 5', and 'SELECT x FROM t' for a lone LIMIT -1) follow from the existing generator, which already writes LIMIT -1 for offset-without-limit and drops LIMIT ALL for dialects without SUPPORTS_LIMIT_ALL. The only less explicit case is the comma form 'LIMIT 5, -2', which the issue does not name but which is the same LIMIT clause under SQLite's documented rule. The failing assertion (LIMIT -1 vs LIMIT ALL for duckdb) is exactly what the issue asks to change."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_sqlite.py::TestSQLite.test_negative_limit"
+    ],
+    "review": null
+  },
   "env": "62114677be27"
 }

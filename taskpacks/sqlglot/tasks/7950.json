@@ -29,8 +29,49 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 46.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T15:59:58+00:00",
+      "snippets": 1,
+      "scripts": 0,
+      "dialects": [
+        "databricks"
+      ],
+      "jobs": 1,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:18:37+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_databricks.py::TestDatabricks.test_insert_replace_using",
+        "tests": [
+          "tests.dialects.test_databricks.TestDatabricks::test_insert_replace_using"
+        ],
+        "new_strings": [
+          "INSERT INTO target REPLACE USING (c1, c2) SELECT c1, c2 FROM source"
+        ],
+        "behaviors_checked": [
+          "Databricks dialect parses `INSERT INTO target REPLACE USING (c1, c2) SELECT c1, c2 FROM source` without error (issue: core parser should support REPLACE USING for INSERT, using the Databricks syntax quoted in the issue).",
+          "The parsed statement regenerates to the identical SQL string in the same dialect (round-trip identity), which is the natural result of parsing and generating the new clause in the same form as the issue's example."
+        ],
+        "behaviors_not_in_issue": [
+          "The name of the AST node or argument key used for the REPLACE USING clause (the test does not inspect the tree).",
+          "Any exact error message or other dialect's output for REPLACE USING (the test only checks the round trip in databricks)."
+        ],
+        "specified": true,
+        "reason": "The issue requests core parser/generator support for the `REPLACE USING` clause on INSERT, with the Databricks syntax given verbatim in the issue. The hidden test only checks that the exact statement from the issue's syntax (`INSERT INTO target REPLACE USING (c1, c2) SELECT ...`) parses and regenerates to the same string in the databricks dialect. The failure before the fix is a parse error at the REPLACE token, which the issue's request directly covers. Any reasonable implementation that parses the clause and emits it back in the same order and format passes; the test does not depend on internal node names or on choices the issue leaves open."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_databricks.py::TestDatabricks.test_insert_replace_using"
+    ],
+    "review": null
+  },
   "env": "67c2067690e4"
 }

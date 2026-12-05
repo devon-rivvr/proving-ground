@@ -27,8 +27,50 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 59.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:08:10+00:00",
+      "snippets": 2,
+      "scripts": 1,
+      "dialects": [
+        "duckdb",
+        "postgres"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:59:18+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_expressions.py::TestExprs.test_literal_number_decimal",
+        "tests": [
+          "tests.test_expressions.TestExprs::test_literal_number_decimal"
+        ],
+        "new_strings": [],
+        "specified": true,
+        "behaviors_checked": [
+          "Literal.number with positive and negative Decimal values round-trips at full precision regardless of the decimal context precision (3 or 28)",
+          "Negative values produce Neg(Literal) that equals parse_one of the same number string",
+          "Literal.sql() reproduces the original string, including the exponent form -1.12...E+100",
+          "Both str and Decimal inputs are accepted"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact exponent-notation handling beyond what Decimal's str already gives",
+          "Any new API, message or option"
+        ],
+        "reason": "The issue describes exactly the failure the test shows: Literal.number calls abs() on a Decimal, which rounds to the context precision (28 digits by default), so negative values lose digits. The code in expressions/core.py confirms this at line 1785 (`str(abs(to_py))`). The test's expectations (exact round-trip, parse_one equality, sql() returning the original string) follow directly from the issue's requested fix, which is to avoid context-dependent rounding, for example with Decimal.copy_abs(). The test does not require any new names or messages. The precision-3 and E+100 cases are consistent with the same behavior: Decimal(str) is exact regardless of context, so only the abs() call needs to change."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "c05cd254768a"
 }

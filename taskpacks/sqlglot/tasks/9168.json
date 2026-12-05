@@ -27,8 +27,52 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 52.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:26+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "dialects": [
+        "sqlite",
+        "mysql"
+      ],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:09:28+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_week_date_arithmetic",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_week_date_arithmetic"
+        ],
+        "new_strings": [
+          "DATE(d, (n * 7) || ' DAY')",
+          "DATE_ADD(d, INTERVAL n WEEK)",
+          "SELECT DATE_ADD('2024-01-01', INTERVAL (n + 1) WEEK) FROM (SELECT 1 AS n) AS t",
+          "SELECT DATE_ADD(NULL, INTERVAL 2 WEEK)"
+        ],
+        "behaviors_checked": [
+          "MySQL DATE_ADD/DATE_SUB with INTERVAL n WEEK transpiled to SQLite must not return NULL (positive, negative, zero, column-valued and compound amounts, NULL input) when executed in sqlite3",
+          "Week amounts are converted to days (multiplied by 7) before building the SQLite day modifier, as the issue directs",
+          "The exact generated SQLite string for DATE_ADD(d, INTERVAL n WEEK): \"DATE(d, (n * 7) || ' DAY')\""
+        ],
+        "behaviors_not_in_issue": [
+          "The exact SQL text of the converted modifier, including parenthesization, operand order (n * 7 vs 7 * n) and spacing, which the issue does not specify",
+          "The exact form of the first validate_all assertion, which fails on any different but correct SQL string"
+        ],
+        "specified": false,
+        "reason": "The issue clearly specifies the behavior: convert the week amount to seven days so SQLite date modifiers work, and the execution checks (ADD/SUB, positive/negative/zero, column-valued, NULL) follow from that. However, the test's first assertion pins one exact transpiled string, \"DATE(d, (n * 7) || ' DAY')\". The issue does not choose that formatting. Any correct fix that multiplies by 7 with a different parenthesization or operand order, such as \"n * 7 || ' DAY'\" or \"7 * n\", would fail this assertion even though it behaves identically. The current output \"DATE(d, (n) || ' WEEK')\" shows the failure is in the modifier form, so the exact string is a required detail the issue does not give."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

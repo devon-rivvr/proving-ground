@@ -39,8 +39,136 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 60.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:15+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "bigquery"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:25:17+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_bigquery.py::TestBigQuery.test_gap_fill",
+        "tests": [
+          "tests.dialects.test_bigquery.TestBigQuery::test_gap_fill"
+        ],
+        "new_strings": [
+          "SELECT * FROM GAP_FILL((SELECT CURRENT_DATETIME() AS ts), ",
+          "SELECT * FROM GAP_FILL(TABLE device_data, ts_column => 'time', bucket_width => INTERVAL '1' MINUTE, value_columns => [('signal', 'locf')]) ORDER BY time",
+          "ts_column => 'ts', bucket_width => INTERVAL '1' HOUR)"
+        ],
+        "behaviors_checked": [
+          "Parsing a BigQuery table function call with a TABLE argument (f(TABLE t)) and round-tripping it",
+          "GAP_FILL(TABLE ...) round-trip identity (already works before the fix)",
+          "GapFill.this is an exp.TableArgument node whose .this is the table, and replacing it with its inner expression preserves SQL"
+        ],
+        "behaviors_not_in_issue": [
+          "A new expression class named exp.TableArgument wrapping the TABLE argument in GapFill's `this` slot",
+          "The specific GAP_FILL function being the case under test, rather than a generic table function",
+          "Round-tripping of GAP_FILL with a subquery first argument and CURRENT_DATETIME/INTERVAL HOUR"
+        ],
+        "specified": false,
+        "reason": "The hidden test asserts `isinstance(arg, exp.TableArgument)`, and `exp.TableArgument` does not exist in the repository (failure: AttributeError). The issue never names this node class or says how the TABLE argument should be represented in the AST. A reasonable fix that parses `f(TABLE t)` as a generic table-function argument would still fail this assertion. The issue also doesn't mention GAP_FILL, which the test exercises. So the test checks an AST class name and structure the issue does not specify."
+      },
+      {
+        "key": "tests/dialects/test_bigquery.py::TestBigQuery.test_ml_functions",
+        "tests": [
+          "tests.dialects.test_bigquery.TestBigQuery::test_ml_functions"
+        ],
+        "new_strings": [],
+        "specified": false,
+        "behaviors_checked": [
+          "Parsing `f(TABLE name)` table-function arguments in BigQuery (issue behavior, round-trip)",
+          "Existence of an expression class named exp.TableArgument (test's first failure)",
+          "AST shape assertions on FeaturesAtTime, VectorSearch, MLForecast, AIForecast, GenerateText arguments being TableArgument/Table/Subquery"
+        ],
+        "behaviors_not_in_issue": [
+          "A new expression class named `TableArgument` in the AST",
+          "Specific AST node types for TABLE arguments within ML.* and VECTOR_SEARCH/AI.* functions (FeaturesAtTime.this, VectorSearch.this/query_table, MLForecast.this/expression, AIForecast.this, GenerateText.expression)",
+          "Exact tree structure for the TABLE-argument pieces (e.g. whether the table is wrapped in a Subquery vs a TableArgument)"
+        ],
+        "reason": "The issue asks only that `f(TABLE name)` parse and round-trip unchanged in BigQuery. The hidden test goes further: it asserts on AST node types. The failure is `AttributeError: module 'sqlglot.expressions' has no attribute 'TableArgument'`, and I confirmed no `TableArgument` exists in the repo (`sqlglot/expressions/functions.py` defines FeaturesAtTime, MLForecast and VectorSearch, but no TableArgument). The issue never names this class or says how TABLE arguments should be represented in the tree. The test also asserts that `FeaturesAtTime.this` is a `Subquery` for a subquery argument and that VectorSearch/MLForecast/AIForecast/GenerateText hold `TableArgument` nodes. A reasonable fix that parses TABLE args into some other node would fail these checks, so the test is not specified by the issue."
+      },
+      {
+        "key": "tests/dialects/test_bigquery.py::TestBigQuery.test_table_function_arguments",
+        "tests": [
+          "tests.dialects.test_bigquery.TestBigQuery::test_table_function_arguments"
+        ],
+        "new_strings": [
+          "FROM t GROUP BY 1",
+          "SELECT * FROM ML.DESCRIBE_DATA(TABLE `_SESSION.input`)",
+          "SELECT * FROM ML.DESCRIBE_DATA(TABLE `region-us.INFORMATION_SCHEMA.SCHEMATA_OPTIONS`)",
+          "SELECT * FROM ML.DESCRIBE_DATA(TABLE t, STRUCT(2 AS num_quantiles))",
+          "WITH t AS (SELECT 1 AS x) SELECT * FROM ML.VALIDATE_DATA_DRIFT(TABLE t, TABLE t)",
+          "WITH t AS (SELECT 2 AS `table`) SELECT ABS(table + 1), COUNTIF(table IS NULL) ",
+          "WITH t AS (SELECT 42 AS x) "
+        ],
+        "behaviors_checked": [
+          "BigQuery table function call with TABLE argument (f(TABLE name)) parses and round-trips, per the issue",
+          "Hidden test requires exp.TableArgument AST class, which does not exist in the repo",
+          "Test also checks ML.* function names, STRUCT args alongside TABLE, backtick names with hyphens, and unquoted `table` identifier, none of which the issue mentions"
+        ],
+        "behaviors_not_in_issue": [
+          "Assertion that expr.find(exp.TableArgument).this is a exp.Table, requiring a specific new expression class name",
+          "Table-name extraction assertion via find_all(exp.Table) for `_SESSION.input`",
+          "Round-trip of TABLE with STRUCT(2 AS num_quantiles) second argument",
+          "Two TABLE arguments in one call (ML.VALIDATE_DATA_DRIFT)",
+          "Unquoted `table` used as a column name inside ABS() and COUNTIF()"
+        ],
+        "specified": false,
+        "reason": "The issue asks that `f(TABLE name)` parse and round-trip in BigQuery, which a fix could satisfy. But the hidden test asserts on `exp.TableArgument`, a class that does not exist in the repo and is never named in the issue, so a reasonable fix could fail it on the first assertion. The test also checks behaviors the issue does not describe: the ML.* function names, a STRUCT argument after TABLE, multiple TABLE arguments, backtick-quoted names with hyphens, and an unquoted `table` identifier. These are separate scenarios the issue never mentions."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_table_argument_sources",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_table_argument_sources"
+        ],
+        "new_strings": [
+          "CROSS JOIN ML.DESCRIBE_DATA(TABLE t) AS b",
+          "SELECT * FROM (WITH t AS (SELECT 1 AS x), t_2 AS (SELECT 2 AS x) ",
+          "SELECT * FROM ML.VALIDATE_DATA_DRIFT(TABLE t, TABLE t) AS t",
+          "SELECT * FROM ML.VALIDATE_DATA_DRIFT(TABLE t, TABLE t_2)) AS a ",
+          "SELECT * FROM a AS a CROSS JOIN ML.DESCRIBE_DATA(TABLE t) AS b",
+          "SELECT t.x, f.name FROM t CROSS JOIN ML.DESCRIBE_DATA(TABLE t) AS f",
+          "WITH t AS (SELECT 1 AS x) SELECT * FROM ML.DESCRIBE_DATA(TABLE ds.t) AS t",
+          "WITH t AS (SELECT x, y FROM src) ",
+          "WITH t_2 AS (SELECT 1 AS x), t_2_2 AS (SELECT 2 AS x), ",
+          "a AS (SELECT * FROM ML.VALIDATE_DATA_DRIFT(TABLE t_2, TABLE t_2_2)) "
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "BigQuery parsing of a table function call with a TABLE argument (f(TABLE name)) and round-trip output, which the issue describes",
+          "Table-argument parsing inside ML.* table functions with two TABLE arguments, as the failing assertion shows",
+          "Scope building: TABLE arguments register the named CTE/table as a selected source and count as references (selected_sources, ref_count)",
+          "eliminate_ctes: removing unused CTEs that are referenced only through TABLE arguments",
+          "optimize: inferring CTE named_selects from a TABLE argument used in a CROSS JOIN table function",
+          "eliminate_subqueries: renaming of CTEs (t_2, t_2_2) when a subquery's CTEs collide with outer names"
+        ],
+        "behaviors_not_in_issue": [
+          "Scope and source tracking for TABLE arguments (selected_sources, subquery_scopes, ref_count on CTEs)",
+          "CTE elimination treating TABLE-argument references as usages",
+          "Optimizer schema propagation (named_selects) through TABLE arguments of table functions",
+          "eliminate_subqueries output, including the exact generated CTE names t_2 and t_2_2 and the nesting rewrite",
+          "The ML.VALIDATE_DATA_DRIFT and ML.DESCRIBE_DATA function names, which the issue never mentions (it uses mydataset.f)"
+        ],
+        "reason": "The issue only asks that a BigQuery table function call with a TABLE argument (f(TABLE name), where name is a table or CTE) parse and round-trip unchanged. The hidden test goes much further. Its first failing assertion is a parse error, which the issue covers. But the rest of the test checks behavior the issue never mentions: scope.selected_sources must contain the CTE as an exp.Table, scope.ref_count() must count the TABLE references (expected 2), eliminate_ctes must keep or drop CTEs based on those references, optimize must infer named_selects for a CTE used only as a TABLE argument, and eliminate_subqueries must produce exact output with renamed CTEs (t_2, t_2_2). A reasonable parse-only fix would not necessarily make the scope, CTE elimination, optimizer, or renaming behavior match these exact expectations. The issue does not specify any of them, so the test is not specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

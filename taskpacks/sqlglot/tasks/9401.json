@@ -35,8 +35,99 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 61.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:32+00:00",
+      "snippets": 2,
+      "scripts": 2,
+      "dialects": [
+        "postgres"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script",
+        "block2 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:50:52+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_parameter_token",
+        "tests": [
+          "tests.dialects.test_duckdb.TestDuckDB::test_parameter_token"
+        ],
+        "new_strings": [
+          "SELECT $foo, $bar",
+          "SELECT $foo,$bar"
+        ],
+        "behaviors_checked": [
+          "`$foo,$bar` tokenizes as two parameters rather than a dollar-quoted string, matching the issue's expected `$1,$2` behavior",
+          "The output `SELECT $foo, $bar` follows from the parameter token being emitted and rendered as `$foo` in DuckDB, as the existing `validate_all` assertion already does",
+          "The failure 'Missing $foo,$ from 1:7' is the same heredoc tag scan bug the issue describes, where the tag runs up to the next `$` and includes a comma"
+        ],
+        "behaviors_not_in_issue": [
+          "Parsing `$foo,$bar` under DuckDB specifically, rather than Postgres as in the issue",
+          "The exact DuckDB rendering of named parameters, which the existing `validate_all` assertion already covers and passes before the fix"
+        ],
+        "specified": true,
+        "reason": "The issue states the bug and the expected behavior: `$1,$2` must tokenize as two parameters, the same as `$1, $2`. It explains the cause: the dollar-quote tag scan runs up to the next `$`, so the comma ends up in the tag. The hidden test's failure, \"Missing $foo,$ from 1:7\", is that same tag-scan path. The test's new line `SELECT $foo,$bar` should yield `SELECT $foo, $bar`, which is the same behavior applied to a named parameter. Any reasonable fix that makes `$1,$2` work, for example by requiring a valid unquoted identifier tag, also gives `$foo, $bar`. The rendering of `$foo` in DuckDB is already exercised by the unchanged `validate_all` assertion. The issue does not spell out the DuckDB dialect, but the tokenizer behavior is shared, so this does not change what a reasonable fix produces."
+      },
+      {
+        "key": "tests/dialects/test_materialize.py::TestMaterialize.test_heredoc",
+        "tests": [
+          "tests.dialects.test_materialize.TestMaterialize::test_heredoc"
+        ],
+        "new_strings": [
+          "SELECT $1, $2, 'ok'"
+        ],
+        "behaviors_checked": [
+          "Postgres-style `$1,$2` (digit-led parameters with no whitespace) must tokenize as two parameters, as the issue describes.",
+          "`$1, ''` tokenizes as a parameter followed by an empty string (issue's related case).",
+          "The hidden test's second heredoc, `$a-\\nb$ok$a-\\nb$`, must parse as the string 'ok' (tag containing a hyphen and a newline).",
+          "The last expression's `meta[\"line\"]` equals 3 (line tracking of a heredoc string token)."
+        ],
+        "behaviors_not_in_issue": [
+          "A dollar-quote tag containing a hyphen and a newline (`a-\\nb`) must be accepted as a heredoc tag and produce a string literal 'ok'.",
+          "The string token's `meta['line']` must report line 3 for a multi-line heredoc.",
+          "validate_identity round-trip of the heredoc to `'ok'`, which requires the tokenizer to accept a non-identifier tag."
+        ],
+        "specified": false,
+        "reason": "The issue covers only the `$1,$2` / `$1, ''` tokenization bug. The hidden test's first assertion (`$1,$2` parses) is specified, but the test also requires `$a-\\nb$ok$a-\\nb$` to tokenize as the string 'ok'. The tag `a-\\nb` is not a valid unquoted identifier and contains whitespace, and the current code (tokenizer_core.py ~1214-1224) deliberately falls back to a parameter token for such tags. The issue's own suggested fix (accept a tag only if it is a valid identifier without `$`) would also make this tag a parameter, not a dollar-quoted string, so the expected 'ok' output contradicts the issue's described rule. The test additionally asserts `meta[\"line\"] == 3` on the resulting string node, which the issue never mentions. A competent fix following the issue would not produce the expected 'ok' output, so the test checks behavior the issue does not specify."
+      },
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_postgres"
+        ],
+        "new_strings": [
+          "SELECT $1 || 'ok'",
+          "SELECT $1||$_Tag2$ok$_Tag2$",
+          "SELECT 1 IN ($1, $2)",
+          "SELECT 1 IN ($1,$2)"
+        ],
+        "behaviors_checked": [
+          "`$1,$2` (no whitespace between parameters inside an IN list) must tokenize as two positional parameters and generate as `$1, $2`.",
+          "`$1, ''` must tokenize as a parameter followed by an empty string literal, and round-trip unchanged.",
+          "`$1||$_Tag2$ok$_Tag2$` must tokenize `$_Tag2$...$_Tag2$` as a dollar-quoted string (tag is a valid unquoted identifier without `$`) and generate `$1 || 'ok'`."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact generated spacing for the `IN ($1, $2)` output is not a separate choice; it follows from the existing generator's comma formatting."
+        ],
+        "specified": true,
+        "reason": "The diff adds three validate_identity calls. The issue explicitly states the first two behaviors: `$1,$2` must tokenize as two parameters (the failing case in the test, which currently raises TokenError), and `$1, ''` must tokenize as a parameter and an empty string. The expected output `SELECT 1 IN ($1, $2)` follows from the existing comma-spacing behavior of the generator, so any reasonable fix produces it. The third case, `$1||$_Tag2$ok$_Tag2$`, is a valid dollar-quoted string under the issue's stated rule (tag follows unquoted identifier rules and cannot contain `$`; `_Tag2` qualifies), and its output `$1 || 'ok'` is the ordinary dollar-string-to-literal conversion already used elsewhere in the same test. The failure shown is the TokenError on `$1,$2`, which the issue describes directly. Nothing in the added assertions requires an unstated name, message, or option."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_duckdb.py::TestDuckDB.test_parameter_token",
+      "tests/dialects/test_postgres.py::TestPostgres.test_postgres"
+    ],
+    "review": null
+  },
   "env": "eb18a70b4b7b"
 }

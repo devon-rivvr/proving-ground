@@ -29,8 +29,71 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 53.3,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:42+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script",
+        "block3 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:13:56+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_case_when_where",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_unnest_case_when_where"
+        ],
+        "new_strings": [
+          "(x.a = ANY (SELECT y.b FROM y)) AND x.b > 1 OR x.b = 1",
+          "x.a IN (SELECT y.b FROM y WHERE FALSE)",
+          "x.a IN (SELECT y.b FROM y)"
+        ],
+        "behaviors_checked": [
+          "An IN subquery that is the direct condition of a CASE WHEN, where the CASE result is compared in a WHERE clause, must be unnested (no In/Any left in the output) with results matching the original query.",
+          "The same unnesting must happen for an IN subquery over an empty-filtered subquery (WHERE FALSE).",
+          "The same unnesting must happen for an = ANY subquery.",
+          "The same unnesting must happen when the IN/ANY is part of a compound AND/OR condition inside the CASE WHEN."
+        ],
+        "behaviors_not_in_issue": [
+          "Unnesting of = ANY (quantified comparison) subqueries inside CASE WHEN; the issue only discusses IN.",
+          "Unnesting when the IN is nested inside a larger boolean expression (e.g. (x.a = ANY (...)) AND x.b > 1 OR x.b = 1); the issue only describes an IN that is the direct CASE WHEN condition.",
+          "Correctness of the rewrite for the WHERE FALSE edge case, which the issue does not mention."
+        ],
+        "specified": false,
+        "reason": "The issue asks whether an IN that is the direct condition of a CASE WHEN, whose result feeds a WHERE comparison, should be treated as filter-like and unnested. The first hidden-test case (a plain IN in CASE WHEN under WHERE) matches that request, and a reasonable fix would pass it. The test also requires two shapes the issue never mentions: an `= ANY` subquery, and an `= ANY` combined with AND/OR inside the CASE condition. The issue only describes an IN that is the whole condition, and the stated reasoning is specific to that shape. A reasonable fix that handles only the described IN case could fail the ANY and compound assertions, and the hidden test checks those cases. The WHERE FALSE variant is another edge case the issue does not discuss. Because the test checks behavior beyond what the issue specifies, it is not specified."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "An uncorrelated IN subquery inside a searched CASE WHEN condition, where the CASE result is compared in a WHERE clause, is unnested into a LEFT JOIN with the membership test rewritten as NOT _u_0.id IS NULL.",
+          "The expected output of the new fixture matches the 30.31 output quoted in the issue, once identifier quoting and the fixture's normalized form are accounted for.",
+          "The rest of the hidden test (the other existing fixture cases) already passed before the fix and is not a new requirement."
+        ],
+        "behaviors_not_in_issue": [
+          "Any new message, name, option or interface.",
+          "Unnesting of CASE conditions in other contexts beyond the one shape the issue describes."
+        ],
+        "specified": true,
+        "reason": "The only behavior the diff adds is one fixture: `SELECT a.id FROM a WHERE CASE WHEN a.id IN (SELECT b.id ... HAVING SUM(b.x) > 300) THEN 1 ELSE 0 END = 1` must be unnested into `LEFT JOIN ... WHERE CASE WHEN NOT _u_0.id IS NULL THEN 1 ELSE 0 END = 1`. The issue states this is a regression from #8990 and quotes the 30.31 output for exactly this query, which is the same LEFT JOIN form the fixture expects after normalization. The issue is phrased as a question (\"would it make sense...\"), so a fix could in principle keep the stricter check, but the reporter's request and the quoted expected output both point to restoring the join rewrite for this shape. The failure before the fix is the un-unnested form, which is the behavior the issue describes as the problem. No new names or messages are needed."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "62114677be27"
 }

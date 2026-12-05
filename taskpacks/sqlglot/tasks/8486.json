@@ -33,8 +33,47 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 49.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:01:47+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 1,
+      "showing_bug": [],
+      "verdict": "no_difference"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:45:18+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_parser.py::TestParser.test_drop_multiple_columns",
+        "tests": [
+          "tests.test_parser.TestParser::test_drop_multiple_columns"
+        ],
+        "new_strings": [
+          "ALTER TABLE tbl DROP COLUMN col1, col2"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "Snowflake parses `ALTER TABLE tbl DROP COLUMN col1, col2` into an exp.Alter instead of falling back to a Command",
+          "The multi-column drop yields a single exp.Drop whose tables hold both columns, with kind COLUMN"
+        ],
+        "behaviors_not_in_issue": [
+          "Folding the continuation columns into one exp.Drop node with a tables list",
+          "The base dialect continuing to require a DROP keyword per column while Snowflake does not"
+        ],
+        "reason": "The issue's expected output is explicit: `ALTER TABLE FOO DROP COLUMN BAR, BAZ` should produce an Alter with two separate Drop actions, one per column, each with its own tables=[Column]. The hidden test instead asserts exactly one exp.Drop whose tables are [\"col1\", \"col2\"]. That is a different AST shape from the one the issue shows. The test's comment also introduces a dialect-dependent rule (Snowflake folds, base dialect does not) that the issue never mentions. A reasonable fix that follows the issue's expected output (two Drop actions) would fail this test, so the test is not specified by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "4c9ed7a84835"
 }

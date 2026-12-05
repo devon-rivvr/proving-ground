@@ -28,8 +28,66 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 43.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T15:59:27+00:00",
+      "snippets": 2,
+      "scripts": 2,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:09:40+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_lineage.py::TestLineage.test_unpivot",
+        "tests": [
+          "tests.test_lineage.TestLineage::test_unpivot"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "lineage of the UNPIVOT value column ('score') reaches the source columns listed in IN (jan, feb), returning SALES.JAN and SALES.FEB",
+          "lineage of the UNPIVOT name column ('metric_name') relates to the unpivoted column identifiers, returning SALES.JAN and SALES.FEB",
+          "lineage of the pass-through column 'id' still resolves to SALES.ID"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact ordering of downstream nodes (JAN before FEB) is not stated, but it follows the order of the IN list and is the natural result.",
+          "Lineage of 'id' is existing behavior that already passes before the fix."
+        ],
+        "specified": true,
+        "reason": "The issue states that lineage of the value column `score` should reach `sales.jan` and `sales.feb` (the columns in `IN (jan, feb)`), which matches the first assertion and the failure shown (`SALES.SCORE` instead of `SALES.JAN`, `SALES.FEB`). The issue also says `metric_name` should relate to the unpivoted column identifiers, which is the same jan/feb pair the test expects. The `id` assertion is a pass-through column that already works and is not a new requirement. The only detail not stated is the output order, which follows the IN-list order and would be the natural result of any reasonable fix."
+      },
+      {
+        "key": "tests/test_lineage.py::TestLineage.test_unpivot_with_cte",
+        "tests": [
+          "tests.test_lineage.TestLineage::test_unpivot_with_cte"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "lineage of the UNPIVOT value column 'score' must reach the source columns listed in IN (jan, feb) instead of stopping at the phantom SRC.SCORE node",
+          "the downstream nodes of 'score' are the CTE columns SRC.JAN and SRC.FEB, in IN-list order",
+          "each of those resolves to the base table columns SALES.JAN and SALES.FEB",
+          "lineage of 'id' traces SRC.ID to SALES.ID, which is ordinary CTE column tracing"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact intermediate node naming (SRC.JAN / SRC.FEB) is not spelled out, but it follows the existing CTE-column naming convention in lineage output, so any reasonable fix would produce it."
+        ],
+        "specified": true,
+        "reason": "The issue states the expected behavior directly: lineage of `score` should reach `sales.jan` and `sales.feb`, the columns listed in `IN (jan, feb)`. The hidden test's failure (`['SRC.SCORE'] != ['SRC.JAN', 'SRC.FEB']`) is exactly the phantom-column problem the issue describes. The test's extra expectations follow from that: the intermediate nodes are the CTE's own columns (named with the existing `SRC.<COL>` convention), ordered as in the IN list, and each traces to the base table column. The `id` assertion checks ordinary CTE column tracing, which the issue implies should already work. The one unstated detail, the intermediate node names, is the codebase's existing naming, so a reasonable fix would match it."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "380f287da5c8"
 }

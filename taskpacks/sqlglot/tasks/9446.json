@@ -28,8 +28,64 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 68.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:07:46+00:00",
+      "snippets": 2,
+      "scripts": 2,
+      "dialects": [
+        "doris",
+        "hive",
+        "spark",
+        "duckdb"
+      ],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script",
+        "block2 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:55:49+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_doris.py::TestDoris.test_struct",
+        "tests": [
+          "tests.dialects.test_doris.TestDoris::test_struct"
+        ],
+        "new_strings": [
+          "CREATE TABLE t (id INT, s STRUCT<a: INT, b: STRUCT<c: STRING>>)",
+          "SELECT NAMED_STRUCT('a', 1, 'spaced key', 'x')",
+          "SELECT NAMED_STRUCT('a', 7)",
+          "SELECT NAMED_STRUCT('col1', 1, 'b', 'x')",
+          "SELECT NAMED_STRUCT(CAST('a' AS STRING), 7)",
+          "SELECT STRUCT(1 AS a, 'x' AS `spaced key`)",
+          "SELECT STRUCT(1, 'x' AS b)",
+          "SELECT STRUCT(1, 'x')"
+        ],
+        "specified": false,
+        "behaviors_checked": [
+          "CREATE TABLE STRUCT<a: INT, ...> keeps the colon separator in Doris DDL (stated in the issue)",
+          "STRUCT(1, 'x') unnamed round-trip stays STRUCT in Doris (existing behavior, consistent with the issue)",
+          "Spark STRUCT(1 AS a, 'x' AS `spaced key`) reads as an exp.Struct and writes to Doris as NAMED_STRUCT('a', 1, 'spaced key', 'x') (named struct behavior the issue describes)",
+          "Spark NAMED_STRUCT(CAST('a' AS STRING), 7) generates Doris NAMED_STRUCT('a', 7), i.e. the cast field name is unwrapped to a plain string literal (not stated in the issue)",
+          "BigQuery STRUCT(1, 'x' AS b) generates Doris NAMED_STRUCT('col1', 1, 'b', 'x'), i.e. unnamed positional fields in a mixed struct get auto-generated names 'col1' (not stated in the issue)"
+        ],
+        "behaviors_not_in_issue": [
+          "Unwrapping CAST('a' AS STRING) field names into the plain literal 'a' in NAMED_STRUCT",
+          "Auto-naming unnamed positional fields as 'col1' when converting a mixed BigQuery STRUCT to Doris NAMED_STRUCT",
+          "Exact DuckDB output format {'a': 1, 'spaced key': 'x'} for the cross-dialect write check (the issue only covers Doris output)"
+        ],
+        "reason": "The issue covers the colon separator in Doris STRUCT DDL, parsing NAMED_STRUCT into exp.Struct, and generating NAMED_STRUCT for named structs in Doris. The hidden test also checks behaviors the issue never mentions: unwrapping a CAST on a field name into a plain 'a' literal, and naming an unnamed BigQuery struct field 'col1' inside a mixed struct. A reasonable fix could handle either of these differently (e.g. keep the CAST, or pick another default name), so the test is not fully determined by the issue."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "c05cd254768a"
 }

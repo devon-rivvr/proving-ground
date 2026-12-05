@@ -31,8 +31,99 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 42.7,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:46+00:00",
+      "snippets": 4,
+      "scripts": 2,
+      "dialects": [
+        "duckdb",
+        "sqlite",
+        "postgres"
+      ],
+      "jobs": 4,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:03:28+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize + tests/fixtures/optimizer/optimizer.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize"
+        ],
+        "new_strings": [],
+        "specified": false,
+        "behaviors_checked": [
+          "An IN (SELECT ...) predicate in a LEFT JOIN's ON clause must not be moved to WHERE, since that drops left-side rows.",
+          "The optimized SQL for the issue's example keeps the IN subquery inside the ON clause, unchanged, with no _u_0 CTE or join."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact optimized output: the hidden fixture expects the IN subquery kept verbatim in the ON clause, with no CTE and no _u_0 join.",
+          "Any particular decorrelation shape. A correct fix could instead rewrite the IN as a LEFT JOIN to a deduplicated subquery with its NULL check placed in the ON clause, which would produce different SQL.",
+          "Uppercase identifier formatting of the fixture's schema, which the issue does not mention."
+        ],
+        "reason": "The issue establishes the bug: the IN predicate in a LEFT JOIN's ON clause is wrongly moved into WHERE, which drops rows. The hidden test is an exact-output fixture, and the diff shows the expected output changes from the buggy CTE-plus-WHERE form to the IN subquery left inside the ON clause. Skipping the rewrite would produce that output, so the issue's suggested fix matches it. However, the issue only requires that results be preserved. A correct fix could also keep a decorrelated LEFT JOIN and move the NULL check into the ON clause, which yields different SQL that would fail this exact-string test. The issue does not choose between these outputs, so the test checks behavior the issue leaves open."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_subqueries_in_join_on",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize_subqueries_in_join_on"
+        ],
+        "new_strings": [
+          "AND y.b IN (SELECT z.b FROM y AS z WHERE z.b = 2)",
+          "ON y.b = (SELECT MAX(z.b) FROM y AS z WHERE z.b = x.a)",
+          "OR y.b IN (SELECT z.b FROM y AS z WHERE z.b > 100)",
+          "SELECT x.a, y.b FROM x JOIN y ON x.a = y.b ",
+          "SELECT x.a, y.b FROM x LEFT JOIN y ",
+          "SELECT x.a, y.b FROM x LEFT JOIN y ON x.a = y.b ",
+          "SELECT x.a, y.b FROM x LEFT JOIN y ON y.b = (SELECT MAX(z.b) FROM y AS z)"
+        ],
+        "behaviors_checked": [
+          "LEFT JOIN with an IN (SELECT ...) predicate in the ON clause must return the same rows after optimize() (first case).",
+          "INNER JOIN with an IN subquery under an OR in the ON clause must return the same rows after optimize() (second case).",
+          "Correlated scalar subquery in a LEFT JOIN ON clause must return the same rows after optimize() (third case).",
+          "Uncorrelated scalar subquery in a LEFT JOIN ON clause must return the same rows after optimize() (fourth case).",
+          "The test compares executed results via assertCountEqual, not the exact optimized SQL, so any fix that preserves semantics passes."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact optimized SQL text is not checked; only the query results on DuckDB are compared."
+        ],
+        "specified": true,
+        "reason": "The issue states the required behavior directly: the optimized query must return the same rows as the original, with the LEFT JOIN keeping unmatched left rows. It gives the IN-under-LEFT-JOIN case, the IN-under-OR inner-join case, and the correlated scalar subquery case, and the fourth uncorrelated scalar case falls under the same semantic-preservation requirement. The test checks only result equivalence on DuckDB, not any particular SQL shape, name, or message, so a reasonable fix that skips or correctly rewrites these cases would pass."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "Failing assertion: a correlated scalar subquery in a LEFT JOIN ON clause must be left unchanged (the pre-fix output decorrelates it into a LEFT JOIN placed before the join that references it).",
+          "Issue's bug: IN-subquery in a LEFT JOIN ON is moved to WHERE, dropping rows. Expected to be preserved, covered by the 'preserve IN in LEFT/RIGHT/FULL/SEMI/ANTI JOIN ON' cases.",
+          "Issue's bug: IN under OR in an inner JOIN ON is replaced by TRUE. Expected to be preserved, covered by the 'preserve IN under OR' case.",
+          "Issue's bug: correlated scalar subquery in a LEFT JOIN ON produces a Binder Error because the generated join is placed after the join that references it. The issue's proposed fix is to skip such rewrites.",
+          "Inner-join ON rewrites (parenthesized IN conjunct, ANY conjunct) keep the existing rewrite shape, which the issue's 'inner join AND part' condition permits."
+        ],
+        "behaviors_not_in_issue": [
+          "The exact output for the uncorrelated scalar subquery in LEFT JOIN ON is not in the failure; it already passes before the fix, so it is not a requirement here.",
+          "Exact output shapes for later subcases (for example decorrelating a left source in an inner JOIN ON) are existing behavior and are not in the failure, so they are not new requirements."
+        ],
+        "specified": true,
+        "reason": "The failing assertion is the 'preserve correlated scalar subquery in LEFT JOIN ON' case, which expects the query returned unchanged. The issue reports that the rewrite there produces a Binder Error (wrong join order), and it proposes skipping scalar/correlated subqueries in ON clauses that cannot be placed before their join. Leaving the query unchanged is the direct consequence of that fix. The other new 'preserve' cases (IN in LEFT/RIGHT/FULL/SEMI/ANTI ON, IN under OR, ANY under NOT) match the issue's described wrong-row bugs and its restriction to inner-join AND parts. The remaining subcases mostly follow from existing behavior. Some risk remains that a different correct fix would produce different exact output, but the issue's own suggested approach yields the expected output."
+      }
+    ],
+    "needs_review": [
+      "tests/test_optimizer.py::TestOptimizer.test_optimize_subqueries_in_join_on"
+    ],
+    "review": null
+  },
   "env": "568cffacfe94"
 }

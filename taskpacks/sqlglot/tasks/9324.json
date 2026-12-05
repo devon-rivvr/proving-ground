@@ -27,8 +27,56 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 60.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:37+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "bigquery",
+        "snowflake",
+        "duckdb"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:31:34+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_bigquery.py::TestBigQuery.test_unnest_with_offset",
+        "tests": [
+          "tests.dialects.test_bigquery.TestBigQuery::test_unnest_with_offset"
+        ],
+        "new_strings": [
+          "SELECT x.pos AS field, POS FROM UNNEST([STRUCT(42 AS pos)]) AS x WITH OFFSET AS pos WHERE pos = 0",
+          "SELECT x['pos'] AS field, POS FROM TABLE(FLATTEN(INPUT => [OBJECT_CONSTRUCT('pos', 42)])) AS _t0(seq, key, path, pos, x, this) WHERE pos = 0"
+        ],
+        "behaviors_checked": [
+          "A bare `WITH OFFSET` as the only source must leave the offset column unqualified in Snowflake output (issue's main bug, covered by the first loop case with alias `offset`).",
+          "A named `WITH OFFSET AS pos` as the only source must leave the offset column unqualified, with the FLATTEN `_t0(seq, key, path, <alias>, x, this)` shape and `ORDER BY <alias> NULLS FIRST` (the existing output shape shown in the failure, which the issue's expected output matches).",
+          "Struct fields of the unnested value still get qualified as `x['field']` (e.g. `x.pos AS field` -> `x['pos']`), as the issue says must keep working.",
+          "The offset name match is case-insensitive, so `POS` in the select list matches offset `pos` and stays unqualified; the issue's proposed fix and the codebase's existing lowercase-keyed column_source both treat names case-insensitively.",
+          "The CROSS JOIN cases with bigquery/hive/spark/databricks outputs were already passing and are only reformatted by the diff; the issue states the joined-table case is already correct."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact formatting of the test's f-string spacing (`(\" AS pos\")`) is a test-authoring change, not a behavior."
+        ],
+        "specified": true,
+        "reason": "The hidden test's new assertions cover behavior the issue describes: a single-source BigQuery UNNEST WITH OFFSET (bare or `AS pos`) should yield the offset as a plain column in Snowflake output rather than `x['offset']`, while struct fields like `x.pos AS field` still become `x['pos']`. The expected output shape (`_t0(seq, key, path, <alias>, x, this)`, `ORDER BY <alias> NULLS FIRST`) is the existing generator output, and the failure shown (`x['offset']` vs `offset`) is exactly the bug in the issue. The one detail not spelled out, case-insensitive matching of `POS` against offset `pos`, follows from the codebase's existing case-insensitive column_source lookup and any reasonable fix would handle it the same way. The CROSS JOIN cases already pass before the fix, so they are not new requirements."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_bigquery.py::TestBigQuery.test_unnest_with_offset"
+    ],
+    "review": null
+  },
   "env": "04a419d5f00d"
 }

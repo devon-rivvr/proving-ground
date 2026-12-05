@@ -28,8 +28,56 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 62.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:05:25+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:07:43+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_in_nulls",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize_in_nulls"
+        ],
+        "new_strings": [
+          " WHERE FALSE",
+          " WHERE y.b = x.a",
+          " WHERE y.b IS NOT NULL",
+          " WHERE y.b IS NULL",
+          " WHERE y.c = x.a",
+          "SELECT x.a FROM x QUALIFY ROW_NUMBER() OVER (ORDER BY x.a) > 0 "
+        ],
+        "behaviors_checked": [
+          "Correlated IN / = ANY subqueries used as a filter must keep their results (NULL vs FALSE distinction) when unnested, in WHERE, HAVING, JOIN ON, and when wrapped in NOT, COALESCE, IS NULL, = FALSE, AND/OR.",
+          "Correlated IN / = ANY used in SELECT projections (NULL instead of FALSE) must keep the same result.",
+          "The test compares optimized query results to DuckDB's results on the original query, so it checks semantic equivalence rather than specific SQL text."
+        ],
+        "behaviors_not_in_issue": [
+          "Specific handling of QUALIFY, ORDER BY contexts is not named explicitly in the issue, but these are non-filter/semantic-preservation cases that follow from the stated principle that unnesting must not change results whenever the FALSE/NULL difference is observable."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug generally: unnest_subqueries turns a correlated IN/= ANY into a LEFT JOIN plus ARRAY_ANY, which yields NULL instead of FALSE when no match exists, and this changes results whenever the predicate is not a plain filter. It names several such contexts (SELECT projection, COALESCE, NOT over a compound, = FALSE, IS NULL). The hidden test checks only that optimized SQL returns the same rows as the original under DuckDB, across these contexts. Any fix that preserves semantics passes it, and the test does not depend on specific SQL text, names or messages. The extra contexts (QUALIFY, ORDER BY, JOIN ON) are the same semantic-preservation requirement applied to other clauses, so a reasonable fix following the issue's principle would satisfy them."
+      }
+    ],
+    "needs_review": [
+      "tests/test_optimizer.py::TestOptimizer.test_optimize_in_nulls"
+    ],
+    "review": null
+  },
   "env": "62114677be27"
 }

@@ -27,8 +27,52 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 53.0,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:06:01+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "postgres",
+        "presto"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T15:20:46+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+        "tests": [
+          "tests.dialects.test_postgres.TestPostgres::test_postgres"
+        ],
+        "new_strings": [
+          "DEALLOCATE ALL",
+          "NOTIFY c, 'payload'",
+          "SELECT listen, notify, discard, deallocate, unlisten FROM t"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "LISTEN, UNLISTEN, NOTIFY, DEALLOCATE and DISCARD statements in Postgres parse as exp.Command with the standard 'contains unsupported syntax' warning and round-trip unchanged",
+          "LISTEN/NOTIFY/DEALLOCATE/DISCARD/UNLISTEN keywords still usable as column names in SELECT",
+          "DEALLOCATE ALL and DEALLOCATE PREPARE p forms round-trip"
+        ],
+        "behaviors_not_in_issue": [],
+        "reason": "The issue says these statements are wrongly parsed as aliased columns and points to the existing mechanism: Postgres already maps DECLARE, DO, REINDEX and RESET to TokenType.COMMAND, and Presto does the same for DEALLOCATE PREPARE. Mapping the new keywords to TokenType.COMMAND yields exp.Command, and the parser's existing fallback logs the standard \"contains unsupported syntax\" warning the test checks. Command is in the parser's ID_VAR_TOKENS, so the keywords still work as identifiers in SELECT. The test's expectations therefore follow from the issue's requested fix and the codebase's existing conventions."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_postgres.py::TestPostgres.test_postgres"
+    ],
+    "review": null
+  },
   "env": "62114677be27"
 }

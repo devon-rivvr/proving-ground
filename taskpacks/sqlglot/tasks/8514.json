@@ -29,8 +29,92 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 59.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:01:54+00:00",
+      "snippets": 3,
+      "scripts": 2,
+      "dialects": [
+        "mysql",
+        "tsql",
+        "trino",
+        "postgres"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:46:21+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_mysql.py::TestMySQL.test_null_ordering_simulation_resolves_ordered_against_projection",
+        "tests": [
+          "tests.dialects.test_mysql.TestMySQL::test_null_ordering_simulation_resolves_ordered_against_projection"
+        ],
+        "new_strings": [
+          " ORDER BY CASE WHEN v IS NULL THEN 1 ELSE 0 END, v LIMIT 1) SELECT x AS v FROM c",
+          " ORDER BY v LIMIT 1) SELECT x AS v FROM c",
+          "SELECT ARRAY_AGG(v ORDER BY v) AS v FROM t",
+          "SELECT GROUP_CONCAT(v ORDER BY CASE WHEN v IS NULL THEN 1 ELSE 0 END, v SEPARATOR ',') AS v FROM t",
+          "SELECT LISTAGG(v, ',') WITHIN GROUP (ORDER BY v) AS v FROM t",
+          "SELECT a + 1 AS v FROM t UNION ALL SELECT b FROM u ORDER BY CASE WHEN v IS NULL THEN 1 ELSE 0 END, v",
+          "SELECT a + 1 AS v FROM t UNION ALL SELECT b FROM u ORDER BY v",
+          "SELECT x AS v, ARRAY_AGG(v ORDER BY v) AS w FROM t GROUP BY x",
+          "SELECT x AS v, GROUP_CONCAT(v ORDER BY CASE WHEN v IS NULL THEN 1 ELSE 0 END, v) AS w FROM t GROUP BY x",
+          "SELECT x AS v, ROW_NUMBER() OVER (ORDER BY CASE WHEN v IS NULL THEN 1 ELSE 0 END, v) AS rn FROM t",
+          "SELECT x AS v, ROW_NUMBER() OVER (ORDER BY v) AS rn FROM t",
+          "WITH c AS (SELECT a AS v, b AS x FROM t UNION ALL SELECT a, b FROM u"
+        ],
+        "behaviors_checked": [
+          "Aggregate ORDER BY (ARRAY_AGG / LISTAGG / GROUP_CONCAT) inside a SELECT with a matching alias should not resolve to the alias (issue's main bug, RecursionError and wrong ordering).",
+          "Alias-equal-to-column on a different projection (x AS v, array_agg(v ORDER BY v)) should order by v, not x.",
+          "NULLS LAST simulation for plain SELECT ORDER BY alias (e.g. a + 1 AS v ORDER BY v) should still resolve to the projection expression (issue's stated must-keep case, #7641).",
+          "MySQL SEPARATOR rendering from LISTAGG (formatting of an already-described aggregate).",
+          "Set-operation ORDER BY (UNION ALL, including inside a CTE) resolving alias v into CASE WHEN v IS NULL, v.",
+          "Window ORDER BY (ROW_NUMBER() OVER (ORDER BY v)) keeping the alias v unresolved inside the CASE."
+        ],
+        "behaviors_not_in_issue": [
+          "UNION ALL / set-operation ORDER BY alias resolution, including the CTE variant with LIMIT, is never mentioned in the issue.",
+          "Window-function ORDER BY alias handling (expected output keeps v unresolved) is only implied by the issue's suggested patch, not stated as required behavior.",
+          "The exact expected output for a UNION ORDER BY with an alias (whether it resolves to the projection expression or stays as a name) is not determined by the issue."
+        ],
+        "specified": false,
+        "reason": "The issue specifies the aggregate case: inside an aggregate's ORDER BY, the name refers to the input column, and plain SELECT alias resolution must keep working. The hidden test's added assertions also check UNION ALL ordering (including a CTE variant) and window-function ORDER BY alias handling. The issue says nothing about set operations, and it only gives the window behavior indirectly through its suggested patch. A reasonable fix could legitimately choose different output for those cases, so the test is not fully specified by the issue."
+      },
+      {
+        "key": "tests/dialects/test_tsql.py::TestTSQL.test_null_ordering_simulation_resolves_ordered_against_projection",
+        "tests": [
+          "tests.dialects.test_tsql.TestTSQL::test_null_ordering_simulation_resolves_ordered_against_projection"
+        ],
+        "new_strings": [
+          "SELECT LISTAGG(v, ',') WITHIN GROUP (ORDER BY v) AS v FROM t",
+          "SELECT STRING_AGG(v, ',') WITHIN GROUP (ORDER BY CASE WHEN v IS NULL THEN 1 ELSE 0 END, v) AS v FROM t",
+          "SELECT x AS v, STRING_AGG(v, ',' ORDER BY v) AS w FROM t GROUP BY x",
+          "SELECT x AS v, STRING_AGG(v, ',') WITHIN GROUP (ORDER BY CASE WHEN v IS NULL THEN 1 ELSE 0 END, v) AS w FROM t GROUP BY x"
+        ],
+        "behaviors_checked": [
+          "An aggregate's ORDER BY (including WITHIN GROUP (ORDER BY ...)) must resolve its bare column names to the input column, not to a SELECT alias, when the NULLS FIRST/LAST CASE simulation is applied (trino LISTAGG -> tsql STRING_AGG, which previously recursed infinitely).",
+          "A same-named alias on a different projection (SELECT x AS v, STRING_AGG(v ...) AS w) must not change the ordering column; the aggregate's v must stay v in the simulated CASE and the ORDER BY.",
+          "The tsql output for these cases uses the existing STRING_AGG ... WITHIN GROUP (ORDER BY ...) generation, with the CASE WHEN ... IS NULL simulation on the input column, as the issue's expected MySQL outputs show for the same pattern."
+        ],
+        "behaviors_not_in_issue": [
+          "Exact T-SQL formatting beyond the existing STRING_AGG generator output (the existing generator already fixes the format)."
+        ],
+        "specified": true,
+        "reason": "The added assertions check the issue's bug: inside an aggregate's ORDER BY, a bare name refers to the input column, not to a SELECT alias. The issue reports the exact trino LISTAGG case that recurses, and the postgres case with a different projection that orders by the wrong column. It gives the expected MySQL output, where the same pattern simulates NULL ordering on the input column. The T-SQL target is named in the issue title and the test's expected string follows the existing STRING_AGG WITHIN GROUP generator. The tests pass under a reasonable fix, such as stopping the ancestor walk at aggregates. The remaining duckdb assertions are existing behavior that the issue says must be preserved."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_tsql.py::TestTSQL.test_null_ordering_simulation_resolves_ordered_against_projection"
+    ],
+    "review": null
+  },
   "env": "2fe5c38adeef"
 }

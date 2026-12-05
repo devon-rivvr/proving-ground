@@ -27,8 +27,48 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 31.5,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:01:22+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "trino",
+        "duckdb"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:38:34+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_pushdown_predicates"
+        ],
+        "new_strings": [],
+        "specified": false,
+        "behaviors_checked": [
+          "Substituting an OR-aliased projection into a filter must parenthesize it: (x.b OR x.c) = FALSE (stated in the issue, and the failure output shows this line)",
+          "Substituting an AND-aliased projection under NOT must yield exactly 'NOT x.b OR NOT x.c' (new fixture case in the diff)",
+          "Existing fixture cases in the file pass before the fix and are not new requirements"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact printed form of the NOT-over-AND case: the test expects 'NOT x.b OR NOT x.c' (De Morgan-style rewrite), but the issue only gives the expected form for the OR/= FALSE case and says nothing about NOT. A semantically correct fix that wraps the substituted expression in parentheses would print 'NOT (x.b AND x.c)' and fail this exact-string check."
+        ],
+        "reason": "The first new case (x.b OR x.c AS d filtered by d = FALSE, expected (x.b OR x.c) = FALSE) is specified by the issue, and it is the line the pre-fix failure shows. The test also adds a NOT case for an AND-aliased projection, expecting the exact string 'NOT x.b OR NOT x.c'. The issue only says NOT over an OR alias ('NOT a OR b') is wrong and gives no expected output for the NOT-over-AND case. A correct fix that parenthesizes the substituted expression would produce 'NOT (x.b AND x.c)', which is equally correct but fails the exact-string assertion. The test therefore pins an output the issue does not choose between, so it is not fully specified."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "db10df923b86"
 }

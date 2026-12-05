@@ -28,8 +28,56 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 44.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:00:01+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:20:13+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/test_executor.py::TestExecutor.test_sql_three_valued_boolean_logic",
+        "tests": [
+          "tests.test_executor.TestExecutor::test_sql_three_valued_boolean_logic"
+        ],
+        "new_strings": [
+          "3 NOT IN (1, 2)",
+          "3 NOT IN (1, 2, NULL)",
+          "FALSE OR NULL",
+          "NOT FALSE",
+          "NOT TRUE",
+          "NULL IN (1, 2)",
+          "TRUE AND NULL",
+          "TRUE OR NULL"
+        ],
+        "behaviors_checked": [
+          "NOT, AND, OR over TRUE/FALSE/NULL produce SQL three-valued results (NOT NULL -> NULL, TRUE AND NULL -> NULL, FALSE AND NULL -> FALSE, TRUE OR NULL -> TRUE, FALSE OR NULL -> NULL)",
+          "NULL IN (1, 2) and 3 NOT IN (1, 2, NULL) yield UNKNOWN (NULL); 3 NOT IN (1, 2) yields TRUE",
+          "WHERE NOT flag over a table with TRUE, FALSE and NULL retains only the TRUE-valued NOT row (id 2)"
+        ],
+        "behaviors_not_in_issue": [
+          "Specific NULL-in-IN-list cases are not named in the issue; they follow from the general 'SQL UNKNOWN must remain UNKNOWN' requirement"
+        ],
+        "specified": true,
+        "reason": "The issue asks that SQL UNKNOWN stay UNKNOWN in the Python executor and that filters keep only exact TRUE. The test's assertions are instances of that rule for NOT, AND, OR, IN and a WHERE filter. The failure (NOT NULL returning False) is the exact bug the issue describes, since the generator maps exp.Not/And/Or to Python's not/and/or. The test does not need a specific helper name, message or interface, so any fix that implements SQL three-valued logic would satisfy it."
+      }
+    ],
+    "needs_review": [
+      "tests/test_executor.py::TestExecutor.test_sql_three_valued_boolean_logic"
+    ],
+    "review": null
+  },
   "env": "67c2067690e4"
 }

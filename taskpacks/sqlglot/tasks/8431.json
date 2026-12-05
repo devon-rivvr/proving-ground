@@ -28,8 +28,85 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 33.9,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:01:37+00:00",
+      "snippets": 3,
+      "scripts": 2,
+      "dialects": [
+        "sqlite",
+        "mysql",
+        "snowflake"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:41:56+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_identity_columns",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_identity_columns"
+        ],
+        "new_strings": [
+          " (START WITH 10 INCREMENT BY 2)",
+          "a INTEGER",
+          "a INTEGER PRIMARY KEY AUTOINCREMENT",
+          "a INTEGER, b INTEGER PRIMARY KEY",
+          "a INTEGER, b INTEGER, PRIMARY KEY (a, b)"
+        ],
+        "behaviors_checked": [
+          "GENERATED ALWAYS / BY DEFAULT / BY DEFAULT ON NULL AS IDENTITY, with and without a sequence options list, and no primary key, should emit a plain INTEGER with no AUTOINCREMENT.",
+          "Identity column with column-level PRIMARY KEY should emit PRIMARY KEY AUTOINCREMENT.",
+          "Identity column with table-level PRIMARY KEY (a) should be moved to the column and emit PRIMARY KEY AUTOINCREMENT.",
+          "Identity column in a multi-column table where another column holds the primary key should emit no AUTOINCREMENT on the identity column.",
+          "Composite table-level PRIMARY KEY (a, b) should keep the identity column without AUTOINCREMENT."
+        ],
+        "behaviors_not_in_issue": [
+          "Dropping the sequence options (START WITH / INCREMENT BY) from the identity clause when generating SQLite, which the test expects but the issue does not spell out."
+        ],
+        "specified": true,
+        "reason": "The issue states the bug directly: a GENERATED ... AS IDENTITY column with no primary key must not emit a bare AUTOINCREMENT, and with a primary key it should emit PRIMARY KEY AUTOINCREMENT, which the issue shows. The existing _transform_create already moves table-level PRIMARY KEY (a) onto the column, so the table-level case follows from existing behavior once the constraint is preserved. The three IDENTITY spellings and the optional sequence options list are explicitly named in the issue. The expected outputs in the test match what the issue's own examples describe, so a competent fix that makes the ColumnDef preprocessor respect the primary-key rule would pass."
+      },
+      {
+        "key": "tests/dialects/test_sqlite.py::TestSQLite.test_unsupported_auto_increment",
+        "tests": [
+          "tests.dialects.test_sqlite.TestSQLite::test_unsupported_auto_increment"
+        ],
+        "new_strings": [
+          "SQLite AUTOINCREMENT requires an INTEGER PRIMARY KEY",
+          "UNIQUE AUTO_INCREMENT",
+          "a INTEGER",
+          "a INTEGER UNIQUE"
+        ],
+        "behaviors_checked": [
+          "Bare AUTOINCREMENT from GENERATED ... AS IDENTITY without a primary key is removed from SQLite output (the issue's stated behavior)",
+          "Output for postgres/mysql/snowflake inputs with no primary key is 'a INTEGER' / 'a INTEGER UNIQUE' (matches the issue's sibling examples)",
+          "UnsupportedError raised at ErrorLevel.RAISE and IMMEDIATE with the message 'SQLite AUTOINCREMENT requires an INTEGER PRIMARY KEY'",
+          "A generator_logger warning containing that same message is emitted when generating with default error level"
+        ],
+        "behaviors_not_in_issue": [
+          "Raising UnsupportedError for AUTOINCREMENT without a primary key at RAISE/IMMEDIATE levels",
+          "The exact error/warning text 'SQLite AUTOINCREMENT requires an INTEGER PRIMARY KEY'",
+          "Logging through generator_logger with that message",
+          "Unsupported-level behavior applied to the mysql UNIQUE AUTO_INCREMENT and snowflake AUTOINCREMENT inputs"
+        ],
+        "specified": false,
+        "reason": "The issue asks only that the bare AUTOINCREMENT not be emitted for SQLite when there is no primary key, so the DDL runs. It describes the sibling inputs as already producing the intended output. The hidden test goes further: it requires UnsupportedError at RAISE and IMMEDIATE unsupported levels, and a logged warning, both with the exact message \"SQLite AUTOINCREMENT requires an INTEGER PRIMARY KEY\". The issue never mentions an unsupported-level error, a logger warning, or that message, and the repo contains no such string. The first assertion fails for exactly this reason. A reasonable fix that silently drops the constraint would pass the output checks but fail this test, so the test checks behavior the issue does not specify."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_sqlite.py::TestSQLite.test_identity_columns"
+    ],
+    "review": null
+  },
   "env": "62f854b6239b"
 }

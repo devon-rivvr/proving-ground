@@ -28,8 +28,49 @@
     "oracle_regressions": [],
     "suite_seconds": 44.9,
     "failing_at_base": [],
-    "github_merge_commit": "a68050ed80759cfa15723c691110f3f90296331b"
+    "github_merge_commit": "a68050ed80759cfa15723c691110f3f90296331b",
+    "issue_repro": {
+      "checked_at": "2026-12-05T15:59:49+00:00",
+      "snippets": 2,
+      "scripts": 2,
+      "dialects": [],
+      "jobs": 2,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:15:15+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "SELECT of a common column across NATURAL JOIN resolves and is coalesced (COALESCE(x.b, y.b) AS b with ON x.b = y.b)",
+          "SELECT * across NATURAL JOIN coalesces the common column once instead of duplicating it",
+          "Chained NATURAL JOINs intersect against all columns accumulated so far",
+          "NATURAL LEFT JOIN with no common columns is left as NATURAL in the output",
+          "NATURAL JOIN with an unknown table on one side is left unexpanded with validate_qualify_columns disabled"
+        ],
+        "behaviors_not_in_issue": [
+          "Chained NATURAL JOIN coalescing output shape (COALESCE over three tables and the extra ON predicate)",
+          "Handling of NATURAL joins with no common columns (NATURAL kept verbatim, not turned into a cross join or an error)",
+          "Behavior when one side of a NATURAL JOIN has an unknown schema"
+        ],
+        "specified": false,
+        "reason": "The issue clearly specifies the core behavior: a common column of a NATURAL JOIN must resolve and be coalesced like a USING join, and SELECT * must not duplicate it. The first failing assertion (SELECT b FROM x NATURAL JOIN y) falls under that. However, the hidden fixture diff also pins several scenarios the issue never mentions: chained NATURAL JOINs with a specific COALESCE/ON shape across three tables, a NATURAL LEFT JOIN with no common columns that must be left in place verbatim, and NATURAL JOINs with an unknown-schema table where the output is left unexpanded with validation disabled. A reasonable fix could legitimately differ on these (for example by erroring, dropping NATURAL, or building the chained predicate differently), so the test checks behavior beyond what the issue specifies."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "7c0892e34ce8"
 }

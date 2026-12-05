@@ -27,8 +27,56 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 36.1,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:00:57+00:00",
+      "snippets": 7,
+      "scripts": 5,
+      "dialects": [
+        "snowflake"
+      ],
+      "jobs": 7,
+      "showing_bug": [
+        "block1 sql",
+        "block6 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T13:33:16+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_snowflake"
+        ],
+        "new_strings": [
+          "OBJECT_CONSTRUCT_KEEP_NULL(t.* EXCLUDE (col1, col2))",
+          "OBJECT_CONSTRUCT_KEEP_NULL(t.*, 'a', 1)"
+        ],
+        "specified": true,
+        "behaviors_checked": [
+          "OBJECT_CONSTRUCT_KEEP_NULL(t.*) parses and round-trips (the failure before the fix)",
+          "OBJECT_CONSTRUCT_KEEP_NULL(t.* ILIKE 'col1%') round-trips",
+          "OBJECT_CONSTRUCT_KEEP_NULL(*) and OBJECT_CONSTRUCT(t.*) round-trip",
+          "OBJECT_CONSTRUCT_KEEP_NULL(t.* EXCLUDE (col1, col2)) round-trips",
+          "OBJECT_CONSTRUCT_KEEP_NULL(t.*, 'a', 1) raises ParseError"
+        ],
+        "behaviors_not_in_issue": [
+          "Qualified EXCLUDE form t.* EXCLUDE (...) is not in the issue's examples, though the issue cites Snowflake docs saying (* EXCLUDE col1) and qualifiers are valid with these keywords",
+          "Extra arguments after a qualified star raising ParseError is not stated explicitly, but follows from the star being the sole argument"
+        ],
+        "reason": "The issue states the core bug: a qualified wildcard (t.*) inside OBJECT_CONSTRUCT_KEEP_NULL fails to parse, and the expected output is the same SQL back, matching OBJECT_CONSTRUCT. It also explicitly cites the Snowflake docs saying qualifiers are valid with ILIKE and EXCLUDE, so the t.* ILIKE and t.* EXCLUDE round-trips are covered by the documented behavior. The OBJECT_CONSTRUCT(t.*) and KEEP_NULL(*) identity checks already work per the issue. The ParseError for a qualified star followed by extra arguments is a direct consequence of the wildcard being the sole argument, which any reasonable fix would produce. The only slight uncertainty is whether the EXCLUDE form round-trips exactly, but the issue's stated expectation (same SQL back) covers it."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake"
+    ],
+    "review": null
+  },
   "env": "08f571bc2ca1"
 }

@@ -29,8 +29,67 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 48.2,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:04:27+00:00",
+      "snippets": 4,
+      "scripts": 1,
+      "dialects": [
+        "duckdb"
+      ],
+      "jobs": 4,
+      "showing_bug": [
+        "block1 script",
+        "block2 sql"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:46:49+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize + tests/fixtures/optimizer/optimizer.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "optimize must not drop a parenthesized join operand (INNER JOIN (c LEFT JOIN d ...)) and must keep projected columns bound",
+          "The new fixture expects the parenthesized join structure to be emitted in a specific form: the (x LEFT JOIN y) and (y AS z LEFT JOIN y AS w) operands kept as wrapped joins with the ON clauses as written"
+        ],
+        "behaviors_not_in_issue": [
+          "The exact SQL text of the output for the new fixture, including that the nested wrapped join is emitted as a parenthesized JOIN with the outer ON clause unchanged",
+          "Choosing the nested parenthesized form over an equivalent flat join"
+        ],
+        "specified": false,
+        "reason": "The issue says the join structure should be preserved \"or rewritten to an equivalent flat join\", so it explicitly accepts more than one output. The hidden fixture, however, compares the exact pretty-printed SQL and expects the parenthesized-join form (with a specific placement of the wrapped JOIN blocks, the ON clause, and ORDER BY). A reasonable fix that flattens the joins, or that emits the nested join differently, would produce different text and fail. The fixture's expected output is therefore one of several reasonable outputs that the issue does not choose between, so the test is not specified."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_joins + tests/fixtures/optimizer/optimize_joins.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize_joins"
+        ],
+        "new_strings": [],
+        "behaviors_checked": [
+          "optimize_joins must not drop or flatten parenthesized join operands (e.g. (x LEFT JOIN y ...) INNER JOIN (...) ON ...)",
+          "Parenthesized join structure is preserved in output, with INNER normalized to JOIN by the generator",
+          "Predicates referencing unnamed join operands are kept intact (query left unchanged in the last case)",
+          "Execute-mode equivalence of optimized and original queries"
+        ],
+        "behaviors_not_in_issue": [
+          "The test does not require a flat rewrite; it requires the preserving output, which is one of the two options the issue explicitly allows",
+          "No new message, name or option is needed; expected strings follow from the generator's existing output"
+        ],
+        "specified": true,
+        "reason": "The issue reports that optimize_joins drops a parenthesized join operand and leaves dangling column references, and it names preserving the join structure as an acceptable fix. The hidden test's new fixtures check exactly that preservation: the parenthesized operands stay in place, and the one case the optimizer currently flattens (CROSS JOIN y JOIN (...)) is expected to stay unchanged. The before-fix failure shows the flattened rewrite the test rejects. The expected strings are the input with the generator's normal INNER\u2192JOIN normalization, so a structure-preserving fix yields them deterministically. The issue allows either preservation or a flat rewrite, and the test chooses preservation, which is a listed option. I did not inspect the optimizer code, so the judgment rests on the issue text, the fixtures, and the failure output."
+      }
+    ],
+    "needs_review": [],
+    "review": null
+  },
   "env": "a0c85dc259e2"
 }

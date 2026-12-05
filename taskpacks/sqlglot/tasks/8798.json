@@ -29,8 +29,81 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 55.8,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:03+00:00",
+      "snippets": 3,
+      "scripts": 1,
+      "dialects": [
+        "sqlite",
+        "postgres",
+        "duckdb"
+      ],
+      "jobs": 3,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:14:32+00:00",
+    "fully_specified": false,
+    "units": [
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_subqueries_in_aggregates",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_optimize_subqueries_in_aggregates"
+        ],
+        "new_strings": [
+          " GROUP BY x.b",
+          "SUM((SELECT LENGTH(w.d) FROM w WHERE w.e = 'b'))",
+          "SUM(CASE WHEN x.a = (SELECT LENGTH(w.d) FROM w WHERE w.e = 'b') THEN 1 ELSE 0 END)"
+        ],
+        "behaviors_checked": [
+          "Scalar subquery inside an aggregate (CASE predicate form) must not get a MAX() wrapper, which the issue describes as a nested aggregate that engines reject",
+          "Optimized SQL must return the same rows as the original when executed in DuckDB, with and without GROUP BY",
+          "Scalar subquery placed directly as an aggregate argument (SUM((SELECT ...))) is covered by the issue's general title, 'subquery inside an aggregate'",
+          "The test is result-based (assertCountEqual on executed rows), so any correct rewrite passes and the exact SQL shape is not checked"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact text of the optimized SQL is not asserted; only executed results are compared",
+          "No new names, messages, or options are required by the test"
+        ],
+        "specified": true,
+        "reason": "The issue states the bug: unnest_subqueries wraps the joined column in MAX() when the subquery sits inside an aggregate, which produces a nested aggregate that engines reject. The expected fix is to skip that MAX() wrapper when the predicate is already inside an AggFunc. The hidden test's failure (DuckDB \"aggregate function calls cannot be nested\" on SUM(CASE ... = MAX(LENGTH(...)))) is exactly this bug. The test compares executed results against the original query, so any correct rewrite passes and no specific output text is required. The second projection, a scalar subquery directly inside SUM, falls under the issue's general title about subqueries inside aggregates and has the same nested-MAX failure mode. The issue gives no new interface, message, or name that the test depends on."
+      },
+      {
+        "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql",
+        "tests": [
+          "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
+        ],
+        "new_strings": [],
+        "specified": false,
+        "behaviors_checked": [
+          "Scalar subquery inside SUM(CASE WHEN ...) drops the MAX() wrapper on the joined column (the issue's example, and the first failing assertion)",
+          "Scalar subquery inside an aggregate with GROUP BY, and inside a HAVING aggregate, drops MAX()",
+          "Scalar subquery as a direct aggregate argument, SUM((SELECT MAX(...))), drops MAX()",
+          "EXISTS inside an aggregate CASE is unnested correctly",
+          "Scalar subquery outside an aggregate keeps MAX() around the joined column",
+          "Scalar subquery inside window aggregates (SUM(...) OVER, FILTER OVER, WITHIN GROUP OVER, PARTITION BY, window ORDER BY) keeps MAX() inside the window aggregate",
+          "Ancestor search stops at the current query and at a CTE boundary"
+        ],
+        "behaviors_not_in_issue": [
+          "Windowed aggregates (SUM(...) OVER (...), with FILTER, WITHIN GROUP, PARTITION BY or ORDER BY) keep the MAX() wrapper, while plain aggregates drop it. The issue never mentions window functions.",
+          "Direct aggregate argument case, SUM((SELECT MAX(y.b) ...)), expected to drop MAX(). The issue only covers a subquery inside a CASE expression within an aggregate.",
+          "Nested scalar subquery inside an aggregate's scalar subquery, and CTE ancestor boundary behavior, both expected to produce specific MAX() placements.",
+          "EXISTS-inside-aggregate output (NOT _u_0.a IS NULL with no MAX) depends on a separate EXISTS code path the issue does not describe."
+        ],
+        "reason": "The issue specifies one shape: a scalar subquery inside a plain aggregate such as SUM(CASE WHEN ...) should not get a MAX() wrapper, and the suggested fix is to skip MAX() when the nearest AggFunc/Select ancestor is an AggFunc. The hidden test diff adds about a dozen cases, and several of them expect output that this natural fix gets wrong. In particular, windowed aggregates such as SUM((SELECT MAX(y.b) ...)) OVER () are expected to keep MAX(_u_0.b) inside the window aggregate, even though the ancestor is an AggFunc. A fix that follows the issue would drop it, so the test requires a window-aware rule the issue never describes. The test also covers direct aggregate arguments, WITHIN GROUP, PARTITION BY and ORDER BY windows, and CTE boundaries, none of which the issue mentions. Some of these outputs are one of several plausible choices the issue does not decide between, so the test is not fully specified by the issue."
+      }
+    ],
+    "needs_review": [
+      "tests/test_optimizer.py::TestOptimizer.test_optimize_subqueries_in_aggregates"
+    ],
+    "review": null
+  },
   "env": "568cffacfe94"
 }

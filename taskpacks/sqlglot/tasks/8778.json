@@ -27,8 +27,50 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 46.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:02:53+00:00",
+      "snippets": 0,
+      "scripts": 0,
+      "dialects": [
+        "bigquery",
+        "mysql",
+        "spark"
+      ],
+      "jobs": 0,
+      "showing_bug": [],
+      "verdict": "no_snippet"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:07:31+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_mysql.py::TestMySQL.test_mysql_time",
+        "tests": [
+          "tests.dialects.test_mysql.TestMySQL::test_mysql_time"
+        ],
+        "new_strings": [
+          "DAY_OF_WEEK(CAST(x AS DATE))",
+          "EXTRACT(DAYOFWEEK FROM CAST(x AS DATE))"
+        ],
+        "behaviors_checked": [
+          "MySQL DAYOFWEEK(x) transpiled to BigQuery should produce EXTRACT(DAYOFWEEK FROM CAST(x AS DATE)), as stated in the issue's expected output for the same pattern (issue example: SELECT DAYOFWEEK(d) from mysql/spark to bigquery gives SELECT EXTRACT(DAYOFWEEK FROM CAST(d AS DATE))).",
+          "The existing DAYOFWEEK -> DAY_OF_WEEK(CAST(x AS DATE)) generic output and the MySQL identity output are unchanged, and the issue says the generic/other behavior stays as-is.",
+          "The BigQuery generator should map DayOfWeek through EXTRACT, following the existing DayOfMonth/DayOfYear/WeekOfYear pattern the issue describes."
+        ],
+        "behaviors_not_in_issue": [],
+        "specified": true,
+        "reason": "The only behavior the diff adds is the BigQuery output for DAYOFWEEK(x), which the issue specifies exactly: the expected output is EXTRACT(DAYOFWEEK FROM CAST(d AS DATE)) for MySQL/Spark input. The issue also states the existing pattern (DayOfMonth, DayOfYear, WeekOfYear already go through EXTRACT) that the fix follows. The failing assertion (DAY_OF_WEEK(...) != EXTRACT(DAYOFWEEK FROM CAST(x AS DATE))) is exactly the change the issue requests. The other assertions in the test already pass before the fix and are not part of the change."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_mysql.py::TestMySQL.test_mysql_time"
+    ],
+    "review": null
+  },
   "env": "568cffacfe94"
 }

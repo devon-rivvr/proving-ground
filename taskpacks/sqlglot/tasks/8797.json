@@ -29,8 +29,58 @@
     "other_tests_broken": [],
     "oracle_regressions": [],
     "suite_seconds": 58.4,
-    "failing_at_base": []
+    "failing_at_base": [],
+    "issue_repro": {
+      "checked_at": "2026-12-05T16:03:00+00:00",
+      "snippets": 1,
+      "scripts": 1,
+      "dialects": [
+        "snowflake",
+        "databricks"
+      ],
+      "jobs": 1,
+      "showing_bug": [
+        "block1 script"
+      ],
+      "verdict": "shows_bug"
+    }
   },
-  "spec": null,
+  "spec": {
+    "judge_model": "claude-haiku-5-5",
+    "prompt_version": "spec-v4",
+    "judged_at": "2026-12-05T14:13:34+00:00",
+    "fully_specified": true,
+    "units": [
+      {
+        "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_merge_all_by_name",
+        "tests": [
+          "tests.dialects.test_snowflake.TestSnowflake::test_merge_all_by_name"
+        ],
+        "new_strings": [
+          "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED AND s.value > 0 THEN UPDATE ALL BY NAME WHEN MATCHED THEN DELETE WHEN NOT MATCHED AND s.value > 0 THEN INSERT ALL BY NAME",
+          "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN UPDATE * WHEN NOT MATCHED THEN INSERT *",
+          "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN UPDATE ALL BY NAME WHEN NOT MATCHED THEN INSERT (id, value) VALUES (s.id, s.value)",
+          "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN UPDATE ALL BY NAME WHEN NOT MATCHED THEN INSERT ALL BY NAME",
+          "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN UPDATE SET value = s.value WHEN NOT MATCHED THEN INSERT ALL BY NAME"
+        ],
+        "behaviors_checked": [
+          "Snowflake parses UPDATE ALL BY NAME and INSERT ALL BY NAME in MERGE and round-trips them (validate_identity cases)",
+          "Databricks 'UPDATE SET *' and 'INSERT *' transpile to Snowflake 'UPDATE ALL BY NAME' / 'INSERT ALL BY NAME'",
+          "Snowflake ALL BY NAME transpiles back to Databricks 'UPDATE SET *' / 'INSERT *' (the issue's 'and back')",
+          "Base-dialect 'UPDATE *' / 'INSERT *' reading to Snowflake ALL BY NAME (same star-form mapping; base parser already accepts the star form)",
+          "Mixed cases: conditional WHEN clauses, DELETE branch, and explicit INSERT (cols) VALUES alongside ALL BY NAME"
+        ],
+        "behaviors_not_in_issue": [
+          "Exact Databricks output for Star update changing from 'UPDATE *' to 'UPDATE SET *' is implied by the issue's 'and back' expectation rather than spelled out"
+        ],
+        "specified": true,
+        "reason": "The issue explicitly asks for Snowflake parsing and round-tripping of UPDATE ALL BY NAME / INSERT ALL BY NAME, Databricks UPDATE SET * / INSERT * mapping to those Snowflake forms, and the reverse direction. The failing point (col 64, the ALL token after UPDATE) matches the missing Snowflake syntax. The base dialect already parses 'UPDATE *' and 'INSERT *' into star-valued Update/Insert nodes, so the '' read case is just the same mapping applied to the existing star AST. The remaining validate_identity cases combine the new syntax with already-supported MERGE features (conditions, DELETE, explicit VALUES). The only detail not spelled out is the Databricks output spelling 'UPDATE SET *', which the issue's \"and back\" and its own Databricks example point to."
+      }
+    ],
+    "needs_review": [
+      "tests/dialects/test_snowflake.py::TestSnowflake.test_merge_all_by_name"
+    ],
+    "review": null
+  },
   "env": "568cffacfe94"
 }

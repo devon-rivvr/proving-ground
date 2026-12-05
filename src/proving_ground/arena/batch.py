@@ -72,17 +72,25 @@ def trial_row(experiment: Experiment, cell: tuple[int, str, int], attempt: int, 
     }
 
 
-def wait_for_window(experiment: Experiment, last: dict[str, Any] | None, log: Any) -> None:
-    """Pause while the 5-hour window is above its limit; stop if the 7-day window is."""
+def wait_for_window(experiment: Experiment, last: dict[str, Any] | None, log: Any, now: float | None = None) -> None:
+    """Pause while the 5-hour window is above its limit; stop if the 7-day window is.
+
+    A 7-day share read before that window reset no longer applies, so a batch resumed
+    after the reset carries on; a row without a reset time (recorded before 2026-12-05)
+    still stops it.
+    """
     if last is None:
         return
-    if last.get("seven_day_share", 0) >= experiment.seven_day_max:
+    now = time.time() if now is None else now
+    seven_reset = last.get("seven_day_resets_at")
+    seven_current = seven_reset is None or seven_reset > now
+    if last.get("seven_day_share", 0) >= experiment.seven_day_max and seven_current:
         raise WindowExhaustedError(
             f"7-day window at {last['seven_day_share']:.0%}, limit {experiment.seven_day_max:.0%}"
         )
     if last.get("five_hour_share", 0) >= experiment.five_hour_max:
-        reset = last.get("five_hour_resets_at") or (time.time() + 3600)
-        wait = max(reset - time.time(), 0) + 120
+        reset = last.get("five_hour_resets_at") or (now + 3600)
+        wait = max(reset - now, 0) + 120
         log(f"5-hour window at {last['five_hour_share']:.0%}; waiting {wait / 60:.0f} minutes for the reset")
         time.sleep(wait)
 
@@ -115,6 +123,7 @@ def run_experiment(experiment: Experiment, log: Any = print) -> None:
             )
             row = trial_row(experiment, (task, arm, trial), attempt, record)
             _, row["five_hour_resets_at"] = window_share(record["agent"].get("rate_limit"), "five_hour")
+            _, row["seven_day_resets_at"] = window_share(record["agent"].get("rate_limit"), "seven_day")
             append_trial(experiment, row)
             rows.append(row)
             last = row

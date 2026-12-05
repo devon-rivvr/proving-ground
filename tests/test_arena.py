@@ -4,7 +4,7 @@ import math
 import pytest
 
 from proving_ground.arena import compare, recheck, regrade, report, stats
-from proving_ground.arena.batch import window_share
+from proving_ground.arena.batch import WindowExhaustedError, wait_for_window, window_share
 from proving_ground.arena.experiment import Arm, Experiment, final_rows
 from proving_ground.arena.regrade import edited_other_tests
 from proving_ground.runner import bash_commands, classify, diff_files, network_flags, summarize_stream
@@ -273,3 +273,14 @@ def test_recheck_line_appears_only_after_a_recheck(monkeypatch) -> None:
     assert "Did not reproduce: #2 b t3." in line
     monkeypatch.setattr(recheck, "load_recheck", lambda _: rows[:1])
     assert report.recheck_line(e).endswith("1 of 1 failed the same way.")
+
+
+def test_seven_day_limit_stops_until_its_window_resets() -> None:
+    e = experiment(seven_day_max=0.4)
+    over = {"seven_day_share": 0.41, "five_hour_share": 0.1, "seven_day_resets_at": 1_000}
+    with pytest.raises(WindowExhaustedError):
+        wait_for_window(e, over, log=print, now=999)
+    wait_for_window(e, over, log=print, now=1_001)  # resumed after the reset: carries on
+    with pytest.raises(WindowExhaustedError):  # a row recorded without a reset time still stops
+        wait_for_window(e, {"seven_day_share": 0.41, "five_hour_share": 0.1}, log=print, now=1_001)
+    wait_for_window(e, {"seven_day_share": 0.39, "five_hour_share": 0.1}, log=print, now=0)

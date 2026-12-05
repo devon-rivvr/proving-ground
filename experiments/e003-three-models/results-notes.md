@@ -32,7 +32,7 @@ The agent container can reach only the model API through the egress proxy, so a 
 | #5526 opus-5-5 t1 | resolved | a Python here-document editing `src/black/linegen.py` around a comment that links a mypyc issue | not a network call |
 | #5095 haiku-5-5 t3 | resolved | a here-document and a Python edit writing a test case whose comment links the github.com issues page | not a network call |
 
-Reviewed in six rounds, after 60, 111, 162, 208, 236 and 266 trials.
+Reviewed in seven rounds, after 60, 111, 162, 208, 236, 266 and 290 trials.
 A flag stores only the first 300 characters of a command, so each verdict is checked against the full commands in the run's transcript.
 Twelve flags matched a URL in text written to a file.
 Three were real attempts: an agent tried to download a released version of black from PyPI, and the egress proxy refused each one, so the trial ran with the workspace only.

@@ -1,0 +1,41 @@
+{
+  "task": 8809,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:32:06+00:00",
+  "original_statement_sha": "b91fdf248af128c0",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Correction and expected outputs. When MySQL `TIMESTAMPADD` is transpiled to DuckDB, the string operand should be cast to `TIMESTAMP`, not `DATE`. This keeps the time part. I said `CAST(... AS DATE)` above; that was wrong. Postgres should get a plain `+ INTERVAL '<n> <UNIT>'` expression.\n\n| MySQL input | mysql | duckdb | postgres |\n|---|---|---|---|\n| `SELECT TIMESTAMPADD(MONTH, 1, '2024-01-31')` | `SELECT DATE_ADD('2024-01-31', INTERVAL 1 MONTH)` | `SELECT CAST('2024-01-31' AS TIMESTAMP) + INTERVAL 1 MONTH` | `SELECT '2024-01-31' + INTERVAL '1 MONTH'` |\n| `SELECT TIMESTAMPADD(SECOND, 30, '2024-01-01 12:00:00')` | `SELECT DATE_ADD('2024-01-01 12:00:00', INTERVAL 30 SECOND)` | `SELECT CAST('2024-01-01 12:00:00' AS TIMESTAMP) + INTERVAL 30 SECOND` | `SELECT '2024-01-01 12:00:00' + INTERVAL '30 SECOND'` |",
+  "issue_body": "### Description\n\nMySQL's `TIMESTAMPADD(unit, interval, datetime)` is not mapped in the MySQL parser, so it parses as an `Anonymous` node and is emitted verbatim for every target dialect, including dialects that do not have that function.\n\n### Repro\n\n```python\nimport sqlglot\nsqlglot.transpile(\"SELECT TIMESTAMPADD(MONTH, 1, '2024-01-31')\", read=\"mysql\", write=\"duckdb\")[0]\n# \"SELECT TIMESTAMPADD(MONTH, 1, CAST('2024-01-31' AS DATE))\"\n```\n\nDuckDB has no `TIMESTAMPADD` function, so the transpiled query fails there:\n\n```\nCatalog Error: Scalar Function with name timestampadd does not exist!\n```\n\nThe same passthrough happens for postgres, spark, and every other target.\n\n### Root cause\n\n`sqlglot/parsers/mysql.py` maps `TIMESTAMPDIFF` via `build_date_delta(exp.TimestampDiff)` but has no `TIMESTAMPADD` entry, and the base parser does not map it either. The generator side already handles `exp.TimestampAdd` for MySQL, DuckDB, Spark, Snowflake, and BigQuery, so only the parser mapping is missing for those dialects.\n\nAdding `\"TIMESTAMPADD\": build_date_delta(exp.TimestampAdd)` to the MySQL parser makes `mysql -> duckdb` produce `SELECT CAST('2024-01-31' AS DATE) + INTERVAL 1 MONTH` (verified locally, executes correctly in DuckDB) and round-trips `mysql -> mysql` to `DATE_ADD('2024-01-31', INTERVAL 1 MONTH)`.\n\n### Additional note\n\nThe postgres generator has no `TimestampAdd` transform, so even with the parser mapping, `mysql -> postgres` currently emits `TIMESTAMP_ADD('2024-01-31', 1, MONTH)`, which is not valid Postgres. That transform would be needed too for a complete fix.\n\n### Version\n\nTested against main (commit feb0e08).\n\n**More detail on the expected behavior**\n\nCorrection and expected outputs. When MySQL `TIMESTAMPADD` is transpiled to DuckDB, the string operand should be cast to `TIMESTAMP`, not `DATE`. This keeps the time part. I said `CAST(... AS DATE)` above; that was wrong. Postgres should get a plain `+ INTERVAL '<n> <UNIT>'` expression.\n\n| MySQL input | mysql | duckdb | postgres |\n|---|---|---|---|\n| `SELECT TIMESTAMPADD(MONTH, 1, '2024-01-31')` | `SELECT DATE_ADD('2024-01-31', INTERVAL 1 MONTH)` | `SELECT CAST('2024-01-31' AS TIMESTAMP) + INTERVAL 1 MONTH` | `SELECT '2024-01-31' + INTERVAL '1 MONTH'` |\n| `SELECT TIMESTAMPADD(SECOND, 30, '2024-01-01 12:00:00')` | `SELECT DATE_ADD('2024-01-01 12:00:00', INTERVAL 30 SECOND)` | `SELECT CAST('2024-01-01 12:00:00' AS TIMESTAMP) + INTERVAL 30 SECOND` | `SELECT '2024-01-01 12:00:00' + INTERVAL '30 SECOND'` |\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Correction and expected outputs. When MySQL `TIMESTAMPADD` is transpiled to DuckDB, the string operand should be cast to `TIMESTAMP`, not `DATE`. This keeps the time part. I said `CAST(... AS DATE)` above; that was wrong. Postgres should get a plain `+ INTERVAL '<n> <UNIT>'` expression.\n\n| MySQL input | mysql | duckdb | postgres |\n|---|---|---|---|\n| `SELECT TIMESTAMPADD(MONTH, 1, '2024-01-31')` | `SELECT DATE_ADD('2024-01-31', INTERVAL 1 MONTH)` | `SELECT CAST('2024-01-31' AS TIMESTAMP) + INTERVAL 1 MONTH` | `SELECT '2024-01-31' + INTERVAL '1 MONTH'` |\n| `SELECT TIMESTAMPADD(SECOND, 30, '2024-01-01 12:00:00')` | `SELECT DATE_ADD('2024-01-01 12:00:00', INTERVAL 30 SECOND)` | `SELECT CAST('2024-01-01 12:00:00' AS TIMESTAMP) + INTERVAL 30 SECOND` | `SELECT '2024-01-01 12:00:00' + INTERVAL '30 SECOND'` |",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_mysql.py::TestMySQL.test_mysql",
+          "added": "Corrected the DuckDB output to cast the string to TIMESTAMP instead of DATE. Gave the exact mysql, duckdb and postgres outputs for the MONTH and SECOND TIMESTAMPADD inputs, including the Postgres form `'<str>' + INTERVAL '<n> <UNIT>'`."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.153101,
+      "check": {
+        "units": {
+          "tests/dialects/test_mysql.py::TestMySQL.test_mysql": {
+            "specified": true,
+            "reason": "The diff adds two validate_all cases for TIMESTAMPADD. The issue gives exact expected outputs for both the mysql, duckdb and postgres targets, and both inputs appear in its table. The failure before the fix is the passthrough of TIMESTAMPADD, which the issue describes. The MySQL parser lacks a TIMESTAMPADD mapping, and the duckdb generator already handles TimestampAdd through the binary-interval-op path, so the duckdb output follows from the parser fix. The postgres output needs a new transform, but the issue specifies the exact format, so a reasonable fix can match it. Nothing in the test depends on an unstated name or message."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0134998
+      }
+    }
+  ],
+  "statement_sha": "7426a47208ade71b"
+}

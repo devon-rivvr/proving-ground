@@ -1,0 +1,49 @@
+{
+  "task": 8856,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:33:32+00:00",
+  "original_statement_sha": "0e646badfe677c94",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected output, case by case:\n\n- SQLite \u2192 DuckDB: `SELECT a IS b, a IS NOT b FROM t` should become `SELECT a IS NOT DISTINCT FROM b, a IS DISTINCT FROM b FROM t`. For `IS NOT`, use the `IS DISTINCT FROM` form, not `NOT ... IS NOT DISTINCT FROM`.\n- SQLite \u2192 Postgres: `SELECT a IS b FROM t` should become `SELECT a IS NOT DISTINCT FROM b FROM t`.\n- When SQLite is both read and written, the native `IS` / `IS NOT` syntax should come back unchanged:\n  - `SELECT a IS b, a IS NOT b FROM t` \u2192 `SELECT a IS b, a IS NOT b FROM t`\n  - `SELECT * FROM station WHERE city IS NOT ''` \u2192 unchanged (today it becomes `NOT city IS ''`)\n  - `SELECT * FROM t WHERE NULL IS y` \u2192 unchanged\n  - `SELECT * FROM t WHERE NULL IS NOT y` \u2192 unchanged (today it becomes `NOT NULL IS y`)\n- The keyword case stays as it is today: `SELECT a IS NULL, a IS NOT NULL FROM t` \u2192 `SELECT a IS NULL, NOT a IS NULL FROM t` in SQLite.",
+  "issue_body": "**Fully reproducible code snippet**\n\n```python\nimport sqlglot, duckdb\n\nsqlglot.transpile(\"SELECT a IS b, a IS NOT b FROM t\", read=\"sqlite\", write=\"duckdb\")[0]\n# SELECT a IS b, NOT a IS b FROM t\n\ncon = duckdb.connect()\ncon.execute(\"CREATE TABLE t(a INT, b INT); INSERT INTO t VALUES (1, 1), (1, NULL), (NULL, NULL)\")\ncon.execute(\"SELECT a IS b, NOT a IS b FROM t\")\n# duckdb.ParserException: syntax error at or near \"b\"\n```\n\nIn SQLite, `IS` and `IS NOT` compare any two values and treat NULLs as equal (the query above returns `(1, 0), (0, 1), (1, 0)` there). The SQLite reader builds `exp.Is` with the column on the right, and the DuckDB and Postgres writers print it as `a IS b`, which those dialects only accept with `NULL`, `TRUE`, `FALSE` or `UNKNOWN` on the right. The output is the same for literals (`SELECT 2 IS 2`).\n\nExpected: when the right side of SQLite's `IS` is anything other than one of those keywords, read it as a null-safe comparison, giving `a IS NOT DISTINCT FROM b` / `NOT a IS NOT DISTINCT FROM b` (or `a IS DISTINCT FROM b`) for DuckDB and Postgres.\n\nSeen on main (30.27.1.dev1, 5c101a2); DuckDB 2.0.0, SQLite 3.53.1.\n\n**More detail on the expected behavior**\n\nExpected output, case by case:\n\n- SQLite \u2192 DuckDB: `SELECT a IS b, a IS NOT b FROM t` should become `SELECT a IS NOT DISTINCT FROM b, a IS DISTINCT FROM b FROM t`. For `IS NOT`, use the `IS DISTINCT FROM` form, not `NOT ... IS NOT DISTINCT FROM`.\n- SQLite \u2192 Postgres: `SELECT a IS b FROM t` should become `SELECT a IS NOT DISTINCT FROM b FROM t`.\n- When SQLite is both read and written, the native `IS` / `IS NOT` syntax should come back unchanged:\n  - `SELECT a IS b, a IS NOT b FROM t` \u2192 `SELECT a IS b, a IS NOT b FROM t`\n  - `SELECT * FROM station WHERE city IS NOT ''` \u2192 unchanged (today it becomes `NOT city IS ''`)\n  - `SELECT * FROM t WHERE NULL IS y` \u2192 unchanged\n  - `SELECT * FROM t WHERE NULL IS NOT y` \u2192 unchanged (today it becomes `NOT NULL IS y`)\n- The keyword case stays as it is today: `SELECT a IS NULL, a IS NOT NULL FROM t` \u2192 `SELECT a IS NULL, NOT a IS NULL FROM t` in SQLite.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected output, case by case:\n\n- SQLite \u2192 DuckDB: `SELECT a IS b, a IS NOT b FROM t` should become `SELECT a IS NOT DISTINCT FROM b, a IS DISTINCT FROM b FROM t`. For `IS NOT`, use the `IS DISTINCT FROM` form, not `NOT ... IS NOT DISTINCT FROM`.\n- SQLite \u2192 Postgres: `SELECT a IS b FROM t` should become `SELECT a IS NOT DISTINCT FROM b FROM t`.\n- When SQLite is both read and written, the native `IS` / `IS NOT` syntax should come back unchanged:\n  - `SELECT a IS b, a IS NOT b FROM t` \u2192 `SELECT a IS b, a IS NOT b FROM t`\n  - `SELECT * FROM station WHERE city IS NOT ''` \u2192 unchanged (today it becomes `NOT city IS ''`)\n  - `SELECT * FROM t WHERE NULL IS y` \u2192 unchanged\n  - `SELECT * FROM t WHERE NULL IS NOT y` \u2192 unchanged (today it becomes `NOT NULL IS y`)\n- The keyword case stays as it is today: `SELECT a IS NULL, a IS NOT NULL FROM t` \u2192 `SELECT a IS NULL, NOT a IS NULL FROM t` in SQLite.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_sqlite.py::TestSQLite.test_is_operator_null_safe_comparison",
+          "added": "Says that for DuckDB, IS NOT should become `a IS DISTINCT FROM b`, not `NOT ... IS NOT DISTINCT FROM`. Says the SQLite-to-SQLite output keeps `a IS b, a IS NOT b` unchanged. Says `a IS NOT NULL` still becomes `NOT a IS NULL`."
+        },
+        {
+          "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+          "added": "Says the SQLite-to-SQLite output should keep `city IS NOT ''`, `NULL IS y` and `NULL IS NOT y` unchanged."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.185553,
+      "check": {
+        "units": {
+          "tests/dialects/test_sqlite.py::TestSQLite.test_is_operator_null_safe_comparison": {
+            "specified": true,
+            "reason": "The issue spells out every expected output the hidden test checks: DuckDB output for `a IS b` and `a IS NOT b` (using IS NOT DISTINCT FROM and IS DISTINCT FROM), Postgres output for `a IS b`, SQLite identity round trips for `a IS b`, `a IS NOT b`, and the unchanged `IS NULL` / `NOT a IS NULL` keyword case. The failure before the fix is exactly the DuckDB mismatch the issue describes (`a IS b, NOT a IS b`). The test uses no new names, messages or options, and the issue selects the specific DISTINCT FROM form for IS NOT, so a reasonable fix following the issue would pass it."
+          },
+          "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+            "specified": true,
+            "reason": "The diff changes two SQLite identity tests so that `SELECT * FROM station WHERE city IS NOT ''` and `SELECT * FROM t WHERE NULL IS NOT y` must round-trip unchanged. The issue explicitly lists both queries under \"When SQLite is both read and written\" and says they should come back unchanged, currently becoming `NOT city IS ''` and `NOT NULL IS y`. The failure before the fix (`NOT city IS ''` instead of `city IS NOT ''`) is exactly what the issue describes. The expected output follows from the issue, so a reasonable fix would pass."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0105198
+      }
+    }
+  ],
+  "statement_sha": "04155efb6039afda"
+}

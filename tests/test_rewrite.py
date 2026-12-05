@@ -4,7 +4,7 @@ import pytest
 
 from proving_ground.arena.experiment import Arm
 from proving_ground.config import TARGETS
-from proving_ground.taskpack import rewrite
+from proving_ground.taskpack import rewrite, spec
 from proving_ground.taskpack.model import Task
 
 
@@ -90,3 +90,14 @@ def test_load_rewrite_refuses_a_failed_rewrite_and_a_changed_issue(tmp_path, mon
     (tmp_path / "1.json").write_text(json.dumps(good))
     with pytest.raises(ValueError, match="issue changed"):
         rewrite.load_rewrite(TARGETS["sqlglot"], task(issue_body="Edited."))
+
+
+def test_stored_key_matches_an_older_shorter_key_by_its_tests():
+    t = task(spec={"units": [{"key": "tests/test_black.py::test_x", "tests": ["tests/test_black.py::test_x"]}]})
+    unit = spec.Unit(
+        key="tests/test_black.py::test_x + tests/data/x.toml", source="", tests=["tests/test_black.py::test_x"]
+    )
+    assert rewrite.stored_key(t, unit) == "tests/test_black.py::test_x"
+    other = spec.Unit(key="tests/test_black.py::test_y", source="", tests=["tests/test_black.py::test_y"])
+    with pytest.raises(ValueError, match="no stored label"):
+        rewrite.stored_key(t, other)

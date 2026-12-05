@@ -1,0 +1,41 @@
+{
+  "task": 9144,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:48:05+00:00",
+  "original_statement_sha": "9a10e5214194a9e8",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "When writing DuckDB, a separator that might be NULL should be wrapped as `COALESCE(<separator>, '')`. A separator that is a string literal stays exactly as it is. The SQLite output stays unchanged.\n\n| SQLite input | Expected DuckDB output |\n|---|---|\n| `SELECT GROUP_CONCAT(x, NULL) FROM t` | `SELECT LISTAGG(x, COALESCE(NULL, '')) FROM t` |\n| `SELECT GROUP_CONCAT(x, :separator) FROM t` | `SELECT LISTAGG(x, COALESCE($separator, '')) FROM t` |\n| `SELECT GROUP_CONCAT(x, CAST(NULL AS TEXT)) FROM t` | `SELECT LISTAGG(x, COALESCE(CAST(NULL AS TEXT), '')) FROM t` |\n| `SELECT GROUP_CONCAT(x, NULL ORDER BY y) FILTER(WHERE z > 0) FROM t` | `SELECT LISTAGG(x, COALESCE(NULL, '') ORDER BY y NULLS FIRST) FILTER(WHERE z > 0) FROM t` |\n| `SELECT STRING_AGG(x, NULL) FROM t` | `SELECT LISTAGG(x, COALESCE(NULL, '')) FROM t` |\n| `GROUP_CONCAT(x)` | `LISTAGG(x, ',')` |\n| `GROUP_CONCAT(x, '')` | `LISTAGG(x, '')` |\n| `GROUP_CONCAT(x, ',')` | `LISTAGG(x, ',')` |\n| `GROUP_CONCAT(x, 'NULL')` | `LISTAGG(x, 'NULL')` |\n\nEach of the first four inputs should come back unchanged when written as SQLite. `STRING_AGG(x, NULL)` should be written to SQLite as `SELECT GROUP_CONCAT(x, NULL) FROM t`.",
+  "issue_body": "SQLite ignores a NULL separator and combines the text when joining strings. SQLGlot's translated DuckDB query returns NULL instead, which changes the final result.\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlite3\nimport duckdb\nimport sqlglot\n\nquery = \"SELECT GROUP_CONCAT(x, :separator) FROM t\"\nparameters = {\"separator\": None}\n\nsqlite = sqlite3.connect(\":memory:\")\nsqlite.execute(\"CREATE TABLE t (x TEXT)\")\nsqlite.executemany(\"INSERT INTO t VALUES (?)\", [(\"a\",), (\"b\",)])\n\nduck = duckdb.connect()\nduck.execute(\"CREATE TABLE t (x TEXT)\")\nduck.executemany(\"INSERT INTO t VALUES (?)\", [(\"a\",), (\"b\",)])\n\ngenerated = sqlglot.transpile(query, read=\"sqlite\", write=\"duckdb\")[0]\nprint(generated)\nprint(sqlite.execute(query, parameters).fetchall())\nprint(duck.execute(generated, parameters).fetchall())\n```\n\nObserved on main at `35916abf778be027b31faf00564cf126d8c7dbf0`, SQLite 3.50.4 and DuckDB 2.0.0:\n\n```text\nSELECT LISTAGG(x, $separator) FROM t\n[('ab',)]\n[(None,)]\n```\n\nExpected: both queries return `[('ab',)]`. A literal `GROUP_CONCAT(x, NULL)` has the same mismatch.\n\nAI assistance: OpenAI Codex (GPT-6) was used for investigation, implementation, and testing. The problem description above was supplied by me.\n\n**More detail on the expected behavior**\n\nWhen writing DuckDB, a separator that might be NULL should be wrapped as `COALESCE(<separator>, '')`. A separator that is a string literal stays exactly as it is. The SQLite output stays unchanged.\n\n| SQLite input | Expected DuckDB output |\n|---|---|\n| `SELECT GROUP_CONCAT(x, NULL) FROM t` | `SELECT LISTAGG(x, COALESCE(NULL, '')) FROM t` |\n| `SELECT GROUP_CONCAT(x, :separator) FROM t` | `SELECT LISTAGG(x, COALESCE($separator, '')) FROM t` |\n| `SELECT GROUP_CONCAT(x, CAST(NULL AS TEXT)) FROM t` | `SELECT LISTAGG(x, COALESCE(CAST(NULL AS TEXT), '')) FROM t` |\n| `SELECT GROUP_CONCAT(x, NULL ORDER BY y) FILTER(WHERE z > 0) FROM t` | `SELECT LISTAGG(x, COALESCE(NULL, '') ORDER BY y NULLS FIRST) FILTER(WHERE z > 0) FROM t` |\n| `SELECT STRING_AGG(x, NULL) FROM t` | `SELECT LISTAGG(x, COALESCE(NULL, '')) FROM t` |\n| `GROUP_CONCAT(x)` | `LISTAGG(x, ',')` |\n| `GROUP_CONCAT(x, '')` | `LISTAGG(x, '')` |\n| `GROUP_CONCAT(x, ',')` | `LISTAGG(x, ',')` |\n| `GROUP_CONCAT(x, 'NULL')` | `LISTAGG(x, 'NULL')` |\n\nEach of the first four inputs should come back unchanged when written as SQLite. `STRING_AGG(x, NULL)` should be written to SQLite as `SELECT GROUP_CONCAT(x, NULL) FROM t`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "When writing DuckDB, a separator that might be NULL should be wrapped as `COALESCE(<separator>, '')`. A separator that is a string literal stays exactly as it is. The SQLite output stays unchanged.\n\n| SQLite input | Expected DuckDB output |\n|---|---|\n| `SELECT GROUP_CONCAT(x, NULL) FROM t` | `SELECT LISTAGG(x, COALESCE(NULL, '')) FROM t` |\n| `SELECT GROUP_CONCAT(x, :separator) FROM t` | `SELECT LISTAGG(x, COALESCE($separator, '')) FROM t` |\n| `SELECT GROUP_CONCAT(x, CAST(NULL AS TEXT)) FROM t` | `SELECT LISTAGG(x, COALESCE(CAST(NULL AS TEXT), '')) FROM t` |\n| `SELECT GROUP_CONCAT(x, NULL ORDER BY y) FILTER(WHERE z > 0) FROM t` | `SELECT LISTAGG(x, COALESCE(NULL, '') ORDER BY y NULLS FIRST) FILTER(WHERE z > 0) FROM t` |\n| `SELECT STRING_AGG(x, NULL) FROM t` | `SELECT LISTAGG(x, COALESCE(NULL, '')) FROM t` |\n| `GROUP_CONCAT(x)` | `LISTAGG(x, ',')` |\n| `GROUP_CONCAT(x, '')` | `LISTAGG(x, '')` |\n| `GROUP_CONCAT(x, ',')` | `LISTAGG(x, ',')` |\n| `GROUP_CONCAT(x, 'NULL')` | `LISTAGG(x, 'NULL')` |\n\nEach of the first four inputs should come back unchanged when written as SQLite. `STRING_AGG(x, NULL)` should be written to SQLite as `SELECT GROUP_CONCAT(x, NULL) FROM t`.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_sqlite.py::TestSQLite.test_group_concat_null_separator",
+          "added": "Gave the exact output form `COALESCE(<sep>, '')` for separators that are not string literals (NULL, parameter, CAST(NULL AS TEXT)). Gave the exact DuckDB output for the ORDER BY/FILTER case, including NULLS FIRST, and for STRING_AGG(x, NULL). Stated that string-literal and default separators are left alone, and gave the SQLite round-trip outputs."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.145233,
+      "check": {
+        "units": {
+          "tests/dialects/test_sqlite.py::TestSQLite.test_group_concat_null_separator": {
+            "specified": true,
+            "reason": "The issue gives an explicit table of input and expected DuckDB (and SQLite) output for every case the hidden test checks. The failing assertion (LISTAGG(x, NULL) vs LISTAGG(x, COALESCE(NULL, ''))) is exactly the behavior the issue asks to fix. The issue states that only possibly-NULL separators should be wrapped, and that literal separators stay unchanged, which matches the test's literal cases. Nothing in the test requires an unstated name, message or option."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0125358
+      }
+    }
+  ],
+  "statement_sha": "b2b37c20ccf8747d"
+}

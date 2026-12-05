@@ -1,0 +1,49 @@
+{
+  "task": 5634,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:21:24+00:00",
+  "original_statement_sha": "dffeab6338bb3689",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "This isn't limited to a top-level `# fmt: off`. Whenever a `# fmt: off` is never closed by `# fmt: on`, every empty line at the end of the file must be kept exactly as written, however many there are. This holds even when the directive is nested inside a function or block, and with both `\\n` and `\\r\\n` line endings. Each of these files should come out byte-for-byte unchanged, and `format_file_in_place` should report no change:\n\n```\n# fmt: off\nx = 1\n# tail comment\n<empty>\n```\n```\n# fmt: off\nx = 1\n<empty>\n<empty>\n<empty>\n```\n```\ndef f():\n    # fmt: off\n    x = 1\n    # tail comment\n<empty>\n```\n```\ndef f():\n    if condition:\n        # fmt: off\n        x = 1\n<empty>\n<empty>\n```\n```\ndef f():\n    if condition:\n        # fmt: off\n        x = 1\n        # inner tail\n    # outer tail\n<empty>\n<empty>\n```\n(`<empty>` is an empty line. The file also ends with a newline after the last line shown. The `def f():\\n    # fmt: off\\n    x = 1\\n\\n` variant should also stay unchanged.)\n\nCode before the `# fmt: off` is still formatted as normal. Only the trailing region keeps its original form, including its trailing blank lines:\n\n`\"def f(  a,  b  ):\\n    # fmt: off\\n    x =    1   + 2\\n\\n\\n\"` \u2192 `\"def f(a, b):\\n    # fmt: off\\n    x =    1   + 2\\n\\n\\n\"`",
+  "issue_body": "Operating system: Linux Mint\r\nPython version: 3.6.6\r\n*Black* version: latest\r\nDoes also happen on master: yes\r\n\r\nThe following file:\r\n```\r\n# fmt: off\r\n\r\nprint(\"hello\")\r\n\r\n```\r\ngets trimmed to:\r\n```\r\n# fmt: off\r\n\r\nprint(\"hello\")\r\n```\r\n\r\nIOW, if the file ends with empty lines, they are removed.\n\n**More detail on the expected behavior**\n\nThis isn't limited to a top-level `# fmt: off`. Whenever a `# fmt: off` is never closed by `# fmt: on`, every empty line at the end of the file must be kept exactly as written, however many there are. This holds even when the directive is nested inside a function or block, and with both `\\n` and `\\r\\n` line endings. Each of these files should come out byte-for-byte unchanged, and `format_file_in_place` should report no change:\n\n```\n# fmt: off\nx = 1\n# tail comment\n<empty>\n```\n```\n# fmt: off\nx = 1\n<empty>\n<empty>\n<empty>\n```\n```\ndef f():\n    # fmt: off\n    x = 1\n    # tail comment\n<empty>\n```\n```\ndef f():\n    if condition:\n        # fmt: off\n        x = 1\n<empty>\n<empty>\n```\n```\ndef f():\n    if condition:\n        # fmt: off\n        x = 1\n        # inner tail\n    # outer tail\n<empty>\n<empty>\n```\n(`<empty>` is an empty line. The file also ends with a newline after the last line shown. The `def f():\\n    # fmt: off\\n    x = 1\\n\\n` variant should also stay unchanged.)\n\nCode before the `# fmt: off` is still formatted as normal. Only the trailing region keeps its original form, including its trailing blank lines:\n\n`\"def f(  a,  b  ):\\n    # fmt: off\\n    x =    1   + 2\\n\\n\\n\"` \u2192 `\"def f(a, b):\\n    # fmt: off\\n    x =    1   + 2\\n\\n\\n\"`\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "This isn't limited to a top-level `# fmt: off`. Whenever a `# fmt: off` is never closed by `# fmt: on`, every empty line at the end of the file must be kept exactly as written, however many there are. This holds even when the directive is nested inside a function or block, and with both `\\n` and `\\r\\n` line endings. Each of these files should come out byte-for-byte unchanged, and `format_file_in_place` should report no change:\n\n```\n# fmt: off\nx = 1\n# tail comment\n<empty>\n```\n```\n# fmt: off\nx = 1\n<empty>\n<empty>\n<empty>\n```\n```\ndef f():\n    # fmt: off\n    x = 1\n    # tail comment\n<empty>\n```\n```\ndef f():\n    if condition:\n        # fmt: off\n        x = 1\n<empty>\n<empty>\n```\n```\ndef f():\n    if condition:\n        # fmt: off\n        x = 1\n        # inner tail\n    # outer tail\n<empty>\n<empty>\n```\n(`<empty>` is an empty line. The file also ends with a newline after the last line shown. The `def f():\\n    # fmt: off\\n    x = 1\\n\\n` variant should also stay unchanged.)\n\nCode before the `# fmt: off` is still formatted as normal. Only the trailing region keeps its original form, including its trailing blank lines:\n\n`\"def f(  a,  b  ):\\n    # fmt: off\\n    x =    1   + 2\\n\\n\\n\"` \u2192 `\"def f(a, b):\\n    # fmt: off\\n    x =    1   + 2\\n\\n\\n\"`",
+      "units_addressed": [
+        {
+          "key": "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_formats_preceding_code_and_preserves_trailing",
+          "added": "Added the exact input and output: the code before a nested unclosed fmt: off is formatted, and the verbatim region keeps all of its trailing blank lines."
+        },
+        {
+          "key": "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_trailing_blank_lines",
+          "added": "Stated that every number of trailing empty lines is kept for an unclosed fmt: off at any nesting level, including the dedented '# outer tail' case, with both LF and CRLF. Listed the cases that must stay unchanged and must not be reported as changed."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.049705,
+      "check": {
+        "units": {
+          "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_formats_preceding_code_and_preserves_trailing": {
+            "specified": true,
+            "reason": "The issue gives this exact input and expected output as an example of the required behavior. The failure before the fix is the trailing blank lines being trimmed, which the issue explicitly says must be kept. The test uses only the existing format_file_contents API with DEFAULT_MODE, so no unstated names or messages are needed."
+          },
+          "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_trailing_blank_lines": {
+            "specified": true,
+            "reason": "The issue states the required behavior directly: when `# fmt: off` is never closed, trailing empty lines at end of file must be kept byte-for-byte, regardless of count, nesting depth, or line ending (\\n or \\r\\n), and format_file_in_place must report no change. The hidden test's cases are exactly these examples, and it checks only that the file is unchanged and `changed` is False. The failing output (changed=True) matches the reported bug of trailing blank lines being stripped. A reasonable fix that preserves the unformatted trailing region satisfies the test, so nothing in it depends on unstated names, messages, or choices."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.008763799999999999
+      }
+    }
+  ],
+  "statement_sha": "ad939290632f89b5"
+}

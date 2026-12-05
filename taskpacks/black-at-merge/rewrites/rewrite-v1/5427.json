@@ -1,0 +1,41 @@
+{
+  "task": 5427,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:12:42+00:00",
+  "original_statement_sha": "85fb21464a6d511d",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected output under `--unstable` for some related cases:\n\n1. Function with parameters (the case in the issue). It should become:\n   ```python\n   def frobnicate(a) -> (\n       \"ThisIsTrulyUnreasonablyExtremelyLongClassName |\"\n       \" list[ThisIsTrulyUnreasonablyExtremelyLongClassName]\"\n   ):\n       pass\n   ```\n   The parameter list stays `(a)` and is not exploded.\n\n2. If the line ends in a pragma comment, the string must not be split, and the whole line stays exactly as written:\n   ```python\n   def with_type_ignore(a) -> \"ThisIsTrulyUnreasonablyExtremelyLongClassName | list[ThisIsTrulyUnreasonablyExtremelyLongClassName]\":  # type: ignore\n       pass\n\n   def with_fmt_skip(a) -> \"ThisIsTrulyUnreasonablyExtremelyLongClassName | list[ThisIsTrulyUnreasonablyExtremelyLongClassName]\":  # fmt: skip\n       pass\n   ```\n\n3. A string with no spaces cannot be split. It is left alone, and the formatter falls back to exploding the parameters, as it does today:\n   ```python\n   def with_unsplittable_string(a) -> \"ThisIsTrulyUnreasonablyExtremelyLongClassNameWithoutAnySpacesWhatsoeverAndEvenMoreCharacters\":\n       pass\n   ```\n   should become\n   ```python\n   def with_unsplittable_string(\n       a,\n   ) -> \"ThisIsTrulyUnreasonablyExtremelyLongClassNameWithoutAnySpacesWhatsoeverAndEvenMoreCharacters\":\n       pass\n   ```",
+  "issue_body": "**Describe the bug**\r\nThis was first reported in #2699, and thought resolved in #2990, except that only solved the specific case of the function having no parameters. \r\n<!-- A clear and concise description of what the bug is. -->\r\n\r\n**To Reproduce**\r\nRun the test `return_annotation_brackets_string`:\r\n\r\nhttps://github.com/psf/black/blob/3a2d76c7bcf39e852f3b379b76537d7847ed4225/tests/data/preview/return_annotation_brackets_string.py#L1-L23\r\n\r\nThe second function should be formatted exactly the same as the first one.\n\n**More detail on the expected behavior**\n\nExpected output under `--unstable` for some related cases:\n\n1. Function with parameters (the case in the issue). It should become:\n   ```python\n   def frobnicate(a) -> (\n       \"ThisIsTrulyUnreasonablyExtremelyLongClassName |\"\n       \" list[ThisIsTrulyUnreasonablyExtremelyLongClassName]\"\n   ):\n       pass\n   ```\n   The parameter list stays `(a)` and is not exploded.\n\n2. If the line ends in a pragma comment, the string must not be split, and the whole line stays exactly as written:\n   ```python\n   def with_type_ignore(a) -> \"ThisIsTrulyUnreasonablyExtremelyLongClassName | list[ThisIsTrulyUnreasonablyExtremelyLongClassName]\":  # type: ignore\n       pass\n\n   def with_fmt_skip(a) -> \"ThisIsTrulyUnreasonablyExtremelyLongClassName | list[ThisIsTrulyUnreasonablyExtremelyLongClassName]\":  # fmt: skip\n       pass\n   ```\n\n3. A string with no spaces cannot be split. It is left alone, and the formatter falls back to exploding the parameters, as it does today:\n   ```python\n   def with_unsplittable_string(a) -> \"ThisIsTrulyUnreasonablyExtremelyLongClassNameWithoutAnySpacesWhatsoeverAndEvenMoreCharacters\":\n       pass\n   ```\n   should become\n   ```python\n   def with_unsplittable_string(\n       a,\n   ) -> \"ThisIsTrulyUnreasonablyExtremelyLongClassNameWithoutAnySpacesWhatsoeverAndEvenMoreCharacters\":\n       pass\n   ```\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected output under `--unstable` for some related cases:\n\n1. Function with parameters (the case in the issue). It should become:\n   ```python\n   def frobnicate(a) -> (\n       \"ThisIsTrulyUnreasonablyExtremelyLongClassName |\"\n       \" list[ThisIsTrulyUnreasonablyExtremelyLongClassName]\"\n   ):\n       pass\n   ```\n   The parameter list stays `(a)` and is not exploded.\n\n2. If the line ends in a pragma comment, the string must not be split, and the whole line stays exactly as written:\n   ```python\n   def with_type_ignore(a) -> \"ThisIsTrulyUnreasonablyExtremelyLongClassName | list[ThisIsTrulyUnreasonablyExtremelyLongClassName]\":  # type: ignore\n       pass\n\n   def with_fmt_skip(a) -> \"ThisIsTrulyUnreasonablyExtremelyLongClassName | list[ThisIsTrulyUnreasonablyExtremelyLongClassName]\":  # fmt: skip\n       pass\n   ```\n\n3. A string with no spaces cannot be split. It is left alone, and the formatter falls back to exploding the parameters, as it does today:\n   ```python\n   def with_unsplittable_string(a) -> \"ThisIsTrulyUnreasonablyExtremelyLongClassNameWithoutAnySpacesWhatsoeverAndEvenMoreCharacters\":\n       pass\n   ```\n   should become\n   ```python\n   def with_unsplittable_string(\n       a,\n   ) -> \"ThisIsTrulyUnreasonablyExtremelyLongClassNameWithoutAnySpacesWhatsoeverAndEvenMoreCharacters\":\n       pass\n   ```",
+      "units_addressed": [
+        {
+          "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_return_annotation_brackets_string.py",
+          "added": "Exact output for the parameter case (the params stay `(a)`, and the split string goes inside parentheses). Lines with `# type: ignore` or `# fmt: skip` pragmas must stay unchanged and unsplit. A string with no spaces stays intact, and the parameter list is exploded to `a,` on its own line."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.049145,
+      "check": {
+        "units": {
+          "tests/test_format.py::test_simple_format + tests/data/cases/preview_return_annotation_brackets_string.py": {
+            "specified": true,
+            "reason": "The issue spells out each behavior the hidden test checks: splitting the string when parameters are present (with the same output shape as the existing no-parameter case, which the issue says it should match), leaving strings alone when followed by a pragma (# type: ignore and # fmt: skip), and falling back to exploding parameters for unsplittable strings. The expected output in the test matches the examples in the issue, and the split layout is determined by the existing no-parameter behavior the issue points to. The failure before the fix is the parameter-explosion output for the frobnicate(a) case, which is exactly the bug described. Nothing in the test requires an unstated name, message or option."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0122718
+      }
+    }
+  ],
+  "statement_sha": "b58ba6148a7c0515"
+}

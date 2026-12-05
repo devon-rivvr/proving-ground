@@ -1,0 +1,41 @@
+{
+  "task": 7855,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:09:15+00:00",
+  "original_statement_sha": "1b262858de2d950b",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected BigQuery output (reading Postgres) for these cases:\n\n- With no alias, the generated column/alias is named `_gen_series_value`:\n  `SELECT GENERATE_SERIES(1, 5)` \u2192 `SELECT _gen_series_value FROM UNNEST(GENERATE_ARRAY(1, 5)) AS _gen_series_value`\n- With an alias, the alias name is reused:\n  `SELECT GENERATE_SERIES(1, 5) AS x` \u2192 `SELECT x FROM UNNEST(GENERATE_ARRAY(1, 5)) AS x`\n- WHERE, ORDER BY and LIMIT stay in place:\n  `SELECT GENERATE_SERIES(1, 5) AS x WHERE x > 2 ORDER BY x DESC LIMIT 3` \u2192 `SELECT x FROM UNNEST(GENERATE_ARRAY(1, 5)) AS x WHERE x > 2 ORDER BY x DESC NULLS FIRST LIMIT 3`\n- If there is already a FROM, the series is added with CROSS JOIN:\n  `SELECT y, GENERATE_SERIES(1, 3) AS g FROM t` \u2192 `SELECT y, g FROM t CROSS JOIN UNNEST(GENERATE_ARRAY(1, 3)) AS g`\n- Several series in one SELECT become chained CROSS JOINs, in projection order:\n  `SELECT GENERATE_SERIES(1, 2) AS a, GENERATE_SERIES(11, 13) AS b` \u2192 `SELECT a, b FROM UNNEST(GENERATE_ARRAY(1, 2)) AS a CROSS JOIN UNNEST(GENERATE_ARRAY(11, 13)) AS b`\n  `SELECT y, GENERATE_SERIES(1, 2) AS a, GENERATE_SERIES(11, 13) AS b FROM t` \u2192 `SELECT y, a, b FROM t CROSS JOIN UNNEST(GENERATE_ARRAY(1, 2)) AS a CROSS JOIN UNNEST(GENERATE_ARRAY(11, 13)) AS b`\n\nWhen writing Postgres, all of these should stay exactly as they were written.",
+  "issue_body": "I believe this is a similar issue to #3818.\n\nThe input postgres sql generates one row for each item in the series, but the transpiled bigquery output is a single row with an array of items.\n\n```\nimport sqlglot\nsqlglot.transpile(\"SELECT generate_series(2020, 2024) AS year\",read=\"postgres\",write=\"bigquery\")\n```\ntranspiled query\n\n```\nSELECT GENERATE_ARRAY(2020, 2024) AS year\nyear\n[2020,2021,2022,2023,2024]\n```\n\n```\npostgres=# SELECT generate_series(2020, 2024) AS year;\n year \n------\n 2020\n 2021\n 2022\n 2023\n 2024\n```\n\nI would expect the transpiled output to look like this:\n\n```\nSELECT YEAR FROM UNNEST(GENERATE_ARRAY(2020, 2024)) AS YEAR \n\nYEAR\n2020\n2021\n2022\n2023\n2024\n```\n\n**More detail on the expected behavior**\n\nExpected BigQuery output (reading Postgres) for these cases:\n\n- With no alias, the generated column/alias is named `_gen_series_value`:\n  `SELECT GENERATE_SERIES(1, 5)` \u2192 `SELECT _gen_series_value FROM UNNEST(GENERATE_ARRAY(1, 5)) AS _gen_series_value`\n- With an alias, the alias name is reused:\n  `SELECT GENERATE_SERIES(1, 5) AS x` \u2192 `SELECT x FROM UNNEST(GENERATE_ARRAY(1, 5)) AS x`\n- WHERE, ORDER BY and LIMIT stay in place:\n  `SELECT GENERATE_SERIES(1, 5) AS x WHERE x > 2 ORDER BY x DESC LIMIT 3` \u2192 `SELECT x FROM UNNEST(GENERATE_ARRAY(1, 5)) AS x WHERE x > 2 ORDER BY x DESC NULLS FIRST LIMIT 3`\n- If there is already a FROM, the series is added with CROSS JOIN:\n  `SELECT y, GENERATE_SERIES(1, 3) AS g FROM t` \u2192 `SELECT y, g FROM t CROSS JOIN UNNEST(GENERATE_ARRAY(1, 3)) AS g`\n- Several series in one SELECT become chained CROSS JOINs, in projection order:\n  `SELECT GENERATE_SERIES(1, 2) AS a, GENERATE_SERIES(11, 13) AS b` \u2192 `SELECT a, b FROM UNNEST(GENERATE_ARRAY(1, 2)) AS a CROSS JOIN UNNEST(GENERATE_ARRAY(11, 13)) AS b`\n  `SELECT y, GENERATE_SERIES(1, 2) AS a, GENERATE_SERIES(11, 13) AS b FROM t` \u2192 `SELECT y, a, b FROM t CROSS JOIN UNNEST(GENERATE_ARRAY(1, 2)) AS a CROSS JOIN UNNEST(GENERATE_ARRAY(11, 13)) AS b`\n\nWhen writing Postgres, all of these should stay exactly as they were written.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected BigQuery output (reading Postgres) for these cases:\n\n- With no alias, the generated column/alias is named `_gen_series_value`:\n  `SELECT GENERATE_SERIES(1, 5)` \u2192 `SELECT _gen_series_value FROM UNNEST(GENERATE_ARRAY(1, 5)) AS _gen_series_value`\n- With an alias, the alias name is reused:\n  `SELECT GENERATE_SERIES(1, 5) AS x` \u2192 `SELECT x FROM UNNEST(GENERATE_ARRAY(1, 5)) AS x`\n- WHERE, ORDER BY and LIMIT stay in place:\n  `SELECT GENERATE_SERIES(1, 5) AS x WHERE x > 2 ORDER BY x DESC LIMIT 3` \u2192 `SELECT x FROM UNNEST(GENERATE_ARRAY(1, 5)) AS x WHERE x > 2 ORDER BY x DESC NULLS FIRST LIMIT 3`\n- If there is already a FROM, the series is added with CROSS JOIN:\n  `SELECT y, GENERATE_SERIES(1, 3) AS g FROM t` \u2192 `SELECT y, g FROM t CROSS JOIN UNNEST(GENERATE_ARRAY(1, 3)) AS g`\n- Several series in one SELECT become chained CROSS JOINs, in projection order:\n  `SELECT GENERATE_SERIES(1, 2) AS a, GENERATE_SERIES(11, 13) AS b` \u2192 `SELECT a, b FROM UNNEST(GENERATE_ARRAY(1, 2)) AS a CROSS JOIN UNNEST(GENERATE_ARRAY(11, 13)) AS b`\n  `SELECT y, GENERATE_SERIES(1, 2) AS a, GENERATE_SERIES(11, 13) AS b FROM t` \u2192 `SELECT y, a, b FROM t CROSS JOIN UNNEST(GENERATE_ARRAY(1, 2)) AS a CROSS JOIN UNNEST(GENERATE_ARRAY(11, 13)) AS b`\n\nWhen writing Postgres, all of these should stay exactly as they were written.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+          "added": "Gave the exact BigQuery output for each case: the placeholder name `_gen_series_value` when there is no alias, reuse of an existing alias, WHERE/ORDER BY (DESC NULLS FIRST)/LIMIT kept in place, CROSS JOIN when there is already a FROM, and chained CROSS JOINs for several series. Also stated that Postgres output stays unchanged."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.21962500000000001,
+      "check": {
+        "units": {
+          "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+            "specified": true,
+            "reason": "The diff only adds validate_all cases for Postgres GENERATE_SERIES transpiled to BigQuery, and the issue spells out the exact expected BigQuery output for each of them: the no-alias naming (_gen_series_value), the aliased case, WHERE/ORDER BY/LIMIT staying in place (including NULLS FIRST, which is BigQuery's default null ordering for DESC), the CROSS JOIN case with an existing FROM, and chained CROSS JOINs for multiple series. The Postgres round-trip expectations (output unchanged) are also stated in the issue. The failing assertion (the current output is just GENERATE_ARRAY(1, 5) with no UNNEST) is exactly the behavior the issue asks to change. Nothing in the test requires an unstated name, message, or option beyond the _gen_series_value name the issue itself gives."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0112358
+      }
+    }
+  ],
+  "statement_sha": "70f146de32160861"
+}

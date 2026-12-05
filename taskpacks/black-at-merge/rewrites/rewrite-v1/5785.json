@@ -1,0 +1,45 @@
+{
+  "task": 5785,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:24:57+00:00",
+  "original_statement_sha": "ffee4fa77b2a0bc2",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "One related case: if a valid config file is passed explicitly with `--config`, a malformed `pyproject.toml` in the project directory must not cause an error. For example, in a directory that contains:\n- `pyproject.toml` with the content `[tool.black\\nline-length = 88\\n` (malformed)\n- `valid.toml` with the content `[tool.black]\\nline-length = 88\\n`\n- `example.py` with the content `x = 1\\n`\n\nrunning `black --config valid.toml --check example.py` should behave as if the malformed `pyproject.toml` were not there. It should use `valid.toml`, report the file as unchanged, and exit with code 0. Right now this case also crashes with the `TOMLDecodeError` traceback.",
+  "issue_body": "Describe the bug\nWhen `pyproject.toml` in (or above) the current directory is malformed, black crashes with an unhandled `tomllib.TOMLDecodeError` traceback instead of a clean error message. The same file passed via `--config` gives a clean error, so the two paths are inconsistent.\nTo Reproduce:\n```sh\nmkdir repro && cd repro\nprintf 'x=1\\n' > example.py\nprintf '[tool.black\\nline-length = 88\\n' > pyproject.toml\nblack --check example.py\n```\nThe output ends with:\n```\ntomllib.TOMLDecodeError: Expected ']' at the end of a table declaration (at line 1, column 12)\n```\nwith the traceback going through `src/black/files.py` (`_find_project_root_cached` calling `_load_toml` with no error handling).\nExpected behavior: A short error like the one `--config` already produces for the same file:\n```\nError: Could not open file 'pyproject.toml': Error reading configuration file: Expected ']' at the end of a table declaration (at line 1, column 12)\n```\nAdditional context: This also happens when the malformed file has no `[tool.black]` section at all (e.g. a broken `[project` table), because black parses the file to check for a `[tool.black]` section while finding the project root. A valid `pyproject.toml` works normally, so the malformed TOML is the trigger.\nEnvironment: Black's version: main (0.1.dev1+g70fef3431), OS and Python version: Linux / Python 3.12.3.\n\n**More detail on the expected behavior**\n\nOne related case: if a valid config file is passed explicitly with `--config`, a malformed `pyproject.toml` in the project directory must not cause an error. For example, in a directory that contains:\n- `pyproject.toml` with the content `[tool.black\\nline-length = 88\\n` (malformed)\n- `valid.toml` with the content `[tool.black]\\nline-length = 88\\n`\n- `example.py` with the content `x = 1\\n`\n\nrunning `black --config valid.toml --check example.py` should behave as if the malformed `pyproject.toml` were not there. It should use `valid.toml`, report the file as unchanged, and exit with code 0. Right now this case also crashes with the `TOMLDecodeError` traceback.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "One related case: if a valid config file is passed explicitly with `--config`, a malformed `pyproject.toml` in the project directory must not cause an error. For example, in a directory that contains:\n- `pyproject.toml` with the content `[tool.black\\nline-length = 88\\n` (malformed)\n- `valid.toml` with the content `[tool.black]\\nline-length = 88\\n`\n- `example.py` with the content `x = 1\\n`\n\nrunning `black --config valid.toml --check example.py` should behave as if the malformed `pyproject.toml` were not there. It should use `valid.toml`, report the file as unchanged, and exit with code 0. Right now this case also crashes with the `TOMLDecodeError` traceback.",
+      "units_addressed": [
+        {
+          "key": "tests/test_black.py::BlackTestCase.test_cli_with_explicit_valid_config_ignores_malformed_project_toml",
+          "added": "Said that when --config points to a valid config, a malformed pyproject.toml in the project root is ignored and black --check exits with code 0 for an already-formatted file."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.057761,
+      "check": {
+        "units": {
+          "tests/test_black.py::BlackTestCase.test_cli_rejects_malformed_pyproject_toml_without_traceback": {
+            "specified": true,
+            "reason": "The issue asks that a malformed pyproject.toml found during project-root discovery produce the clean 'Error reading configuration file: ...' error instead of a traceback, and it gives the expected message format. The test's cases (malformed black table, malformed project table, both with and without --config) match the issue's scenarios. The exit code 1 comes from click's ClickException/FileError. The invalid-UTF-8 case is the only point beyond the issue's examples, but it falls under the same general 'malformed file -> clean error' requirement, and the existing explicit-config handling already reports it as a ValueError with that message. A reasonable fix that catches the ValueError family in discovery passes the test."
+          },
+          "tests/test_black.py::BlackTestCase.test_cli_with_explicit_valid_config_ignores_malformed_project_toml": {
+            "specified": true,
+            "reason": "The issue explicitly describes this exact scenario: a malformed pyproject.toml in the project directory, a valid config passed via --config, and the source file `x = 1`. It states the expected result: black should ignore the malformed pyproject.toml, use the explicit config, report the file unchanged, and exit with code 0. The failure before the fix is the TOMLDecodeError traceback that the issue describes. The test asserts only exit code 0, so a reasonable fix that stops the crash in find_project_root would pass it without any unstated message or interface."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0066678
+      }
+    }
+  ],
+  "statement_sha": "d959d2585f37c451"
+}

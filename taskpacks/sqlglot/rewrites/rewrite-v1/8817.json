@@ -1,0 +1,45 @@
+{
+  "task": 8817,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:33:11+00:00",
+  "original_statement_sha": "2b3bd9ce8266249f",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "The DuckDB output should always be cast back to the input's type when that type is known, for timestamp inputs too, whatever the unit (date part or time part):\n\n- `DATE_TRUNC('YEAR', CAST('2024-06-15' AS DATE))` \u2192 `CAST(DATE_TRUNC('YEAR', CAST('2024-06-15' AS DATE)) AS DATE)`\n- `DATE_TRUNC('HOUR', CAST('2026-01-01 00:00:00' AS TIMESTAMP))` \u2192 `CAST(DATE_TRUNC('HOUR', CAST('2026-01-01 00:00:00' AS TIMESTAMP)) AS TIMESTAMP)`\n- `DATE_TRUNC(YEAR, TIMESTAMP '2026-01-01 00:00:00')` \u2192 `CAST(DATE_TRUNC('YEAR', CAST('2026-01-01 00:00:00' AS TIMESTAMP)) AS TIMESTAMP)`\n- `DATE_TRUNC(MONTH, CAST('2024-06-15 14:23:45' AS TIMESTAMPTZ))` \u2192 `CAST(DATE_TRUNC('MONTH', CAST('2024-06-15 14:23:45' AS TIMESTAMPTZ)) AS TIMESTAMPTZ)`",
+  "issue_body": "**Fully reproducible code snippet**\n\n`DATE_TRUNC` on a `DATE` returns a `DATE` in Snowflake but a `TIMESTAMP` in DuckDB, and the Snowflake to DuckDB transpilation passes the call through unchanged. Checked on `main` (feb0e08) with DuckDB 2.0.0:\n\n```python\nimport duckdb, sqlglot\n\nsql = sqlglot.transpile(\"SELECT DATE_TRUNC('MONTH', CAST('2024-05-09' AS DATE))\", read=\"snowflake\", write=\"duckdb\")[0]\nprint(sql)  # SELECT DATE_TRUNC('MONTH', CAST('2024-05-09' AS DATE))\n\ncon = duckdb.connect()\nprint(con.execute(sql).fetchall(), con.description[0][1])\n# [(datetime.datetime(2024, 5, 1, 0, 0),)] TIMESTAMP\n```\n\nOn Snowflake the same query returns `datetime.date(2024, 5, 1)` as a `DATE` (checked on a live account, 10.38). The same applies to `TRUNC(<date>, 'MONTH')`, and to a time part on a date: `DATE_TRUNC('HOUR', <date>)` returns the date unchanged as a `DATE`.\n\nExpected, when the argument is known to be a `DATE`: `SELECT CAST(DATE_TRUNC('MONTH', CAST('2024-05-09' AS DATE)) AS DATE)` or equivalent.\n\n**Official Documentation**\n\n- Snowflake DATE_TRUNC: \"The returned value is the same type as the input value.\" https://docs.snowflake.com/en/sql-reference/functions/date_trunc\n- DuckDB `date_trunc(part, date)` returns `TIMESTAMP`: https://duckdb.org/docs/stable/sql/functions/date\n\n**More detail on the expected behavior**\n\nThe DuckDB output should always be cast back to the input's type when that type is known, for timestamp inputs too, whatever the unit (date part or time part):\n\n- `DATE_TRUNC('YEAR', CAST('2024-06-15' AS DATE))` \u2192 `CAST(DATE_TRUNC('YEAR', CAST('2024-06-15' AS DATE)) AS DATE)`\n- `DATE_TRUNC('HOUR', CAST('2026-01-01 00:00:00' AS TIMESTAMP))` \u2192 `CAST(DATE_TRUNC('HOUR', CAST('2026-01-01 00:00:00' AS TIMESTAMP)) AS TIMESTAMP)`\n- `DATE_TRUNC(YEAR, TIMESTAMP '2026-01-01 00:00:00')` \u2192 `CAST(DATE_TRUNC('YEAR', CAST('2026-01-01 00:00:00' AS TIMESTAMP)) AS TIMESTAMP)`\n- `DATE_TRUNC(MONTH, CAST('2024-06-15 14:23:45' AS TIMESTAMPTZ))` \u2192 `CAST(DATE_TRUNC('MONTH', CAST('2024-06-15 14:23:45' AS TIMESTAMPTZ)) AS TIMESTAMPTZ)`\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "The DuckDB output should always be cast back to the input's type when that type is known, for timestamp inputs too, whatever the unit (date part or time part):\n\n- `DATE_TRUNC('YEAR', CAST('2024-06-15' AS DATE))` \u2192 `CAST(DATE_TRUNC('YEAR', CAST('2024-06-15' AS DATE)) AS DATE)`\n- `DATE_TRUNC('HOUR', CAST('2026-01-01 00:00:00' AS TIMESTAMP))` \u2192 `CAST(DATE_TRUNC('HOUR', CAST('2026-01-01 00:00:00' AS TIMESTAMP)) AS TIMESTAMP)`\n- `DATE_TRUNC(YEAR, TIMESTAMP '2026-01-01 00:00:00')` \u2192 `CAST(DATE_TRUNC('YEAR', CAST('2026-01-01 00:00:00' AS TIMESTAMP)) AS TIMESTAMP)`\n- `DATE_TRUNC(MONTH, CAST('2024-06-15 14:23:45' AS TIMESTAMPTZ))` \u2192 `CAST(DATE_TRUNC('MONTH', CAST('2024-06-15 14:23:45' AS TIMESTAMPTZ)) AS TIMESTAMPTZ)`",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_timestamps",
+          "added": "Said that timestamp and timestamptz inputs are also cast back to their own type, for both date-part and time-part units, with the exact outputs for the HOUR/TIMESTAMP, YEAR/TIMESTAMP literal and MONTH/TIMESTAMPTZ cases plus the YEAR/DATE case."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.23593040000000004,
+      "check": {
+        "units": {
+          "tests/dialects/test_snowflake.py::TestSnowflake.test_date_trunc_preserves_date": {
+            "specified": true,
+            "reason": "The issue states the rule the test checks: when the input is known to be a DATE (or timestamp), the DuckDB output of DATE_TRUNC, and TRUNC(<date>, unit), should be wrapped in CAST back to the input type, with the exact output form given. It explicitly covers the DATE with MONTH/date-unit case, the DATE with HOUR/time-unit case, and TRUNC(<date>, 'MONTH'). It also says the cast applies only when the type is known, which matches the unknown-type `DATE_TRUNC('MONTH', d)` expectation. The TRUNCATE alias already maps to the same builder in the Snowflake parser, and the nested and CURRENT_DATE cases follow from applying the same rule with existing type annotation. The failure (missing CAST around DATE_TRUNC on a DATE) is exactly the bug described, so a reasonable fix is judged by the issue's stated behavior."
+          },
+          "tests/dialects/test_snowflake.py::TestSnowflake.test_timestamps": {
+            "specified": true,
+            "reason": "The issue states the rule: when the DATE_TRUNC argument's type is known, the DuckDB output must be cast back to that type, for any unit and for timestamp inputs too. It gives the exact expected outputs for DATE with YEAR, TIMESTAMP with HOUR and YEAR, and TIMESTAMPTZ with MONTH. The diff's new expectations (CAST(... AS DATE), CAST(... AS TIMESTAMP), CAST(... AS TIMESTAMPTZ)) follow from that rule. The unchanged cases (TIME with dummy date, WEEK on CURRENT_DATE) are pre-existing expectations that a reasonable fix should keep, so they do not add unspecified requirements."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.013435800000000001
+      }
+    }
+  ],
+  "statement_sha": "71db6f2ad91d89ef"
+}

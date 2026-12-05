@@ -1,0 +1,73 @@
+{
+  "task": 8532,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:24:14+00:00",
+  "original_statement_sha": "949ee87898f5b69b",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Here are the exact outputs I expect from the related integer-division and truncation paths:\n\n- **Integer division (`x DIV y` in Hive/Spark, `x // y` in DuckDB):**\n  - Written to Presto, it should become `CAST(TRUNCATE(CAST(x AS DOUBLE) / y) AS BIGINT)`. Today it is `CAST(CAST(x AS DOUBLE) / y AS INTEGER)`.\n  - Written to the default (sqlglot) dialect, it should become `CAST(x / 1 AS BIGINT)`. The integer cast target should be `BIGINT`, not `INT`. This includes the expression builder: `condition(\"x\") // 1` gives `CAST(x / 1 AS BIGINT)` and `1 // condition(\"x\")` gives `CAST(1 / x AS BIGINT)`.\n- **Single-argument numeric `TRUNC` written to MySQL:** the precision should be explicit. For example, `TRUNC(3.14159)` read from Oracle or Snowflake should become `TRUNCATE(3.14159, 0)`, not `TRUNCATE(3.14159)`.\n- **sqlglot's Python executor (`sqlglot.executor.execute`):** integer division must also truncate toward zero, not floor. With `tables={\"t\": [{\"x\": 7, \"y\": 2}]}`, each of these queries should return the rows `[(3, -3, -3, 3, None)]`:\n  - BigQuery: `SELECT DIV(x, y), DIV(-x, y), DIV(x, -y), DIV(-x, -y), DIV(NULL, y) FROM t`\n  - DuckDB: `SELECT x // y, -x // y, x // -y, -x // -y, NULL // y FROM t`\n  - MySQL: `SELECT x DIV y, -x DIV y, x DIV -y, -x DIV -y, NULL DIV y FROM t`\n\n  Today they return `[(3, -4, -4, 3, None)]`.",
+  "issue_body": "Trino's division between two integers is integer division and truncates towards zero. `sqlglot` parses it as `Div(typed=True)`, which is correct. Because DuckDB has `TYPED_DIVISION = False`, `sqlglot` writes that node as `CAST(a / b AS BIGINT)`. But this does not take into account the cast semantics. In DuckDB, `a / b` is a float division and casting a `double` to `BIGINT` rounds instead of truncating. I'm not sure if this affects more dialects.\n\nBy the way, DuckDB has an integer division operator that truncates (`//`), which could be used instead. Again, I do not know what is the proper way to handle this cross-language.\n\n```python\nimport duckdb\nimport sqlglot\n\ntrino_sql = \"\"\"\n  SELECT CAST(a AS INTEGER) / CAST(b AS INTEGER) AS d\n  FROM (VALUES (7, 2), (-7, 2), (7, -2)) AS t(a, b)\n\"\"\"\nduckdb_sql = sqlglot.parse_one(trino_sql, read=\"trino\").sql(\"duckdb\")\nprint(f\"trino_sql\\n{trino_sql}\\nduckdb_sql\\n{duckdb_sql}\\n\")\n\noutput = duckdb.sql(duckdb_sql).fetchall()\nassert output == [(3,), (-3,), (-3,)]\n```\n\n**More detail on the expected behavior**\n\nHere are the exact outputs I expect from the related integer-division and truncation paths:\n\n- **Integer division (`x DIV y` in Hive/Spark, `x // y` in DuckDB):**\n  - Written to Presto, it should become `CAST(TRUNCATE(CAST(x AS DOUBLE) / y) AS BIGINT)`. Today it is `CAST(CAST(x AS DOUBLE) / y AS INTEGER)`.\n  - Written to the default (sqlglot) dialect, it should become `CAST(x / 1 AS BIGINT)`. The integer cast target should be `BIGINT`, not `INT`. This includes the expression builder: `condition(\"x\") // 1` gives `CAST(x / 1 AS BIGINT)` and `1 // condition(\"x\")` gives `CAST(1 / x AS BIGINT)`.\n- **Single-argument numeric `TRUNC` written to MySQL:** the precision should be explicit. For example, `TRUNC(3.14159)` read from Oracle or Snowflake should become `TRUNCATE(3.14159, 0)`, not `TRUNCATE(3.14159)`.\n- **sqlglot's Python executor (`sqlglot.executor.execute`):** integer division must also truncate toward zero, not floor. With `tables={\"t\": [{\"x\": 7, \"y\": 2}]}`, each of these queries should return the rows `[(3, -3, -3, 3, None)]`:\n  - BigQuery: `SELECT DIV(x, y), DIV(-x, y), DIV(x, -y), DIV(-x, -y), DIV(NULL, y) FROM t`\n  - DuckDB: `SELECT x // y, -x // y, x // -y, -x // -y, NULL // y FROM t`\n  - MySQL: `SELECT x DIV y, -x DIV y, x DIV -y, -x DIV -y, NULL DIV y FROM t`\n\n  Today they return `[(3, -4, -4, 3, None)]`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Here are the exact outputs I expect from the related integer-division and truncation paths:\n\n- **Integer division (`x DIV y` in Hive/Spark, `x // y` in DuckDB):**\n  - Written to Presto, it should become `CAST(TRUNCATE(CAST(x AS DOUBLE) / y) AS BIGINT)`. Today it is `CAST(CAST(x AS DOUBLE) / y AS INTEGER)`.\n  - Written to the default (sqlglot) dialect, it should become `CAST(x / 1 AS BIGINT)`. The integer cast target should be `BIGINT`, not `INT`. This includes the expression builder: `condition(\"x\") // 1` gives `CAST(x / 1 AS BIGINT)` and `1 // condition(\"x\")` gives `CAST(1 / x AS BIGINT)`.\n- **Single-argument numeric `TRUNC` written to MySQL:** the precision should be explicit. For example, `TRUNC(3.14159)` read from Oracle or Snowflake should become `TRUNCATE(3.14159, 0)`, not `TRUNCATE(3.14159)`.\n- **sqlglot's Python executor (`sqlglot.executor.execute`):** integer division must also truncate toward zero, not floor. With `tables={\"t\": [{\"x\": 7, \"y\": 2}]}`, each of these queries should return the rows `[(3, -3, -3, 3, None)]`:\n  - BigQuery: `SELECT DIV(x, y), DIV(-x, y), DIV(x, -y), DIV(-x, -y), DIV(NULL, y) FROM t`\n  - DuckDB: `SELECT x // y, -x // y, x // -y, -x // -y, NULL // y FROM t`\n  - MySQL: `SELECT x DIV y, -x DIV y, x DIV -y, -x DIV -y, NULL DIV y FROM t`\n\n  Today they return `[(3, -4, -4, 3, None)]`.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_hive.py::TestHive.test_hive",
+          "added": "Presto output for `x DIV y` must be exactly `CAST(TRUNCATE(CAST(x AS DOUBLE) / y) AS BIGINT)`."
+        },
+        {
+          "key": "tests/dialects/test_oracle.py::TestOracle.test_trunc",
+          "added": "Single-argument `TRUNC(3.14159)` written to MySQL must be `TRUNCATE(3.14159, 0)`."
+        },
+        {
+          "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_trunc",
+          "added": "Same MySQL single-argument rule: `TRUNC(3.14159)` becomes `TRUNCATE(3.14159, 0)`."
+        },
+        {
+          "key": "tests/test_build.py::TestBuild.test_build",
+          "added": "Integer division in the default dialect (including the builder's `x // 1` and `1 // x`) renders as `CAST(x / 1 AS BIGINT)` and `CAST(1 / x AS BIGINT)`."
+        },
+        {
+          "key": "tests/test_executor.py::TestExecutor.test_integer_division_truncates_towards_zero",
+          "added": "The Python executor must truncate toward zero for BigQuery DIV, DuckDB //, and MySQL DIV, giving the rows [(3, -3, -3, 3, None)] for the three listed queries."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.3848324,
+      "check": {
+        "units": {
+          "tests/dialects/test_hive.py::TestHive.test_hive": {
+            "specified": true,
+            "reason": "The issue explicitly states the expected Presto output for integer division `x DIV y`: \"Written to Presto, it should become `CAST(TRUNCATE(CAST(x AS DOUBLE) / y) AS BIGINT)`. Today it is `CAST(CAST(x AS DOUBLE) / y AS INTEGER)`.\" That is exactly the line the PR changed and the assertion that fails before the fix. The exact string is given by the issue, so a competent fix can match it. The other assertions in the test are unchanged by the diff and already pass."
+          },
+          "tests/dialects/test_oracle.py::TestOracle.test_trunc": {
+            "specified": true,
+            "reason": "The only behavior the PR changes in this test is the MySQL output for a single-argument numeric TRUNC, from TRUNCATE(3.14159) to TRUNCATE(3.14159, 0). The issue states this exactly: \"Single-argument numeric TRUNC written to MySQL: the precision should be explicit... TRUNC(3.14159) read from Oracle or Snowflake should become TRUNCATE(3.14159, 0), not TRUNCATE(3.14159).\" The failure before the fix is that same mismatch, so a fix that follows the issue passes it. The remaining assertions in the test are unchanged by the PR and were already passing, so they are not requirements of this task."
+          },
+          "tests/dialects/test_snowflake.py::TestSnowflake.test_trunc": {
+            "specified": true,
+            "reason": "The only change the pull request made to the test is the MySQL expectation for single-argument TRUNC, from \"TRUNCATE(3.14159)\" to \"TRUNCATE(3.14159, 0)\". The issue explicitly requires this: it says the precision should be explicit and gives TRUNC(3.14159) -> TRUNCATE(3.14159, 0) as the example. The failing assertion before the fix shows exactly this difference, so a competent fix that follows the issue would produce the expected string. The other assertions in test_trunc were not changed by the diff, so they are not requirements here."
+          },
+          "tests/test_build.py::TestBuild.test_build": {
+            "specified": true,
+            "reason": "The diff changes two expectations, `x // 1` and `1 // x`, from INT to BIGINT. The issue explicitly requires the integer cast target to be BIGINT and names both builder outputs (`CAST(x / 1 AS BIGINT)` and `CAST(1 / x AS BIGINT)`). The pre-fix failure is the INT vs BIGINT mismatch on that same line, so a fix that follows the issue passes it."
+          },
+          "tests/test_executor.py::TestExecutor.test_integer_division_truncates_towards_zero": {
+            "specified": true,
+            "reason": "The issue explicitly states that sqlglot's Python executor integer division must truncate toward zero rather than floor, and it lists the exact three queries (BigQuery DIV, DuckDB //, MySQL DIV) with the same input table {\"x\": 7, \"y\": 2}. It also states the current wrong output [(3, -4, -4, 3, None)], which matches the failure shown before the fix. The expected output [(3, -3, -3, 3, None)] follows directly from truncation toward zero, and the NULL case returns NULL under the existing behavior. A reasonable fix that changes the executor's integer division to truncate would pass this test, so nothing here depends on an unstated name, message, or interface."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0304478
+      }
+    }
+  ],
+  "statement_sha": "b6ce6dd9f5db8be9"
+}

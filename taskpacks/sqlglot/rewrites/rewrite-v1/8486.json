@@ -1,0 +1,41 @@
+{
+  "task": 8486,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:22:10+00:00",
+  "original_statement_sha": "c1fcc00c8394bc85",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "A correction to the expected output above: rather than one `Drop` action per column, the columns after the comma should be folded into the **same single** `Drop` action. For example, in Snowflake:\n\n```py\nparse_one(\"ALTER TABLE tbl DROP COLUMN col1, col2\", read=\"snowflake\")\n```\n\nshould return an `exp.Alter` that contains exactly **one** `exp.Drop`, with `kind=\"COLUMN\"` and `tables=[Column(col1), Column(col2)]`, in that order.",
+  "issue_body": "\nReproduced on 954503e4c6fa5988e81450f6e390244f69fcc97d (latest main at time of issue creation)\n\n**Fully reproducible code snippet**\nFunctionality when a single column is passed:\n```py\nfrom sqlglot import parse_one\n\n> parse_one(\"ALTER TABLE FOO DROP COLUMN BAR\", read=\"snowflake\")\nAlter(\n  this=Table(\n    this=Identifier(this=FOO, quoted=False)),\n  kind=TABLE,\n  exists=False,\n  actions=[\n    Drop(\n      exists=False,\n      tables=[\n        Column(\n          this=Identifier(this=BAR, quoted=False))],\n      kind=COLUMN,\n      temporary=False,\n      materialized=False,\n      cascade=False,\n      restrict=False,\n      constraints=False,\n      purge=False,\n      concurrently=False,\n      sync=False,\n      iceberg=False,\n      force=False)],\n  only=False,\n  not_valid=False,\n  check=False,\n  cascade=False,\n  iceberg=False)\n```\n\nFunctionality when multiple columns passed (BUG)\n```py\n> parse_one(\"ALTER TABLE FOO DROP COLUMN BAR, BAZ\", read=\"snowflake\")\n'ALTER TABLE FOO DROP COLUMN BAR, BAZ' contains unsupported syntax. Falling back to parsing as a 'Command'.\nCommand(this=ALTER, expression=TABLE FOO DROP COLUMN BAR, BAZ)\n```\n\nExpected output:\n```py\nAlter(\n  this=Table(\n    this=Identifier(this=FOO, quoted=False)),\n  kind=TABLE,\n  exists=False,\n  actions=[\n    Drop(\n      exists=False,\n      tables=[\n        Column(\n          this=Identifier(this=BAR, quoted=False))],\n      kind=COLUMN,\n      temporary=False,\n      materialized=False,\n      cascade=False,\n      restrict=False,\n      constraints=False,\n      purge=False,\n      concurrently=False,\n      sync=False,\n      iceberg=False,\n      force=False),\n    Drop(\n      exists=False,\n      tables=[\n        Column(\n          this=Identifier(this=BAZ, quoted=False))],\n      kind=COLUMN,\n      temporary=False,\n      materialized=False,\n      cascade=False,\n      restrict=False,\n      constraints=False,\n      purge=False,\n      concurrently=False,\n      sync=False,\n      iceberg=False,\n      force=False)],\n  only=False,\n  not_valid=False,\n  check=False,\n  cascade=False,\n  iceberg=False)\n```\n\n**Official Documentation**\n\nSnowSQL runner:\n\n<img width=\"513\" height=\"310\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/5e08601f-f779-4d5d-8e9a-937f6f4c335f\" />\n\nColumns were dropped:\n\n<img width=\"626\" height=\"230\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/91e34d5f-b910-403a-b25a-b069ece4882d\" />\n\nSnowflake does not appear to document the multiple column drop behavior\nhttps://docs.snowflake.com/en/sql-reference/sql/alter-table\n\n**More detail on the expected behavior**\n\nA correction to the expected output above: rather than one `Drop` action per column, the columns after the comma should be folded into the **same single** `Drop` action. For example, in Snowflake:\n\n```py\nparse_one(\"ALTER TABLE tbl DROP COLUMN col1, col2\", read=\"snowflake\")\n```\n\nshould return an `exp.Alter` that contains exactly **one** `exp.Drop`, with `kind=\"COLUMN\"` and `tables=[Column(col1), Column(col2)]`, in that order.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "A correction to the expected output above: rather than one `Drop` action per column, the columns after the comma should be folded into the **same single** `Drop` action. For example, in Snowflake:\n\n```py\nparse_one(\"ALTER TABLE tbl DROP COLUMN col1, col2\", read=\"snowflake\")\n```\n\nshould return an `exp.Alter` that contains exactly **one** `exp.Drop`, with `kind=\"COLUMN\"` and `tables=[Column(col1), Column(col2)]`, in that order.",
+      "units_addressed": [
+        {
+          "key": "tests/test_parser.py::TestParser.test_drop_multiple_columns",
+          "added": "Replaced the issue's expected two-Drop AST: Snowflake `ALTER TABLE tbl DROP COLUMN col1, col2` must parse to an Alter with exactly one Drop of kind COLUMN whose tables are [col1, col2]."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.09150499999999999,
+      "check": {
+        "units": {
+          "tests/test_parser.py::TestParser.test_drop_multiple_columns": {
+            "specified": true,
+            "reason": "The issue reports that the Snowflake multi-column DROP COLUMN falls back to a Command instead of parsing, which is the failure the hidden test shows. The issue's \"More detail on the expected behavior\" section explicitly corrects the earlier per-column output: the continuation columns should fold into one exp.Drop with kind=\"COLUMN\" and tables=[col1, col2] in order. That is exactly what the test asserts (one Alter, one Drop, the table names in order, kind COLUMN). The test's comment about the base dialect is not asserted, so it adds no requirement beyond the issue. Nothing in the test needs a new name, message or option that the issue does not give."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0136838
+      }
+    }
+  ],
+  "statement_sha": "d90101ec32a6ca58"
+}

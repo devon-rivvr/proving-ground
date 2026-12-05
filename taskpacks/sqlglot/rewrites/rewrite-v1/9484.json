@@ -1,0 +1,49 @@
+{
+  "task": 9484,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T21:11:48+00:00",
+  "original_statement_sha": "b01506c9afdad1f9",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected behavior in more detail:\n\n- Do the same for `MIN_BY`: Snowflake \u2192 DuckDB should give\n  `SELECT MAX_BY(v, ts), MIN_BY(v, -ts) FROM ...` \u2192 `SELECT ARG_MAX_NULL(v, ts), ARG_MIN_NULL(v, -ts) FROM ...`\n- The reverse direction should also work. Reading DuckDB `SELECT ARG_MAX_NULL(v, ts), ARG_MIN_NULL(v, -ts) FROM ...` and writing Snowflake should give `SELECT MAX_BY(v, ts), MIN_BY(v, -ts) FROM ...`.\n- In DuckDB, `ARG_MAX_NULL(DISTINCT v, ts)` and `ARG_MIN_NULL(DISTINCT v, ts)` should round-trip unchanged. Right now they get rewritten into a `CASE WHEN v IS NULL ... ELSE (v, ts) END` form. DuckDB `MAX_BY(v, ts)` / `MIN_BY(v, ts)` should still be written as `ARG_MAX(v, ts)` / `ARG_MIN(v, ts)`.\n- The 3-argument (count) form of Snowflake `MAX_BY`/`MIN_BY` returns an array, so it should **not** use the `_NULL` variants. Instead, use plain `ARG_MAX`/`ARG_MIN` with the value wrapped in a list, and wrap the whole call in `FLATTEN`. Keep `DISTINCT` and any `OVER` clause:\n  - `SELECT MAX_BY(v, ts, 2), MIN_BY(DISTINCT v, -ts, 2) FROM ...` \u2192 `SELECT FLATTEN(ARG_MAX([v], ts, 2)), FLATTEN(ARG_MIN(DISTINCT [v], -ts, 2)) FROM ...`\n  - `SELECT MAX_BY(v, ts, 2) OVER (), MIN_BY(DISTINCT v, -ts, 2) OVER () FROM ...` \u2192 `SELECT FLATTEN(ARG_MAX([v], ts, 2) OVER ()), FLATTEN(ARG_MIN(DISTINCT [v], -ts, 2) OVER ()) FROM ...`",
+  "issue_body": "Hi,\nthanks for this great product. I've come across a small bug:\n\nSnowflake:\n```sql\nSELECT MAX_BY(value, ts)\nFROM (\n  SELECT NULL AS value, 2 AS ts\n  UNION ALL\n  SELECT 'old', 1\n) AS t;\n```\noutputs `NULL`.\n\nThis is transpiled by sqlglot to `SELECT ARG_MAX(...` for DuckDB. But it should be translated to `SELECT ARG_MAX_NULL(...` to more closely resemble Snowflake, cf. DuckDB:\n\n```sql\nSELECT ARG_MAX(value, ts), ARG_MAX_NULL(value, ts)\nFROM (\n  SELECT NULL AS value, 2 AS ts\n  UNION ALL\n  SELECT 'old', 1\n) AS t;\n```\n\ngives `'old'` in the first case and the correct `NULL` in the latter case.\n\nThanks for taking a look!\n\n**More detail on the expected behavior**\n\nExpected behavior in more detail:\n\n- Do the same for `MIN_BY`: Snowflake \u2192 DuckDB should give\n  `SELECT MAX_BY(v, ts), MIN_BY(v, -ts) FROM ...` \u2192 `SELECT ARG_MAX_NULL(v, ts), ARG_MIN_NULL(v, -ts) FROM ...`\n- The reverse direction should also work. Reading DuckDB `SELECT ARG_MAX_NULL(v, ts), ARG_MIN_NULL(v, -ts) FROM ...` and writing Snowflake should give `SELECT MAX_BY(v, ts), MIN_BY(v, -ts) FROM ...`.\n- In DuckDB, `ARG_MAX_NULL(DISTINCT v, ts)` and `ARG_MIN_NULL(DISTINCT v, ts)` should round-trip unchanged. Right now they get rewritten into a `CASE WHEN v IS NULL ... ELSE (v, ts) END` form. DuckDB `MAX_BY(v, ts)` / `MIN_BY(v, ts)` should still be written as `ARG_MAX(v, ts)` / `ARG_MIN(v, ts)`.\n- The 3-argument (count) form of Snowflake `MAX_BY`/`MIN_BY` returns an array, so it should **not** use the `_NULL` variants. Instead, use plain `ARG_MAX`/`ARG_MIN` with the value wrapped in a list, and wrap the whole call in `FLATTEN`. Keep `DISTINCT` and any `OVER` clause:\n  - `SELECT MAX_BY(v, ts, 2), MIN_BY(DISTINCT v, -ts, 2) FROM ...` \u2192 `SELECT FLATTEN(ARG_MAX([v], ts, 2)), FLATTEN(ARG_MIN(DISTINCT [v], -ts, 2)) FROM ...`\n  - `SELECT MAX_BY(v, ts, 2) OVER (), MIN_BY(DISTINCT v, -ts, 2) OVER () FROM ...` \u2192 `SELECT FLATTEN(ARG_MAX([v], ts, 2) OVER ()), FLATTEN(ARG_MIN(DISTINCT [v], -ts, 2) OVER ()) FROM ...`\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected behavior in more detail:\n\n- Do the same for `MIN_BY`: Snowflake \u2192 DuckDB should give\n  `SELECT MAX_BY(v, ts), MIN_BY(v, -ts) FROM ...` \u2192 `SELECT ARG_MAX_NULL(v, ts), ARG_MIN_NULL(v, -ts) FROM ...`\n- The reverse direction should also work. Reading DuckDB `SELECT ARG_MAX_NULL(v, ts), ARG_MIN_NULL(v, -ts) FROM ...` and writing Snowflake should give `SELECT MAX_BY(v, ts), MIN_BY(v, -ts) FROM ...`.\n- In DuckDB, `ARG_MAX_NULL(DISTINCT v, ts)` and `ARG_MIN_NULL(DISTINCT v, ts)` should round-trip unchanged. Right now they get rewritten into a `CASE WHEN v IS NULL ... ELSE (v, ts) END` form. DuckDB `MAX_BY(v, ts)` / `MIN_BY(v, ts)` should still be written as `ARG_MAX(v, ts)` / `ARG_MIN(v, ts)`.\n- The 3-argument (count) form of Snowflake `MAX_BY`/`MIN_BY` returns an array, so it should **not** use the `_NULL` variants. Instead, use plain `ARG_MAX`/`ARG_MIN` with the value wrapped in a list, and wrap the whole call in `FLATTEN`. Keep `DISTINCT` and any `OVER` clause:\n  - `SELECT MAX_BY(v, ts, 2), MIN_BY(DISTINCT v, -ts, 2) FROM ...` \u2192 `SELECT FLATTEN(ARG_MAX([v], ts, 2)), FLATTEN(ARG_MIN(DISTINCT [v], -ts, 2)) FROM ...`\n  - `SELECT MAX_BY(v, ts, 2) OVER (), MIN_BY(DISTINCT v, -ts, 2) OVER () FROM ...` \u2192 `SELECT FLATTEN(ARG_MAX([v], ts, 2) OVER ()), FLATTEN(ARG_MIN(DISTINCT [v], -ts, 2) OVER ()) FROM ...`",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_arg_min_max",
+          "added": "DuckDB ARG_MAX_NULL/ARG_MIN_NULL(DISTINCT v, ts) round-trip unchanged; MAX_BY/MIN_BY(v, ts) still written as ARG_MAX/ARG_MIN."
+        },
+        {
+          "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_max_by_min_by",
+          "added": "MIN_BY \u2192 ARG_MIN_NULL, reading DuckDB _NULL back to Snowflake MAX_BY/MIN_BY, and the count form going to FLATTEN(ARG_MAX([v], ts, n)) with DISTINCT and OVER () kept."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.1454936,
+      "check": {
+        "units": {
+          "tests/dialects/test_duckdb.py::TestDuckDB.test_arg_min_max": {
+            "specified": true,
+            "reason": "The hidden test checks two DuckDB behaviors, both stated explicitly in the issue: ARG_MAX_NULL/ARG_MIN_NULL with DISTINCT must round-trip unchanged (the current failure shows they are instead rewritten into a CASE WHEN form, which the issue calls out as wrong), and DuckDB MAX_BY/MIN_BY must be emitted as ARG_MAX/ARG_MIN. The issue describes both expected outputs exactly, so a reasonable fix that follows the issue would pass the test."
+          },
+          "tests/dialects/test_snowflake.py::TestSnowflake.test_max_by_min_by": {
+            "specified": true,
+            "reason": "The issue spells out each behavior the hidden test checks: Snowflake MAX_BY/MIN_BY \u2192 DuckDB ARG_MAX_NULL/ARG_MIN_NULL (including the -ts case), the reverse DuckDB \u2192 Snowflake direction, the 3-argument form becoming FLATTEN(ARG_MAX([v], ts, 2)) with DISTINCT and OVER kept, and DuckDB ARG_MAX_NULL(DISTINCT ...) round-tripping unchanged. The failing assertion (ARG_MAX vs ARG_MAX_NULL on the scalar case) is exactly the behavior the issue describes. The remaining identity checks in the test already exist in the code, so nothing in the test needs an unstated name, message, or option."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.023343799999999998
+      }
+    }
+  ],
+  "statement_sha": "bd2ae352e4de4a91"
+}

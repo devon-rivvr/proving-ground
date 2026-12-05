@@ -1,0 +1,45 @@
+{
+  "task": 8993,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:39:37+00:00",
+  "original_statement_sha": "5bf410dc1f687fa6",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "On reflection, my preferred fix is simpler than the joins I suggested above. `unnest_subqueries` should not rewrite an uncorrelated `EXISTS` that appears in the SELECT list, with or without `GROUP BY`/`HAVING`, or inside an aggregate. It should leave the `EXISTS (...)` exactly as it is: no `LEFT JOIN ... ON TRUE`, no `_u_N` alias, and no `MAX(...)`/`IS NULL` wrapper. Expected output from `unnest_subqueries` alone:\n\n| Input | Output |\n|---|---|\n| `SELECT EXISTS (SELECT 1 WHERE FALSE) AS ref0 FROM t1, t0 GROUP BY t0.c2` | `SELECT EXISTS(SELECT 1 WHERE FALSE) AS ref0 FROM t1, t0 GROUP BY t0.c2` |\n| `SELECT EXISTS (SELECT 1 WHERE TRUE) AS ref0 FROM t1, t0 GROUP BY t0.c2` | `SELECT EXISTS(SELECT 1 WHERE TRUE) AS ref0 FROM t1, t0 GROUP BY t0.c2` |\n| `SELECT EXISTS (SELECT 1 WHERE FALSE) AS ref0, EXISTS (SELECT 1 WHERE TRUE) AS ref1 FROM t1, t0 GROUP BY t0.c2` | `SELECT EXISTS(SELECT 1 WHERE FALSE) AS ref0, EXISTS(SELECT 1 WHERE TRUE) AS ref1 FROM t1, t0 GROUP BY t0.c2` |\n| `SELECT EXISTS (SELECT 1 WHERE FALSE) AS ref0 FROM t1 GROUP BY t1.c0 HAVING COUNT(*) > 0` | `SELECT EXISTS(SELECT 1 WHERE FALSE) AS ref0 FROM t1 GROUP BY t1.c0 HAVING COUNT(*) > 0` |\n| `SELECT SUM(CASE WHEN EXISTS(SELECT 1 AS a WHERE FALSE) THEN 1 ELSE 0 END) AS total FROM x` | `SELECT SUM(CASE WHEN EXISTS(SELECT 1 AS a WHERE FALSE) THEN 1 ELSE 0 END) AS total FROM x` |\n\nIn each case the output is the input as printed, unchanged.",
+  "issue_body": "An uncorrelated `EXISTS` in a projection or aggregate is rewritten by `unnest_subqueries` into `LEFT JOIN (subquery) ON TRUE` plus `NOT <first column> IS NULL`. That changes results in two ways:\n\n1. If the subquery returns more than one row, the join multiplies the outer rows, so aggregates like `COUNT(*)` are wrong.\n2. If the subquery's first column is NULL, `EXISTS` becomes FALSE even though rows exist.\n\n**Repro** (sqlglot `main` at 466a644, read and write dialect duckdb):\n\n```python\nfrom sqlglot.optimizer import optimize\n\nschema = {\"x\": {\"a\": \"INT\"}, \"y\": {\"b\": \"INT\", \"c\": \"INT\"}}\nsql = \"SELECT x.a, COUNT(*) AS n, EXISTS (SELECT y.b FROM y) AS e FROM x GROUP BY x.a\"\nprint(optimize(sql, schema=schema, dialect=\"duckdb\").sql(\"duckdb\"))\n# SELECT \"x\".\"a\" AS \"a\", COUNT(*) AS \"n\", NOT MAX(\"y\".\"b\") IS NULL AS \"e\"\n# FROM \"x\" AS \"x\" LEFT JOIN \"y\" AS \"y\" ON TRUE GROUP BY \"x\".\"a\"\n```\n\nWith `x(a) = 1, 1, 2` and `y(b, c) = (NULL, 1), (NULL, 2)` in DuckDB:\n\n- original: `[(1, 2, True), (2, 1, True)]`\n- optimized: `[(1, 4, False), (2, 2, False)]`\n\nBoth `n` (doubled) and `e` (FALSE) are wrong. Also without `GROUP BY`: `SELECT COUNT(*), SUM(CASE WHEN EXISTS (SELECT y.b FROM y) THEN 1 ELSE 0 END) FROM x` gives `(3, 3)` originally and `(6, 3)` optimized, with `y = (NULL, 1), (7, 2)`.\n\n**Expected**: the rewrite keeps the outer row count and tests for row existence, not for a non-NULL value. For example, join against `SELECT TRUE AS e FROM y LIMIT 1` (or a `COUNT(*) > 0` aggregate) instead of the full subquery.\n\nI found this with differential testing against DuckDB and used Claude (an AI assistant) to help narrow it down; I checked the repro and results myself.\n\n**More detail on the expected behavior**\n\nOn reflection, my preferred fix is simpler than the joins I suggested above. `unnest_subqueries` should not rewrite an uncorrelated `EXISTS` that appears in the SELECT list, with or without `GROUP BY`/`HAVING`, or inside an aggregate. It should leave the `EXISTS (...)` exactly as it is: no `LEFT JOIN ... ON TRUE`, no `_u_N` alias, and no `MAX(...)`/`IS NULL` wrapper. Expected output from `unnest_subqueries` alone:\n\n| Input | Output |\n|---|---|\n| `SELECT EXISTS (SELECT 1 WHERE FALSE) AS ref0 FROM t1, t0 GROUP BY t0.c2` | `SELECT EXISTS(SELECT 1 WHERE FALSE) AS ref0 FROM t1, t0 GROUP BY t0.c2` |\n| `SELECT EXISTS (SELECT 1 WHERE TRUE) AS ref0 FROM t1, t0 GROUP BY t0.c2` | `SELECT EXISTS(SELECT 1 WHERE TRUE) AS ref0 FROM t1, t0 GROUP BY t0.c2` |\n| `SELECT EXISTS (SELECT 1 WHERE FALSE) AS ref0, EXISTS (SELECT 1 WHERE TRUE) AS ref1 FROM t1, t0 GROUP BY t0.c2` | `SELECT EXISTS(SELECT 1 WHERE FALSE) AS ref0, EXISTS(SELECT 1 WHERE TRUE) AS ref1 FROM t1, t0 GROUP BY t0.c2` |\n| `SELECT EXISTS (SELECT 1 WHERE FALSE) AS ref0 FROM t1 GROUP BY t1.c0 HAVING COUNT(*) > 0` | `SELECT EXISTS(SELECT 1 WHERE FALSE) AS ref0 FROM t1 GROUP BY t1.c0 HAVING COUNT(*) > 0` |\n| `SELECT SUM(CASE WHEN EXISTS(SELECT 1 AS a WHERE FALSE) THEN 1 ELSE 0 END) AS total FROM x` | `SELECT SUM(CASE WHEN EXISTS(SELECT 1 AS a WHERE FALSE) THEN 1 ELSE 0 END) AS total FROM x` |\n\nIn each case the output is the input as printed, unchanged.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "On reflection, my preferred fix is simpler than the joins I suggested above. `unnest_subqueries` should not rewrite an uncorrelated `EXISTS` that appears in the SELECT list, with or without `GROUP BY`/`HAVING`, or inside an aggregate. It should leave the `EXISTS (...)` exactly as it is: no `LEFT JOIN ... ON TRUE`, no `_u_N` alias, and no `MAX(...)`/`IS NULL` wrapper. Expected output from `unnest_subqueries` alone:\n\n| Input | Output |\n|---|---|\n| `SELECT EXISTS (SELECT 1 WHERE FALSE) AS ref0 FROM t1, t0 GROUP BY t0.c2` | `SELECT EXISTS(SELECT 1 WHERE FALSE) AS ref0 FROM t1, t0 GROUP BY t0.c2` |\n| `SELECT EXISTS (SELECT 1 WHERE TRUE) AS ref0 FROM t1, t0 GROUP BY t0.c2` | `SELECT EXISTS(SELECT 1 WHERE TRUE) AS ref0 FROM t1, t0 GROUP BY t0.c2` |\n| `SELECT EXISTS (SELECT 1 WHERE FALSE) AS ref0, EXISTS (SELECT 1 WHERE TRUE) AS ref1 FROM t1, t0 GROUP BY t0.c2` | `SELECT EXISTS(SELECT 1 WHERE FALSE) AS ref0, EXISTS(SELECT 1 WHERE TRUE) AS ref1 FROM t1, t0 GROUP BY t0.c2` |\n| `SELECT EXISTS (SELECT 1 WHERE FALSE) AS ref0 FROM t1 GROUP BY t1.c0 HAVING COUNT(*) > 0` | `SELECT EXISTS(SELECT 1 WHERE FALSE) AS ref0 FROM t1 GROUP BY t1.c0 HAVING COUNT(*) > 0` |\n| `SELECT SUM(CASE WHEN EXISTS(SELECT 1 AS a WHERE FALSE) THEN 1 ELSE 0 END) AS total FROM x` | `SELECT SUM(CASE WHEN EXISTS(SELECT 1 AS a WHERE FALSE) THEN 1 ELSE 0 END) AS total FROM x` |\n\nIn each case the output is the input as printed, unchanged.",
+      "units_addressed": [
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql",
+          "added": "Said that an uncorrelated EXISTS in the SELECT list (with GROUP BY/HAVING) or inside an aggregate CASE must be left un-rewritten (no join, no _u_N alias). Gave the exact input and output SQL for the five changed cases."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.283161,
+      "check": {
+        "units": {
+          "tests/test_optimizer.py::TestOptimizer.test_optimize_uncorrelated_exists": {
+            "specified": true,
+            "reason": "The hidden test checks only semantic equivalence: DuckDB results of the original query must match results of the optimized query, compared as multisets. It does not check any exact SQL text, alias, or helper name. The issue states the required behavior: an uncorrelated EXISTS in a projection or aggregate must keep the outer row count and must test row existence, not a non-NULL value. The test's subquery variants (all-NULL column, WHERE FALSE, LIMIT 0, OFFSET, UNION ALL) and its NOT EXISTS and CASE-in-SUM forms all fall under that requirement. The only case not named explicitly is HAVING EXISTS. Its expectation is still plain result equivalence, which any correct fix preserves, so a reasonable fix would not be penalized for a choice the issue leaves open."
+          },
+          "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql": {
+            "specified": true,
+            "reason": "The PR's diff changes only three groups of expected outputs in the fixture: the EXISTS-in-SELECT-with-GROUP-BY cases (plain, multiple, and HAVING) and the EXISTS inside SUM(CASE WHEN ...). In each, the new expectation is the input printed unchanged (with the generator's usual 'EXISTS(...)' spacing). The issue states exactly this as its expected behavior, with a table of the same inputs and outputs, and says the EXISTS should be left as-is with no LEFT JOIN, alias, or MAX/IS NULL wrapper. The reported failure (the optimizer producing the LEFT JOIN ON TRUE form where the test expects the unchanged EXISTS) is precisely what the issue asks to fix. A reasonable fix that stops unnesting uncorrelated EXISTS in the select list would produce these outputs, so the changed expectations are determined by the issue."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0121158
+      }
+    }
+  ],
+  "statement_sha": "3d6f145f3b01540f"
+}

@@ -1,0 +1,41 @@
+{
+  "task": 7961,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:11:49+00:00",
+  "original_statement_sha": "a9b3a09f059e3f4f",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "The same three-valued rule should also apply to `IN` / `NOT IN` lists that involve NULL. Here is what `execute(\"SELECT <expr>\").rows` should return for each expression:\n\n| expression | expected rows |\n|---|---|\n| `NOT TRUE` | `[(False,)]` |\n| `NOT FALSE` | `[(True,)]` |\n| `NOT NULL` | `[(None,)]` |\n| `TRUE AND NULL` | `[(None,)]` |\n| `FALSE AND NULL` | `[(False,)]` |\n| `TRUE OR NULL` | `[(True,)]` |\n| `FALSE OR NULL` | `[(None,)]` |\n| `NULL IN (1, 2)` | `[(None,)]` (currently `False`) |\n| `3 NOT IN (1, 2, NULL)` | `[(None,)]` (currently `True`) |\n| `3 NOT IN (1, 2)` | `[(True,)]` |",
+  "issue_body": "**Before you file an issue**\n\n- The defect is reproduced on current `main` commit `33de21fc21cdc05755a2de39318b292c10ccec0f`.\n- The relevant path is SQLGlot's dialect-independent Python executor, so separate read and write dialect settings do not apply.\n- Open and closed issue, pull-request, source-history, and release searches found no exact duplicate.\n\n**Fully reproducible code snippet**\n\n```python\nfrom sqlglot.executor import execute\n\ntables = {\"policy\": [\n    {\"id\": 1, \"flag\": True},\n    {\"id\": 2, \"flag\": False},\n    {\"id\": 3, \"flag\": None},\n]}\nschema = {\"policy\": {\"id\": \"INT\", \"flag\": \"BOOLEAN\"}}\nprint(execute(\"SELECT id FROM policy WHERE NOT flag\", schema=schema, tables=tables).rows)\n```\n\nThe result contains IDs 2 and 3. SQL three-valued logic requires only ID 2: `NOT NULL` is UNKNOWN, and a WHERE clause retains only TRUE. The control `WHERE flag IS FALSE` correctly returns only ID 2.\n\n**Expected behavior**\n\nSQL UNKNOWN must remain UNKNOWN and filters must retain only exact TRUE.\n\n**Root cause**\n\nPythonGenerator uses Python two-valued truthiness for SQL three-valued operators.\n\n**Proposed correction**\n\nGenerate SQL-aware three-valued helpers while preserving compatible boolean scalars and decisive short-circuit behavior.\n\n**Validation**\n\nThe isolated local correction has a positive regression, nearby negative/adversarial controls for compatible boolean scalars and evaluation count, and a passing relevant broader suite. No source branch or report has been pushed.\n\n**Official Documentation**\n\n- SQLGlot optimizer and executor API: https://sqlglot.com/sqlglot.html\n- Repository contribution guide: https://github.com/tobymao/sqlglot/blob/main/CONTRIBUTING.md\n\n**More detail on the expected behavior**\n\nThe same three-valued rule should also apply to `IN` / `NOT IN` lists that involve NULL. Here is what `execute(\"SELECT <expr>\").rows` should return for each expression:\n\n| expression | expected rows |\n|---|---|\n| `NOT TRUE` | `[(False,)]` |\n| `NOT FALSE` | `[(True,)]` |\n| `NOT NULL` | `[(None,)]` |\n| `TRUE AND NULL` | `[(None,)]` |\n| `FALSE AND NULL` | `[(False,)]` |\n| `TRUE OR NULL` | `[(True,)]` |\n| `FALSE OR NULL` | `[(None,)]` |\n| `NULL IN (1, 2)` | `[(None,)]` (currently `False`) |\n| `3 NOT IN (1, 2, NULL)` | `[(None,)]` (currently `True`) |\n| `3 NOT IN (1, 2)` | `[(True,)]` |\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "The same three-valued rule should also apply to `IN` / `NOT IN` lists that involve NULL. Here is what `execute(\"SELECT <expr>\").rows` should return for each expression:\n\n| expression | expected rows |\n|---|---|\n| `NOT TRUE` | `[(False,)]` |\n| `NOT FALSE` | `[(True,)]` |\n| `NOT NULL` | `[(None,)]` |\n| `TRUE AND NULL` | `[(None,)]` |\n| `FALSE AND NULL` | `[(False,)]` |\n| `TRUE OR NULL` | `[(True,)]` |\n| `FALSE OR NULL` | `[(None,)]` |\n| `NULL IN (1, 2)` | `[(None,)]` (currently `False`) |\n| `3 NOT IN (1, 2, NULL)` | `[(None,)]` (currently `True`) |\n| `3 NOT IN (1, 2)` | `[(True,)]` |",
+      "units_addressed": [
+        {
+          "key": "tests/test_executor.py::TestExecutor.test_sql_three_valued_boolean_logic",
+          "added": "A table of SELECT expressions and the rows each should return. It covers the NOT/AND/OR literal cases and, most importantly, the NULL-aware IN cases the issue leaves open: NULL IN (1, 2) -> None, 3 NOT IN (1, 2, NULL) -> None, 3 NOT IN (1, 2) -> True."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.09466100000000001,
+      "check": {
+        "units": {
+          "tests/test_executor.py::TestExecutor.test_sql_three_valued_boolean_logic": {
+            "specified": true,
+            "reason": "The issue lists the expected result rows for every expression in the hidden test's first loop (NOT, AND, OR, IN/NOT IN with NULL, and 3 NOT IN (1, 2)), and it describes the WHERE behavior that the final assertion checks: only exact TRUE is retained, so NOT NULL is filtered out and the FALSE row (id 2) is kept. The failure before the fix is the NOT NULL case returning False instead of None, which the issue explicitly calls out. The test uses only the existing `execute` API with schema and tables arguments, and needs no new names, messages, or options. Nothing the test checks falls outside the issue's stated behavior."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.014199799999999999
+      }
+    }
+  ],
+  "statement_sha": "91ec76e5f0506fb8"
+}

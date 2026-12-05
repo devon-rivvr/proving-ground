@@ -1,0 +1,104 @@
+{
+  "task": 5690,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:24:33+00:00",
+  "original_statement_sha": "d4236d8af83acd1c",
+  "passed": false,
+  "excluded_reason": "cannot_specify",
+  "addition": "Proposal for adding the client to the repo. It should be a stdlib-only top-level module named `blackd_format`, living under `src/` next to `black`/`blackd` so that `import blackd_format` works. Importing it must not load `black`, `blackd`, `aiohttp` or `click`. It talks HTTP through `urllib.request.urlopen`, called as `urllib.request.urlopen(...)` after `import urllib.request`, so that `blackd_format.urllib.request.urlopen` can be swapped out.\n\n**Public functions**\n- `parse_args(argv: list[str])` returns the parsed options. Invalid usage exits with `SystemExit` code 2, as argparse does.\n- `build_headers(args) -> dict[str, str]` returns the blackd request headers.\n- `diff(a, b, a_name, b_name) -> str` returns output identical to `black.output.diff(a, b, a_name, b_name)`. That includes input with no trailing newline (`\"x=1\"`), form feeds (`\"\\fx=1\\n\\fy=2\\n\"`), CRLF (`\"a=1\\r\\nb=2\\r\\n\"`) and empty input.\n- `main(argv: list[str]) -> int` returns the exit code and does not call `sys.exit`.\n\n**Options and headers.** Positional arguments are files, or `-` for stdin.\n- `X-Protocol-Version: 1` is always sent. Options that aren't given add no header, so `parse_args([\"f.py\"])` gives exactly `{\"X-Protocol-Version\": \"1\"}`.\n- `-l/--line-length N` sends `X-Line-Length: N`.\n- `-t/--target-version` can be repeated and takes black's names such as `py311`. `-t py311 -t py312` sends `X-Python-Variant: py311,py312`. A value like `3.12` is an error (exit 2).\n- `--pyi` sends `X-Python-Variant: pyi`. Using `--pyi` together with `-t` is an error (exit 2).\n- Each of these sends its header with the value `yes`:\n  - `-S` sends `X-Skip-String-Normalization`\n  - `-C` sends `X-Skip-Magic-Trailing-Comma`\n  - `--skip-source-first-line` sends `X-Skip-Source-First-Line`\n  - `--preview` sends `X-Preview`\n  - `--unstable` sends `X-Unstable`\n- `--enable-unstable-feature NAME` sends `X-Enable-Unstable-Feature: NAME`.\n- `--fast` sends `X-Fast-Or-Safe: fast`. `--fast` together with `--safe` is an error (exit 2).\n- `--url URL` gives the blackd address. The other options are `--check`, `--diff`, `-q` (quiet) and `-W/--workers N`, which runs N requests at once. `--workers 0` is an error (exit 2), and so is giving `-` more than once.\n\n**Behavior of `main`.** All messages go to stderr unless noted otherwise.\n- By default files are rewritten in place. Each changed file prints `reformatted <path>`, and at the end a black-style summary is printed, e.g. `1 file reformatted, 1 file left unchanged.` The exit code is 0.\n- `--check` writes nothing to disk or stdout. It prints `would reformat <path>` and e.g. `1 file would be reformatted.`, and returns 1 if any file would change. If nothing would change it returns 0.\n- `--diff` leaves the file unchanged and prints to stdout the same unified diff black would print, with headers `--- <path>\\t<timestamp>` and `+++ <path>\\t<timestamp>`. It returns 0.\n- `-` reads source from stdin and writes the formatted bytes to stdout.\n- A file's encoding comes from its PEP 263 coding declaration (e.g. latin-1), and the file is written back in that same encoding. With `--skip-source-first-line`, the declaration is looked for on the lines after the skipped first line.\n- If one file fails, the client reports it and keeps going with the rest. Any failure makes the exit code 123. Messages:\n  - Syntax error from blackd: `error: cannot format <path>: <blackd's message>`, e.g. `error: cannot format bad.py: cannot parse: 1:6...`. Summary: `1 file reformatted, 1 file failed to reformat.`\n  - Broken or incomplete response (e.g. `http.client.IncompleteRead`): `error: cannot format <path>: error talking to blackd`. With two such files the summary is `2 files failed to reformat.`\n  - Server not reachable (connection refused): the message contains `cannot reach blackd`. Files are left as they were.\n  - A directory given as a path: the message contains `is a directory`, and the exit code is 123. Directories are not walked.",
+  "issue_body": null,
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Proposal for adding the client to the repo. It should be a stdlib-only top-level module named `blackd_format`, living under `src/` next to `black`/`blackd` so that `import blackd_format` works. Importing it must not load `black`, `blackd`, `aiohttp` or `click`. It talks HTTP through `urllib.request.urlopen`, called as `urllib.request.urlopen(...)` after `import urllib.request`, so that `blackd_format.urllib.request.urlopen` can be swapped out.\n\n**Public functions**\n- `parse_args(argv: list[str])` returns the parsed options. Invalid usage exits with `SystemExit` code 2, as argparse does.\n- `build_headers(args) -> dict[str, str]` returns the blackd request headers.\n- `diff(a, b, a_name, b_name) -> str` returns output identical to `black.output.diff(a, b, a_name, b_name)`. That includes input with no trailing newline (`\"x=1\"`), form feeds (`\"\\fx=1\\n\\fy=2\\n\"`), CRLF (`\"a=1\\r\\nb=2\\r\\n\"`) and empty input.\n- `main(argv: list[str]) -> int` returns the exit code and does not call `sys.exit`.\n\n**Options and headers.** Positional arguments are files, or `-` for stdin.\n- `X-Protocol-Version: 1` is always sent. Options that aren't given add no header, so `parse_args([\"f.py\"])` gives exactly `{\"X-Protocol-Version\": \"1\"}`.\n- `-l/--line-length N` sends `X-Line-Length: N`.\n- `-t/--target-version` can be repeated and takes black's names such as `py311`. `-t py311 -t py312` sends `X-Python-Variant: py311,py312`. A value like `3.12` is an error (exit 2).\n- `--pyi` sends `X-Python-Variant: pyi`. Using `--pyi` together with `-t` is an error (exit 2).\n- Each of these sends its header with the value `yes`:\n  - `-S` sends `X-Skip-String-Normalization`\n  - `-C` sends `X-Skip-Magic-Trailing-Comma`\n  - `--skip-source-first-line` sends `X-Skip-Source-First-Line`\n  - `--preview` sends `X-Preview`\n  - `--unstable` sends `X-Unstable`\n- `--enable-unstable-feature NAME` sends `X-Enable-Unstable-Feature: NAME`.\n- `--fast` sends `X-Fast-Or-Safe: fast`. `--fast` together with `--safe` is an error (exit 2).\n- `--url URL` gives the blackd address. The other options are `--check`, `--diff`, `-q` (quiet) and `-W/--workers N`, which runs N requests at once. `--workers 0` is an error (exit 2), and so is giving `-` more than once.\n\n**Behavior of `main`.** All messages go to stderr unless noted otherwise.\n- By default files are rewritten in place. Each changed file prints `reformatted <path>`, and at the end a black-style summary is printed, e.g. `1 file reformatted, 1 file left unchanged.` The exit code is 0.\n- `--check` writes nothing to disk or stdout. It prints `would reformat <path>` and e.g. `1 file would be reformatted.`, and returns 1 if any file would change. If nothing would change it returns 0.\n- `--diff` leaves the file unchanged and prints to stdout the same unified diff black would print, with headers `--- <path>\\t<timestamp>` and `+++ <path>\\t<timestamp>`. It returns 0.\n- `-` reads source from stdin and writes the formatted bytes to stdout.\n- A file's encoding comes from its PEP 263 coding declaration (e.g. latin-1), and the file is written back in that same encoding. With `--skip-source-first-line`, the declaration is looked for on the lines after the skipped first line.\n- If one file fails, the client reports it and keeps going with the rest. Any failure makes the exit code 123. Messages:\n  - Syntax error from blackd: `error: cannot format <path>: <blackd's message>`, e.g. `error: cannot format bad.py: cannot parse: 1:6...`. Summary: `1 file reformatted, 1 file failed to reformat.`\n  - Broken or incomplete response (e.g. `http.client.IncompleteRead`): `error: cannot format <path>: error talking to blackd`. With two such files the summary is `2 files failed to reformat.`\n  - Server not reachable (connection refused): the message contains `cannot reach blackd`. Files are left as they were.\n  - A directory given as a path: the message contains `is a directory`, and the exit code is 123. Directories are not walked.",
+      "units_addressed": [
+        {
+          "key": "tests/test_blackd_format.py::test_build_headers",
+          "added": "Module name/location, parse_args/build_headers, flag spellings, and the exact header names and values (yes, comma-joined targets, fast, unstable feature)."
+        },
+        {
+          "key": "tests/test_blackd_format.py::test_build_headers_defaults",
+          "added": "Only X-Protocol-Version: 1 is sent when no options are given."
+        },
+        {
+          "key": "tests/test_blackd_format.py::test_build_headers_pyi",
+          "added": "--pyi sends X-Python-Variant: pyi."
+        },
+        {
+          "key": "tests/test_blackd_format.py::test_check",
+          "added": "--check: exit 1, file untouched, nothing on stdout, 'would reformat <path>' and '1 file would be reformatted.' on stderr."
+        },
+        {
+          "key": "tests/test_blackd_format.py::test_check_unchanged",
+          "added": "--check returns 0 when nothing would change."
+        },
+        {
+          "key": "tests/test_blackd_format.py::test_diff",
+          "added": "--diff: stdout diff with '--- <path>\\t' / '+++ <path>\\t' headers, file untouched, exit 0."
+        },
+        {
+          "key": "tests/test_blackd_format.py::test_diff_matches_black",
+          "added": "diff(a, b, a_name, b_name) gives the same output as black.output.diff, including the listed edge cases."
+        },
+        {
+          "key": "tests/test_blackd_format.py::test_directory_is_rejected",
+          "added": "Directory path: message containing 'is a directory', exit 123."
+        },
+        {
+          "key": "tests/test_blackd_format.py::test_formats_files_in_place",
+          "added": "In-place rewriting, 'reformatted <path>' and the summary '1 file reformatted, 1 file left unchanged.' on stderr, exit 0, main(argv) returns int, --url option."
+        },
+        {
+          "key": "tests/test_blackd_format.py::test_imports_only_stdlib",
+          "added": "Top-level module blackd_format under src/, and importing it must not load black/blackd/aiohttp/click."
+        },
+        {
+          "key": "tests/test_blackd_format.py::test_incomplete_response",
+          "added": "urllib.request.urlopen is used, so it can be swapped out. A broken response gives 'error: cannot format <path>: error talking to blackd', processing continues, '2 files failed to reformat.', exit 123."
+        },
+        {
+          "key": "tests/test_blackd_format.py::test_invalid_arguments",
+          "added": "Exit 2 for --pyi with -t, --fast with --safe, -t 3.12, --workers 0, and '-' given twice."
+        },
+        {
+          "key": "tests/test_blackd_format.py::test_keeps_source_encoding",
+          "added": "The PEP 263 coding declaration is honored and the file is written back in the same encoding. -q flag."
+        },
+        {
+          "key": "tests/test_blackd_format.py::test_many_files",
+          "added": "-W/--workers N runs N requests at once. Multiple files are rewritten in place."
+        },
+        {
+          "key": "tests/test_blackd_format.py::test_options_reach_blackd",
+          "added": "-l and -S are forwarded as headers. Multiple files are formatted in place, exit 0."
+        },
+        {
+          "key": "tests/test_blackd_format.py::test_skip_source_first_line_reads_encoding_after_it",
+          "added": "With --skip-source-first-line, the coding declaration is looked for after the skipped line."
+        },
+        {
+          "key": "tests/test_blackd_format.py::test_stdin",
+          "added": "'-' reads stdin and writes the formatted bytes to stdout."
+        },
+        {
+          "key": "tests/test_blackd_format.py::test_syntax_error_does_not_stop_other_files",
+          "added": "'error: cannot format <path>: <blackd message>' (e.g. cannot parse: 1:6), other files keep going, summary '1 file reformatted, 1 file failed to reformat.', exit 123."
+        },
+        {
+          "key": "tests/test_blackd_format.py::test_unreachable_server",
+          "added": "Unreachable server: message containing 'cannot reach blackd', exit 123, file untouched."
+        }
+      ],
+      "cannot_specify": [
+        {
+          "key": "tests/test_blackd_format.py::test_check",
+          "why": "The live-server tests use a `blackd_url` fixture and a `blackd` pytest marker. That is test-harness setup (marker registration under --strict-markers, and a fixture that starts blackd), not behavior of the client, so the issue can't describe it."
+        }
+      ],
+      "writer_cost_usd": 0.4548392
+    }
+  ]
+}

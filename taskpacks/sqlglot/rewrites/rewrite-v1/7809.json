@@ -1,0 +1,41 @@
+{
+  "task": 7809,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:08:55+00:00",
+  "original_statement_sha": "74f403eeefd8fade",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "IN and LIKE should be left-associative and chainable in SQLite. Parsing then regenerating with the sqlite dialect should give:\n\n- `SELECT 1 IN (0) IN (1)` \u2192 `SELECT 1 IN (0) IN (1)` (unchanged)\n- `SELECT 1 LIKE 2 LIKE 3` \u2192 `SELECT 1 LIKE 2 LIKE 3` (unchanged)\n- `SELECT 1 NOT IN (0) IN (0, 1)` \u2192 `SELECT (NOT 1 IN (0)) IN (0, 1)`. The leading NOT applies only to the first IN, and the output wraps that part in parentheses so the chain keeps its meaning.\n- `SELECT x NOT IN (1) IS TRUE` \u2192 `SELECT NOT x IN (1) IS TRUE`. No parentheses here, because nothing after the NOT IN is another IN or LIKE.",
+  "issue_body": "read=\"sqlite\"\ndialect=\"sqlite\"\nConfirmed on main: reproduces on commit fd6d4d61c25e7918118fc22c5579098a86a58e10\n\n**Fully reproducible code snippet**\n```python\nimport sqlglot\nsql = \"SELECT 1 NOT IN (0) IN (1)\"\n\nast = sqlglot.parse_one(sql, read = \"sqlite\")\n```\nit output:\n```\nsqlglot.errors.ParseError: Invalid expression / Unexpected token. Line 1, Col: 22.\n  SELECT 1 NOT IN (0) IN (1)\n```\nThis query can be successfully executed on sqlite3\n\n**More detail on the expected behavior**\n\nIN and LIKE should be left-associative and chainable in SQLite. Parsing then regenerating with the sqlite dialect should give:\n\n- `SELECT 1 IN (0) IN (1)` \u2192 `SELECT 1 IN (0) IN (1)` (unchanged)\n- `SELECT 1 LIKE 2 LIKE 3` \u2192 `SELECT 1 LIKE 2 LIKE 3` (unchanged)\n- `SELECT 1 NOT IN (0) IN (0, 1)` \u2192 `SELECT (NOT 1 IN (0)) IN (0, 1)`. The leading NOT applies only to the first IN, and the output wraps that part in parentheses so the chain keeps its meaning.\n- `SELECT x NOT IN (1) IS TRUE` \u2192 `SELECT NOT x IN (1) IS TRUE`. No parentheses here, because nothing after the NOT IN is another IN or LIKE.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "IN and LIKE should be left-associative and chainable in SQLite. Parsing then regenerating with the sqlite dialect should give:\n\n- `SELECT 1 IN (0) IN (1)` \u2192 `SELECT 1 IN (0) IN (1)` (unchanged)\n- `SELECT 1 LIKE 2 LIKE 3` \u2192 `SELECT 1 LIKE 2 LIKE 3` (unchanged)\n- `SELECT 1 NOT IN (0) IN (0, 1)` \u2192 `SELECT (NOT 1 IN (0)) IN (0, 1)`. The leading NOT applies only to the first IN, and the output wraps that part in parentheses so the chain keeps its meaning.\n- `SELECT x NOT IN (1) IS TRUE` \u2192 `SELECT NOT x IN (1) IS TRUE`. No parentheses here, because nothing after the NOT IN is another IN or LIKE.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+          "added": "Exact round-trip outputs: chained IN and chained LIKE stay unchanged, a NOT-led chain becomes '(NOT 1 IN (0)) IN (0, 1)', and 'x NOT IN (1) IS TRUE' becomes 'NOT x IN (1) IS TRUE'."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.125277,
+      "check": {
+        "units": {
+          "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+            "specified": true,
+            "reason": "The issue gives the exact expected output for every new assertion in the diff: chained IN and LIKE round-trip unchanged, NOT IN followed by IN is rendered as (NOT x IN (...)) IN (...), and NOT IN followed by IS TRUE is rendered without parentheses. The failure before the fix is the first chained-IN assertion, which the issue describes as a ParseError. A competent fix that makes IN/LIKE left-associative and chainable, with the parenthesization rule the issue describes, passes these assertions. Nothing in the diff requires an unstated message, name, or option."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.009051799999999999
+      }
+    }
+  ],
+  "statement_sha": "5ba6bb0be9c7d801"
+}

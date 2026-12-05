@@ -1,0 +1,57 @@
+{
+  "task": 8229,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:16:41+00:00",
+  "original_statement_sha": "0f00d0c62a220aa6",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "`DROP` has the same problem with more than one name (only `DROP TABLE` accepts a list today). The following should also work:\n\n- T-SQL: `DROP VIEW a.b.c, a.b.d` should parse. Written back as T-SQL it should be `DROP VIEW b.c, b.d`, which drops the database part of each name, as is already done for the single-name `DROP view a.b.c` \u2192 `DROP VIEW b.c`.\n- Change to the parsed tree for `DROP`: put the dropped object name(s) in the `tables` list arg of `exp.Drop` and leave `this` unset, even when only one name is given. For example, `DROP SCHEMA catalog.schema` (default, bigquery, snowflake and duckdb dialects) should parse to exactly\n  `exp.Drop(tables=[exp.Table(this=None, db=exp.Identifier(this=\"schema\", quoted=False), catalog=exp.Identifier(this=\"catalog\", quoted=False))], kind=\"SCHEMA\")`.\n  - `DROP SCHEMA IF EXISTS catalog.schema` gives the same tree plus `exists=True`.\n  - `DROP SCHEMA IF EXISTS myschema` gives `exp.Drop(tables=[exp.Table(this=None, db=exp.Identifier(this=\"myschema\", quoted=False))], kind=\"SCHEMA\", exists=True)`.\n  - In each case the SQL generated from the tree should be the same as the input.",
+  "issue_body": "```python\nsql = \"\"\"ANALYZE t1, t2;\"\"\"\nast = sqlglot.parse_one(sql, read = \"mysql\")\n```\nerror message:\n```\nsqlglot.errors.ParseError: Invalid expression / Unexpected token. Line 1, Col: 14.\n  ANALYZE t1, t2;\n```\n\n**More detail on the expected behavior**\n\n`DROP` has the same problem with more than one name (only `DROP TABLE` accepts a list today). The following should also work:\n\n- T-SQL: `DROP VIEW a.b.c, a.b.d` should parse. Written back as T-SQL it should be `DROP VIEW b.c, b.d`, which drops the database part of each name, as is already done for the single-name `DROP view a.b.c` \u2192 `DROP VIEW b.c`.\n- Change to the parsed tree for `DROP`: put the dropped object name(s) in the `tables` list arg of `exp.Drop` and leave `this` unset, even when only one name is given. For example, `DROP SCHEMA catalog.schema` (default, bigquery, snowflake and duckdb dialects) should parse to exactly\n  `exp.Drop(tables=[exp.Table(this=None, db=exp.Identifier(this=\"schema\", quoted=False), catalog=exp.Identifier(this=\"catalog\", quoted=False))], kind=\"SCHEMA\")`.\n  - `DROP SCHEMA IF EXISTS catalog.schema` gives the same tree plus `exists=True`.\n  - `DROP SCHEMA IF EXISTS myschema` gives `exp.Drop(tables=[exp.Table(this=None, db=exp.Identifier(this=\"myschema\", quoted=False))], kind=\"SCHEMA\", exists=True)`.\n  - In each case the SQL generated from the tree should be the same as the input.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "`DROP` has the same problem with more than one name (only `DROP TABLE` accepts a list today). The following should also work:\n\n- T-SQL: `DROP VIEW a.b.c, a.b.d` should parse. Written back as T-SQL it should be `DROP VIEW b.c, b.d`, which drops the database part of each name, as is already done for the single-name `DROP view a.b.c` \u2192 `DROP VIEW b.c`.\n- Change to the parsed tree for `DROP`: put the dropped object name(s) in the `tables` list arg of `exp.Drop` and leave `this` unset, even when only one name is given. For example, `DROP SCHEMA catalog.schema` (default, bigquery, snowflake and duckdb dialects) should parse to exactly\n  `exp.Drop(tables=[exp.Table(this=None, db=exp.Identifier(this=\"schema\", quoted=False), catalog=exp.Identifier(this=\"catalog\", quoted=False))], kind=\"SCHEMA\")`.\n  - `DROP SCHEMA IF EXISTS catalog.schema` gives the same tree plus `exists=True`.\n  - `DROP SCHEMA IF EXISTS myschema` gives `exp.Drop(tables=[exp.Table(this=None, db=exp.Identifier(this=\"myschema\", quoted=False))], kind=\"SCHEMA\", exists=True)`.\n  - In each case the SQL generated from the tree should be the same as the input.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_tsql.py::TestTSQL.test_tsql",
+          "added": "T-SQL `DROP VIEW a.b.c, a.b.d` must parse and generate `DROP VIEW b.c, b.d`."
+        },
+        {
+          "key": "tests/test_parser.py::TestParser.test_parse_drop_schema",
+          "added": "The exact expected exp.Drop trees for DROP SCHEMA (with and without IF EXISTS, with catalog-qualified and single-part names): the names go in the `tables` list arg and `this` is left unset. The generated SQL should match the input."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.2780476,
+      "check": {
+        "units": {
+          "tests/dialects/test_mysql.py::TestMySQL.test_analyze": {
+            "specified": true,
+            "reason": "The issue asks that a multi-name statement like `ANALYZE t1, t2` parse instead of raising a ParseError. The hidden test's added lines are validate_identity round-trips, and the failure before the fix is the parse error at the comma. The current _parse_analyze reads one table via _parse_table_parts and keeps the TABLE keyword as `kind`, and analyze_sql reproduces `kind` and `this`. A fix that accepts a comma-separated table list and keeps it in the Analyze node will regenerate the identical text, which matches the issue's stated expectation that generated SQL equals the input. The internal tree shape is not checked by the test, so a reasonable fix passes."
+          },
+          "tests/dialects/test_postgres.py::TestPostgres.test_analyze": {
+            "specified": true,
+            "reason": "The issue reports that `ANALYZE t1, t2` fails to parse. The failing line in the hidden test is the same construct. `_parse_analyze` in the shared base parser only accepts one table, so the fix naturally lives there and benefits Postgres too. The expected round-trip output for the comma list is the input itself, which any reasonable fix producing a comma-separated list would generate. The VERBOSE option already exists in the ANALYZE styles. The tree shape and output for a list are not specified by the issue, but the round-trip identity is the natural expectation of a parse fix, so the test follows from the issue."
+          },
+          "tests/dialects/test_tsql.py::TestTSQL.test_tsql": {
+            "specified": true,
+            "reason": "The diff adds one assertion: `validate_identity(\"DROP VIEW a.b.c, a.b.d\", \"DROP VIEW b.c, b.d\")`. The issue states this exact behavior: T-SQL `DROP VIEW a.b.c, a.b.d` should parse, and when written back as T-SQL it should be `DROP VIEW b.c, b.d`, dropping the database part of each name as already happens for the single-name case. The failure before the fix is a ParseError at the comma, which is the parse failure the issue describes. Nothing else in the new assertion (exact output string, kind, name handling) goes beyond what the issue specifies."
+          },
+          "tests/test_parser.py::TestParser.test_parse_drop_schema": {
+            "specified": true,
+            "reason": "The issue explicitly requires the Drop tree shape the test checks: the dropped name(s) go in the `tables` list with `this` unset, even for a single name. It gives the exact expected trees for `DROP SCHEMA catalog.schema`, `DROP SCHEMA IF EXISTS catalog.schema` (adds exists=True) and `DROP SCHEMA IF EXISTS myschema`, and states that SQL generated from each tree should equal the input. The failure before the fix is the old `this=` shape versus the required `tables=[...]` shape, which is exactly what the issue asks to change. Nothing in the test depends on an unstated message, name or option."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0202438
+      }
+    }
+  ],
+  "statement_sha": "730b6d84f81e4dcc"
+}

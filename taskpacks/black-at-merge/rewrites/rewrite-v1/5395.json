@@ -1,0 +1,41 @@
+{
+  "task": 5395,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:11:21+00:00",
+  "original_statement_sha": "8df89fbbeda2ef46",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "The `del` example above is only one case. Whenever optional parentheses can't be removed because they contain own-line comments, an inline comment after the closing bracket should stay right after that bracket. It should not move inside the parentheses or onto the last element. Each of these should come out of Black unchanged:\n\n```py\ndel (\n    # first\n    x\n)  # trailing\n\nvalue = (\n    x\n    # last\n)  # trailing\n\n\ndef f():\n    return (\n        x\n        # last\n    )  # trailing\n\n\nassert (\n    x\n    # last\n)  # trailing\n\nfor item in (\n    items\n    # last\n):  # trailing\n    pass\n```\n\nNote the first case: when the only own-line comment comes *before* the content, `# trailing` should not end up on the `x` line either.\n\nCases with no own-line comments inside should keep working as they do now. The redundant parentheses are removed and the comment moves with the code:\n\n```py\ndel (\n    x\n)  # trailing\n```\n\u2192 `del x  # trailing`\n\n```py\nassert foo(\n    # inside the call\n    1\n), (message)  # trailing\n```\n\u2192\n```py\nassert foo(\n    # inside the call\n    1\n), message  # trailing\n```",
+  "issue_body": "**Describe the bug**\r\n\r\n`black` formats the following code improperly handling `# Trailing same-block`.\r\n```py\r\nx = 1\r\n# Leading comment\r\ndel (\r\n    # First inner own-line\r\n    x  # Trailing comment same-line\r\n    # Trailing comment own-line last inner\r\n)  # Trailing same-block\r\n# Trailing own-line\r\n```\r\n\r\n**Result**\r\n\r\n```diff\r\n@@ -4,5 +4,6 @@ del (\r\n     # First inner own-line\r\n     x  # Trailing comment same-line\r\n     # Trailing comment own-line last inner\r\n-)  # Trailing same-block\r\n-# Trailing own-line\r\n\\ No newline at end of file\r\n+    # Trailing same-block\r\n+)\r\n+# Trailing own-line\r\n```\r\n\r\n**Environment**\r\n\r\n```\r\nblack, 23.3.0 (compiled: yes)\r\nPython (CPython) 3.11.3\r\n```\r\nMacOS 13.3.1\n\n**More detail on the expected behavior**\n\nThe `del` example above is only one case. Whenever optional parentheses can't be removed because they contain own-line comments, an inline comment after the closing bracket should stay right after that bracket. It should not move inside the parentheses or onto the last element. Each of these should come out of Black unchanged:\n\n```py\ndel (\n    # first\n    x\n)  # trailing\n\nvalue = (\n    x\n    # last\n)  # trailing\n\n\ndef f():\n    return (\n        x\n        # last\n    )  # trailing\n\n\nassert (\n    x\n    # last\n)  # trailing\n\nfor item in (\n    items\n    # last\n):  # trailing\n    pass\n```\n\nNote the first case: when the only own-line comment comes *before* the content, `# trailing` should not end up on the `x` line either.\n\nCases with no own-line comments inside should keep working as they do now. The redundant parentheses are removed and the comment moves with the code:\n\n```py\ndel (\n    x\n)  # trailing\n```\n\u2192 `del x  # trailing`\n\n```py\nassert foo(\n    # inside the call\n    1\n), (message)  # trailing\n```\n\u2192\n```py\nassert foo(\n    # inside the call\n    1\n), message  # trailing\n```\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "The `del` example above is only one case. Whenever optional parentheses can't be removed because they contain own-line comments, an inline comment after the closing bracket should stay right after that bracket. It should not move inside the parentheses or onto the last element. Each of these should come out of Black unchanged:\n\n```py\ndel (\n    # first\n    x\n)  # trailing\n\nvalue = (\n    x\n    # last\n)  # trailing\n\n\ndef f():\n    return (\n        x\n        # last\n    )  # trailing\n\n\nassert (\n    x\n    # last\n)  # trailing\n\nfor item in (\n    items\n    # last\n):  # trailing\n    pass\n```\n\nNote the first case: when the only own-line comment comes *before* the content, `# trailing` should not end up on the `x` line either.\n\nCases with no own-line comments inside should keep working as they do now. The redundant parentheses are removed and the comment moves with the code:\n\n```py\ndel (\n    x\n)  # trailing\n```\n\u2192 `del x  # trailing`\n\n```py\nassert foo(\n    # inside the call\n    1\n), (message)  # trailing\n```\n\u2192\n```py\nassert foo(\n    # inside the call\n    1\n), message  # trailing\n```",
+      "units_addressed": [
+        {
+          "key": "tests/test_format.py::test_simple_format + tests/data/cases/trailing_comment_after_optional_parens.py",
+          "added": "Expected output for the other constructs the file checks. These should stay unchanged: del with only a leading own-line comment, assignment, return, assert and for-loop header, each with the comment kept after the closing bracket. Also the existing paren-removal cases that should keep working: del (x) -> del x  # trailing, and an assert message (message) -> message."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.042657,
+      "check": {
+        "units": {
+          "tests/test_format.py::test_simple_format + tests/data/cases/trailing_comment_after_optional_parens.py": {
+            "specified": true,
+            "reason": "The hidden test's data file exercises exactly the cases the issue lists: the del example, the value/return/assert/for-in cases with own-line comments that must stay unchanged, the no-own-line-comment cases that must drop the parentheses and carry the trailing comment along, and the assert foo(...) call case. The failing output shows the comment being moved inside the brackets or onto the content line, which is the bug the issue describes. A competent fix that keeps an inline comment after the closing bracket when optional parentheses cannot be removed, and otherwise moves it with the code, produces the expected output. No new names, messages, or options are required."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0069718
+      }
+    }
+  ],
+  "statement_sha": "50058cf5b0d2e9bb"
+}

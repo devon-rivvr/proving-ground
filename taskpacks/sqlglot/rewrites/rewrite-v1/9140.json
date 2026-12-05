@@ -1,0 +1,41 @@
+{
+  "task": 9140,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:47:33+00:00",
+  "original_statement_sha": "161cce4d7dfd3d3b",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "For `SELECT EXISTS(arr, x -> x > 2)` (Hive/Spark syntax), I'd expect these exact outputs:\n\n- hive / spark: `SELECT EXISTS(arr, x -> x > 2)` (no change)\n- duckdb: `SELECT (ARRAY_LENGTH(LIST_FILTER(arr, LAMBDA x : x > 2)) <> 0)`\n- postgres: `SELECT (ARRAY_LENGTH(ARRAY(SELECT x FROM UNNEST(arr) AS _t0(x) WHERE x > 2), 1) <> 0)`\n- bigquery: `SELECT (ARRAY_LENGTH(ARRAY(SELECT x FROM UNNEST(arr) AS x WHERE x > 2)) <> 0)`\n- presto / trino: `SELECT ANY_MATCH(arr, x -> x > 2)`\n- snowflake and mysql: flag the query as unsupported, so that `unsupported_level=ErrorLevel.RAISE` raises `UnsupportedError`.\n\nNote that the duckdb/postgres/bigquery forms are only \"filtered array is non-empty\". They do not add an extra \"or the array is empty\" clause.",
+  "issue_body": "### Summary\nWhen parsing Spark/Databricks/Hive's higher-order array function `EXISTS(arr, x -> ...)` into `exp.Exists(this=arr, expression=Lambda(...))`, `HiveGenerator.exists_sql` handles `expression.expression` via `function_fallback_sql`, while the base `Generator.exists_sql` ignores `expression.expression` and silently drops the lambda predicate across all other dialects (DuckDB, Trino, Postgres, Snowflake, BigQuery, etc.).\n\nRelatedly, Spark/Databricks `FORALL(arr, x -> ...)` parses as an anonymous `FORALL` call instead of `exp.ArrayAll`, even though `DuckDBGenerator.arrayall_sql` already lowers `exp.ArrayAll` to `LIST_REDUCE(LIST_TRANSFORM(...))`.\n\n### Steps to reproduce\n```python\nimport sqlglot\n\n# 1. Lambda predicate is silently dropped in non-Hive dialects:\nfor dst in (\"duckdb\", \"trino\", \"postgres\", \"snowflake\", \"bigquery\"):\n    print(dst, \"->\", sqlglot.transpile(\"SELECT EXISTS(arr, x -> x > 2) FROM t\", read=\"spark\", write=dst)[0])\n\n# 2. FORALL is not mapped to exp.ArrayAll:\nprint(\"duckdb FORALL ->\", sqlglot.transpile(\"SELECT FORALL(arr, x -> x > 0) FROM t\", read=\"spark\", write=\"duckdb\")[0])\n```\n\n### Actual\n```text\nduckdb -> SELECT EXISTS(arr) FROM t\ntrino -> SELECT EXISTS(arr) FROM t\npostgres -> SELECT EXISTS(arr) FROM t\nsnowflake -> SELECT EXISTS(arr) FROM t\nbigquery -> SELECT EXISTS(arr) FROM t\nduckdb FORALL -> SELECT FORALL(arr, LAMBDA x : x > 0) FROM t\n```\nIn DuckDB 1.5.5, `SELECT EXISTS(arr) FROM t` fails with `Parser Error: syntax error at or near \"arr\"`, and `SELECT FORALL(arr, LAMBDA x : x > 0) FROM t` fails with `Catalog Error: Scalar Function with name forall does not exist!`.\n\n### Expected\n- `EXISTS(arr, x -> ...)` should preserve the lambda predicate (or translate to the target dialect's array-any equivalent, e.g. `ANY_MATCH` in Trino / `LIST_BOOL_OR(LIST_TRANSFORM(...))` in DuckDB, or flag via `self.unsupported` where unsupported) rather than silently dropping `expression.expression`.\n- `FORALL(arr, x -> ...)` in Spark/Databricks should map to `exp.ArrayAll` so DuckDB uses its existing `arrayall_sql` (`LIST_REDUCE(LIST_TRANSFORM(...))`).\n\n**More detail on the expected behavior**\n\nFor `SELECT EXISTS(arr, x -> x > 2)` (Hive/Spark syntax), I'd expect these exact outputs:\n\n- hive / spark: `SELECT EXISTS(arr, x -> x > 2)` (no change)\n- duckdb: `SELECT (ARRAY_LENGTH(LIST_FILTER(arr, LAMBDA x : x > 2)) <> 0)`\n- postgres: `SELECT (ARRAY_LENGTH(ARRAY(SELECT x FROM UNNEST(arr) AS _t0(x) WHERE x > 2), 1) <> 0)`\n- bigquery: `SELECT (ARRAY_LENGTH(ARRAY(SELECT x FROM UNNEST(arr) AS x WHERE x > 2)) <> 0)`\n- presto / trino: `SELECT ANY_MATCH(arr, x -> x > 2)`\n- snowflake and mysql: flag the query as unsupported, so that `unsupported_level=ErrorLevel.RAISE` raises `UnsupportedError`.\n\nNote that the duckdb/postgres/bigquery forms are only \"filtered array is non-empty\". They do not add an extra \"or the array is empty\" clause.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "For `SELECT EXISTS(arr, x -> x > 2)` (Hive/Spark syntax), I'd expect these exact outputs:\n\n- hive / spark: `SELECT EXISTS(arr, x -> x > 2)` (no change)\n- duckdb: `SELECT (ARRAY_LENGTH(LIST_FILTER(arr, LAMBDA x : x > 2)) <> 0)`\n- postgres: `SELECT (ARRAY_LENGTH(ARRAY(SELECT x FROM UNNEST(arr) AS _t0(x) WHERE x > 2), 1) <> 0)`\n- bigquery: `SELECT (ARRAY_LENGTH(ARRAY(SELECT x FROM UNNEST(arr) AS x WHERE x > 2)) <> 0)`\n- presto / trino: `SELECT ANY_MATCH(arr, x -> x > 2)`\n- snowflake and mysql: flag the query as unsupported, so that `unsupported_level=ErrorLevel.RAISE` raises `UnsupportedError`.\n\nNote that the duckdb/postgres/bigquery forms are only \"filtered array is non-empty\". They do not add an extra \"or the array is empty\" clause.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_hive.py::TestHive.test_hive",
+          "added": "Exact output strings for EXISTS(arr, x -> x > 2) in hive, spark, duckdb, postgres, bigquery, presto and trino, plus the rule that snowflake and mysql must flag it as unsupported (UnsupportedError under RAISE)."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.1990536,
+      "check": {
+        "units": {
+          "tests/dialects/test_hive.py::TestHive.test_hive": {
+            "specified": true,
+            "reason": "The added test checks EXISTS(arr, x -> x > 2) transpiled to hive, spark, duckdb, postgres, bigquery, presto, trino, snowflake and mysql. The issue's \"More detail on the expected behavior\" section gives the exact expected output for each of these dialects, including the Postgres and BigQuery forms, the ANY_MATCH forms for Presto/Trino, and that snowflake and mysql must raise UnsupportedError under unsupported_level=ErrorLevel.RAISE. The failure before the fix (the base generator emits EXISTS(arr) and drops the lambda) is exactly the bug the issue describes. A competent fix that follows the issue's explicit outputs passes this test, so nothing in it depends on an unstated name, message, or choice."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.011215800000000001
+      }
+    }
+  ],
+  "statement_sha": "d862bea1368aefca"
+}

@@ -1,0 +1,41 @@
+{
+  "task": 5787,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:25:15+00:00",
+  "original_statement_sha": "ae2dc648f8756ba3",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "This happens with the preview string processing feature on (e.g. `--unstable`). Expected behaviour under `--unstable`:\n\n- The example above should stay as it is: the parenthesized concatenation, then `) in proc.stderr` on the closing line.\n- `not in` should be handled the same way. This input should also stay as it is:\n  ```python\n  def check_nonmember():\n      assert (\n          \"the process could not open the requested file because \"\n          \"the parent directory does not exist\"\n      ) not in message\n  ```\n- Short operands that fit on one line should still be joined and lose their parentheses, so `assert (\"not \" \"found\") in message` becomes `assert \"not found\" in message`.",
+  "issue_body": "```\r\ndef foo():\r\n    assert (\r\n        b\"RuntimeError: zasnvkdifnb2rnf cannot be abcdefgh with a \"\r\n        b\"bjbkjdf dfsdf of asdfasdfs\"\r\n    ) in proc.stderr\r\n```\r\n\r\nbecomes:\r\n```\r\ndef foo():\r\n    assert (\r\n        b\"RuntimeError: zasnvkdifnb2rnf cannot be abcdefgh with a \"\r\n        b\"bjbkjdf dfsdf of asdfasdfs\"\r\n        in proc.stderr\r\n    )\r\n```\r\n\r\nThis is a line longer and less readable, since the string is less separated from the contains\r\n\r\nhttps://black.vercel.app/?version=stable&state=_Td6WFoAAATm1rRGAgAhARYAAAB0L-Wj4AECALFdAD2IimZxl1N_WlbvK5V9KEd0suDTtKdXyW-KHSefTu8JiSPn-h71oSxgS8o3NQhlLDndZ3W58ds9CuIxGCnJCC4fqdLnmGL2XsQHoW6F2rU_c4ZzdT3xFe1NLC67qd2RYZ8KC38punDTElNhtQrq7GqaXmidISMsc9SFO3gOc5iR8LnLc6CyFcXNd9S7to0Quy0lmBi8ReYWcXb_ysIT0o-dIWqyZbgpr7vRvY3xz5hLvAAAAACZpmADssByiQABzQGDAgAAvD0rr7HEZ_sCAAAAAARZWg==\n\n**More detail on the expected behavior**\n\nThis happens with the preview string processing feature on (e.g. `--unstable`). Expected behaviour under `--unstable`:\n\n- The example above should stay as it is: the parenthesized concatenation, then `) in proc.stderr` on the closing line.\n- `not in` should be handled the same way. This input should also stay as it is:\n  ```python\n  def check_nonmember():\n      assert (\n          \"the process could not open the requested file because \"\n          \"the parent directory does not exist\"\n      ) not in message\n  ```\n- Short operands that fit on one line should still be joined and lose their parentheses, so `assert (\"not \" \"found\") in message` becomes `assert \"not found\" in message`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "This happens with the preview string processing feature on (e.g. `--unstable`). Expected behaviour under `--unstable`:\n\n- The example above should stay as it is: the parenthesized concatenation, then `) in proc.stderr` on the closing line.\n- `not in` should be handled the same way. This input should also stay as it is:\n  ```python\n  def check_nonmember():\n      assert (\n          \"the process could not open the requested file because \"\n          \"the parent directory does not exist\"\n      ) not in message\n  ```\n- Short operands that fit on one line should still be joined and lose their parentheses, so `assert (\"not \" \"found\") in message` becomes `assert \"not found\" in message`.",
+      "units_addressed": [
+        {
+          "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__comparison_operand.py",
+          "added": "Says the bug shows up under --unstable (preview string processing). Adds the `not in` case with its expected output unchanged, and the short case: `(\"not \" \"found\") in message` should become `\"not found\" in message`."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.032861,
+      "check": {
+        "units": {
+          "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__comparison_operand.py": {
+            "specified": true,
+            "reason": "The issue explicitly gives the expected output for the `in` example, the `not in` example, and the short-operand join. The hidden test's data file matches those examples exactly, and the failure before the fix is the splitting of the operand onto separate lines that the issue describes as the bug. A reasonable fix that keeps the parenthesized atom for long concatenations under --unstable and joins short ones would pass."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0075318
+      }
+    }
+  ],
+  "statement_sha": "2ea9dfcd08db848f"
+}

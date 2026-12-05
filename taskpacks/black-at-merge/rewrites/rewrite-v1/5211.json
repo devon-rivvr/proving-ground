@@ -1,0 +1,41 @@
+{
+  "task": 5211,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:07:44+00:00",
+  "original_statement_sha": "1c42a1167697ce0f",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "For all three invalid values (`BLACK_NUM_WORKERS=abc`, `BLACK_NUM_WORKERS=0`, `BLACK_NUM_WORKERS=-1`), running `black <dir>` on a directory that holds more than one file should:\n\n- exit with status **2**, the same usage/parameter-error exit code Click gives for an invalid `--workers` value, and not 1;\n- print an error message on stderr that names `BLACK_NUM_WORKERS`;\n- print no Python traceback.",
+  "issue_body": "### Summary\n\n`BLACK_NUM_WORKERS` is documented in the `--workers` help as an alternate way to configure the same worker-count setting, but invalid environment variable values bypass the Click validation used by `--workers` and can produce a raw traceback.\n\n### Reproduction\n\n```bash\nmkdir -p /tmp/black-workers-repro\nprintf 'x=1\\n' >/tmp/black-workers-repro/a.py\nprintf 'y=2\\n' >/tmp/black-workers-repro/b.py\n\nBLACK_NUM_WORKERS=abc python -m black --check /tmp/black-workers-repro\n```\n\n### Actual behavior\n\nThe command fails with a Python traceback ending in:\n\n```text\nValueError: invalid literal for int() with base 10: 'abc'\n```\n\n### Expected behavior\n\nSince this is the environment-variable form of the same `workers` setting, invalid values should be reported as a user-facing configuration/parameter error rather than an internal traceback. For example, it could say that `BLACK_NUM_WORKERS` must be an integer greater than or equal to 1.\n\nIf the intended product semantics are that `BLACK_NUM_WORKERS` is only a best-effort low-level override and not equivalent to `--workers`, it may be worth documenting that explicitly; otherwise the help text currently suggests they share the same contract.\n\n### Source of the mismatch\n\nThe CLI option is validated by Click as an integer range:\n\n```python\n@click.option(\n    \"-W\",\n    \"--workers\",\n    type=click.IntRange(min=1),\n    default=None,\n    help=(\n        \"When Black formats multiple files, it may use a process pool to speed up\"\n        \" formatting. This option controls the number of parallel workers. This can\"\n        \" also be specified via the BLACK_NUM_WORKERS environment variable. Defaults\"\n        \" to the number of CPUs in the system.\"\n    ),\n)\n```\n\nBut the environment variable path parses the value directly:\n\n```python\nif workers is None:\n    workers = int(os.environ.get(\"BLACK_NUM_WORKERS\", 0))\n    workers = workers or os.cpu_count() or 1\n```\n\nAs a result, `--workers abc` is handled by Click's validation layer, while `BLACK_NUM_WORKERS=abc` raises `ValueError` directly.\n\n### Possible fix\n\nParse `BLACK_NUM_WORKERS` through equivalent validation semantics, or catch `ValueError` / range errors and raise a Black/Click-style error that names the environment variable.\n\nRegression tests could cover:\n\n- `BLACK_NUM_WORKERS=abc`\n- `BLACK_NUM_WORKERS=0`\n- `BLACK_NUM_WORKERS=-1`\n\n---\nSubmitted with PilotDeck ([OpenBMB/PilotDeck](https://github.com/OpenBMB/PilotDeck)).\n\n**More detail on the expected behavior**\n\nFor all three invalid values (`BLACK_NUM_WORKERS=abc`, `BLACK_NUM_WORKERS=0`, `BLACK_NUM_WORKERS=-1`), running `black <dir>` on a directory that holds more than one file should:\n\n- exit with status **2**, the same usage/parameter-error exit code Click gives for an invalid `--workers` value, and not 1;\n- print an error message on stderr that names `BLACK_NUM_WORKERS`;\n- print no Python traceback.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "For all three invalid values (`BLACK_NUM_WORKERS=abc`, `BLACK_NUM_WORKERS=0`, `BLACK_NUM_WORKERS=-1`), running `black <dir>` on a directory that holds more than one file should:\n\n- exit with status **2**, the same usage/parameter-error exit code Click gives for an invalid `--workers` value, and not 1;\n- print an error message on stderr that names `BLACK_NUM_WORKERS`;\n- print no Python traceback.",
+      "units_addressed": [
+        {
+          "key": "tests/test_black.py::BlackTestCase.test_invalid_black_num_workers",
+          "added": "Stated that for abc, 0 and -1 the command exits with status 2 (a Click-style parameter error, not 1), prints an error naming BLACK_NUM_WORKERS on stderr, and prints no traceback."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.031725,
+      "check": {
+        "units": {
+          "tests/test_black.py::BlackTestCase.test_invalid_black_num_workers": {
+            "specified": true,
+            "reason": "The issue states the exact expectations the test checks: invalid BLACK_NUM_WORKERS values abc, 0, and -1 should exit with status 2 (the Click parameter-error code, not 1), print an error on stderr naming BLACK_NUM_WORKERS, and print no traceback. The test's only other check, that result.exception is not None, follows from raising a Click usage error (SystemExit(2)). The test does not pin an exact message, so a reasonable fix that validates the env var like --workers would pass."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0091718
+      }
+    }
+  ],
+  "statement_sha": "d949fbf3f3d64d8a"
+}

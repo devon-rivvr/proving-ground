@@ -1,0 +1,83 @@
+{
+  "task": 9182,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:51:33+00:00",
+  "original_statement_sha": "dad20c51b76c7361",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected results:\n\n- After `parse_one(\"SELECT LENGTH(...)\", dialect=\"sqlite\")`, the `exp.Length` node should report `length.args.get(\"binary\")` and `length.args.get(\"null_terminated\")` as `True`. This applies to `''`, `'abc'`, `'a' || CHAR(0) || 'b'`, `CHAR(0)`, `NULL` and `x`. Writing the tree back to SQLite should give the same text, for example `SELECT LENGTH(x)`.\n- SQLite \u2192 DuckDB output for these arguments, literals and `NULL` included, should contain `SPLIT_PART(`. For example, `LENGTH('a' || CHAR(0) || 'b')` should count only the text before the `CHR(0)`, using `SPLIT_PART(..., CHR(0), 1)`.\n- SQLite \u2192 DuckDB for `SELECT LENGTH(x)`, where `x` is a column of unknown type, should branch on the runtime type, like this:\n  `SELECT CASE TYPEOF(x) WHEN 'BLOB' THEN OCTET_LENGTH(CAST(x AS BLOB)) ELSE LENGTH(SPLIT_PART(CAST(x AS TEXT), CHR(0), 1)) END`\n  The output must contain `WHEN 'BLOB' THEN OCTET_LENGTH(` and `ELSE LENGTH(SPLIT_PART(`.\n- Calling `expression.sql(\"duckdb\", copy=False)` on the parsed SQLite `SELECT LENGTH(x)` should leave `expression` as it was. It should still equal a copy taken beforehand, and the argument of `LENGTH` should still have that `Length` node as its parent. After that, `expression.sql(\"sqlite\", copy=False)` should still return `SELECT LENGTH(x)`.\n- `SELECT LENGTH(x)` read as DuckDB and written as DuckDB stays `SELECT LENGTH(x)`.",
+  "issue_body": "SQLite stops counting text at the first `\\0` (NUL character), while the translated DuckDB query counts the whole text. This can change length-based filters.\n\n```python\nimport sqlite3\nimport duckdb\nimport sqlglot\n\nquery = \"SELECT LENGTH('a' || CHAR(0) || 'b')\"\ngenerated = sqlglot.transpile(query, read=\"sqlite\", write=\"duckdb\")[0]\nprint(generated)  # SELECT LENGTH('a' || CHR(0) || 'b')\nprint(sqlite3.connect(\":memory:\").execute(query).fetchone())  # (1,)\nprint(duckdb.sql(generated).fetchone())                     # (3,)\n```\n\nReproduced on main `f59bcbcaa0ed549d61ed6d15f16f015cb2e9edc7`, SQLite 3.53.1 and DuckDB 2.0.0. SQLite's [LENGTH documentation](https://www.sqlite.org/lang_corefunc.html#length) specifies this behavior for text; BLOB length instead counts all bytes.\n\nAI assistance: OpenAI Codex assisted reproduction, implementation, and testing. The problem description was supplied by the contributor.\n\n**More detail on the expected behavior**\n\nExpected results:\n\n- After `parse_one(\"SELECT LENGTH(...)\", dialect=\"sqlite\")`, the `exp.Length` node should report `length.args.get(\"binary\")` and `length.args.get(\"null_terminated\")` as `True`. This applies to `''`, `'abc'`, `'a' || CHAR(0) || 'b'`, `CHAR(0)`, `NULL` and `x`. Writing the tree back to SQLite should give the same text, for example `SELECT LENGTH(x)`.\n- SQLite \u2192 DuckDB output for these arguments, literals and `NULL` included, should contain `SPLIT_PART(`. For example, `LENGTH('a' || CHAR(0) || 'b')` should count only the text before the `CHR(0)`, using `SPLIT_PART(..., CHR(0), 1)`.\n- SQLite \u2192 DuckDB for `SELECT LENGTH(x)`, where `x` is a column of unknown type, should branch on the runtime type, like this:\n  `SELECT CASE TYPEOF(x) WHEN 'BLOB' THEN OCTET_LENGTH(CAST(x AS BLOB)) ELSE LENGTH(SPLIT_PART(CAST(x AS TEXT), CHR(0), 1)) END`\n  The output must contain `WHEN 'BLOB' THEN OCTET_LENGTH(` and `ELSE LENGTH(SPLIT_PART(`.\n- Calling `expression.sql(\"duckdb\", copy=False)` on the parsed SQLite `SELECT LENGTH(x)` should leave `expression` as it was. It should still equal a copy taken beforehand, and the argument of `LENGTH` should still have that `Length` node as its parent. After that, `expression.sql(\"sqlite\", copy=False)` should still return `SELECT LENGTH(x)`.\n- `SELECT LENGTH(x)` read as DuckDB and written as DuckDB stays `SELECT LENGTH(x)`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected behavior for the fix:\n\n- When SQLite's `LENGTH(...)` is parsed (`parse_one(..., dialect=\"sqlite\")`), the resulting `exp.Length` node should have two args set to `True`: `binary=True`, because SQLite's LENGTH also accepts BLOBs, and a new arg `null_terminated=True`, because text stops at the first NUL. Generating back to SQLite should still give `SELECT LENGTH(...)` unchanged, for example `LENGTH('')`, `LENGTH('abc')`, `LENGTH('a' || CHAR(0) || 'b')`, `LENGTH(CHAR(0))`, `LENGTH(NULL)` and `LENGTH(x)`.\n- In DuckDB, a null-terminated LENGTH should cut the text at the first `CHR(0)` with `SPLIT_PART(<text>, CHR(0), 1)` before counting it. This applies to every argument, including string literals and `NULL`. For example, `SELECT LENGTH('abc')` from SQLite should produce DuckDB SQL that contains `SPLIT_PART(`.\n- For an argument whose type is unknown, such as the column `x`, the DuckDB output should branch on the runtime type: `CASE TYPEOF(x) WHEN 'BLOB' THEN OCTET_LENGTH(CAST(x AS BLOB)) ELSE LENGTH(SPLIT_PART(CAST(x AS TEXT), CHR(0), 1)) END`. The output must contain the fragments `WHEN 'BLOB' THEN OCTET_LENGTH(` and `ELSE LENGTH(SPLIT_PART(`.\n- Generating DuckDB SQL from the parsed SQLite tree with `copy=False` must not change the tree. Afterwards the tree should still equal its original copy, and the `Length` node's argument should still have that node as its parent.\n- `LENGTH(x)` parsed as DuckDB itself still generates `SELECT LENGTH(x)`.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_sqlite.py::TestSQLite.test_length_null_terminated_text",
+          "added": "Says that SQLite-parsed Length nodes get binary=True and a new null_terminated=True arg. Gives the DuckDB output shape: SPLIT_PART(..., CHR(0), 1) for all arguments including literals and NULL, and for columns a CASE TYPEOF(x) WHEN 'BLOB' THEN OCTET_LENGTH(...) ELSE LENGTH(SPLIT_PART(...)). Says that generating with copy=False must leave the tree unchanged and keep the parent link, that SQLite round-trips unchanged, and that DuckDB's own LENGTH(x) is unaffected."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.1560496,
+      "check": {
+        "units": {
+          "tests/dialects/test_sqlite.py::TestSQLite.test_length_null_terminated_text": {
+            "specified": true,
+            "reason": "The hidden test checks only behaviors the issue spells out: the two new Length args (binary=True and null_terminated=True), SQLite round-trip identity for the listed arguments, the SPLIT_PART wrapping for DuckDB output, the exact CASE TYPEOF fragments for an unknown-type column, the copy=False tree-preservation and parent-pointer requirement, and the unchanged DuckDB LENGTH(x) output. The failing assertion before the fix is the missing null_terminated arg, which the issue names. The test does not require any extra message, name or option beyond what the issue gives."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [
+          {
+            "text": "a new arg `null_terminated=True`, because text stops at the first NUL",
+            "why": "Dictates adding a new arg to the exp.Length node (names the internal AST design) rather than just behavior."
+          },
+          {
+            "text": "the resulting `exp.Length` node should have two args set to `True`: `binary=True`, because SQLite's LENGTH also accepts BLOBs",
+            "why": "Prescribes the parser-level implementation: how the SQLite parser should build the node."
+          },
+          {
+            "text": "a null-terminated LENGTH should cut the text at the first `CHR(0)` with `SPLIT_PART(<text>, CHR(0), 1)` before counting it",
+            "why": "Prescribes the implementation technique (SPLIT_PART) in the DuckDB generator."
+          },
+          {
+            "text": "Generating DuckDB SQL from the parsed SQLite tree with `copy=False` must not change the tree. Afterwards the tree should still equal its original copy, and the `Length` node's argument should still have that node as its parent.",
+            "why": "Hints at the implementation detail of copying the argument in the generator to avoid mutation/reparenting."
+          }
+        ],
+        "passed": false,
+        "hint_cost_usd": 0.0162798
+      }
+    },
+    {
+      "attempt": 2,
+      "addition": "Expected results:\n\n- After `parse_one(\"SELECT LENGTH(...)\", dialect=\"sqlite\")`, the `exp.Length` node should report `length.args.get(\"binary\")` and `length.args.get(\"null_terminated\")` as `True`. This applies to `''`, `'abc'`, `'a' || CHAR(0) || 'b'`, `CHAR(0)`, `NULL` and `x`. Writing the tree back to SQLite should give the same text, for example `SELECT LENGTH(x)`.\n- SQLite \u2192 DuckDB output for these arguments, literals and `NULL` included, should contain `SPLIT_PART(`. For example, `LENGTH('a' || CHAR(0) || 'b')` should count only the text before the `CHR(0)`, using `SPLIT_PART(..., CHR(0), 1)`.\n- SQLite \u2192 DuckDB for `SELECT LENGTH(x)`, where `x` is a column of unknown type, should branch on the runtime type, like this:\n  `SELECT CASE TYPEOF(x) WHEN 'BLOB' THEN OCTET_LENGTH(CAST(x AS BLOB)) ELSE LENGTH(SPLIT_PART(CAST(x AS TEXT), CHR(0), 1)) END`\n  The output must contain `WHEN 'BLOB' THEN OCTET_LENGTH(` and `ELSE LENGTH(SPLIT_PART(`.\n- Calling `expression.sql(\"duckdb\", copy=False)` on the parsed SQLite `SELECT LENGTH(x)` should leave `expression` as it was. It should still equal a copy taken beforehand, and the argument of `LENGTH` should still have that `Length` node as its parent. After that, `expression.sql(\"sqlite\", copy=False)` should still return `SELECT LENGTH(x)`.\n- `SELECT LENGTH(x)` read as DuckDB and written as DuckDB stays `SELECT LENGTH(x)`.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_sqlite.py::TestSQLite.test_length_null_terminated_text",
+          "added": "Stated the observable `binary`/`null_terminated` values on the parsed SQLite Length node, the SQLite round-trip, the expected DuckDB output (contains SPLIT_PART, plus the full CASE TYPEOF output for a column), that DuckDB generation with copy=False leaves the tree unchanged, and the DuckDB\u2192DuckDB identity."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.1264326,
+      "check": {
+        "units": {
+          "tests/dialects/test_sqlite.py::TestSQLite.test_length_null_terminated_text": {
+            "specified": true,
+            "reason": "The issue's \"More detail on the expected behavior\" section states each checked behavior: the binary and null_terminated args being True for the listed arguments (including NULL), round-trip writing back to SQLite, SPLIT_PART in DuckDB output for those arguments, the exact TYPEOF/BLOB CASE branch markers for column x, the copy=False non-mutation and parent-link guarantees, and DuckDB LENGTH(x) staying unchanged. The test's assertions match these statements without requiring any extra names, messages or options beyond what the issue gives. The failure before the fix (None is not true on null_terminated) is the missing arg that the issue describes."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0139158
+      }
+    }
+  ],
+  "statement_sha": "bdca01d6dcfb7f8d"
+}

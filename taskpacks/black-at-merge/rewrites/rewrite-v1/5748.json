@@ -1,0 +1,41 @@
+{
+  "task": 5748,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:57:52+00:00",
+  "original_statement_sha": "bced2847bc90d7ca",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Black should handle this the same way it handles `line-ranges`. It should not just print a warning about an invalid key. With the `pyproject.toml` above, running `black . --config pyproject.toml` (or plain `black .`) should stop with a usage error, exit with status 2, and print this on stderr:\n\n```\nCannot use code in the pyproject.toml file.\n```",
+  "issue_body": "**Describe the bug**\n\n`--code` is a command line only way to pass code as a string, but Black accepts `code = \"...\"` in the `[tool.black]` section of `pyproject.toml` as if it were a normal setting. That value is then used as the input for the run.\n\n**To Reproduce**\n\n1. In a directory with a Python file, create this `pyproject.toml`:\n\n```toml\n[tool.black]\ncode = \"x = 1\"\n```\n\n2. Run `black .` in that directory.\n\nRunning `black .` then fails with `'SRC' and 'code' cannot be passed simultaneously`, even though `--code` was never passed on the command line. Running `black` with no source instead formats the literal string from the config rather than the project files.\n\n**Expected behavior**\n\n`code` should not be accepted as a `[tool.black]` setting. Black should either report it as an invalid config key, like it does for unknown keys, or reject it the same way it rejects `line-ranges` in `pyproject.toml`, which already has an explicit error for this. The JSON schema for `[tool.black]` should not list `code` either.\n\n**Why this happens**\n\n`read_pyproject_toml` in `src/black/__init__.py` copies the whole parsed config into Click's `default_map` with no exclusion for `code`, and `spellcheck_pyproject_toml_keys` treats `code` as valid because it is a Click option on `main`. `scripts/generate_schema.py` only deletes `line-ranges` from the generated schema, so the stored `src/black/resources/black.schema.json` lists `code` as a valid string property. The docs say options that cannot be configured in `pyproject.toml` are called out explicitly, and the only such callout is for `--line-ranges`.\n\n**Environment**\n\n- Black's version: main at commit a12e95913f5181f357f210207ea2c37f6b970174\n- OS and Python version: not version specific, this is in the config handling code\n\n**Additional context**\n\nThe same `read_pyproject_toml` already rejects `line-ranges` in the config file with `click.BadOptionUsage`, so following that pattern for `code` would be a small, consistent fix.\n\n**More detail on the expected behavior**\n\nBlack should handle this the same way it handles `line-ranges`. It should not just print a warning about an invalid key. With the `pyproject.toml` above, running `black . --config pyproject.toml` (or plain `black .`) should stop with a usage error, exit with status 2, and print this on stderr:\n\n```\nCannot use code in the pyproject.toml file.\n```\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Black should handle this the same way it handles `line-ranges`. It should not just print a warning about an invalid key. With the `pyproject.toml` above, running `black . --config pyproject.toml` (or plain `black .`) should stop with a usage error, exit with status 2, and print this on stderr:\n\n```\nCannot use code in the pyproject.toml file.\n```",
+      "units_addressed": [
+        {
+          "key": "tests/test_black.py::BlackTestCase.test_code_in_pyproject_toml + tests/data/invalid_code.toml",
+          "added": "Picked the line-ranges-style rejection over the warning-only invalid-key option, and gave exit status 2 and the exact stderr message 'Cannot use code in the pyproject.toml file.'"
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.032456399999999996,
+      "check": {
+        "units": {
+          "tests/test_black.py::BlackTestCase.test_code_in_pyproject_toml + tests/data/invalid_code.toml": {
+            "specified": true,
+            "reason": "The issue asks that `code` in [tool.black] be rejected the same way `line-ranges` is, and it gives the exact expected behavior: a usage error, exit status 2, and the stderr message \"Cannot use code in the pyproject.toml file.\" The hidden test checks exactly those things, using the example config from the issue. The current failure is exit code 1 instead of 2, which is the behavior the issue describes as wrong. Nothing else in the test needs a name or interface that the issue leaves open."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0075158
+      }
+    }
+  ],
+  "statement_sha": "c328dbaa68abe680"
+}

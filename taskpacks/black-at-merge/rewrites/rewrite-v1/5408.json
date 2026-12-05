@@ -1,0 +1,49 @@
+{
+  "task": 5408,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:11:58+00:00",
+  "original_statement_sha": "5c0593b5ee672d3e",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Proposed behavior:\n\n- When the `GITHUB_OUTPUT` environment variable is set, the `black` CLI should append step outputs to the file it names, one `key=value` line per output, each ending in `\\n`:\n  - `is_formatted=true` or `is_formatted=false` (lowercase)\n  - `change_count=<n>`\n  - `same_count=<n>`\n  - `failure_count=<n>`\n- `is_formatted` is `true` when at least one file was reformatted, or would be reformatted under `--check`/`--diff`. Example: `black --check test.py` on `x =   1` exits with 1 and writes `is_formatted=true`. On an already formatted file (`x = 1`), `black test.py` writes `is_formatted=false`.\n- `--quiet` does not affect the outputs. `black --quiet test.py` on `x =   1` still writes `is_formatted=true`.\n- The same thing should be available from Python as `Report.write_github_outputs(path)`, which writes these lines to the given file path. For example, a `Report()` after `done(Path(\"f1\"), Changed.NO)` writes `is_formatted=false`, `change_count=0`, `same_count=1`, `failure_count=0`. A `Report(quiet=True)` after `done(Path(\"f2\"), Changed.YES)` writes `is_formatted=true` and `change_count=1`.",
+  "issue_body": "**Is your feature request related to a problem? Please describe.**\r\n\r\nThe official psf/black GitHub Action does not seem to return information on its run. Other related actions such as https://github.com/rickstaa/action-black returned an is_formatted flag which could be used by subsequent steps.\r\n\r\nIf you use an \"open pull request\" action after the formatting step, and if black did format any file, then you can automatically open a pull request and when approved the formatted code would be committed to the original branch.\r\n\r\nWithout such a parameter if you queue an \"open a pull request\" github action after a \"format with black\" action, you would ALWAYS have a pull request, even if no files had been changed\r\n\r\n**Describe the solution you'd like**\r\n\r\nHave psf/black return a status or a number of files it changed.\r\n\r\n**Describe alternatives you've considered**\r\n\r\nnone\r\n\r\n**Additional context**\r\n\r\nSample workflow in github actions:\r\n\r\n```\r\nname: Formatting\r\n\r\non:\r\n  push:\r\n    branches: [ \"main\" ]\r\n  pull_request:\r\n    branches: [ \"main\" ]\r\n\r\njobs:\r\n  black:\r\n    runs-on: ubuntu-latest\r\n    name: Format python\r\n    \r\n    steps:\r\n    - name: Check out\r\n      uses: actions/checkout@v3\r\n\r\n    - name: Set up Python 3.10\r\n      uses: actions/setup-python@v4\r\n      with:\r\n        python-version: \"3.10\"\r\n\r\n    - name: Install dependencies\r\n      run: |\r\n        python -m pip install --upgrade pip\r\n        pip install black autopep8 isort\r\n        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi\r\n\r\n    - name: Format with black\r\n      id: action_black\r\n      uses: psf/black@stable\r\n      with:\r\n        options: \"--verbose\"\r\n        src: \"./src\"\r\n\r\n    - name: Create Pull Request\r\n      uses: peter-evans/create-pull-request@v4\r\n      with:\r\n        title: \"Format Python code with psf/black push\"\r\n        commit-message: \"Format Python code with psf/black\"\r\n        body: \"Format Python code with psf/black\"\r\n        base: main\r\n        branch: black-format-github-action\r\n        delete-branch: true\r\n\r\n```\n\n**More detail on the expected behavior**\n\nProposed behavior:\n\n- When the `GITHUB_OUTPUT` environment variable is set, the `black` CLI should append step outputs to the file it names, one `key=value` line per output, each ending in `\\n`:\n  - `is_formatted=true` or `is_formatted=false` (lowercase)\n  - `change_count=<n>`\n  - `same_count=<n>`\n  - `failure_count=<n>`\n- `is_formatted` is `true` when at least one file was reformatted, or would be reformatted under `--check`/`--diff`. Example: `black --check test.py` on `x =   1` exits with 1 and writes `is_formatted=true`. On an already formatted file (`x = 1`), `black test.py` writes `is_formatted=false`.\n- `--quiet` does not affect the outputs. `black --quiet test.py` on `x =   1` still writes `is_formatted=true`.\n- The same thing should be available from Python as `Report.write_github_outputs(path)`, which writes these lines to the given file path. For example, a `Report()` after `done(Path(\"f1\"), Changed.NO)` writes `is_formatted=false`, `change_count=0`, `same_count=1`, `failure_count=0`. A `Report(quiet=True)` after `done(Path(\"f2\"), Changed.YES)` writes `is_formatted=true` and `change_count=1`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Proposed behavior:\n\n- When the `GITHUB_OUTPUT` environment variable is set, the `black` CLI should append step outputs to the file it names, one `key=value` line per output, each ending in `\\n`:\n  - `is_formatted=true` or `is_formatted=false` (lowercase)\n  - `change_count=<n>`\n  - `same_count=<n>`\n  - `failure_count=<n>`\n- `is_formatted` is `true` when at least one file was reformatted, or would be reformatted under `--check`/`--diff`. Example: `black --check test.py` on `x =   1` exits with 1 and writes `is_formatted=true`. On an already formatted file (`x = 1`), `black test.py` writes `is_formatted=false`.\n- `--quiet` does not affect the outputs. `black --quiet test.py` on `x =   1` still writes `is_formatted=true`.\n- The same thing should be available from Python as `Report.write_github_outputs(path)`, which writes these lines to the given file path. For example, a `Report()` after `done(Path(\"f1\"), Changed.NO)` writes `is_formatted=false`, `change_count=0`, `same_count=1`, `failure_count=0`. A `Report(quiet=True)` after `done(Path(\"f2\"), Changed.YES)` writes `is_formatted=true` and `change_count=1`.",
+      "units_addressed": [
+        {
+          "key": "tests/test_black.py::BlackTestCase.test_github_output_in_cli",
+          "added": "When GITHUB_OUTPUT is set, the CLI appends key=value lines to that file. is_formatted=true/false semantics, including true under --check (exit 1), and that --quiet does not affect it."
+        },
+        {
+          "key": "tests/test_black.py::BlackTestCase.test_report_write_github_outputs",
+          "added": "The Report.write_github_outputs(path) method, the output names is_formatted/change_count/same_count/failure_count, the lowercase newline-terminated key=value format, and that quiet reports still count."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.061709999999999994,
+      "check": {
+        "units": {
+          "tests/test_black.py::BlackTestCase.test_github_output_in_cli": {
+            "specified": true,
+            "reason": "The issue names the GITHUB_OUTPUT environment variable, the exact key=value lines (is_formatted with lowercase true/false, newline-terminated), and gives the same examples the test uses: an unformatted file under default, --quiet, and --check runs produce is_formatted=true/false as the test expects. The test only asserts is_formatted, which the issue defines precisely. The failure before the fix (no output file created) is exactly the missing feature the issue describes, so a reasonable fix matching the issue would pass."
+          },
+          "tests/test_black.py::BlackTestCase.test_report_write_github_outputs": {
+            "specified": true,
+            "reason": "The hidden test only calls Report.write_github_outputs(path) on a Report whose counters are set via done(), then checks that the file contains specific key=value lines. The issue specifies the method name, its argument (a file path), the exact key names, the lowercase boolean format, the trailing newline, and gives the same examples as the test (Report() after done(Path(\"f1\"), Changed.NO) and Report(quiet=True) after Changed.YES). The Report class in src/black/report.py already has change_count, same_count and failure_count fields, so the only missing piece is the method, which the issue describes fully. A reasonable fix would pass the test."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.009931800000000001
+      }
+    }
+  ],
+  "statement_sha": "d5c9c549970dfd2d"
+}

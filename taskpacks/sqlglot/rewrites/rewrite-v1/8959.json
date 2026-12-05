@@ -1,0 +1,75 @@
+{
+  "task": 8959,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:36:33+00:00",
+  "original_statement_sha": "96fd4d2cefeed2a4",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected DuckDB output after the fix. The first two cases below apply to reads from `\"\"`, postgres, snowflake, bigquery and duckdb:\n\n- The output keeps its current shape: `ARRAY_TO_STRING(CASE WHEN REGEXP_MATCHES(LEFT(<value>, 1), <delimiter regex>) THEN LIST_TRANSFORM(REGEXP_EXTRACT_ALL(<value>, <split regex>), ...) ELSE ... END, '')`. `<value>` is the argument's DuckDB SQL, written inline.\n  - `INITCAP(NULL)` should contain `REGEXP_MATCHES(LEFT(NULL, 1),`.\n  - `INITCAP(INITCAP(col))` should contain `REGEXP_MATCHES(LEFT(ARRAY_TO_STRING(CASE WHEN REGEXP_MATCHES(LEFT(col, 1),` and `LIST_TRANSFORM(REGEXP_EXTRACT_ALL(ARRAY_TO_STRING(`. Here the inner INITCAP's SQL is the `<value>` of the outer one.\n- NULL delimiters (read from bigquery or snowflake): `INITCAP(col, NULL)` should evaluate to NULL in DuckDB, as it does in those dialects. Its DuckDB SQL should:\n  - contain `REGEXP_MATCHES(`\n  - contain `REPLACE(NULL,`, because the delimiter still goes through the usual metacharacter escaping\n  - not contain `CONCAT(` anywhere\n\n  The same applies to `INITCAP(INITCAP(col, NULL))`. Its output should contain `REGEXP_MATCHES(LEFT(ARRAY_TO_STRING(` and `REPLACE(NULL,`, and no `CONCAT(`.",
+  "issue_body": "Transpiling `INITCAP(INITCAP(x))` to DuckDB raises a `ParseError`, from any source dialect (postgres, snowflake, bigquery, duckdb). A single `INITCAP(x)`, `INITCAP(LOWER(x))` and `UPPER(INITCAP(x))` all work.\n\n```python\nimport sqlglot\n\nsqlglot.transpile(\"SELECT INITCAP(INITCAP(x))\", read=\"postgres\", write=\"duckdb\")\n# sqlglot.errors.ParseError: Expecting ). Line 4, Col: 85.\n```\n\nI think the cause is in `_build_capitalization_sql` (`sqlglot/generators/duckdb.py`): it passes the condition to `exp.case().when(...)` as a SQL string (`f\"REGEXP_MATCHES(LEFT({value_to_split}, 1), ...)\"`), so it gets re-parsed with the default dialect. When `value_to_split` is itself the generated DuckDB SQL of the inner `INITCAP` (which contains `LAMBDA seg, idx : ...` and the escaped delimiter string), that re-parse fails.\n\n**More detail on the expected behavior**\n\nExpected DuckDB output after the fix. The first two cases below apply to reads from `\"\"`, postgres, snowflake, bigquery and duckdb:\n\n- The output keeps its current shape: `ARRAY_TO_STRING(CASE WHEN REGEXP_MATCHES(LEFT(<value>, 1), <delimiter regex>) THEN LIST_TRANSFORM(REGEXP_EXTRACT_ALL(<value>, <split regex>), ...) ELSE ... END, '')`. `<value>` is the argument's DuckDB SQL, written inline.\n  - `INITCAP(NULL)` should contain `REGEXP_MATCHES(LEFT(NULL, 1),`.\n  - `INITCAP(INITCAP(col))` should contain `REGEXP_MATCHES(LEFT(ARRAY_TO_STRING(CASE WHEN REGEXP_MATCHES(LEFT(col, 1),` and `LIST_TRANSFORM(REGEXP_EXTRACT_ALL(ARRAY_TO_STRING(`. Here the inner INITCAP's SQL is the `<value>` of the outer one.\n- NULL delimiters (read from bigquery or snowflake): `INITCAP(col, NULL)` should evaluate to NULL in DuckDB, as it does in those dialects. Its DuckDB SQL should:\n  - contain `REGEXP_MATCHES(`\n  - contain `REPLACE(NULL,`, because the delimiter still goes through the usual metacharacter escaping\n  - not contain `CONCAT(` anywhere\n\n  The same applies to `INITCAP(INITCAP(col, NULL))`. Its output should contain `REGEXP_MATCHES(LEFT(ARRAY_TO_STRING(` and `REPLACE(NULL,`, and no `CONCAT(`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected DuckDB output after the fix (same for reads from `\"\"`, postgres, snowflake, bigquery and duckdb):\n\n- The output keeps its current shape: `ARRAY_TO_STRING(CASE WHEN REGEXP_MATCHES(LEFT(<value>, 1), <delimiter regex>) THEN LIST_TRANSFORM(REGEXP_EXTRACT_ALL(<value>, <split regex>), ...) ELSE LIST_TRANSFORM(REGEXP_EXTRACT_ALL(<value>, <split regex>), ...) END, '')`. `<value>` is the argument's DuckDB SQL, written inline.\n  - `INITCAP(NULL)` should contain `REGEXP_MATCHES(LEFT(NULL, 1),`.\n  - `INITCAP(INITCAP(col))` should contain `REGEXP_MATCHES(LEFT(ARRAY_TO_STRING(CASE WHEN REGEXP_MATCHES(LEFT(col, 1),` and `LIST_TRANSFORM(REGEXP_EXTRACT_ALL(ARRAY_TO_STRING(`. Here the inner INITCAP's SQL is the `<value>` of the outer one.\n- NULL delimiters (read from bigquery/snowflake): `INITCAP(col, NULL)` should return NULL, as it does in those dialects. DuckDB's `CONCAT` skips NULLs, so the generated SQL must not contain `CONCAT(` at all. Build the bracketed regex patterns with `||`, which propagates NULL: for example `'[' || <delims> || ']'` and `'([' || <delims> || ']+|[^' || <delims> || ']+)'`. The delimiter should still go through the metacharacter-escaping `REPLACE` calls, so the output contains `REPLACE(NULL,`. The same applies to `INITCAP(INITCAP(col, NULL))`. Its output should contain `REGEXP_MATCHES(LEFT(ARRAY_TO_STRING(` and `REPLACE(NULL,`, and no `CONCAT(`.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_dialect.py::TestDialect.test_initcap",
+          "added": "Gave the required DuckDB output shape (ARRAY_TO_STRING(CASE WHEN REGEXP_MATCHES(LEFT(<value>, 1), ...) THEN LIST_TRANSFORM(REGEXP_EXTRACT_ALL(<value>, ...)) ...) with the inner SQL inline) and the expected fragments for INITCAP(NULL) and INITCAP(INITCAP(col)) for all read dialects. Also stated that NULL delimiters must give NULL: regex patterns are built with `||` and contain no CONCAT(, while REPLACE(NULL, escaping is kept, including for INITCAP(INITCAP(col, NULL))."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.19310719999999998,
+      "check": {
+        "units": {
+          "tests/dialects/test_dialect.py::TestDialect.test_initcap": {
+            "specified": true,
+            "reason": "The issue specifies the expected DuckDB output shape closely: the ARRAY_TO_STRING(CASE WHEN REGEXP_MATCHES(LEFT(<value>, 1), <delim regex>) ...) structure with the value inlined, that INITCAP(NULL) must contain REGEXP_MATCHES(LEFT(NULL, 1),, that NULL delimiters must produce REPLACE(NULL, with no CONCAT( (using || instead), and the nested INITCAP fragments. The failing behavior is the ParseError from re-parsing the inner SQL, which the fix removes. The test's extra parameter read_dialects only affects which source dialects the test loops over, and the issue states the same dialects. The test's expectations therefore follow from the issue's described fix without choosing among unstated alternatives."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [
+          {
+            "text": "Build the bracketed regex patterns with `||`, which propagates NULL: for example `'[' || <delims> || ']'` and `'([' || <delims> || ']+|[^' || <delims> || ']+)'`.",
+            "why": "Prescribes the implementation technique (replace CONCAT with || concatenation) rather than only stating expected behavior."
+          },
+          {
+            "text": "DuckDB's `CONCAT` skips NULLs, so the generated SQL must not contain `CONCAT(` at all.",
+            "why": "Explains the cause in the code and directs removal of CONCAT, steering the implementation."
+          }
+        ],
+        "passed": false,
+        "hint_cost_usd": 0.0128198
+      }
+    },
+    {
+      "attempt": 2,
+      "addition": "Expected DuckDB output after the fix. The first two cases below apply to reads from `\"\"`, postgres, snowflake, bigquery and duckdb:\n\n- The output keeps its current shape: `ARRAY_TO_STRING(CASE WHEN REGEXP_MATCHES(LEFT(<value>, 1), <delimiter regex>) THEN LIST_TRANSFORM(REGEXP_EXTRACT_ALL(<value>, <split regex>), ...) ELSE ... END, '')`. `<value>` is the argument's DuckDB SQL, written inline.\n  - `INITCAP(NULL)` should contain `REGEXP_MATCHES(LEFT(NULL, 1),`.\n  - `INITCAP(INITCAP(col))` should contain `REGEXP_MATCHES(LEFT(ARRAY_TO_STRING(CASE WHEN REGEXP_MATCHES(LEFT(col, 1),` and `LIST_TRANSFORM(REGEXP_EXTRACT_ALL(ARRAY_TO_STRING(`. Here the inner INITCAP's SQL is the `<value>` of the outer one.\n- NULL delimiters (read from bigquery or snowflake): `INITCAP(col, NULL)` should evaluate to NULL in DuckDB, as it does in those dialects. Its DuckDB SQL should:\n  - contain `REGEXP_MATCHES(`\n  - contain `REPLACE(NULL,`, because the delimiter still goes through the usual metacharacter escaping\n  - not contain `CONCAT(` anywhere\n\n  The same applies to `INITCAP(INITCAP(col, NULL))`. Its output should contain `REGEXP_MATCHES(LEFT(ARRAY_TO_STRING(` and `REPLACE(NULL,`, and no `CONCAT(`.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_dialect.py::TestDialect.test_initcap",
+          "added": "Kept the CASE/ARRAY_TO_STRING/LIST_TRANSFORM output shape and listed the expected substrings for INITCAP(NULL) and nested INITCAP across all read dialects. For NULL delimiters, stated only the required output: the result is NULL, the SQL contains REPLACE(NULL, and does not contain CONCAT(. Removed the explanation of the cause and the || construction technique."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.15154900000000002,
+      "check": {
+        "units": {
+          "tests/dialects/test_dialect.py::TestDialect.test_initcap": {
+            "specified": true,
+            "reason": "The issue states the bug (the condition in `_build_capitalization_sql` is passed as a SQL string to `exp.case().when(...)` and re-parsed, which breaks when the value is nested generated DuckDB SQL) and gives the expected DuckDB output shape. The asserted substrings, including `REGEXP_MATCHES(LEFT(NULL, 1),`, `REPLACE(NULL,`, the absence of `CONCAT(`, and the nested `REGEXP_MATCHES(LEFT(ARRAY_TO_STRING(CASE WHEN ...` fragments, are all given in the issue. The default-delimiter and custom-delimiter cases already pass on the current code and are unchanged behavior. The only new test-side element, the `read_dialects` helper parameter, is internal to the test file. A reasonable fix that builds the condition as an expression rather than a string would satisfy every assertion."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0119738
+      }
+    }
+  ],
+  "statement_sha": "12c6fb57415933ac"
+}

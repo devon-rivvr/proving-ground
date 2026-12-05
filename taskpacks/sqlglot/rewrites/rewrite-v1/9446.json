@@ -1,0 +1,41 @@
+{
+  "task": 9446,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T21:09:28+00:00",
+  "original_statement_sha": "d6893e01187b51de",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Some more cases that should work:\n\n- Nested struct types keep the colon at every level: `CREATE TABLE t (id INT, s STRUCT<a: INT, b: STRUCT<c: STRING>>)` should round-trip unchanged in Doris.\n- An unnamed struct stays as it is: `SELECT STRUCT(1, 'x')` should round-trip unchanged in Doris.\n- Field names that are not simple identifiers should become string keys. Spark `SELECT STRUCT(1 AS a, 'x' AS `spaced key`)` \u2192 Doris `SELECT NAMED_STRUCT('a', 1, 'spaced key', 'x')`. Reading that Doris SQL and writing DuckDB should give `SELECT {'a': 1, 'spaced key': 'x'}`.\n- A field name that is a string cast to a string type should become the plain string. Spark `SELECT NAMED_STRUCT(CAST('a' AS STRING), 7)` \u2192 Doris `SELECT NAMED_STRUCT('a', 7)`.\n- In a struct that mixes named and unnamed fields, each unnamed field should get Doris's positional name `colN`, where N counts from 1. BigQuery `SELECT STRUCT(1, 'x' AS b)` \u2192 Doris `SELECT NAMED_STRUCT('col1', 1, 'b', 'x')`.",
+  "issue_body": "Two issues with `STRUCT` / `NAMED_STRUCT` in the Doris dialect:\n\n1. **DDL type drops the required `:` separator:** Doris requires `STRUCT<field_name: field_type, ...>` (like Hive), but `DorisGenerator` inherits `Generator.columndef_sql(sep=\" \")` and strips `:`.\n\n```python\nimport sqlglot\n\nsqlglot.transpile(\"CREATE TABLE t (s STRUCT<a: INT, b: STRING>)\", read=\"doris\", write=\"doris\")\n# ['CREATE TABLE t (s STRUCT<a INT, b STRING>)']\n```\n\n2. **`NAMED_STRUCT` is not parsed as `exp.Struct`, and named `exp.Struct` generates invalid `STRUCT(val AS name)` syntax:** In Doris, `STRUCT(...)` only accepts unnamed positional arguments (`col1`, `col2`, ...); named structs require `NAMED_STRUCT('a', 1, 'b', 'x')`.\n\n```python\nimport sqlglot\n\nsqlglot.transpile(\"SELECT STRUCT(1 AS a, 'x' AS b)\", read=\"spark\", write=\"doris\")\n# [\"SELECT STRUCT(1 AS a, 'x' AS b)\"]\n\nsqlglot.transpile(\"SELECT NAMED_STRUCT('a', 1, 'b', 'x')\", read=\"doris\", write=\"duckdb\")\n# [\"SELECT NAMED_STRUCT('a', 1, 'b', 'x')\"]\n```\n\n**Expected:**\n- `CREATE TABLE t (s STRUCT<a: INT, b: STRING>)` preserves `: ` inside `STRUCT<...>` (as in `HiveGenerator.columndef_sql`).\n- `NAMED_STRUCT('a', 1, 'b', 'x')` parses into `exp.Struct` (e.g., via `_build_named_struct`), and `exp.Struct` with named fields generates `NAMED_STRUCT('a', 1, 'b', 'x')` in Doris while unnamed `exp.Struct` continues generating `STRUCT(...)`.\n\nDocs:\n- https://doris.apache.org/docs/sql-manual/basic-element/sql-data-types/semi-structured/STRUCT\n- https://doris.apache.org/docs/sql-manual/sql-functions/scalar-functions/struct-functions/named-struct\n\nReproduced on `sqlglot 30.8.0` and verified `sqlglot/parsers/doris.py` and `sqlglot/generators/doris.py` on `main` (`ab8753a`). AI assistance was used to audit the dialect and draft this report; all reproductions were verified locally.\n\n**More detail on the expected behavior**\n\nSome more cases that should work:\n\n- Nested struct types keep the colon at every level: `CREATE TABLE t (id INT, s STRUCT<a: INT, b: STRUCT<c: STRING>>)` should round-trip unchanged in Doris.\n- An unnamed struct stays as it is: `SELECT STRUCT(1, 'x')` should round-trip unchanged in Doris.\n- Field names that are not simple identifiers should become string keys. Spark `SELECT STRUCT(1 AS a, 'x' AS `spaced key`)` \u2192 Doris `SELECT NAMED_STRUCT('a', 1, 'spaced key', 'x')`. Reading that Doris SQL and writing DuckDB should give `SELECT {'a': 1, 'spaced key': 'x'}`.\n- A field name that is a string cast to a string type should become the plain string. Spark `SELECT NAMED_STRUCT(CAST('a' AS STRING), 7)` \u2192 Doris `SELECT NAMED_STRUCT('a', 7)`.\n- In a struct that mixes named and unnamed fields, each unnamed field should get Doris's positional name `colN`, where N counts from 1. BigQuery `SELECT STRUCT(1, 'x' AS b)` \u2192 Doris `SELECT NAMED_STRUCT('col1', 1, 'b', 'x')`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Some more cases that should work:\n\n- Nested struct types keep the colon at every level: `CREATE TABLE t (id INT, s STRUCT<a: INT, b: STRUCT<c: STRING>>)` should round-trip unchanged in Doris.\n- An unnamed struct stays as it is: `SELECT STRUCT(1, 'x')` should round-trip unchanged in Doris.\n- Field names that are not simple identifiers should become string keys. Spark `SELECT STRUCT(1 AS a, 'x' AS `spaced key`)` \u2192 Doris `SELECT NAMED_STRUCT('a', 1, 'spaced key', 'x')`. Reading that Doris SQL and writing DuckDB should give `SELECT {'a': 1, 'spaced key': 'x'}`.\n- A field name that is a string cast to a string type should become the plain string. Spark `SELECT NAMED_STRUCT(CAST('a' AS STRING), 7)` \u2192 Doris `SELECT NAMED_STRUCT('a', 7)`.\n- In a struct that mixes named and unnamed fields, each unnamed field should get Doris's positional name `colN`, where N counts from 1. BigQuery `SELECT STRUCT(1, 'x' AS b)` \u2192 Doris `SELECT NAMED_STRUCT('col1', 1, 'b', 'x')`.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_doris.py::TestDoris.test_struct",
+          "added": "Added these expected outputs: nested STRUCT DDL keeps the colon at every level; unnamed STRUCT(1, 'x') round-trips unchanged; Spark struct with a backquoted name becomes NAMED_STRUCT('a', 1, 'spaced key', 'x'), and that Doris SQL gives the DuckDB output {'a': 1, 'spaced key': 'x'}; a CAST('a' AS STRING) field name becomes the plain 'a'; in a mixed BigQuery struct, unnamed fields are named 'col1' (and so on, counting from 1)."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.104805,
+      "check": {
+        "units": {
+          "tests/dialects/test_doris.py::TestDoris.test_struct": {
+            "specified": true,
+            "reason": "Every assertion in the hidden test matches an expected behavior the issue states explicitly. The issue gives the nested colon-preserving DDL round-trip, the unnamed STRUCT(1, 'x') round-trip, the Spark spaced-key example with its DuckDB output, the CAST-to-string key example, and the BigQuery mixed named/unnamed example with the colN naming rule. The failure before the fix is the missing colon in STRUCT<a INT, ...>, which is the bug the issue describes. The test adds no exact messages, names, or options beyond what the issue specifies."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0135038
+      }
+    }
+  ],
+  "statement_sha": "29c4cdea782239fd"
+}

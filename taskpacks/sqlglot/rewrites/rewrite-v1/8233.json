@@ -1,0 +1,41 @@
+{
+  "task": 8233,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:17:06+00:00",
+  "original_statement_sha": "2317ce8c23e3c362",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "On reflection, the output I'd prefer is not the `#>` / `#>>` operators. Keep the function, and pass the empty path as an explicit empty variadic array, `VARIADIC '{}'`. That way no operator-precedence issues come up when the result is embedded in a larger expression. Expected Postgres output:\n\n| read dialect | input | expected postgres output |\n|---|---|---|\n| mysql | `SELECT JSON_EXTRACT(a, '$') FROM t` | `SELECT JSON_EXTRACT_PATH(a, VARIADIC '{}') FROM t` |\n| mysql | `SELECT JSON_EXTRACT_SCALAR(a, '$') FROM t` | `SELECT JSON_EXTRACT_PATH_TEXT(a, VARIADIC '{}') FROM t` |\n| postgres | `SELECT 'prefix' \\|\\| JSON_EXTRACT_SCALAR(a, '$') FROM t` | `SELECT 'prefix' \\|\\| JSON_EXTRACT_PATH_TEXT(a, VARIADIC '{}') FROM t` |\n\nThese outputs must also round-trip unchanged through Postgres: parse, then generate.",
+  "issue_body": "- Read dialect: `postgres` (any read dialect that yields a root-only `JSONPath`)\n- Write dialect: `postgres`\n- Still reproduces on `main` at `05eed63b2`\n\nA root-only JSON path (`$`) is generated as `JSON_EXTRACT_PATH` / `JSON_EXTRACT_PATH_TEXT` with no path arguments. PostgreSQL has no such overload, so the statement is rejected.\n\n```\ninput:    SELECT json_extract(a, '$') FROM t\nemitted:  SELECT JSON_EXTRACT_PATH(a) FROM t\nexpected: SELECT a #> '{}' FROM t\n```\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nfor sql in [\"SELECT json_extract(a, '$') FROM t\", \"SELECT json_extract_scalar(a, '$') FROM t\"]:\n    print(sqlglot.parse_one(sql, read=\"postgres\").sql(dialect=\"postgres\"))\n```\n\n```\nSELECT JSON_EXTRACT_PATH(a) FROM t\nSELECT JSON_EXTRACT_PATH_TEXT(a) FROM t\n```\n\nA path with one key is generated correctly, which isolates the root-only case:\n\n```python\nimport sqlglot\n\nprint(sqlglot.parse_one(\"SELECT json_extract(a, '$.k') FROM t\", read=\"postgres\").sql(dialect=\"postgres\"))\n# SELECT JSON_EXTRACT_PATH(a, 'k') FROM t\n```\n\n**On PostgreSQL 17.10**\n\n`json_extract_path` is declared `json_extract_path(from_json json, VARIADIC path_elems text[])`, and no overload matches a lone `json` argument:\n\n| statement | result |\n|---|---|\n| `json_extract_path('{\"a\":1}'::json)` \u2014 emitted | `ERROR: function json_extract_path(json) does not exist` |\n| `json_extract_path_text('{\"a\":1}'::json)` \u2014 emitted | `ERROR: function json_extract_path_text(json) does not exist` |\n| `'{\"a\":1}'::json #> '{}'` | `{\"a\":1}` |\n| `'{\"a\":1}'::json #>> '{}'` | `{\"a\":1}` |\n\n`#> '{}'` and `#>> '{}'` take an empty path array and return the whole document, which is what a root-only path means. (`json_extract_path(x, VARIADIC ARRAY[]::text[])` also works, but that is not what is emitted.)\n\nNote `a -> '$'` is not an alternative spelling \u2014 on PostgreSQL that looks up a key literally named `$`.\n\nRound-tripping does not surface this: `JSON_EXTRACT_PATH(a)` re-parses cleanly as an anonymous function call, so the tree survives `parse -> generate -> parse` and only the server rejects it.\n\n**Where it comes from**\n\n`json_extract_segments` (`sqlglot/dialects/dialect.py:2268`) builds the argument list by skipping path parts that render empty:\n\n```python\nsegments = []\nfor segment in path.expressions:\n    escape = segment.args.get(\"quoted\")\n    path = self.sql(segment)\n    if path:                       # JSONPathRoot renders as \"\", so it is skipped\n        ...\n        segments.append(path)\n...\nreturn self.func(name, expression.this, *segments)\n```\n\n`JSONPathRoot` renders as the empty string, so for `$` nothing is appended, `segments` is empty, and the function is emitted with only its first argument. Postgres reaches this via `_json_extract_sql` (`sqlglot/generators/postgres.py:183`). Dialects that keep the path as a single string literal argument are unaffected \u2014 sqlite, mysql, duckdb, presto, trino, bigquery, hive, spark and databricks all keep `$` intact.\n\nA possible fix is to emit `#> '{}'` for `JSONExtract` and `#>> '{}'` for `JSONExtractScalar` when the path is root-only. The scalar form needs the operator rather than a cast, since `'\"x\"'::json #>> '{}'` returns `x` while `('\"x\"'::json)::text` returns `\"x\"`.\n\n**Official Documentation**\n\n- PostgreSQL [JSON Functions and Operators](https://www.postgresql.org/docs/current/functions-json.html) \u2014 `json_extract_path(from_json json, VARIADIC path_elems text[])`, and the `#>` / `#>>` path operators.\n\n---\n\n*Investigated with LLM assistance. The reproduction was run against `main` at `05eed63b2` and the PostgreSQL 17.10 results were run live; I verified both myself.*\n\n**More detail on the expected behavior**\n\nOn reflection, the output I'd prefer is not the `#>` / `#>>` operators. Keep the function, and pass the empty path as an explicit empty variadic array, `VARIADIC '{}'`. That way no operator-precedence issues come up when the result is embedded in a larger expression. Expected Postgres output:\n\n| read dialect | input | expected postgres output |\n|---|---|---|\n| mysql | `SELECT JSON_EXTRACT(a, '$') FROM t` | `SELECT JSON_EXTRACT_PATH(a, VARIADIC '{}') FROM t` |\n| mysql | `SELECT JSON_EXTRACT_SCALAR(a, '$') FROM t` | `SELECT JSON_EXTRACT_PATH_TEXT(a, VARIADIC '{}') FROM t` |\n| postgres | `SELECT 'prefix' \\|\\| JSON_EXTRACT_SCALAR(a, '$') FROM t` | `SELECT 'prefix' \\|\\| JSON_EXTRACT_PATH_TEXT(a, VARIADIC '{}') FROM t` |\n\nThese outputs must also round-trip unchanged through Postgres: parse, then generate.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "On reflection, the output I'd prefer is not the `#>` / `#>>` operators. Keep the function, and pass the empty path as an explicit empty variadic array, `VARIADIC '{}'`. That way no operator-precedence issues come up when the result is embedded in a larger expression. Expected Postgres output:\n\n| read dialect | input | expected postgres output |\n|---|---|---|\n| mysql | `SELECT JSON_EXTRACT(a, '$') FROM t` | `SELECT JSON_EXTRACT_PATH(a, VARIADIC '{}') FROM t` |\n| mysql | `SELECT JSON_EXTRACT_SCALAR(a, '$') FROM t` | `SELECT JSON_EXTRACT_PATH_TEXT(a, VARIADIC '{}') FROM t` |\n| postgres | `SELECT 'prefix' \\|\\| JSON_EXTRACT_SCALAR(a, '$') FROM t` | `SELECT 'prefix' \\|\\| JSON_EXTRACT_PATH_TEXT(a, VARIADIC '{}') FROM t` |\n\nThese outputs must also round-trip unchanged through Postgres: parse, then generate.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+          "added": "Says the root-only path should become JSON_EXTRACT_PATH(a, VARIADIC '{}') / JSON_EXTRACT_PATH_TEXT(a, VARIADIC '{}') instead of #> '{}' / #>> '{}', gives the exact output for the mysql JSON_EXTRACT and JSON_EXTRACT_SCALAR inputs and for the postgres 'prefix' || ... concatenation input, and says the output must round-trip through Postgres."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.2512536,
+      "check": {
+        "units": {
+          "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+            "specified": true,
+            "reason": "The issue gives the exact expected Postgres output for each case the added test checks: mysql JSON_EXTRACT(a, '$') and JSON_EXTRACT_SCALAR(a, '$') map to JSON_EXTRACT_PATH(a, VARIADIC '{}') and JSON_EXTRACT_PATH_TEXT(a, VARIADIC '{}'), and the postgres || concatenation case is also in its table. The issue also states the outputs must round-trip through Postgres. The failure before the fix (\"JSON_EXTRACT_PATH(a)\" vs \"JSON_EXTRACT_PATH(a, VARIADIC '{}')\") is exactly the gap the issue describes. A reasonable fix that emits the empty variadic array as the issue specifies would pass, so the test is specified."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.011791800000000002
+      }
+    }
+  ],
+  "statement_sha": "ecc6952c4cd43a03"
+}

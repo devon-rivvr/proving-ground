@@ -1,0 +1,41 @@
+{
+  "task": 7770,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:07:38+00:00",
+  "original_statement_sha": "74679594df70da70",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "This should be the default behaviour of pretty output (`pretty=True`). No new option is needed. Non-pretty output stays as it is now, with comments joined by spaces on one line. For example, `\"-- comment 1\\n-- comment 2\\n-- comment 3\\nSELECT * FROM foo\"` should still give `/* comment 1 */ /* comment 2 */ /* comment 3 */ SELECT * FROM foo`.\n\nIn pretty mode, comments that are printed on their own line(s) before a clause each get their own line, at that clause's indentation:\n\n- `-- comment1\\n-- comment2\\n\\n-- comment3\\nDROP TABLE IF EXISTS db.tba` \u2192\n  ```\n  /* comment1 */\n  /* comment2 */\n  /* comment3 */\n  DROP TABLE IF EXISTS db.tba\n  ```\n- `SELECT * FROM a LEFT /* comment 1 */ OUTER /* comment 2 */ JOIN b` \u2192\n  ```\n  SELECT\n    *\n  FROM a\n  /* comment 1 */\n  /* comment 2 */\n  LEFT OUTER JOIN b\n  ```\n- A subquery `FROM (/* c */ SELECT /* c2 */ a /* d */ FROM t) AS x` inside a CTE \u2192\n  ```\n    FROM (\n      /* c */\n      /* c2 */\n      SELECT\n        a /* d */\n      FROM t\n    ) AS x\n  ```\n\nTrailing comments on an expression still stay on the same line, separated by spaces, even in pretty mode:\n\n- `SELECT a /* foo */ /* bar */ FROM tbl` \u2192 `SELECT\\n  a /* foo */ /* bar */\\nFROM tbl`\n- `SELECT x FROM t WHERE x = 1 /* a */ /* b */ /* c */` \u2192 `SELECT\\n  x\\nFROM t\\nWHERE\\n  x = 1 /* a */ /* b */ /* c */`",
+  "issue_body": "When parsing and formatting SQL with comments in separate lines they end up combined in a single line:\n\n```python\n>>> import sqlglot\n>>> sqlglot.parse_one(\"-- one comment\\n-- another comment\\nSELECT 1;\").sql()\n'/* one comment */ /* another comment */ SELECT 1'\n>>>\n```\n\nWhat I expected:\n\n```sql\n/* one comment */\n/* another comment */\nSELECT 1\n```\n\nWhat I got:\n\n```sql\n/* one comment */ /* another comment */ SELECT 1\n```\n\nThe SQL is technically valid, but some services (like [Satori](https://satoricyber.com/)) extract metadata from comments, and this behavior breaks their expectations.\n\nWould it be possible to change this behavior so the linebreaks are preserved, even if it's via an optional parameter? I'm happy to work on a PR if this the right direction.\n\n**More detail on the expected behavior**\n\nThis should be the default behaviour of pretty output (`pretty=True`). No new option is needed. Non-pretty output stays as it is now, with comments joined by spaces on one line. For example, `\"-- comment 1\\n-- comment 2\\n-- comment 3\\nSELECT * FROM foo\"` should still give `/* comment 1 */ /* comment 2 */ /* comment 3 */ SELECT * FROM foo`.\n\nIn pretty mode, comments that are printed on their own line(s) before a clause each get their own line, at that clause's indentation:\n\n- `-- comment1\\n-- comment2\\n\\n-- comment3\\nDROP TABLE IF EXISTS db.tba` \u2192\n  ```\n  /* comment1 */\n  /* comment2 */\n  /* comment3 */\n  DROP TABLE IF EXISTS db.tba\n  ```\n- `SELECT * FROM a LEFT /* comment 1 */ OUTER /* comment 2 */ JOIN b` \u2192\n  ```\n  SELECT\n    *\n  FROM a\n  /* comment 1 */\n  /* comment 2 */\n  LEFT OUTER JOIN b\n  ```\n- A subquery `FROM (/* c */ SELECT /* c2 */ a /* d */ FROM t) AS x` inside a CTE \u2192\n  ```\n    FROM (\n      /* c */\n      /* c2 */\n      SELECT\n        a /* d */\n      FROM t\n    ) AS x\n  ```\n\nTrailing comments on an expression still stay on the same line, separated by spaces, even in pretty mode:\n\n- `SELECT a /* foo */ /* bar */ FROM tbl` \u2192 `SELECT\\n  a /* foo */ /* bar */\\nFROM tbl`\n- `SELECT x FROM t WHERE x = 1 /* a */ /* b */ /* c */` \u2192 `SELECT\\n  x\\nFROM t\\nWHERE\\n  x = 1 /* a */ /* b */ /* c */`\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "This should be the default behaviour of pretty output (`pretty=True`). No new option is needed. Non-pretty output stays as it is now, with comments joined by spaces on one line. For example, `\"-- comment 1\\n-- comment 2\\n-- comment 3\\nSELECT * FROM foo\"` should still give `/* comment 1 */ /* comment 2 */ /* comment 3 */ SELECT * FROM foo`.\n\nIn pretty mode, comments that are printed on their own line(s) before a clause each get their own line, at that clause's indentation:\n\n- `-- comment1\\n-- comment2\\n\\n-- comment3\\nDROP TABLE IF EXISTS db.tba` \u2192\n  ```\n  /* comment1 */\n  /* comment2 */\n  /* comment3 */\n  DROP TABLE IF EXISTS db.tba\n  ```\n- `SELECT * FROM a LEFT /* comment 1 */ OUTER /* comment 2 */ JOIN b` \u2192\n  ```\n  SELECT\n    *\n  FROM a\n  /* comment 1 */\n  /* comment 2 */\n  LEFT OUTER JOIN b\n  ```\n- A subquery `FROM (/* c */ SELECT /* c2 */ a /* d */ FROM t) AS x` inside a CTE \u2192\n  ```\n    FROM (\n      /* c */\n      /* c2 */\n      SELECT\n        a /* d */\n      FROM t\n    ) AS x\n  ```\n\nTrailing comments on an expression still stay on the same line, separated by spaces, even in pretty mode:\n\n- `SELECT a /* foo */ /* bar */ FROM tbl` \u2192 `SELECT\\n  a /* foo */ /* bar */\\nFROM tbl`\n- `SELECT x FROM t WHERE x = 1 /* a */ /* b */ /* c */` \u2192 `SELECT\\n  x\\nFROM t\\nWHERE\\n  x = 1 /* a */ /* b */ /* c */`",
+      "units_addressed": [
+        {
+          "key": "tests/test_transpile.py::TestTranspile.test_comments",
+          "added": "Says the change applies only to pretty mode and is the default, with no option, and that non-pretty output stays space-joined. Gives examples of one comment per line before a statement, before a join and inside a subquery. Says trailing comments on an expression stay space-separated on one line in pretty mode."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.14598899999999998,
+      "check": {
+        "units": {
+          "tests/test_transpile.py::TestTranspile.test_comments": {
+            "specified": true,
+            "reason": "The issue asks that, in pretty mode, comments printed on their own lines before a clause each get their own line at that clause's indentation, while non-pretty output keeps the space-joined form and trailing comments on the same expression stay on one line. The hidden test's changed expectations (leading comments split per line in the DROP TABLE, LEFT OUTER JOIN, and CTE subquery cases) and the new trailing-comment round-trip cases match these explicitly stated examples. The failure shown before the fix is the three-comments-on-one-line output that the issue says is wrong, so a fix following the issue would pass."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0082718
+      }
+    }
+  ],
+  "statement_sha": "b2417768809da0af"
+}

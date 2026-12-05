@@ -1,0 +1,53 @@
+{
+  "task": 9491,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T21:12:47+00:00",
+  "original_statement_sha": "6a087bf433063f61",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Note: don't fix this by dropping `:name` placeholders from DuckDB altogether. We rely on sqlglot accepting `:n` as a named placeholder in DuckDB queries, printing it as `$n` and substituting it with `exp.replace_placeholders`. Only the subscript/slice position should change, meaning a `:` right after the `[` that follows an indexed expression. Everywhere else `:n` should stay a placeholder, including inside array literals.\n\nExpected results with `exp.replace_placeholders(parse_one(sql, read=\"duckdb\"), n=2).sql(\"duckdb\")`:\n\n| input | output |\n|---|---|\n| `SELECT [:n]` | `SELECT [2]` |\n| `SELECT [1, :n]` | `SELECT [1, 2]` |\n| `SELECT ARRAY[:n]` | `SELECT [2]` |\n| `SELECT ARRAY[1, :n]` | `SELECT [1, 2]` |\n| `SELECT [[1, :n], [:n]]` | `SELECT [[1, 2], [2]]` |\n| `SELECT [:n][:n] FROM t` | `SELECT [2][:n] FROM t` (the first is an array literal, the second is a slice) |\n| `SELECT [arr[:n], [:n]] FROM t` | `SELECT [arr[:n], [2]] FROM t` |\n| `SELECT arr[:LENGTH([:n])] FROM t` | `SELECT arr[:LENGTH([2])] FROM t` |\n| `SELECT COALESCE(:n, 0), arr[:n] FROM t` | `SELECT COALESCE(2, 0), arr[:n] FROM t` |\n\n- Without substitution, `SELECT COALESCE(:n, 0), arr[:n] FROM t` should round-trip as `SELECT COALESCE($n, 0), arr[:n] FROM t`.\n- `SELECT * FROM READ_PARQUET([:path])` with `path=\"f.parquet\"` should give `SELECT * FROM READ_PARQUET(['f.parquet'])`.",
+  "issue_body": "We hit this when parsing user-written DuckDB queries, rewriting them and printing them back.\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nfor sql in (\n    \"SELECT arr[:n] FROM t\",\n    \"SELECT arr[:n - 1] FROM t\",\n    \"SELECT list_transform(arr, lambda v, i: arr[:i]) FROM t\",\n):\n    print(sqlglot.parse_one(sql, read=\"duckdb\").sql(dialect=\"duckdb\"))\n```\n\nOutput (30.37.0 and main at 976ddf9a8):\n\n```sql\nSELECT arr[$n] FROM t\nSELECT arr[$n - 1] FROM t\nSELECT LIST_TRANSFORM(arr, LAMBDA v, i : arr[$i]) FROM t\n```\n\nA function call after the colon doesn't parse at all:\n\n```python\nsqlglot.parse_one(\"SELECT arr[:len(arr) - 1] FROM t\", read=\"duckdb\")\n# ParseError: Expected ]. Line 1, Col: 16.\n```\n\nExpected: the slice is preserved in all four queries. `arr[:2]`, `arr[1:n]`, `arr[:-n]` and `arr[:(n)]` round-trip correctly. #3759 (fixed by #3761) covered the numeric case only; the PR description mentions removing the colon placeholder for dialects with slice notation, DuckDB and Postgres, as the fallback.\n\n```sql\nSELECT arr[:n] FROM (SELECT [1, 2, 3, 4] AS arr, 2 AS n);   -- [1, 2]\nSELECT arr[$n] FROM (SELECT [1, 2, 3, 4] AS arr, 2 AS n);\n-- Invalid Input Error: Values were not provided for the following parameters: n   (DuckDB 2.0.1)\n```\n\nThe parse tree has `Placeholder(this=n)` inside the `Bracket`: `:` followed by an identifier is taken as a named parameter. DuckDB has no `:name` parameters (`SELECT :n` is a parser error).\n\n**Official Documentation**\n\n- https://duckdb.org/docs/stable/sql/functions/list \u2014 `list[begin[:end][:step]]`\n- https://duckdb.org/docs/stable/sql/query_syntax/prepared_statements \u2014 parameters are `?`, `$1` and `$name`\n\nI used an LLM (Claude) to help narrow this down and write it up.\n\n**More detail on the expected behavior**\n\nNote: don't fix this by dropping `:name` placeholders from DuckDB altogether. We rely on sqlglot accepting `:n` as a named placeholder in DuckDB queries, printing it as `$n` and substituting it with `exp.replace_placeholders`. Only the subscript/slice position should change, meaning a `:` right after the `[` that follows an indexed expression. Everywhere else `:n` should stay a placeholder, including inside array literals.\n\nExpected results with `exp.replace_placeholders(parse_one(sql, read=\"duckdb\"), n=2).sql(\"duckdb\")`:\n\n| input | output |\n|---|---|\n| `SELECT [:n]` | `SELECT [2]` |\n| `SELECT [1, :n]` | `SELECT [1, 2]` |\n| `SELECT ARRAY[:n]` | `SELECT [2]` |\n| `SELECT ARRAY[1, :n]` | `SELECT [1, 2]` |\n| `SELECT [[1, :n], [:n]]` | `SELECT [[1, 2], [2]]` |\n| `SELECT [:n][:n] FROM t` | `SELECT [2][:n] FROM t` (the first is an array literal, the second is a slice) |\n| `SELECT [arr[:n], [:n]] FROM t` | `SELECT [arr[:n], [2]] FROM t` |\n| `SELECT arr[:LENGTH([:n])] FROM t` | `SELECT arr[:LENGTH([2])] FROM t` |\n| `SELECT COALESCE(:n, 0), arr[:n] FROM t` | `SELECT COALESCE(2, 0), arr[:n] FROM t` |\n\n- Without substitution, `SELECT COALESCE(:n, 0), arr[:n] FROM t` should round-trip as `SELECT COALESCE($n, 0), arr[:n] FROM t`.\n- `SELECT * FROM READ_PARQUET([:path])` with `path=\"f.parquet\"` should give `SELECT * FROM READ_PARQUET(['f.parquet'])`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Note: don't fix this by dropping `:name` placeholders from DuckDB altogether. We rely on sqlglot accepting `:n` as a named placeholder in DuckDB queries, printing it as `$n` and substituting it with `exp.replace_placeholders`. Only the subscript/slice position should change, meaning a `:` right after the `[` that follows an indexed expression. Everywhere else `:n` should stay a placeholder, including inside array literals.\n\nExpected results with `exp.replace_placeholders(parse_one(sql, read=\"duckdb\"), n=2).sql(\"duckdb\")`:\n\n| input | output |\n|---|---|\n| `SELECT [:n]` | `SELECT [2]` |\n| `SELECT [1, :n]` | `SELECT [1, 2]` |\n| `SELECT ARRAY[:n]` | `SELECT [2]` |\n| `SELECT ARRAY[1, :n]` | `SELECT [1, 2]` |\n| `SELECT [[1, :n], [:n]]` | `SELECT [[1, 2], [2]]` |\n| `SELECT [:n][:n] FROM t` | `SELECT [2][:n] FROM t` (the first is an array literal, the second is a slice) |\n| `SELECT [arr[:n], [:n]] FROM t` | `SELECT [arr[:n], [2]] FROM t` |\n| `SELECT arr[:LENGTH([:n])] FROM t` | `SELECT arr[:LENGTH([2])] FROM t` |\n| `SELECT COALESCE(:n, 0), arr[:n] FROM t` | `SELECT COALESCE(2, 0), arr[:n] FROM t` |\n\n- Without substitution, `SELECT COALESCE(:n, 0), arr[:n] FROM t` should round-trip as `SELECT COALESCE($n, 0), arr[:n] FROM t`.\n- `SELECT * FROM READ_PARQUET([:path])` with `path=\"f.parquet\"` should give `SELECT * FROM READ_PARQUET(['f.parquet'])`.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_array_constructor_with_placeholders",
+          "added": "Said that `:name` placeholders must stay supported outside the slice position, including in array literals, and listed every input with its expected output after replace_placeholders(n=2). This includes `[:n][:n]` becoming `[2][:n]` and the READ_PARQUET case."
+        },
+        {
+          "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_array_slice_with_placeholders",
+          "added": "Said that `COALESCE(:n, 0), arr[:n]` should round-trip as `COALESCE($n, 0), arr[:n]`, and that replacing n=2 should give `COALESCE(2, 0), arr[:n]`."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.12873300000000001,
+      "check": {
+        "units": {
+          "tests/dialects/test_duckdb.py::TestDuckDB.test_array_constructor_with_placeholders": {
+            "specified": true,
+            "reason": "Every assertion in the hidden test matches an expected-results row in the issue, including the failing `[:n][:n]` case, whose expected output and rationale the issue states explicitly. The test uses only existing APIs (`parse_one`, `exp.replace_placeholders`, `.sql(\"duckdb\")`), and the issue constrains the required behavior precisely enough that a reasonable fix would produce these outputs."
+          },
+          "tests/dialects/test_duckdb.py::TestDuckDB.test_array_slice": {
+            "specified": true,
+            "reason": "The issue asks that a colon directly after the subscript bracket of an indexed expression be treated as a slice rather than a named placeholder, while placeholders elsewhere stay placeholders. The hidden test's round-trip cases (arr[:n], arr[:n - 1], arr[:len(arr) - 1], the lambda case) are the issue's own examples. The additional variants (quoted or qualified column bounds, a step, placeholders after the colon) follow from the same stated rule and from the linked DuckDB slice syntax, so a reasonable fix would pass them. I did not inspect the parser implementation, so this judgement rests on the issue text."
+          },
+          "tests/dialects/test_duckdb.py::TestDuckDB.test_array_slice_with_placeholders": {
+            "specified": true,
+            "reason": "The issue explicitly states that without substitution `SELECT COALESCE(:n, 0), arr[:n] FROM t` should round-trip as `SELECT COALESCE($n, 0), arr[:n] FROM t`, and its table lists `SELECT COALESCE(:n, 0), arr[:n] FROM t` with n=2 giving `SELECT COALESCE(2, 0), arr[:n] FROM t`. It also says that only the subscript/slice position should change while `:name` stays a placeholder elsewhere. The failure before the fix (`arr[$n]` instead of `arr[:n]`) is exactly the bug described. The test's expectations follow from the issue, so a competent fix should pass it."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.014243800000000001
+      }
+    }
+  ],
+  "statement_sha": "aeef009f811b09ca"
+}

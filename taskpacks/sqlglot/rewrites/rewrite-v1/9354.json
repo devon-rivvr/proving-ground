@@ -1,0 +1,41 @@
+{
+  "task": 9354,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T21:04:28+00:00",
+  "original_statement_sha": "53978b7df2661550",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Doris also has a non-lambda form, `ARRAY_FILTER(array, boolean_mask_array)`, where the first argument is the array and the second is the mask. It must keep that order. With `read=\"doris\", write=\"doris\"`, each of these should come back unchanged:\n\n- `ARRAY_FILTER(x -> x > 1, arr)`\n- `ARRAY_FILTER((a, b) -> a > b, arr1, arr2)`\n- `ARRAY_FILTER(arr, mask)`. Here there is no lambda, so the arguments must not be swapped. Output like `ARRAY_FILTER(mask, arr)` is wrong.\n\nTranspiling to and from other dialects should still work in both directions:\n\n- Spark `FILTER(arr, x -> x > 1)` to Doris gives `ARRAY_FILTER(x -> x > 1, arr)`.\n- Doris `ARRAY_FILTER(x -> x > 1, arr)` to Spark gives `FILTER(arr, x -> x > 1)`.",
+  "issue_body": "Two problems with Doris `ARRAY_FILTER`.\n\n**1. It's written as `FILTER`, which Doris doesn't have:**\n\n```python\nimport sqlglot\n\nsqlglot.transpile(\"SELECT ARRAY_FILTER(x -> x > 1, arr)\", read=\"doris\", write=\"doris\")\n# ['SELECT FILTER(x -> x > 1, arr)']\n```\n\nDoris rejects the output: `SELECT FILTER(x -> x > 1, [1, 2, 3])` fails with `Can not found function 'FILTER'`, while `ARRAY_FILTER` works.\n\n**2. The lambda form over several arrays fails to parse:**\n\n```python\nsqlglot.parse_one(\"SELECT ARRAY_FILTER((a, b) -> a > b, arr1, arr2)\", read=\"doris\")\n# ParseError: The number of provided arguments (3) is greater than the maximum number of supported arguments (2). Line 1, Col: 48.\n```\n\nDoris accepts it: `SELECT ARRAY_FILTER((a, b) -> a > b, [1, 5, 3], [2, 2, 2])` returns `[5, 3]`.\n\n**Expected:** both round-trip unchanged with `read=\"doris\", write=\"doris\"`.\n\nDocs: https://doris.apache.org/docs/sql-manual/sql-functions/scalar-functions/array-functions/array-filter\n\nChecked on `main` (240a0f1). I used an LLM (Claude) to help narrow this down and write it up; I checked the reproductions against SQLGlot and Doris myself.\n\n**More detail on the expected behavior**\n\nDoris also has a non-lambda form, `ARRAY_FILTER(array, boolean_mask_array)`, where the first argument is the array and the second is the mask. It must keep that order. With `read=\"doris\", write=\"doris\"`, each of these should come back unchanged:\n\n- `ARRAY_FILTER(x -> x > 1, arr)`\n- `ARRAY_FILTER((a, b) -> a > b, arr1, arr2)`\n- `ARRAY_FILTER(arr, mask)`. Here there is no lambda, so the arguments must not be swapped. Output like `ARRAY_FILTER(mask, arr)` is wrong.\n\nTranspiling to and from other dialects should still work in both directions:\n\n- Spark `FILTER(arr, x -> x > 1)` to Doris gives `ARRAY_FILTER(x -> x > 1, arr)`.\n- Doris `ARRAY_FILTER(x -> x > 1, arr)` to Spark gives `FILTER(arr, x -> x > 1)`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Doris also has a non-lambda form, `ARRAY_FILTER(array, boolean_mask_array)`, where the first argument is the array and the second is the mask. It must keep that order. With `read=\"doris\", write=\"doris\"`, each of these should come back unchanged:\n\n- `ARRAY_FILTER(x -> x > 1, arr)`\n- `ARRAY_FILTER((a, b) -> a > b, arr1, arr2)`\n- `ARRAY_FILTER(arr, mask)`. Here there is no lambda, so the arguments must not be swapped. Output like `ARRAY_FILTER(mask, arr)` is wrong.\n\nTranspiling to and from other dialects should still work in both directions:\n\n- Spark `FILTER(arr, x -> x > 1)` to Doris gives `ARRAY_FILTER(x -> x > 1, arr)`.\n- Doris `ARRAY_FILTER(x -> x > 1, arr)` to Spark gives `FILTER(arr, x -> x > 1)`.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_doris.py::TestDoris.test_array_filter",
+          "added": "States that the non-lambda form ARRAY_FILTER(arr, mask) must round-trip unchanged in Doris with its arguments in the same order. Also gives the Spark FILTER(arr, x -> x > 1) <-> Doris ARRAY_FILTER(x -> x > 1, arr) transpilation in both directions."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.092073,
+      "check": {
+        "units": {
+          "tests/dialects/test_doris.py::TestDoris.test_array_filter": {
+            "specified": true,
+            "reason": "Every assertion in the hidden test matches an explicit expectation in the issue. The issue asks that ARRAY_FILTER(x -> x > 1, arr) and ARRAY_FILTER((a, b) -> a > b, arr1, arr2) round-trip unchanged for Doris, that ARRAY_FILTER(arr, mask) keep its argument order, and that Spark FILTER(arr, x -> x > 1) transpile to Doris ARRAY_FILTER(x -> x > 1, arr) and back. The failure before the fix is the Spark-to-Doris output, which the issue describes: the code emits FILTER rather than ARRAY_FILTER. The current code shows the cause: ArrayFilter's _sql_names includes both FILTER and ARRAY_FILTER, and the Doris generator has no ArrayFilter override. The test checks only the outputs the issue gives, so a reasonable fix can pass it without guessing any new name, message or option."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.015323799999999999
+      }
+    }
+  ],
+  "statement_sha": "92bf5b74f7d0f34d"
+}

@@ -1,0 +1,49 @@
+{
+  "task": 5411,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:12:23+00:00",
+  "original_statement_sha": "61da05a3423375fe",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "The same crash happens with `--diff` on a file (`black.format_file_in_place(path, fast=True, mode=..., write_back=black.WriteBack.DIFF)`) when `sys.stdout` has no `.buffer`, for example an `io.StringIO(newline=\"\")`. In that situation I'd expect:\n\n- It returns `True`, and the file on disk is not changed.\n- The diff that goes to `sys.stdout` keeps the file's own line endings, the same as when stdout has a buffer:\n  - For a file containing `x = ( 1 )\\r\\n`, the output contains `-x = ( 1 )\\r\\n` and `+x = 1\\r\\n`.\n  - For a file containing `x = ( 1 )\\n`, the output contains `-x = ( 1 )\\n` and `+x = 1\\n`, and there is no `\\r\\n` anywhere in it.\n- `sys.stdout` is still open afterwards. Black must not close the caller's stream.",
+  "issue_body": "**Describe the bug**\r\n\r\nWhen running the function `reformat_code` (and code provided as a string) inside a Jupyter Notebook (or `ipython`), it raises the following exception:\r\n\r\n```python\r\nTraceback (most recent call last):\r\n  File \"C:\\Python37-32\\lib\\site-packages\\black\\__init__.py\", line 585, in reformat_code\r\n    content=content, fast=fast, write_back=write_back, mode=mode\r\n  File \"C:\\Python37-32\\lib\\site-packages\\black\\__init__.py\", line 843, in format_stdin_to_stdout\r\n    sys.stdout.buffer, encoding=encoding, newline=newline, write_through=True\r\nAttributeError: 'OutStream' object has no attribute 'buffer'\r\nerror: cannot format <string>: 'OutStream' object has no attribute 'buffer'\r\n```\r\n\r\nWe can find many similar issue on Github, including [this one](https://github.com/Yelp/mrjob/issues/1441#issuecomment-249267658), which \r\ncontains the following analysis:\r\n\r\n> looks like stdout and stderr are ipykernel.iostream.OutStream objects, which don't have a buffer attribute, but which seem perfectly happy to accept bytes as well as unicode.\r\n\r\nThis function works perfectly fine on a regular Python file.\r\n\r\n\r\n**To Reproduce**\r\n\r\nYou can check the following notebook:\r\nhttps://colab.research.google.com/gist/jfthuong/f8732badb0e19b2109e6e05346ca3b1b/formatting-code-with-black.ipynb\r\n\r\nOr create a new one, with:\r\n1. `from black import WriteBack, Report, Mode, reformat_code, TargetVersion, reformat_one`\r\n2. Create a string with some source code\r\n3. Create `WriteBack`, `Report`, and `Mode` objects\r\n4. Call the function `reformat_code`\r\n\r\n```python\r\nreformat_code(\r\n    content=code, fast=True, write_back=write_back, mode=mode, report=report\r\n)\r\n```\r\n\r\n**Expected behavior**\r\n\r\nReformatted code. But error is raised.\r\n\r\n**Environment:**\r\n\r\n- Version: black-21.9b0\r\n- OS and Python version: Jupyter on Windows / Linux (Python 3.7)\r\n\r\n**Does this bug also happen on main?**\r\n\r\nYes.\r\n\r\n(installed with `!pip install -q git+https://github.com/psf/black/`).\r\n\r\n**Additional context**\r\n\r\nInside Jupyter Notebook / ipython. OK from \"regular\" python `.py` file.\n\n**More detail on the expected behavior**\n\nThe same crash happens with `--diff` on a file (`black.format_file_in_place(path, fast=True, mode=..., write_back=black.WriteBack.DIFF)`) when `sys.stdout` has no `.buffer`, for example an `io.StringIO(newline=\"\")`. In that situation I'd expect:\n\n- It returns `True`, and the file on disk is not changed.\n- The diff that goes to `sys.stdout` keeps the file's own line endings, the same as when stdout has a buffer:\n  - For a file containing `x = ( 1 )\\r\\n`, the output contains `-x = ( 1 )\\r\\n` and `+x = 1\\r\\n`.\n  - For a file containing `x = ( 1 )\\n`, the output contains `-x = ( 1 )\\n` and `+x = 1\\n`, and there is no `\\r\\n` anywhere in it.\n- `sys.stdout` is still open afterwards. Black must not close the caller's stream.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "The same crash happens with `--diff` on a file (`black.format_file_in_place(path, fast=True, mode=..., write_back=black.WriteBack.DIFF)`) when `sys.stdout` has no `.buffer`, for example an `io.StringIO(newline=\"\")`. In that situation I'd expect:\n\n- It returns `True`, and the file on disk is not changed.\n- The diff that goes to `sys.stdout` keeps the file's own line endings, the same as when stdout has a buffer:\n  - For a file containing `x = ( 1 )\\r\\n`, the output contains `-x = ( 1 )\\r\\n` and `+x = 1\\r\\n`.\n  - For a file containing `x = ( 1 )\\n`, the output contains `-x = ( 1 )\\n` and `+x = 1\\n`, and there is no `\\r\\n` anywhere in it.\n- `sys.stdout` is still open afterwards. Black must not close the caller's stream.",
+      "units_addressed": [
+        {
+          "key": "tests/test_black.py::BlackTestCase.test_format_file_in_place_diff_without_stdout_buffer",
+          "added": "Explained that format_file_in_place with WriteBack.DIFF must also work when stdout has no buffer. It returns True and leaves the file unchanged. The diff keeps the file's CRLF or LF line endings exactly (LF output has no \\r\\n), and stdout stays open."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.0777914,
+      "check": {
+        "units": {
+          "tests/test_black.py::BlackTestCase.test_format_file_in_place_diff_without_stdout_buffer": {
+            "specified": true,
+            "reason": "The issue states the bug (format_file_in_place's DIFF path wraps sys.stdout.buffer, which fails for streams without .buffer) and gives the exact expected behavior: return True, leave the file untouched, emit diff lines with the file's own line endings (-x = ( 1 )\\r\\n / +x = 1\\r\\n for CRLF, and no \\r\\n for LF input), and keep sys.stdout open. The hidden test checks exactly these points. The current code at src/black/__init__.py:1025-1034 wraps sys.stdout.buffer in a TextIOWrapper with newline=newline and detaches it, which matches the failure shown. A reasonable fix that falls back to writing to sys.stdout while preserving newline style satisfies the test, so nothing essential is left unspecified."
+          },
+          "tests/test_black.py::BlackTestCase.test_format_stdin_to_stdout_without_buffer": {
+            "specified": true,
+            "reason": "The issue asks that formatting work when sys.stdout has no .buffer (e.g. io.StringIO), that the caller's stream stays open, and that the diff goes to stdout with the expected -/+ lines. The test's checks for YES output, CHECK/NO silence, the True return, and the diff lines all follow from the existing behavior of format_stdin_to_stdout once the .buffer access is replaced by a fallback to the text stream. The only code path failing is the sys.stdout.buffer access at line 1072, so the expectations are determined by the issue and the existing code."
+          },
+          "tests/test_black.py::BlackTestCase.test_reformat_code_without_stdout_buffer": {
+            "specified": true,
+            "reason": "The issue states that reformat_code raises AttributeError ('OutStream' has no attribute 'buffer') when sys.stdout lacks a buffer, and that formatting should work. The hidden test patches sys.stdout with io.StringIO, calls reformat_code with write_back=YES on \"x = ( 1 )\", and expects the formatted text \"x = 1\\n\" in the stream with no failure reported. The failure before the fix is exactly the AttributeError from accessing sys.stdout.buffer in format_stdin_to_stdout. Any reasonable fix (writing text to sys.stdout when there is no buffer) produces \"x = 1\\n\" because that is the existing formatting output for this input and the input has no line-ending ambiguity. The expectations follow directly from the issue's expected behavior of reformatted code without an error."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0133198
+      }
+    }
+  ],
+  "statement_sha": "625e47c1775b027e"
+}

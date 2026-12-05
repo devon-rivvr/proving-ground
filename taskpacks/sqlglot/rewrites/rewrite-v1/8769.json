@@ -1,0 +1,41 @@
+{
+  "task": 8769,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:30:13+00:00",
+  "original_statement_sha": "9d7258a5913db03e",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "To be clear, \"bail out\" for `DISTINCT ON (...)` only means the `DISTINCT ON` clause by itself doesn't prove the projection is unique. If the same subquery is unique for another reason that already allows the join to be removed (a `GROUP BY` whose keys are all projected and used in the join condition, or `LIMIT 1`), the `LEFT JOIN` should still be removed. Expected results from `eliminate_joins`:\n\n- `SELECT x.a FROM x LEFT JOIN (SELECT DISTINCT ON (y.c) y.b FROM y) AS y ON x.b = y.b` \u2192 unchanged (the join stays).\n- `SELECT x.a FROM x LEFT JOIN (SELECT DISTINCT ON (y.b) y.b FROM y GROUP BY y.b) AS y ON x.b = y.b` \u2192 `SELECT x.a FROM x`\n- `SELECT x.a FROM x LEFT JOIN (SELECT DISTINCT ON (y.b) y.b FROM y LIMIT 1) AS y ON x.b = y.b` \u2192 `SELECT x.a FROM x`\n- Plain `DISTINCT` works as before: `SELECT x.a FROM x LEFT JOIN (SELECT DISTINCT y.b FROM y) AS y ON x.b = y.b` \u2192 `SELECT x.a FROM x`",
+  "issue_body": "### Description\n\n`_unique_outputs` in `sqlglot/optimizer/eliminate_joins.py:94-95` does:\n\n```python\nif expr.args.get(\"distinct\") is not None:\n    return set(expr.named_selects)\n```\n\nFor `SELECT DISTINCT ON (b.v) b.k FROM b`, `args[\"distinct\"]` is non-empty (it deduplicates by `b.v`), but the\nprojected column `b.k` is **not** unique: multiple rows with distinct `b.v` may share the same `b.k`. The outer\n`LEFT JOIN` is therefore removed although it multiplies rows.\n\n### Reproducer (sqlglot 30.24.0)\n\n```python\nimport sqlglot\nfrom sqlglot.optimizer import optimize\n\nsql = (\"SELECT a.k FROM a LEFT JOIN \"\n       \"(SELECT DISTINCT ON (b.v) b.k FROM b) AS sub ON a.k = sub.k\")\nprint(optimize(sqlglot.parse_one(sql, read=\"duckdb\"),\n               schema={\"a\": {\"k\": \"INT\"}, \"b\": {\"k\": \"INT\", \"v\": \"INT\"}},\n               dialect=\"duckdb\").sql(\"duckdb\"))\n# SELECT \"a\".\"k\" AS \"k\" FROM \"a\" AS \"a\"\n```\n\nData: `a = {(10)}`, `b = {(10,1),(10,2),(10,3)}`.\n\n- Expected: 3 rows `(10)` (one per distinct `b.v`).\n- Actual: 1 row `(10)`.\n\n### Root cause\n\n`eliminate_joins.py:94-95` equates \"has a `DISTINCT` node\" with \"all named selects are unique\". `DISTINCT ON\n(expr_list)` only makes the *distinct key* unique; `DISTINCT` without `ON` is the only form that can justify\nuniqueness of the full projection.\n\n### Suggested fix\n\nOnly accept `exp.Distinct` **without** `expressions` (plain `DISTINCT` / `DISTINCT *`) as a uniqueness proof,\nand only when the join key is contained in the projected columns. For `DISTINCT ON (...)`, bail out.\n\n**More detail on the expected behavior**\n\nTo be clear, \"bail out\" for `DISTINCT ON (...)` only means the `DISTINCT ON` clause by itself doesn't prove the projection is unique. If the same subquery is unique for another reason that already allows the join to be removed (a `GROUP BY` whose keys are all projected and used in the join condition, or `LIMIT 1`), the `LEFT JOIN` should still be removed. Expected results from `eliminate_joins`:\n\n- `SELECT x.a FROM x LEFT JOIN (SELECT DISTINCT ON (y.c) y.b FROM y) AS y ON x.b = y.b` \u2192 unchanged (the join stays).\n- `SELECT x.a FROM x LEFT JOIN (SELECT DISTINCT ON (y.b) y.b FROM y GROUP BY y.b) AS y ON x.b = y.b` \u2192 `SELECT x.a FROM x`\n- `SELECT x.a FROM x LEFT JOIN (SELECT DISTINCT ON (y.b) y.b FROM y LIMIT 1) AS y ON x.b = y.b` \u2192 `SELECT x.a FROM x`\n- Plain `DISTINCT` works as before: `SELECT x.a FROM x LEFT JOIN (SELECT DISTINCT y.b FROM y) AS y ON x.b = y.b` \u2192 `SELECT x.a FROM x`\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "To be clear, \"bail out\" for `DISTINCT ON (...)` only means the `DISTINCT ON` clause by itself doesn't prove the projection is unique. If the same subquery is unique for another reason that already allows the join to be removed (a `GROUP BY` whose keys are all projected and used in the join condition, or `LIMIT 1`), the `LEFT JOIN` should still be removed. Expected results from `eliminate_joins`:\n\n- `SELECT x.a FROM x LEFT JOIN (SELECT DISTINCT ON (y.c) y.b FROM y) AS y ON x.b = y.b` \u2192 unchanged (the join stays).\n- `SELECT x.a FROM x LEFT JOIN (SELECT DISTINCT ON (y.b) y.b FROM y GROUP BY y.b) AS y ON x.b = y.b` \u2192 `SELECT x.a FROM x`\n- `SELECT x.a FROM x LEFT JOIN (SELECT DISTINCT ON (y.b) y.b FROM y LIMIT 1) AS y ON x.b = y.b` \u2192 `SELECT x.a FROM x`\n- Plain `DISTINCT` works as before: `SELECT x.a FROM x LEFT JOIN (SELECT DISTINCT y.b FROM y) AS y ON x.b = y.b` \u2192 `SELECT x.a FROM x`",
+      "units_addressed": [
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins + tests/fixtures/optimizer/eliminate_joins.sql",
+          "added": "Explained that DISTINCT ON alone keeps the join, but the join is still removed when the subquery is unique another way (GROUP BY on the projected key, or LIMIT 1). Gave the expected output for the DISTINCT ON (y.c) case, the DISTINCT ON + GROUP BY case and the DISTINCT ON + LIMIT 1 case."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.134681,
+      "check": {
+        "units": {
+          "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins + tests/fixtures/optimizer/eliminate_joins.sql": {
+            "specified": true,
+            "reason": "The only fixture changes in the PR add four cases: a DISTINCT ON no-op, DISTINCT ON with GROUP BY removal, DISTINCT ON with LIMIT 1 removal, and a plain DISTINCT removal that already passes. The issue explicitly lists the expected eliminate_joins results for the DISTINCT ON no-op, DISTINCT ON with GROUP BY, DISTINCT ON with LIMIT 1, and plain DISTINCT cases. The failing assertion (the DISTINCT ON (y.c) no-op wrongly removing the join) is exactly the bug the issue describes. The other expectations follow from the issue's stated requirement that GROUP BY and LIMIT 1 still allow removal. A competent fix that only stops treating DISTINCT ON as a uniqueness proof would satisfy every new assertion, so nothing here is left to guesswork."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0087278
+      }
+    }
+  ],
+  "statement_sha": "e82aa8761583d3a2"
+}

@@ -1,0 +1,41 @@
+{
+  "task": 9029,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:44:14+00:00",
+  "original_statement_sha": "8822bd32ef250361",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Clarifying the exact output I expect for DuckDB and ClickHouse:\n\n- Snowflake's `ASOF JOIN` keeps every row from the left side, so the join should come out as `ASOF LEFT JOIN`. That means the expected output in my example above should be `SELECT * FROM t ASOF LEFT JOIN u ON t.id = u.id AND t.ts >= u.ts`.\n- If the original `ON` condition is itself a combination such as `a AND b`, put parentheses around it and then append the match condition with `AND`. For example, for each of the operators `>`, `>=`, `<` and `<=`:\n  - Input (Snowflake): `SELECT * FROM t ASOF JOIN u MATCH_CONDITION (t.ts >= u.ts) ON t.id = u.id AND t.category = u.category`\n  - DuckDB and ClickHouse: `SELECT * FROM t ASOF LEFT JOIN u ON (t.id = u.id AND t.category = u.category) AND t.ts >= u.ts`\n  - Snowflake should round-trip it unchanged.\n- When there is no `ON`: `SELECT * FROM t ASOF JOIN u MATCH_CONDITION (t.ts >= u.ts)` should become `SELECT * FROM t ASOF LEFT JOIN u ON t.ts >= u.ts` in DuckDB.",
+  "issue_body": "### Summary\nTranspiling a Snowflake `ASOF JOIN` with `MATCH_CONDITION (...)` to DuckDB or ClickHouse currently emits `MATCH_CONDITION (...)` verbatim, which is invalid syntax in both target dialects (DuckDB and ClickHouse place the inequality condition directly inside the `ON` clause). Other dialects that do not support `MATCH_CONDITION` (such as Postgres) also emit it verbatim without flagging it as unsupported.\n\n### Steps to reproduce\n```python\nimport sqlglot\n\nsqlglot.transpile(\n    \"SELECT * FROM t ASOF JOIN u MATCH_CONDITION (t.ts >= u.ts) ON t.id = u.id\",\n    read=\"snowflake\",\n    write=\"duckdb\",\n)\n```\n\n### Expected\n```sql\nSELECT * FROM t ASOF JOIN u ON t.id = u.id AND t.ts >= u.ts\n```\n- When `ON` is omitted (`SELECT * FROM t ASOF JOIN u MATCH_CONDITION (t.ts >= u.ts)`), DuckDB should emit `ON t.ts >= u.ts`.\n- When `USING (...)` is combined with `MATCH_CONDITION (...)`, DuckDB and ClickHouse cannot combine `USING` and `ON`, so it should be flagged via `self.unsupported`.\n- Dialects without `MATCH_CONDITION` / `ASOF JOIN` support (e.g., Postgres) should flag `MATCH_CONDITION` via `self.unsupported`.\n\n### Actual\n```sql\nSELECT * FROM t ASOF JOIN u MATCH_CONDITION (t.ts >= u.ts) ON t.id = u.id\n```\nRunning the generated query in DuckDB 1.5.5 fails with a parser syntax error at `MATCH_CONDITION`.\n\n### Notes\nI investigated this in `sqlglot/generator.py` (`join_sql`) and have a small, tested fix ready if this behavior looks good to you.\n\n**More detail on the expected behavior**\n\nClarifying the exact output I expect for DuckDB and ClickHouse:\n\n- Snowflake's `ASOF JOIN` keeps every row from the left side, so the join should come out as `ASOF LEFT JOIN`. That means the expected output in my example above should be `SELECT * FROM t ASOF LEFT JOIN u ON t.id = u.id AND t.ts >= u.ts`.\n- If the original `ON` condition is itself a combination such as `a AND b`, put parentheses around it and then append the match condition with `AND`. For example, for each of the operators `>`, `>=`, `<` and `<=`:\n  - Input (Snowflake): `SELECT * FROM t ASOF JOIN u MATCH_CONDITION (t.ts >= u.ts) ON t.id = u.id AND t.category = u.category`\n  - DuckDB and ClickHouse: `SELECT * FROM t ASOF LEFT JOIN u ON (t.id = u.id AND t.category = u.category) AND t.ts >= u.ts`\n  - Snowflake should round-trip it unchanged.\n- When there is no `ON`: `SELECT * FROM t ASOF JOIN u MATCH_CONDITION (t.ts >= u.ts)` should become `SELECT * FROM t ASOF LEFT JOIN u ON t.ts >= u.ts` in DuckDB.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Clarifying the exact output I expect for DuckDB and ClickHouse:\n\n- Snowflake's `ASOF JOIN` keeps every row from the left side, so the join should come out as `ASOF LEFT JOIN`. That means the expected output in my example above should be `SELECT * FROM t ASOF LEFT JOIN u ON t.id = u.id AND t.ts >= u.ts`.\n- If the original `ON` condition is itself a combination such as `a AND b`, put parentheses around it and then append the match condition with `AND`. For example, for each of the operators `>`, `>=`, `<` and `<=`:\n  - Input (Snowflake): `SELECT * FROM t ASOF JOIN u MATCH_CONDITION (t.ts >= u.ts) ON t.id = u.id AND t.category = u.category`\n  - DuckDB and ClickHouse: `SELECT * FROM t ASOF LEFT JOIN u ON (t.id = u.id AND t.category = u.category) AND t.ts >= u.ts`\n  - Snowflake should round-trip it unchanged.\n- When there is no `ON`: `SELECT * FROM t ASOF JOIN u MATCH_CONDITION (t.ts >= u.ts)` should become `SELECT * FROM t ASOF LEFT JOIN u ON t.ts >= u.ts` in DuckDB.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_asof_join",
+          "added": "Says DuckDB/ClickHouse should emit ASOF LEFT JOIN, including when ON is omitted. Says a compound ON condition is wrapped in parentheses before `AND <match condition>` is appended. Gives the exact output strings for all four operators (>, >=, <, <=)."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.106973,
+      "check": {
+        "units": {
+          "tests/dialects/test_snowflake.py::TestSnowflake.test_asof_join": {
+            "specified": true,
+            "reason": "The issue spells out the exact expected outputs the test checks: DuckDB and ClickHouse emit ASOF LEFT JOIN with the original ON wrapped in parentheses and the match condition appended with AND, Snowflake round-trips unchanged, the no-ON case becomes ON <match condition>, USING combined with MATCH_CONDITION is flagged via self.unsupported for DuckDB and ClickHouse, and dialects without support (Postgres) must flag MATCH_CONDITION as unsupported. The test's failure output (the current verbatim MATCH_CONDITION output versus the expected ASOF LEFT JOIN form) matches what the issue describes. The test does not depend on any new name, option, or message text, so a reasonable fix following the issue would pass it."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.012675800000000001
+      }
+    }
+  ],
+  "statement_sha": "a93b574f6b0b63a6"
+}

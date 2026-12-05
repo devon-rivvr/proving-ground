@@ -1,0 +1,49 @@
+{
+  "task": 8572,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:25:22+00:00",
+  "original_statement_sha": "df6ae7a9ef8e5ffc",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected behavior: when a branch whose condition is always true comes after branches that can't be decided, keep the earlier branches. Turn the always-true branch's result into the `ELSE`, and drop every branch after it along with any original `ELSE`. Branches whose condition is always FALSE or NULL are still removed. Do not leave a `WHEN TRUE THEN ...` in the output.\n\n`simplify` examples:\n\n```\nCASE WHEN cond THEN x WHEN TRUE THEN y END\n-> CASE WHEN cond THEN x ELSE y END\n\nCASE WHEN cond THEN x WHEN TRUE THEN y WHEN other_cond THEN z ELSE w END\n-> CASE WHEN cond THEN x ELSE y END\n\nCASE WHEN FALSE THEN w WHEN cond THEN x WHEN NULL THEN y WHEN other_cond THEN z WHEN TRUE THEN v ELSE u END\n-> CASE WHEN cond THEN x WHEN other_cond THEN z ELSE v END\n\nCASE WHEN cond THEN x WHEN 1 + 1 = 2 THEN y ELSE z END\n-> CASE WHEN cond THEN x ELSE y END\n\nCASE 1 WHEN x THEN y WHEN 1 THEN z ELSE w END\n-> CASE WHEN x = 1 THEN y ELSE z END\n```\n\n`optimize` on the issue's kind of query (schema `x(a INT, b INT)`):\n\n```\nSELECT CASE WHEN x.a > 1 THEN x.b WHEN TRUE THEN 2 END AS result FROM x\n```\n\nshould give\n\n```\nSELECT\n  CASE WHEN \"x\".\"a\" > 1 THEN \"x\".\"b\" ELSE 2 END AS \"result\"\nFROM \"x\" AS \"x\"\n```",
+  "issue_body": "Simplify remove earlier condition  when a later condition  is TRUE.\nThis is unsound, the simplification should occur only when previous branches are all proven FALSE.\n\n```\nfrom sqlglot.optimizer import optimize\n\nschema = {\"a\": {\"id\": \"int\", \"k\": \"int\"}}\nselect = \"\"\"select case when a.id > 0 then a.k when true then 2 end from a\"\"\"\nprint(optimize(select, schema= schema))\n```\nresult : SELECT 2 AS \"_col_0\" FROM \"a\" AS \"a\"\n\nnow the query always return 2, when before, a.id > 0 would have returned a.k\n\n**More detail on the expected behavior**\n\nExpected behavior: when a branch whose condition is always true comes after branches that can't be decided, keep the earlier branches. Turn the always-true branch's result into the `ELSE`, and drop every branch after it along with any original `ELSE`. Branches whose condition is always FALSE or NULL are still removed. Do not leave a `WHEN TRUE THEN ...` in the output.\n\n`simplify` examples:\n\n```\nCASE WHEN cond THEN x WHEN TRUE THEN y END\n-> CASE WHEN cond THEN x ELSE y END\n\nCASE WHEN cond THEN x WHEN TRUE THEN y WHEN other_cond THEN z ELSE w END\n-> CASE WHEN cond THEN x ELSE y END\n\nCASE WHEN FALSE THEN w WHEN cond THEN x WHEN NULL THEN y WHEN other_cond THEN z WHEN TRUE THEN v ELSE u END\n-> CASE WHEN cond THEN x WHEN other_cond THEN z ELSE v END\n\nCASE WHEN cond THEN x WHEN 1 + 1 = 2 THEN y ELSE z END\n-> CASE WHEN cond THEN x ELSE y END\n\nCASE 1 WHEN x THEN y WHEN 1 THEN z ELSE w END\n-> CASE WHEN x = 1 THEN y ELSE z END\n```\n\n`optimize` on the issue's kind of query (schema `x(a INT, b INT)`):\n\n```\nSELECT CASE WHEN x.a > 1 THEN x.b WHEN TRUE THEN 2 END AS result FROM x\n```\n\nshould give\n\n```\nSELECT\n  CASE WHEN \"x\".\"a\" > 1 THEN \"x\".\"b\" ELSE 2 END AS \"result\"\nFROM \"x\" AS \"x\"\n```\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected behavior: when a branch whose condition is always true comes after branches that can't be decided, keep the earlier branches. Turn the always-true branch's result into the `ELSE`, and drop every branch after it along with any original `ELSE`. Branches whose condition is always FALSE or NULL are still removed. Do not leave a `WHEN TRUE THEN ...` in the output.\n\n`simplify` examples:\n\n```\nCASE WHEN cond THEN x WHEN TRUE THEN y END\n-> CASE WHEN cond THEN x ELSE y END\n\nCASE WHEN cond THEN x WHEN TRUE THEN y WHEN other_cond THEN z ELSE w END\n-> CASE WHEN cond THEN x ELSE y END\n\nCASE WHEN FALSE THEN w WHEN cond THEN x WHEN NULL THEN y WHEN other_cond THEN z WHEN TRUE THEN v ELSE u END\n-> CASE WHEN cond THEN x WHEN other_cond THEN z ELSE v END\n\nCASE WHEN cond THEN x WHEN 1 + 1 = 2 THEN y ELSE z END\n-> CASE WHEN cond THEN x ELSE y END\n\nCASE 1 WHEN x THEN y WHEN 1 THEN z ELSE w END\n-> CASE WHEN x = 1 THEN y ELSE z END\n```\n\n`optimize` on the issue's kind of query (schema `x(a INT, b INT)`):\n\n```\nSELECT CASE WHEN x.a > 1 THEN x.b WHEN TRUE THEN 2 END AS result FROM x\n```\n\nshould give\n\n```\nSELECT\n  CASE WHEN \"x\".\"a\" > 1 THEN \"x\".\"b\" ELSE 2 END AS \"result\"\nFROM \"x\" AS \"x\"\n```",
+      "units_addressed": [
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_optimize + tests/fixtures/optimizer/optimizer.sql",
+          "added": "Said that the always-true branch becomes ELSE and the branches after it are dropped. Gave the exact optimize output for the CASE x.a > 1 / WHEN TRUE query."
+        },
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
+          "added": "Gave the rule that a later TRUE branch is folded into ELSE, with later branches and the old ELSE discarded and FALSE/NULL branches removed. Listed each simplify input with its exact output, covering the constant-folded condition and the simple CASE form."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.41554,
+      "check": {
+        "units": {
+          "tests/test_optimizer.py::TestOptimizer.test_optimize + tests/fixtures/optimizer/optimizer.sql": {
+            "specified": true,
+            "reason": "The hidden test's only change adds one fixture: the issue's exact query, with the expected output `CASE WHEN \"x\".\"a\" > 1 THEN \"x\".\"b\" ELSE 2 END AS \"result\"`. The issue states this expected output verbatim, along with the rule that an always-true branch becomes ELSE and later branches are dropped. The failure before the fix (the optimizer collapsing the whole CASE to `2 AS \"result\"`) is exactly the bug the issue describes. The remaining output formatting follows existing optimizer conventions, so a reasonable fix would match it."
+          },
+          "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+            "specified": true,
+            "reason": "The issue explicitly describes the required rewrite: keep undecidable earlier branches, turn the first always-true branch into ELSE, drop later branches and any original ELSE, and still remove FALSE/NULL branches. It gives the same examples that the fixture diff adds (cond/other_cond cases, the 1 + 1 = 2 case, and the simple CASE 1 WHEN x ... WHEN 1 case), and the issue's optimize query matches the added execute cases. The failure shown (SELECT 2 instead of CASE WHEN a > 1 THEN b ELSE 2 END) is exactly the bug the issue describes. The remaining expected outputs follow directly from the stated behavior, so a reasonable fix would produce them."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0068638
+      }
+    }
+  ],
+  "statement_sha": "50514b5dab3ecbf2"
+}

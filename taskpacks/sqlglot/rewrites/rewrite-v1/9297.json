@@ -1,0 +1,49 @@
+{
+  "task": 9297,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T21:00:45+00:00",
+  "original_statement_sha": "eb8603a023b299c3",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Additional expected behavior (SQLite dialect):\n\n- Inside a multi-statement script, `END` / `END TRANSACTION` must also become a `Commit`. The last parsed statement should be a `Commit`:\n  - `BEGIN; END` \u2192 `BEGIN TRANSACTION; COMMIT`\n  - `BEGIN; END TRANSACTION` \u2192 `BEGIN TRANSACTION; COMMIT`\n- `END` used inside an expression must still be treated as an identifier. `end + 1` should round-trip unchanged as `end + 1` and must not raise an error.\n- The `END` that closes a trigger body (including an `END` from a `CASE` inside the body) must not be turned into `COMMIT`. The whole `CREATE TRIGGER` statement, up to and including its closing `END`, still falls back to a command with the usual warning. This also applies when it is prefixed with `EXPLAIN QUERY PLAN`. Only a standalone `END` after it becomes `COMMIT`. For example:\n  - `BEGIN; CREATE TEMP TRIGGER tr AFTER INSERT ON t BEGIN SELECT CASE WHEN NEW.x THEN 1 END; SELECT 2; END; END` \u2192 `BEGIN TRANSACTION; CREATE TEMP TRIGGER tr AFTER INSERT ON t BEGIN SELECT CASE WHEN NEW.x THEN 1 END; SELECT 2; END; COMMIT`\n  - `BEGIN; EXPLAIN QUERY PLAN CREATE TEMP TRIGGER tr AFTER INSERT ON t BEGIN SELECT CASE WHEN NEW.x THEN 1 END; SELECT 2; END; END` \u2192 `BEGIN TRANSACTION; EXPLAIN QUERY PLAN CREATE TEMP TRIGGER tr AFTER INSERT ON t BEGIN SELECT CASE WHEN NEW.x THEN 1 END; SELECT 2; END; COMMIT`",
+  "issue_body": "`END` and `END TRANSACTION` are aliases for `COMMIT` in SQLite, but they parse as a column and an alias. So `END TRANSACTION` is written back as `END AS TRANSACTION`, which SQLite rejects.\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nsqlglot.parse_one(\"END TRANSACTION\", read=\"sqlite\").sql(\"sqlite\")\n# 'END AS TRANSACTION'\n\ntype(sqlglot.parse_one(\"END\", read=\"sqlite\"))\n# <class 'sqlglot.expressions.core.Column'>\n\nsqlglot.parse_one(\"COMMIT TRANSACTION\", read=\"sqlite\").sql(\"sqlite\")\n# 'COMMIT'\n```\n\nExpected: both should parse to a `Commit`, like `COMMIT` does. SQLite 3.45.3 accepts `END` and `END TRANSACTION` as a commit.\n\n**Official Documentation**\n\nhttps://www.sqlite.org/lang_transaction.html\n\nFound by running a set of statements through SQLite 3.45.3 and through sqlglot (30.33.1.dev54, main at b812ff95a) and comparing the results.\n\n**More detail on the expected behavior**\n\nAdditional expected behavior (SQLite dialect):\n\n- Inside a multi-statement script, `END` / `END TRANSACTION` must also become a `Commit`. The last parsed statement should be a `Commit`:\n  - `BEGIN; END` \u2192 `BEGIN TRANSACTION; COMMIT`\n  - `BEGIN; END TRANSACTION` \u2192 `BEGIN TRANSACTION; COMMIT`\n- `END` used inside an expression must still be treated as an identifier. `end + 1` should round-trip unchanged as `end + 1` and must not raise an error.\n- The `END` that closes a trigger body (including an `END` from a `CASE` inside the body) must not be turned into `COMMIT`. The whole `CREATE TRIGGER` statement, up to and including its closing `END`, still falls back to a command with the usual warning. This also applies when it is prefixed with `EXPLAIN QUERY PLAN`. Only a standalone `END` after it becomes `COMMIT`. For example:\n  - `BEGIN; CREATE TEMP TRIGGER tr AFTER INSERT ON t BEGIN SELECT CASE WHEN NEW.x THEN 1 END; SELECT 2; END; END` \u2192 `BEGIN TRANSACTION; CREATE TEMP TRIGGER tr AFTER INSERT ON t BEGIN SELECT CASE WHEN NEW.x THEN 1 END; SELECT 2; END; COMMIT`\n  - `BEGIN; EXPLAIN QUERY PLAN CREATE TEMP TRIGGER tr AFTER INSERT ON t BEGIN SELECT CASE WHEN NEW.x THEN 1 END; SELECT 2; END; END` \u2192 `BEGIN TRANSACTION; EXPLAIN QUERY PLAN CREATE TEMP TRIGGER tr AFTER INSERT ON t BEGIN SELECT CASE WHEN NEW.x THEN 1 END; SELECT 2; END; COMMIT`\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Additional expected behavior (SQLite dialect):\n\n- Inside a multi-statement script, `END` / `END TRANSACTION` must also become a `Commit`. The last parsed statement should be a `Commit`:\n  - `BEGIN; END` \u2192 `BEGIN TRANSACTION; COMMIT`\n  - `BEGIN; END TRANSACTION` \u2192 `BEGIN TRANSACTION; COMMIT`\n- `END` used inside an expression must still be treated as an identifier. `end + 1` should round-trip unchanged as `end + 1` and must not raise an error.\n- The `END` that closes a trigger body (including an `END` from a `CASE` inside the body) must not be turned into `COMMIT`. The whole `CREATE TRIGGER` statement, up to and including its closing `END`, still falls back to a command with the usual warning. This also applies when it is prefixed with `EXPLAIN QUERY PLAN`. Only a standalone `END` after it becomes `COMMIT`. For example:\n  - `BEGIN; CREATE TEMP TRIGGER tr AFTER INSERT ON t BEGIN SELECT CASE WHEN NEW.x THEN 1 END; SELECT 2; END; END` \u2192 `BEGIN TRANSACTION; CREATE TEMP TRIGGER tr AFTER INSERT ON t BEGIN SELECT CASE WHEN NEW.x THEN 1 END; SELECT 2; END; COMMIT`\n  - `BEGIN; EXPLAIN QUERY PLAN CREATE TEMP TRIGGER tr AFTER INSERT ON t BEGIN SELECT CASE WHEN NEW.x THEN 1 END; SELECT 2; END; END` \u2192 `BEGIN TRANSACTION; EXPLAIN QUERY PLAN CREATE TEMP TRIGGER tr AFTER INSERT ON t BEGIN SELECT CASE WHEN NEW.x THEN 1 END; SELECT 2; END; COMMIT`",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_sqlite.py::TestSQLite.test_create_trigger",
+          "added": "A trigger body containing CASE ... END and several statements, with or without an EXPLAIN QUERY PLAN prefix, must keep its own ENDs and still fall back to a command with a warning. Only the trailing standalone END becomes COMMIT. Exact input/output pairs are given."
+        },
+        {
+          "key": "tests/dialects/test_sqlite.py::TestSQLite.test_end_transaction",
+          "added": "'BEGIN; END' and 'BEGIN; END TRANSACTION' should give 'BEGIN TRANSACTION; COMMIT' with a Commit as the last statement. 'end + 1' should round-trip unchanged without an error."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.115677,
+      "check": {
+        "units": {
+          "tests/dialects/test_sqlite.py::TestSQLite.test_create_trigger": {
+            "specified": true,
+            "reason": "The issue explicitly gives both examples the hidden test checks: 'BEGIN; CREATE TEMP TRIGGER tr ... BEGIN SELECT CASE WHEN NEW.x THEN 1 END; SELECT 2; END; END' should become 'BEGIN TRANSACTION; ...; COMMIT', and the same with an 'EXPLAIN QUERY PLAN' prefix. It also states that the trigger statement, up to its closing END, falls back to a command with the usual warning, and that only a standalone trailing END becomes COMMIT. The failure before the fix is the trailing END being emitted instead of COMMIT, which is the behavior the issue asks to change. The warning check uses the existing command-fallback logging, so no new message or interface is required."
+          },
+          "tests/dialects/test_sqlite.py::TestSQLite.test_end_transaction": {
+            "specified": true,
+            "reason": "The issue states every behavior the hidden test checks. It says END and END TRANSACTION must parse to a Commit like COMMIT does, so the COMMIT rendering follows from the existing Commit generator. It gives the BEGIN; END -> BEGIN TRANSACTION; COMMIT expectation and the last-statement-is-Commit check. It also requires end + 1 to round-trip unchanged. The failing assertion ('COMMIT' != 'END') reflects the Column parse the issue describes, so the fix the issue asks for addresses it directly. Nothing in the test relies on an unstated message, name, or option."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0113358
+      }
+    }
+  ],
+  "statement_sha": "e68282369f3dc5eb"
+}

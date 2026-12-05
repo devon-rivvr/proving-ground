@@ -1,0 +1,49 @@
+{
+  "task": 9295,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T21:00:23+00:00",
+  "original_statement_sha": "75e1763689f0eb08",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "For Snowflake and Oracle, `TOP(...)` used directly as a projection (followed by `,` or `FROM`) should be read as a function call, not as a TOP row limit. It should round-trip with the `TOP(...)` spelling kept. T-SQL keeps its `TOP (expr)` row-limit meaning.\n\nExpected round-trips (output identical to input):\n\n- snowflake: `SELECT TOP(x) FROM t`\n- snowflake: `SELECT TOP(5), x FROM t`\n- oracle: `SELECT TOP(5), x FROM t`\n- oracle: `SELECT top, x FROM t` (it currently becomes `SELECT FROM t FETCH FIRST x ROWS ONLY`)\n- snowflake: `SELECT top.x FROM t AS top`\n\nSnowflake colon path access on a column named `top` should work like it does for any other column:\n\n- `SELECT top:field FROM t` \u2192 `SELECT GET_PATH(top, 'field') FROM t`",
+  "issue_body": "**Before you file an issue**\n\n- read dialect: `snowflake` (also `tsql`, `oracle`, `teradata`, `redshift`)\n- write dialect: `snowflake`\n- still present on `main` @ `b812ff95afa2ab7ab925f95edd5d97c4b761cec9` (2026-11-19)\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nsqlglot.parse_one(\"SELECT top FROM t\", read=\"snowflake\")\n# ParseError: Required keyword: 'expression' missing for <class 'sqlglot.expressions.query.Limit'>.\n\nsqlglot.parse_one(\"SELECT top.x FROM t\", read=\"snowflake\")\n# same ParseError\n\nsqlglot.parse_one(\"SELECT top, x FROM t\", read=\"snowflake\")\n# no error, but the projection is silently dropped:\n# 'SELECT FROM t LIMIT x'\n\nsqlglot.parse_one(\"SELECT TOP 5 x FROM t\", read=\"snowflake\").sql(\"snowflake\")\n# 'SELECT x FROM t LIMIT 5'  (control: unchanged)\n```\n\nExpected: the three `top` queries round-trip unchanged. `TOP` is not a reserved keyword in Snowflake, and sqlglot already lists `TokenType.TOP` in `Parser.ID_VAR_TOKENS` (`sqlglot/parser.py:851`), so `top` is meant to be usable as an identifier.\n\nThe same happens on `tsql`, `oracle`, `teradata` and `redshift` \u2014 the five dialects that map `\"TOP\": TokenType.TOP`. `postgres`, `duckdb` and `mysql` don't tokenize `TOP`, so they are unaffected.\n\n**Where it comes from**\n\n`Parser._parse_limit(top=True)` (`sqlglot/parser.py:6008`) matches `TOP` unconditionally, then builds `exp.Limit(expression=None)` when no number follows, which fails validation. `SELECT top, x` is worse: the existing comma handling reads it as `LIMIT offset, count`, so `x` becomes the limit and the whole projection list disappears without an error.\n\nA retreat to the saved token index when no TOP count is parsed fixes both shapes: the three Snowflake tests are red on `main` and green with it, while every existing TOP form is unchanged (`TOP 5`, `TOP (5)`, `TOP @n`, `TOP (SELECT 1)`, `PERCENT`, `WITH TIES`, `DISTINCT TOP 3`, `TOP 5 DISTINCT`, set operations, subqueries, `ORDER BY`/`OFFSET`/`FETCH`). I have that patch locally (6 lines in `_parse_limit`) if you want it.\n\n**One more shape not covered by that patch**\n\n`SELECT top(x) FROM t` still parses as `SELECT FROM t LIMIT x`. Snowflake's `TOP` accepts only a non-negative integer constant, so `top(x)` should be a function call; but `TOP (expr)` is valid T-SQL, so covering it needs a dialect split. Mentioning it so it isn't mistaken for fixed.\n\n**Official Documentation**\n\n- Snowflake reserved keywords (`TOP` is absent): https://docs.snowflake.com/en/sql-reference/reserved-keywords\n- Snowflake `TOP <n>`: \"n must be a non-negative integer constant\": https://docs.snowflake.com/en/sql-reference/constructs/top_n\n\n---\nPrepared with AI assistance; every snippet above was run against `main` @ `b812ff95`.\n\n**More detail on the expected behavior**\n\nFor Snowflake and Oracle, `TOP(...)` used directly as a projection (followed by `,` or `FROM`) should be read as a function call, not as a TOP row limit. It should round-trip with the `TOP(...)` spelling kept. T-SQL keeps its `TOP (expr)` row-limit meaning.\n\nExpected round-trips (output identical to input):\n\n- snowflake: `SELECT TOP(x) FROM t`\n- snowflake: `SELECT TOP(5), x FROM t`\n- oracle: `SELECT TOP(5), x FROM t`\n- oracle: `SELECT top, x FROM t` (it currently becomes `SELECT FROM t FETCH FIRST x ROWS ONLY`)\n- snowflake: `SELECT top.x FROM t AS top`\n\nSnowflake colon path access on a column named `top` should work like it does for any other column:\n\n- `SELECT top:field FROM t` \u2192 `SELECT GET_PATH(top, 'field') FROM t`\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "For Snowflake and Oracle, `TOP(...)` used directly as a projection (followed by `,` or `FROM`) should be read as a function call, not as a TOP row limit. It should round-trip with the `TOP(...)` spelling kept. T-SQL keeps its `TOP (expr)` row-limit meaning.\n\nExpected round-trips (output identical to input):\n\n- snowflake: `SELECT TOP(x) FROM t`\n- snowflake: `SELECT TOP(5), x FROM t`\n- oracle: `SELECT TOP(5), x FROM t`\n- oracle: `SELECT top, x FROM t` (it currently becomes `SELECT FROM t FETCH FIRST x ROWS ONLY`)\n- snowflake: `SELECT top.x FROM t AS top`\n\nSnowflake colon path access on a column named `top` should work like it does for any other column:\n\n- `SELECT top:field FROM t` \u2192 `SELECT GET_PATH(top, 'field') FROM t`",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_oracle.py::TestOracle.test_oracle",
+          "added": "Oracle round-trips `SELECT TOP(5), x FROM t` as a function call and `SELECT top, x FROM t` unchanged."
+        },
+        {
+          "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_top_identifier",
+          "added": "Snowflake round-trips `SELECT TOP(x) FROM t`, `SELECT TOP(5), x FROM t` and `SELECT top.x FROM t AS top` as function call or identifier; `SELECT top:field FROM t` becomes `SELECT GET_PATH(top, 'field') FROM t`."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.19249300000000003,
+      "check": {
+        "units": {
+          "tests/dialects/test_oracle.py::TestOracle.test_oracle": {
+            "specified": true,
+            "reason": "The diff adds two oracle identity round-trips: `SELECT top, x FROM t` and `SELECT TOP(5), x FROM t`. The issue states both as expected outputs for oracle, with identical input and output: `SELECT TOP(5), x FROM t` and `SELECT top, x FROM t`. The issue also says TOP(...) used as a projection followed by `,` or `FROM` should be a function call that keeps the TOP spelling, and that bare `top` should be an identifier. The failure before the fix (`'SELECT FROM t FETCH FIRST x ROWS ONLY'`) matches the bug the issue describes. A reasonable fix that follows the issue would produce these outputs, so the test is specified."
+          },
+          "tests/dialects/test_snowflake.py::TestSnowflake.test_top_identifier": {
+            "specified": true,
+            "reason": "Every assertion in the hidden test is listed explicitly in the issue. The issue gives the expected round-trips for snowflake `SELECT top FROM t`, `SELECT top.x FROM t AS top`, `SELECT top, x FROM t`, `SELECT TOP(x) FROM t` (with the TOP(...) spelling kept as a function call), and `SELECT TOP(5), x FROM t`. It also gives the colon path case `top:field` \u2192 `GET_PATH(top, 'field')`. The failure before the fix is the ParseError from `_parse_limit(top=True)` on the bare `top` identifier, which the issue describes as the bug. The issue's stated fix direction (fall back to identifier when no TOP count follows, and treat TOP(...) as a function in Snowflake) covers the rest, so a reasonable fix can satisfy the test."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0128758
+      }
+    }
+  ],
+  "statement_sha": "43668995b0178dde"
+}

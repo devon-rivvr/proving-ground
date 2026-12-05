@@ -1,0 +1,71 @@
+{
+  "task": 9447,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T21:10:09+00:00",
+  "original_statement_sha": "b7ae473e611e9165",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "One more thing I ran into: BigQuery also accepts UTC-offset zones such as `'+05:30'` or `'UTC+05:30'`, and DuckDB doesn't read those the same way. In DuckDB the equivalent zone is written `GMT\u00b1HH:MM`. This is the BigQuery \u2192 DuckDB output I expect:\n\n```\nSELECT CURRENT_DATETIME('+05:30')\n-> SELECT CURRENT_TIMESTAMP AT TIME ZONE 'GMT+05:30'\n\nSELECT CURRENT_DATETIME('UTC+05:30')\n-> SELECT CURRENT_TIMESTAMP AT TIME ZONE 'GMT+05:30'\n\nSELECT CURRENT_DATETIME(tz) FROM (SELECT 'UTC-03:30' AS tz)\n-> SELECT CURRENT_TIMESTAMP AT TIME ZONE REGEXP_REPLACE(tz, '^(?:UTC)?([+-])', 'GMT\\1') FROM (SELECT 'UTC-03:30' AS tz)\n```\n\nIn the last line the replacement string is exactly `'GMT\\1'`, with a single backslash. Named zones such as `'America/Chicago'` and the default `'UTC'` stay as they are, as described above.",
+  "issue_body": "When transpiling BigQuery to DuckDB SQL, `CURRENT_DATETIME` is passed through unchanged. DuckDB lacks that function and throws an error. Checked on main (ab8753a25). Related to #9437, which I found in the same investigation.\n\nFull disclosure, I used Claude to help investigate and draft this issue after encountering the bug at work. I verified the snippet myself.\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nfor sql in [\"SELECT CURRENT_DATETIME\", \"SELECT CURRENT_DATETIME()\", \"SELECT CURRENT_DATETIME('America/Chicago')\"]:\n    print(sqlglot.transpile(sql, read=\"bigquery\", write=\"duckdb\")[0])\n```\n\nOutput:\n\n```\nSELECT CURRENT_DATETIME()\nSELECT CURRENT_DATETIME()\nSELECT CURRENT_DATETIME('America/Chicago')\n```\n\nDuckDB rejects all three with `Catalog Error: Scalar Function with name current_datetime does not exist!`\n\nExpected:\n\n```\nSELECT CURRENT_TIMESTAMP AT TIME ZONE 'UTC'\nSELECT CURRENT_TIMESTAMP AT TIME ZONE 'UTC'\nSELECT CURRENT_TIMESTAMP AT TIME ZONE 'America/Chicago'\n```\n\nBigQuery's `CURRENT_DATETIME` returns a `DATETIME` in UTC unless a zone is given. In DuckDB 2.0.1, `CURRENT_TIMESTAMP AT TIME ZONE <zone>` returns a `TIMESTAMP` (no time zone), which is its equivalent.\n\n**Suggested fix**\n\nThe DuckDB generator already emits this shape for `CurrentTimestamp` with `sysdate`:\n\n```diff\n--- a/sqlglot/generators/duckdb.py\n+++ b/sqlglot/generators/duckdb.py\n@@ -1717,6 +1717,11 @@\n             if e.args.get(\"sysdate\")\n             else \"CURRENT_TIMESTAMP\"\n         ),\n+        exp.CurrentDatetime: lambda self, e: self.sql(\n+            exp.AtTimeZone(\n+                this=exp.var(\"CURRENT_TIMESTAMP\"), zone=e.this or exp.Literal.string(\"UTC\")\n+            )\n+        ),\n         exp.CurrentVersion: rename_func(\"version\"),\n         exp.Localtime: unsupported_args(\"this\")(lambda *_: \"LOCALTIME\"),\n         exp.DayOfMonth: rename_func(\"DAYOFMONTH\"),\n```\n\nThis also handles a column zone (`CURRENT_DATETIME(tz)` \u2192 `CURRENT_TIMESTAMP AT TIME ZONE tz`). With the change, `test_duckdb`, `test_bigquery`, `test_snowflake`, `test_presto` and `test_dialect` all still pass.\n\nOne thing to decide: with no argument this defaults to UTC to match BigQuery, whereas BigQuery's `CURRENT_DATE()` currently becomes DuckDB's plain `CURRENT_DATE`, which uses the session time zone. Happy to defer to whichever convention you prefer.\n\n**Official Documentation**\n\n- BigQuery `CURRENT_DATETIME`: https://cloud.google.com/bigquery/docs/reference/standard-sql/datetime_functions#current_datetime\n- DuckDB `AT TIME ZONE`: https://duckdb.org/docs/stable/sql/functions/timestamptz#at-time-zone\n\n**More detail on the expected behavior**\n\nOne more thing I ran into: BigQuery also accepts UTC-offset zones such as `'+05:30'` or `'UTC+05:30'`, and DuckDB doesn't read those the same way. In DuckDB the equivalent zone is written `GMT\u00b1HH:MM`. This is the BigQuery \u2192 DuckDB output I expect:\n\n```\nSELECT CURRENT_DATETIME('+05:30')\n-> SELECT CURRENT_TIMESTAMP AT TIME ZONE 'GMT+05:30'\n\nSELECT CURRENT_DATETIME('UTC+05:30')\n-> SELECT CURRENT_TIMESTAMP AT TIME ZONE 'GMT+05:30'\n\nSELECT CURRENT_DATETIME(tz) FROM (SELECT 'UTC-03:30' AS tz)\n-> SELECT CURRENT_TIMESTAMP AT TIME ZONE REGEXP_REPLACE(tz, '^(?:UTC)?([+-])', 'GMT\\1') FROM (SELECT 'UTC-03:30' AS tz)\n```\n\nIn the last line the replacement string is exactly `'GMT\\1'`, with a single backslash. Named zones such as `'America/Chicago'` and the default `'UTC'` stay as they are, as described above.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "One more thing I hit: BigQuery also accepts UTC-offset zones such as `'+05:30'` or `'UTC+05:30'`, and DuckDB doesn't read those the same way. For DuckDB, offset zones should be rewritten to the `GMT\u00b1HH:MM` form. A zone that is a column or expression can't be rewritten at transpile time, so it should be wrapped in a `REGEXP_REPLACE` that does the same rewrite when the query runs. Expected BigQuery \u2192 DuckDB output:\n\n```\nSELECT CURRENT_DATETIME('+05:30')\n-> SELECT CURRENT_TIMESTAMP AT TIME ZONE 'GMT+05:30'\n\nSELECT CURRENT_DATETIME('UTC+05:30')\n-> SELECT CURRENT_TIMESTAMP AT TIME ZONE 'GMT+05:30'\n\nSELECT CURRENT_DATETIME(tz) FROM (SELECT 'UTC-03:30' AS tz)\n-> SELECT CURRENT_TIMESTAMP AT TIME ZONE REGEXP_REPLACE(tz, '^(?:UTC)?([+-])', 'GMT\\1') FROM (SELECT 'UTC-03:30' AS tz)\n```\n\n(The replacement string in the last line is exactly `'GMT\\1'`, with a single backslash.) Named zones such as `'America/Chicago'` and the default `'UTC'` stay unchanged, as described above.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_current_datetime",
+          "added": "Literal offset zones '+05:30' and 'UTC+05:30' must become 'GMT+05:30'. A column zone must be wrapped as REGEXP_REPLACE(tz, '^(?:UTC)?([+-])', 'GMT\\1'), with the exact pattern and replacement and the full expected output given."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.105549,
+      "check": {
+        "units": {
+          "tests/dialects/test_duckdb.py::TestDuckDB.test_current_datetime": {
+            "specified": true,
+            "reason": "The issue spells out each behavior the hidden test checks: the no-argument and empty-parens defaults to UTC, the named-zone passthrough, the offset rewrite to GMT\u00b1HH:MM for both '+05:30' and 'UTC+05:30', and the column-zone REGEXP_REPLACE. It even gives the exact regex shape and the 'GMT\\1' replacement with a single backslash. The repo already parses BigQuery CURRENT_DATETIME into exp.CurrentDatetime, so the expected outputs follow from the issue's proposed generator change, and the failing output confirms the current passthrough behavior."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [
+          {
+            "text": "A zone that is a column or expression can't be rewritten at transpile time, so it should be wrapped in a `REGEXP_REPLACE` that does the same rewrite when the query runs.",
+            "why": "This prescribes the technique (wrapping non-literal zones in a REGEXP_REPLACE expression), which matches the merged implementation and goes beyond stating inputs and outputs."
+          }
+        ],
+        "passed": false,
+        "hint_cost_usd": 0.0129158
+      }
+    },
+    {
+      "attempt": 2,
+      "addition": "One more thing I ran into: BigQuery also accepts UTC-offset zones such as `'+05:30'` or `'UTC+05:30'`, and DuckDB doesn't read those the same way. In DuckDB the equivalent zone is written `GMT\u00b1HH:MM`. This is the BigQuery \u2192 DuckDB output I expect:\n\n```\nSELECT CURRENT_DATETIME('+05:30')\n-> SELECT CURRENT_TIMESTAMP AT TIME ZONE 'GMT+05:30'\n\nSELECT CURRENT_DATETIME('UTC+05:30')\n-> SELECT CURRENT_TIMESTAMP AT TIME ZONE 'GMT+05:30'\n\nSELECT CURRENT_DATETIME(tz) FROM (SELECT 'UTC-03:30' AS tz)\n-> SELECT CURRENT_TIMESTAMP AT TIME ZONE REGEXP_REPLACE(tz, '^(?:UTC)?([+-])', 'GMT\\1') FROM (SELECT 'UTC-03:30' AS tz)\n```\n\nIn the last line the replacement string is exactly `'GMT\\1'`, with a single backslash. Named zones such as `'America/Chicago'` and the default `'UTC'` stay as they are, as described above.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_current_datetime",
+          "added": "Expected DuckDB output for the offset zones '+05:30' and 'UTC+05:30' (both become 'GMT+05:30') and the exact expected output for a column zone, which uses REGEXP_REPLACE(tz, '^(?:UTC)?([+-])', 'GMT\\1'). These are given only as input/output examples."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.107609,
+      "check": {
+        "units": {
+          "tests/dialects/test_duckdb.py::TestDuckDB.test_current_datetime": {
+            "specified": true,
+            "reason": "The issue spells out every expected output the test asserts: the no-argument and 'UTC' default, the named zone passthrough, the '+05:30' and 'UTC+05:30' to 'GMT+05:30' mapping, and the exact column-zone REGEXP_REPLACE expression including the single-backslash 'GMT\\1' replacement. The failing assertion (CURRENT_DATETIME() passed through unchanged instead of becoming CURRENT_TIMESTAMP AT TIME ZONE 'UTC') matches the bug described. Nothing in the test requires an unstated name, message or option."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0113598
+      }
+    }
+  ],
+  "statement_sha": "4c02917ca49687e2"
+}

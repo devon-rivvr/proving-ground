@@ -1,0 +1,41 @@
+{
+  "task": 4881,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:07:18+00:00",
+  "original_statement_sha": "0d37e56e154193f5",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected behaviour with `--preview` when the comprehension's `in` part fits on the line:\n\n- If the iterable contains a delimiter (an operator such as `or`, `+`, etc.), keep **one** pair of parentheses if the source had any, and collapse extra nested pairs into that one. Don't add parentheses if there were none:\n  ```python\n  [trait for trait in ((traits_instructions or [])) if trait]  # -> [trait for trait in (traits_instructions or []) if trait]\n  [trait for trait in (traits_instructions or []) if trait]    # unchanged\n  [trait for trait in traits_instructions or [] if trait]      # unchanged\n  ```\n- If the iterable is a plain name or a dotted name, the parentheses should still be removed:\n  ```python\n  [trait for trait in (traits_instructions) if trait]  # -> [trait for trait in traits_instructions if trait]\n  [trait for trait in (traits.instructions) if trait]  # -> [trait for trait in traits.instructions if trait]\n  ```\n- A `yield` iterable keeps exactly one pair, and redundant nested pairs are collapsed:\n  ```python\n  [a for a in (yield b)]      # unchanged\n  [a for a in (((yield b)))]  # -> [a for a in (yield b)]\n  ```",
+  "issue_body": "For example:\n```\n         filtered_trait_instructions: list[str] = [\n-            trait for trait in (traits_instructions or []) if trait\n+            trait for trait in traits_instructions or [] if trait\n         ]\n```\n\nThere are ones involving `await` that are a little more arguable\n\n**More detail on the expected behavior**\n\nExpected behaviour with `--preview` when the comprehension's `in` part fits on the line:\n\n- If the iterable contains a delimiter (an operator such as `or`, `+`, etc.), keep **one** pair of parentheses if the source had any, and collapse extra nested pairs into that one. Don't add parentheses if there were none:\n  ```python\n  [trait for trait in ((traits_instructions or [])) if trait]  # -> [trait for trait in (traits_instructions or []) if trait]\n  [trait for trait in (traits_instructions or []) if trait]    # unchanged\n  [trait for trait in traits_instructions or [] if trait]      # unchanged\n  ```\n- If the iterable is a plain name or a dotted name, the parentheses should still be removed:\n  ```python\n  [trait for trait in (traits_instructions) if trait]  # -> [trait for trait in traits_instructions if trait]\n  [trait for trait in (traits.instructions) if trait]  # -> [trait for trait in traits.instructions if trait]\n  ```\n- A `yield` iterable keeps exactly one pair, and redundant nested pairs are collapsed:\n  ```python\n  [a for a in (yield b)]      # unchanged\n  [a for a in (((yield b)))]  # -> [a for a in (yield b)]\n  ```\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected behaviour with `--preview` when the comprehension's `in` part fits on the line:\n\n- If the iterable contains a delimiter (an operator such as `or`, `+`, etc.), keep **one** pair of parentheses if the source had any, and collapse extra nested pairs into that one. Don't add parentheses if there were none:\n  ```python\n  [trait for trait in ((traits_instructions or [])) if trait]  # -> [trait for trait in (traits_instructions or []) if trait]\n  [trait for trait in (traits_instructions or []) if trait]    # unchanged\n  [trait for trait in traits_instructions or [] if trait]      # unchanged\n  ```\n- If the iterable is a plain name or a dotted name, the parentheses should still be removed:\n  ```python\n  [trait for trait in (traits_instructions) if trait]  # -> [trait for trait in traits_instructions if trait]\n  [trait for trait in (traits.instructions) if trait]  # -> [trait for trait in traits.instructions if trait]\n  ```\n- A `yield` iterable keeps exactly one pair, and redundant nested pairs are collapsed:\n  ```python\n  [a for a in (yield b)]      # unchanged\n  [a for a in (((yield b)))]  # -> [a for a in (yield b)]\n  ```",
+      "units_addressed": [
+        {
+          "key": "tests/test_format.py::test_simple_format + tests/data/cases/preview_wrap_comprehension_in.py",
+          "added": "Rules for short iterables that contain delimiters such as `or`: keep one pair of parens, collapse nested pairs, and don't add any. Plain and dotted names lose their parens. A `yield` iterable keeps exactly one pair and nested pairs collapse to one."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.064021,
+      "check": {
+        "units": {
+          "tests/test_format.py::test_simple_format + tests/data/cases/preview_wrap_comprehension_in.py": {
+            "specified": true,
+            "reason": "The diff adds three groups of behavior: yield-iterable paren handling, delimiter-iterable paren handling, and plain/dotted-name paren removal. The issue states each of these explicitly, including the yield collapse example `[a for a in (((yield b)))] -> [a for a in (yield b)]`, the `(traits_instructions or [])` single-pair rule, and removal for `(traits_instructions)` and `(traits.instructions)`. The pre-fix failure lines (the yield collapse and the `or` cases keeping/adding parens) map directly onto these issue statements. The remaining content was already passing before the fix and is not a new requirement."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0093758
+      }
+    }
+  ],
+  "statement_sha": "71b18a16321f25ec"
+}

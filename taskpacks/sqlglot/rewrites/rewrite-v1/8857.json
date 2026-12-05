@@ -1,0 +1,41 @@
+{
+  "task": 8857,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:33:50+00:00",
+  "original_statement_sha": "7eab07272d827d0e",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "When a SQLite `DATE(x, modifier, ...)` call has one or more modifiers, it should be passed through unchanged, with every argument kept in order. It should not be turned into date arithmetic or reported as unsupported. Writing to DuckDB should give back the same call text:\n\n| SQLite input | SQLite output | DuckDB output |\n|---|---|---|\n| `SELECT DATE('2020-01-31', '+1 month')` | `SELECT DATE('2020-01-31', '+1 month')` | `SELECT DATE('2020-01-31', '+1 month')` |\n| `SELECT DATE('2020-03-15', 'start of month', '+1 day')` | `SELECT DATE('2020-03-15', 'start of month', '+1 day')` | `SELECT DATE('2020-03-15', 'start of month', '+1 day')` |",
+  "issue_body": "**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\ne = sqlglot.parse_one(\"SELECT DATE('2020-01-31', '+1 month')\", read=\"sqlite\")\nrepr(e.selects[0])\n# Date(this=Literal(this='2020-01-31', is_string=True), zone=Literal(this='+1 month', is_string=True))\n\nsqlglot.transpile(\"SELECT DATE('2020-01-31', '+1 month'), DATE('2020-03-15', 'start of month', '+1 day')\",\n                  read=\"sqlite\", write=\"duckdb\")[0]\n# SELECT CAST(CAST('2020-01-31' AS TIMESTAMP) AT TIME ZONE 'UTC' AT TIME ZONE '+1 month' AS DATE),\n#        CAST(CAST('2020-03-15' AS TIMESTAMP) AT TIME ZONE 'UTC' AT TIME ZONE 'start of month' AS DATE)\n```\n\nIn SQLite the arguments after the first are modifiers applied in order, not a time zone: the query returns `2020-03-02` and `2020-03-02`. The SQLite reader builds `exp.Date` with the second argument as `zone`, so DuckDB gets `AT TIME ZONE '+1 month'` (which fails with `Unknown TimeZone '+1 month'`), and the third argument, `'+1 day'`, is gone from the output. The SQLite \u2192 SQLite round trip keeps the text, so this only shows when writing another dialect.\n\n`DATETIME(x, ...)` and `TIME(x, ...)` are parsed as `exp.Anonymous` and passed through as they are, which fails in DuckDB too, but at least nothing is dropped.\n\nExpected: modifiers are not taken as a time zone. Parsing them into date arithmetic where the modifier is a literal (`'+N day|month|year|hour|minute|second'`, `'start of month'`, ...) would let other dialects run it; otherwise passing the call through or reporting it as unsupported would avoid the silently wrong output.\n\nSeen on main (30.27.1.dev1, 5c101a2); SQLite 3.53.1, DuckDB 2.0.0.\n\n**More detail on the expected behavior**\n\nWhen a SQLite `DATE(x, modifier, ...)` call has one or more modifiers, it should be passed through unchanged, with every argument kept in order. It should not be turned into date arithmetic or reported as unsupported. Writing to DuckDB should give back the same call text:\n\n| SQLite input | SQLite output | DuckDB output |\n|---|---|---|\n| `SELECT DATE('2020-01-31', '+1 month')` | `SELECT DATE('2020-01-31', '+1 month')` | `SELECT DATE('2020-01-31', '+1 month')` |\n| `SELECT DATE('2020-03-15', 'start of month', '+1 day')` | `SELECT DATE('2020-03-15', 'start of month', '+1 day')` | `SELECT DATE('2020-03-15', 'start of month', '+1 day')` |\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "When a SQLite `DATE(x, modifier, ...)` call has one or more modifiers, it should be passed through unchanged, with every argument kept in order. It should not be turned into date arithmetic or reported as unsupported. Writing to DuckDB should give back the same call text:\n\n| SQLite input | SQLite output | DuckDB output |\n|---|---|---|\n| `SELECT DATE('2020-01-31', '+1 month')` | `SELECT DATE('2020-01-31', '+1 month')` | `SELECT DATE('2020-01-31', '+1 month')` |\n| `SELECT DATE('2020-03-15', 'start of month', '+1 day')` | `SELECT DATE('2020-03-15', 'start of month', '+1 day')` | `SELECT DATE('2020-03-15', 'start of month', '+1 day')` |",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+          "added": "Chose pass-through over date arithmetic or unsupported, and gave the exact SQLite and DuckDB output for both example queries (the call unchanged, with all modifiers kept)."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.163041,
+      "check": {
+        "units": {
+          "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+            "specified": true,
+            "reason": "The added test checks two SQLite DATE calls with modifiers. The issue's \"More detail\" section states the expected behavior directly: a DATE(x, modifier, ...) call with modifiers should pass through unchanged, keep every argument in order, and write to DuckDB as the same call text. Its table gives the exact expected outputs for both inputs, which match the test's read/write expectations. The failure before the fix (the second argument being parsed as a time zone, producing CAST/AT TIME ZONE output) is the bug the issue describes. A reasonable fix that stops treating the modifier as a zone and preserves the arguments would produce the expected text."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0085918
+      }
+    }
+  ],
+  "statement_sha": "cc1c9087cd4350e6"
+}

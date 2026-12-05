@@ -1,0 +1,77 @@
+{
+  "task": 5687,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:57:36+00:00",
+  "original_statement_sha": "b29f1c17fdb0cf87",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "More details on what I'd expect. This should behave the same with and without `--preview`.\n\nIf a docstring contains a doctest, meaning any line whose first non-whitespace text is `>>>` (even a malformed one like `>>>print(\"value\")` with no space after the prompt), Black should leave the docstring's contents exactly as written. Only the indentation of the line with the opening quotes should change, as usual. Specifically:\n\n- **Trailing whitespace is kept on every line of the docstring**, not only on doctest output. That includes prose lines like `Summary.  ` and `More prose.  `, and source/continuation lines like `>>> ... '''first ` / `... second `. This input should come out unchanged:\n  ```python\n  def f():\n      \"\"\"Summary.  \n\n      >>>print(\"value\")  \n      \"\"\"\n  ```\n- **Tabs are not expanded.** An expected-output line written as 8 spaces + TAB + `value` stays that way. It must not become 12 spaces.\n- **Body lines are not re-indented.** If the code around the docstring is re-indented, only the `def` line and the line with the opening quotes move. All later lines of the docstring, including the closing `\"\"\"`, keep their original leading whitespace. For example, with a tab-indented class:\n  ```python\n  class C:\n  \tdef output(self):\n  \t\t\"\"\"Examples.\n\n  \t\t>>> print(chr(32) * 8 + \"value\")\n  \t\t\tvalue\n  \t\t\"\"\"\n  ```\n  the output should be:\n  ```python\n  class C:\n      def output(self):\n          \"\"\"Examples.\n\n  \t\t>>> print(chr(32) * 8 + \"value\")\n  \t\t\tvalue\n  \t\t\"\"\"\n  ```\n  The same goes for a class indented with 3 spaces whose method body uses 6. The output gives `def` 4 spaces and the opening `\"\"\"` 8, while the docstring's `>>>` lines, output lines and closing `\"\"\"` keep their original 6 spaces. This applies to plain `\"\"\"` and `r\"\"\"` docstrings alike.",
+  "issue_body": "## Description\r\n\r\nAfter updating from 19.10b0 to 20.8, black _removes trailing whitespaces in our doctests (that Pandas returns)_, so all the doctests fail. In the example below, the trailing blank is after \"Texthero\" in the doctest's output.\r\n\r\n## To Reproduce\r\n\r\nCreate a file\r\n\r\n```python3\r\ndef f(s):\r\n    \"\"\"\r\n    Remove content within parentheses '()' and the parentheses by themself.\r\n\r\n    Examples\r\n    --------\r\n    >>> import pandas as pd\r\n    >>> s = pd.Series(\"Texthero (is not a superhero!)\")\r\n    >>> f(s)\r\n    0    Texthero \r\n    dtype: object\r\n    \"\"\"\r\n    return s.str.replace(r\"\\([^()]*\\)\", \"\")\r\n\r\n\r\nif __name__ == \"__main__\":\r\n    import doctest\r\n    doctest.testmod()\r\n```\r\n\r\n2. run doctests through e.g. `python3 main.py -v` -> they pass\r\n3. format file with old black version 19 -> they still pass\r\n4. format file with new black version 20 -> they fail\r\n\r\n## Expected behavior\r\n\r\nBlack should not remove the trailing blank in the doctests.\r\n\r\n## Environment.\r\n\r\n- Version: master\r\n- OS and Python version: Happens on Windows/Mac/Linux locally and in our Travis-CI builds.\r\n\r\n## Does this bug also happen on master?\r\n\r\nYes\n\n**More detail on the expected behavior**\n\nMore details on what I'd expect. This should behave the same with and without `--preview`.\n\nIf a docstring contains a doctest, meaning any line whose first non-whitespace text is `>>>` (even a malformed one like `>>>print(\"value\")` with no space after the prompt), Black should leave the docstring's contents exactly as written. Only the indentation of the line with the opening quotes should change, as usual. Specifically:\n\n- **Trailing whitespace is kept on every line of the docstring**, not only on doctest output. That includes prose lines like `Summary.  ` and `More prose.  `, and source/continuation lines like `>>> ... '''first ` / `... second `. This input should come out unchanged:\n  ```python\n  def f():\n      \"\"\"Summary.  \n\n      >>>print(\"value\")  \n      \"\"\"\n  ```\n- **Tabs are not expanded.** An expected-output line written as 8 spaces + TAB + `value` stays that way. It must not become 12 spaces.\n- **Body lines are not re-indented.** If the code around the docstring is re-indented, only the `def` line and the line with the opening quotes move. All later lines of the docstring, including the closing `\"\"\"`, keep their original leading whitespace. For example, with a tab-indented class:\n  ```python\n  class C:\n  \tdef output(self):\n  \t\t\"\"\"Examples.\n\n  \t\t>>> print(chr(32) * 8 + \"value\")\n  \t\t\tvalue\n  \t\t\"\"\"\n  ```\n  the output should be:\n  ```python\n  class C:\n      def output(self):\n          \"\"\"Examples.\n\n  \t\t>>> print(chr(32) * 8 + \"value\")\n  \t\t\tvalue\n  \t\t\"\"\"\n  ```\n  The same goes for a class indented with 3 spaces whose method body uses 6. The output gives `def` 4 spaces and the opening `\"\"\"` 8, while the docstring's `>>>` lines, output lines and closing `\"\"\"` keep their original 6 spaces. This applies to plain `\"\"\"` and `r\"\"\"` docstrings alike.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "More details on what I'd expect. This should behave the same with and without `--preview`.\n\nIf a docstring contains a doctest, meaning any line whose first non-whitespace text is `>>>` (even a malformed one like `>>>print(\"value\")` with no space after the prompt), Black should leave the docstring's contents exactly as written. Only the indentation of the line with the opening quotes should change, as usual. Specifically:\n\n- **Trailing whitespace is kept on every line of the docstring**, not only on doctest output. That includes prose lines like `Summary.  ` and `More prose.  `, and source/continuation lines like `>>> ... '''first ` / `... second `. This input should come out unchanged:\n  ```python\n  def f():\n      \"\"\"Summary.  \n\n      >>>print(\"value\")  \n      \"\"\"\n  ```\n- **Tabs are not expanded.** An expected-output line written as 8 spaces + TAB + `value` stays that way. It must not become 12 spaces.\n- **Body lines are not re-indented.** If the code around the docstring is re-indented, only the `def` line and the line with the opening quotes move. All later lines of the docstring, including the closing `\"\"\"`, keep their original leading whitespace. For example, with a tab-indented class:\n  ```python\n  class C:\n  \tdef output(self):\n  \t\t\"\"\"Examples.\n\n  \t\t>>> print(chr(32) * 8 + \"value\")\n  \t\t\tvalue\n  \t\t\"\"\"\n  ```\n  the output should be:\n  ```python\n  class C:\n      def output(self):\n          \"\"\"Examples.\n\n  \t\t>>> print(chr(32) * 8 + \"value\")\n  \t\t\tvalue\n  \t\t\"\"\"\n  ```\n  The same goes for a class indented with 3 spaces whose method body uses 6. The output gives `def` 4 spaces and the opening `\"\"\"` 8, while the docstring's `>>>` lines, output lines and closing `\"\"\"` keep their original 6 spaces. This applies to plain `\"\"\"` and `r\"\"\"` docstrings alike.",
+      "units_addressed": [
+        {
+          "key": "tests/test_black.py::test_docstring_doctests_remain_executable + tests/data/cases/docstring_doctest_tabs.py",
+          "added": "Docstrings with doctests keep their content verbatim: tabs are not expanded and body lines are not re-indented. Only the opening line moves. Same behavior with or without preview. Includes an example with a tab-indented class."
+        },
+        {
+          "key": "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_malformed.py",
+          "added": "A malformed `>>>print(...)` prompt also counts as a doctest. Trailing whitespace on the summary and prompt lines is kept. Gives the exact input that should come out unchanged."
+        },
+        {
+          "key": "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_tabs.py",
+          "added": "Exact expected output for tab-indented and 3-space/6-space indented classes: `def` and the opening quotes are re-indented, while the rest of the docstring, including the closing quotes, keeps its original whitespace."
+        },
+        {
+          "key": "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_whitespace.py",
+          "added": "Trailing whitespace is kept on every line of a docstring that contains a doctest, including prose lines (`Summary.  `, `More prose.  `) and source/continuation lines."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.210205,
+      "check": {
+        "units": {
+          "tests/test_black.py::test_docstring_doctests_remain_executable + tests/data/cases/docstring_doctest_tabs.py": {
+            "specified": true,
+            "reason": "The issue explicitly requires that, for docstrings containing doctests, trailing whitespace on every line is kept, tabs are not expanded, and body lines (including the closing quotes) are not re-indented, with only the def line and opening-quote line changing indentation. It gives a tab-indented class example and a 3-space/6-space example that match the hidden test's expected output for the Indent1 and Indent2 cases. The hidden test's failure before the fix (tab-containing expected-output lines being re-indented, causing doctest mismatches) is exactly the behavior the issue describes. The test's doctest-running harness uses only standard doctest semantics, so a reasonable fix following the issue would produce the expected output."
+          },
+          "tests/test_black.py::test_docstring_doctests_remain_executable + tests/data/cases/docstring_doctest_whitespace.py": {
+            "specified": true,
+            "reason": "The issue explicitly says that when a docstring contains a doctest, Black must leave the docstring contents exactly as written, keep trailing whitespace on every line (including prose and '...' continuation lines), not expand tabs, not re-indent body lines, and behave the same with and without --preview. The hidden test checks exactly these: the formatted docstrings must still pass doctest execution with trailing whitespace intact, for both plain and r\"\"\" docstrings, in both preview modes. The failure before the fix (output 'value ' not matching expected 'value') is the trailing-whitespace removal the issue describes. The test only uses existing APIs (black.format_str, Mode(preview=...), read_data), so no unspecified names or messages are needed."
+          },
+          "tests/test_black.py::test_docstring_with_custom_doctest_option + tests/data/cases/docstring_doctest_custom_option.py": {
+            "specified": true,
+            "reason": "The issue states the core requirement: Black must not strip trailing whitespace inside docstrings, including doctest output lines, and that trailing whitespace is kept on every docstring line. The hidden test's data file is a docstring whose expected-output line 'value ' has a trailing space; the current failure is exactly that space being removed. The test's expected output equals the input, which the issue's \"leave the docstring's contents exactly as written\" covers. The custom doctest option part only exercises the doctest runner on the unchanged text and needs no new Black behavior. Nothing in the test requires an unstated name, message or option."
+          },
+          "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_custom_option.py": {
+            "specified": true,
+            "reason": "The issue states that when a docstring contains a doctest (a line whose first non-whitespace text is `>>>`), Black must leave the docstring contents exactly as written, and that trailing whitespace is kept on every line of the docstring. The hidden test is a docstring with a `>>>` line and an output line `value ` with a trailing space. The failure before the fix is exactly that the trailing space is stripped from `value `. The fix described in the issue directly produces the expected output. The `# doctest: +BLACK_TEST_OPTION` comment is just part of the doctest source line, which the issue says must be kept as written, so there is no unspecified choice here."
+          },
+          "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_malformed.py": {
+            "specified": true,
+            "reason": "The hidden test's input is a docstring with trailing spaces on a prose line (\"Summary.  \") and on a malformed doctest line (\">>>print(\\\"value\\\")  \"). The expected output is identical to the input. The failure before the fix shows Black stripping those trailing spaces. The issue explicitly says that trailing whitespace must be kept on every docstring line, not only on doctest output, and it gives the exact example `>>>print(\"value\")` with no space after the prompt as a case that counts as a doctest. It also says the docstring contents should be left exactly as written apart from the opening-quote line's indentation, which here is already correct. So the expected behavior follows directly from the issue, and a reasonable fix would produce this output."
+          },
+          "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_tabs.py": {
+            "specified": true,
+            "reason": "The issue explicitly requires that a docstring containing a doctest keep its contents exactly as written: trailing whitespace kept, tabs not expanded, and body lines (including the closing quotes) not re-indented, with only the def line and opening-quotes line moving. It gives a tab-indented class example and a 3-space class with 6-space body example, and says this applies to both plain and r\"\"\" docstrings. The hidden test's expected output and the failure diff (which shows the current code re-indenting body lines and expanding tabs) match exactly those stated behaviors. The test's remaining cases are variations of the same rule, so a competent fix that follows the issue would produce the expected output."
+          },
+          "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_whitespace.py": {
+            "specified": true,
+            "reason": "The hidden test checks that black keeps trailing whitespace inside docstrings that contain doctests (plain and r-prefixed, including multi-line '>>>' / '...' sources and 'value ' outputs). The issue explicitly requires this: 'Trailing whitespace is kept on every line of the docstring, not only on doctest output,' with prose lines like 'Summary.  ' and continuation lines like '... second '. The failure before the fix is exactly the trailing whitespace being stripped, which the issue describes. The data file's expected output equals its input and all functions are already correctly indented at module level, so nothing beyond the issue's stated behavior is required."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.009495799999999999
+      }
+    }
+  ],
+  "statement_sha": "67739dcedf33e2d3"
+}

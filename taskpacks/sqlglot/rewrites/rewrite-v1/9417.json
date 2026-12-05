@@ -1,0 +1,57 @@
+{
+  "task": 9417,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T21:08:04+00:00",
+  "original_statement_sha": "8cc83a231f819acc",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected behaviour for `<=>` in each dialect:\n\n- **postgres**: `<=>` is a plain extension operator. It must not become a null-safe comparison and must not become a function call. It should round-trip unchanged:\n  - `SELECT id FROM items ORDER BY embedding <=> '[3,1,2]' LIMIT 5` should come back exactly as written.\n  - `a + b <=> c < 0.5` should come back exactly as written. It parses as `((a + b) <=> c) < 0.5`: the top node is `exp.LT`, its left side is an `exp.Operator` whose `operator` arg is the string `\"<=>\"`, and that operator's `this` is the `exp.Add`. So `<=>` binds looser than `+` and tighter than `<`.\n  - The schema-qualified form `a OPERATOR(public.<=>) b` should also round-trip unchanged.\n- **duckdb**: `<=>` means cosine distance and binds tighter than `<`. `SELECT [1, 0] <=> [0, 1] < 0.5` should become `SELECT LIST_COSINE_DISTANCE([1, 0], [0, 1]) < 0.5`.\n- **mysql, hive, clickhouse**: `SELECT a <=> b` stays null-safe equality, i.e. it is the same as `SELECT a IS NOT DISTINCT FROM b`. MySQL still writes it as `a <=> b`.\n- **trino**: there is no `<=>` operator, so `parse_one(\"SELECT a <=> b\", read=\"trino\")` should raise `ParseError`.",
+  "issue_body": "Stock PostgreSQL has no <=> operator: its null-safe equality is IS NOT DISTINCT FROM. \nIn valid Postgres SQL, <=> can only come from an extension or a user, and in practice it is pgvector's cosine distance (pgvector isn't bundled with PostgreSQL, but the major managed services ship it). \nThe postgres dialect inherits MySQL's [\"<=>\": TokenType.NULLSAFE_EQ](https://github.com/tobymao/sqlglot/blob/c891883e936dbeae7fb8af84ec96d43ac4dcbda0/sqlglot/tokens.py#L259), so whatever <=> means in the database, the output is a null-safe comparison. The usual nearest-neighbour query silently becomes a sort on a boolean:\n\n```python\nimport sqlglot\n\nsql = \"SELECT id FROM items ORDER BY embedding <=> '[3,1,2]' LIMIT 5\"\nprint(sqlglot.parse_one(sql, read=\"postgres\").sql(\"postgres\"))\n# SELECT id FROM items ORDER BY embedding IS NOT DISTINCT FROM '[3,1,2]' LIMIT 5\n```\n\nExpected: at least not a null-safe comparison. Ideally the operator round-trips, since exp.CosineDistance already exists.\n\n**More detail on the expected behavior**\n\nExpected behaviour for `<=>` in each dialect:\n\n- **postgres**: `<=>` is a plain extension operator. It must not become a null-safe comparison and must not become a function call. It should round-trip unchanged:\n  - `SELECT id FROM items ORDER BY embedding <=> '[3,1,2]' LIMIT 5` should come back exactly as written.\n  - `a + b <=> c < 0.5` should come back exactly as written. It parses as `((a + b) <=> c) < 0.5`: the top node is `exp.LT`, its left side is an `exp.Operator` whose `operator` arg is the string `\"<=>\"`, and that operator's `this` is the `exp.Add`. So `<=>` binds looser than `+` and tighter than `<`.\n  - The schema-qualified form `a OPERATOR(public.<=>) b` should also round-trip unchanged.\n- **duckdb**: `<=>` means cosine distance and binds tighter than `<`. `SELECT [1, 0] <=> [0, 1] < 0.5` should become `SELECT LIST_COSINE_DISTANCE([1, 0], [0, 1]) < 0.5`.\n- **mysql, hive, clickhouse**: `SELECT a <=> b` stays null-safe equality, i.e. it is the same as `SELECT a IS NOT DISTINCT FROM b`. MySQL still writes it as `a <=> b`.\n- **trino**: there is no `<=>` operator, so `parse_one(\"SELECT a <=> b\", read=\"trino\")` should raise `ParseError`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected behaviour for `<=>` in each dialect:\n\n- **postgres**: `<=>` is a plain extension operator. It must not become a null-safe comparison and must not become a function call. It should round-trip unchanged:\n  - `SELECT id FROM items ORDER BY embedding <=> '[3,1,2]' LIMIT 5` should come back exactly as written.\n  - `a + b <=> c < 0.5` should come back exactly as written. It parses as `((a + b) <=> c) < 0.5`: the top node is `exp.LT`, its left side is an `exp.Operator` whose `operator` arg is the string `\"<=>\"`, and that operator's `this` is the `exp.Add`. So `<=>` binds looser than `+` and tighter than `<`.\n  - The schema-qualified form `a OPERATOR(public.<=>) b` should also round-trip unchanged.\n- **duckdb**: `<=>` means cosine distance and binds tighter than `<`. `SELECT [1, 0] <=> [0, 1] < 0.5` should become `SELECT LIST_COSINE_DISTANCE([1, 0], [0, 1]) < 0.5`.\n- **mysql, hive, clickhouse**: `SELECT a <=> b` stays null-safe equality, i.e. it is the same as `SELECT a IS NOT DISTINCT FROM b`. MySQL still writes it as `a <=> b`.\n- **trino**: there is no `<=>` operator, so `parse_one(\"SELECT a <=> b\", read=\"trino\")` should raise `ParseError`.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_dialect.py::TestDialect.test_nullsafe_eq",
+          "added": "Clickhouse, Hive and MySQL keep reading <=> as null-safe equality. Trino raises ParseError on `SELECT a <=> b`."
+        },
+        {
+          "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb",
+          "added": "DuckDB reads <=> as cosine distance that binds tighter than <. `SELECT [1, 0] <=> [0, 1] < 0.5` becomes `SELECT LIST_COSINE_DISTANCE([1, 0], [0, 1]) < 0.5`."
+        },
+        {
+          "key": "tests/dialects/test_postgres.py::TestPostgres.test_extension_distance_operator",
+          "added": "Postgres round-trips <=> unchanged. It parses to exp.Operator with operator \"<=>\" and binds looser than + and tighter than <, so `a + b <=> c < 0.5` is an LT over Operator(Add, c). The ORDER BY example and `a OPERATOR(public.<=>) b` round-trip unchanged."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.2716312,
+      "check": {
+        "units": {
+          "tests/dialects/test_dialect.py::TestDialect.test_nullsafe_eq": {
+            "specified": true,
+            "reason": "The issue explicitly states the expected behavior for each dialect the hidden test covers. It says mysql, hive and clickhouse keep <=> as null-safe equality equal to IS NOT DISTINCT FROM, with MySQL writing it back as <=>. It says trino has no <=> operator so parse_one(\"SELECT a <=> b\", read=\"trino\") should raise ParseError. The postgres IS NOT DISTINCT FROM round-trip is existing behavior. The only failing assertion before the fix is the missing trino ParseError, which the issue specifies. The test does not check an exact error message, so no unstated interface is needed."
+          },
+          "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb": {
+            "specified": true,
+            "reason": "The only behavior the PR adds to the test is the identity `SELECT [1, 0] <=> [0, 1] < 0.5` -> `SELECT LIST_COSINE_DISTANCE([1, 0], [0, 1]) < 0.5`. The issue states this exact expected output for duckdb, including that `<=>` means cosine distance and binds tighter than `<`. The failure before the fix is the current parse as null-safe equality (`IS NOT DISTINCT FROM`), which the issue describes as the bug. The output name LIST_COSINE_DISTANCE already appears in the same test file (`LIST_COSINE_DISTANCE(x, y)` identity), so no new name is required. The rest of the hidden test already passes before the fix and is not a requirement."
+          },
+          "tests/dialects/test_postgres.py::TestPostgres.test_extension_distance_operator": {
+            "specified": true,
+            "reason": "The issue explicitly states the expected postgres behavior: `<=>` must round-trip unchanged in the ORDER BY example, `a + b <=> c < 0.5` must parse with `<=>` binding looser than `+` and tighter than `<`, with the top node exp.LT and an exp.Operator whose `operator` arg is \"<=>\" wrapping the exp.Add, and `a OPERATOR(public.<=>) b` must round-trip. The repo already has exp.Operator (expressions/core.py) and the OPERATOR(...) generator path (generator.py), so the test's expectations follow from the issue's described behavior. The failure before the fix (rendering as IS NOT DISTINCT FROM) is exactly the bug the issue describes."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0208978
+      }
+    }
+  ],
+  "statement_sha": "494659504f037f1f"
+}

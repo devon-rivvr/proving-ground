@@ -1,0 +1,73 @@
+{
+  "task": 8464,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:21:54+00:00",
+  "original_statement_sha": "b062fb4c3f6798a4",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "More broadly, apart from the parts that really go through Hive (Hive-routed DDL), Athena should act like Trino everywhere, not only for `CONCAT_WS`. These are the other places where it currently doesn't, and what I'd expect:\n\n- **Function builder** (`exp.func(..., dialect=\"athena\")` then `.sql(\"athena\")`), with `args = ('-', a, b)` as above:\n  - `CONCAT_WS` \u2192 `CONCAT_WS('-', a, b)`\n  - `CONCAT` \u2192 `CONCAT('-', a, b)` (no `CAST(... AS VARCHAR)` added)\n  - `exp.func(\"DATE_FORMAT\", \"a\", \"'%Y'\", dialect=\"athena\")` should build an `exp.TimeToStr`, as Trino does, not an `Anonymous`.\n  - `exp.cast(<parsed CAST(x AS VARCHAR)>, \"TEXT\", dialect=\"athena\").sql(\"athena\")` \u2192 `CAST(x AS VARCHAR)`. `TEXT` means `VARCHAR` in Athena, so the cast should not be doubled.\n- **Parser options:** `parse_one(sql, read=\"athena\", max_nodes=3)` should be accepted. It should raise `ParseError` (node limit exceeded) for both `SELECT a + b + c FROM t` and the Hive-routed `ALTER TABLE t ADD COLUMNS (a INT, b INT)`. Right now it fails with `TypeError: ... unexpected keyword argument 'max_nodes'`.\n- **Identifier normalization:** quoted identifiers are case-insensitive in Athena, as in Trino. `qualify(parse_one('SELECT \"MyCol\" FROM \"MyTable\"', read=\"athena\"), schema={\"MyTable\": {\"MyCol\": \"INT\"}}, dialect=\"athena\").sql(\"athena\")` should give `SELECT \"mytable\".\"mycol\" AS \"mycol\" FROM \"mytable\" AS \"mytable\"`. Right now it fails with \"Column 'MyCol' could not be resolved\".\n- **Anonymizer:** functions Trino knows should count as known functions for Athena. `render(sql, anonymize(sql, \"athena\"), \"athena\")` for `SELECT LISTAGG(x, ',') WITHIN GROUP (ORDER BY x) FROM t` should give `SELECT LISTAGG(a, 'b') aaaaac aaaad (ORDER BY a) FROM e`, keeping `LISTAGG` instead of renaming it.\n- **Type annotation** (annotate_types with dialect `athena`) should match Trino:\n  - `LENGTH(str_col)` \u2192 `BIGINT`\n  - `STRPOS(str_col, str_col)` \u2192 `BIGINT`\n  - `FLOOR(2.5)` \u2192 `DOUBLE`\n  - `CEIL(5.5)` \u2192 `DOUBLE`",
+  "issue_body": "Since 30.7.0 (#7544), `CONCAT_WS` built for Athena is wrapped in a `CASE` that returns NULL if any argument is NULL:\n\n```python\nfrom sqlglot import exp\n\nargs = (exp.Literal.string(\"-\"), exp.column(\"a\"), exp.column(\"b\"))\n\nexp.func(\"CONCAT_WS\", *args, dialect=\"trino\").sql(\"trino\")\n# CONCAT_WS('-', a, b)\n\nexp.func(\"CONCAT_WS\", *args, dialect=\"athena\").sql(\"athena\")\n# CASE WHEN '-' IS NULL OR a IS NULL OR b IS NULL THEN NULL ELSE CONCAT_WS('-', CAST(a AS VARCHAR), CAST(b AS VARCHAR)) END\n```\n\nParsing Athena SQL isn't affected (`transpile(\"SELECT CONCAT_WS('-', a, b)\", read=\"athena\", write=\"athena\")` round-trips), since that goes through the Trino parser.\n\nAthena engine version 3 functions are [based on Trino](https://docs.aws.amazon.com/athena/latest/ug/functions-env3.html), and Trino's `CONCAT_WS` [skips NULL arguments after the separator](https://trino.io/docs/current/functions/string.html), so the `CASE` changes the result: `CONCAT_WS('?', 'path', NULL)` should return `'path'`, not NULL. #7544 set `CONCAT_WS_COALESCE = True` on `Trino`, but `Athena` extends `Dialect` directly, so it keeps the default `False`. (`Presto` also has the default; I haven't checked its semantics.)\n\nReproduced on 30.20.0 and main. We ran into this in Ibis while upgrading sqlglot (ibis-project/ibis#12021), and setting the flag gave the expected result on Athena. I have a one-line fix setting `CONCAT_WS_COALESCE = True` on `Athena`, with a test, and can open a PR.\n\n**More detail on the expected behavior**\n\nMore broadly, apart from the parts that really go through Hive (Hive-routed DDL), Athena should act like Trino everywhere, not only for `CONCAT_WS`. These are the other places where it currently doesn't, and what I'd expect:\n\n- **Function builder** (`exp.func(..., dialect=\"athena\")` then `.sql(\"athena\")`), with `args = ('-', a, b)` as above:\n  - `CONCAT_WS` \u2192 `CONCAT_WS('-', a, b)`\n  - `CONCAT` \u2192 `CONCAT('-', a, b)` (no `CAST(... AS VARCHAR)` added)\n  - `exp.func(\"DATE_FORMAT\", \"a\", \"'%Y'\", dialect=\"athena\")` should build an `exp.TimeToStr`, as Trino does, not an `Anonymous`.\n  - `exp.cast(<parsed CAST(x AS VARCHAR)>, \"TEXT\", dialect=\"athena\").sql(\"athena\")` \u2192 `CAST(x AS VARCHAR)`. `TEXT` means `VARCHAR` in Athena, so the cast should not be doubled.\n- **Parser options:** `parse_one(sql, read=\"athena\", max_nodes=3)` should be accepted. It should raise `ParseError` (node limit exceeded) for both `SELECT a + b + c FROM t` and the Hive-routed `ALTER TABLE t ADD COLUMNS (a INT, b INT)`. Right now it fails with `TypeError: ... unexpected keyword argument 'max_nodes'`.\n- **Identifier normalization:** quoted identifiers are case-insensitive in Athena, as in Trino. `qualify(parse_one('SELECT \"MyCol\" FROM \"MyTable\"', read=\"athena\"), schema={\"MyTable\": {\"MyCol\": \"INT\"}}, dialect=\"athena\").sql(\"athena\")` should give `SELECT \"mytable\".\"mycol\" AS \"mycol\" FROM \"mytable\" AS \"mytable\"`. Right now it fails with \"Column 'MyCol' could not be resolved\".\n- **Anonymizer:** functions Trino knows should count as known functions for Athena. `render(sql, anonymize(sql, \"athena\"), \"athena\")` for `SELECT LISTAGG(x, ',') WITHIN GROUP (ORDER BY x) FROM t` should give `SELECT LISTAGG(a, 'b') aaaaac aaaad (ORDER BY a) FROM e`, keeping `LISTAGG` instead of renaming it.\n- **Type annotation** (annotate_types with dialect `athena`) should match Trino:\n  - `LENGTH(str_col)` \u2192 `BIGINT`\n  - `STRPOS(str_col, str_col)` \u2192 `BIGINT`\n  - `FLOOR(2.5)` \u2192 `DOUBLE`\n  - `CEIL(5.5)` \u2192 `DOUBLE`\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "More broadly, apart from the parts that really go through Hive (Hive-routed DDL), Athena should act like Trino everywhere, not only for `CONCAT_WS`. These are the other places where it currently doesn't, and what I'd expect:\n\n- **Function builder** (`exp.func(..., dialect=\"athena\")` then `.sql(\"athena\")`), with `args = ('-', a, b)` as above:\n  - `CONCAT_WS` \u2192 `CONCAT_WS('-', a, b)`\n  - `CONCAT` \u2192 `CONCAT('-', a, b)` (no `CAST(... AS VARCHAR)` added)\n  - `exp.func(\"DATE_FORMAT\", \"a\", \"'%Y'\", dialect=\"athena\")` should build an `exp.TimeToStr`, as Trino does, not an `Anonymous`.\n  - `exp.cast(<parsed CAST(x AS VARCHAR)>, \"TEXT\", dialect=\"athena\").sql(\"athena\")` \u2192 `CAST(x AS VARCHAR)`. `TEXT` means `VARCHAR` in Athena, so the cast should not be doubled.\n- **Parser options:** `parse_one(sql, read=\"athena\", max_nodes=3)` should be accepted. It should raise `ParseError` (node limit exceeded) for both `SELECT a + b + c FROM t` and the Hive-routed `ALTER TABLE t ADD COLUMNS (a INT, b INT)`. Right now it fails with `TypeError: ... unexpected keyword argument 'max_nodes'`.\n- **Identifier normalization:** quoted identifiers are case-insensitive in Athena, as in Trino. `qualify(parse_one('SELECT \"MyCol\" FROM \"MyTable\"', read=\"athena\"), schema={\"MyTable\": {\"MyCol\": \"INT\"}}, dialect=\"athena\").sql(\"athena\")` should give `SELECT \"mytable\".\"mycol\" AS \"mycol\" FROM \"mytable\" AS \"mytable\"`. Right now it fails with \"Column 'MyCol' could not be resolved\".\n- **Anonymizer:** functions Trino knows should count as known functions for Athena. `render(sql, anonymize(sql, \"athena\"), \"athena\")` for `SELECT LISTAGG(x, ',') WITHIN GROUP (ORDER BY x) FROM t` should give `SELECT LISTAGG(a, 'b') aaaaac aaaad (ORDER BY a) FROM e`, keeping `LISTAGG` instead of renaming it.\n- **Type annotation** (annotate_types with dialect `athena`) should match Trino:\n  - `LENGTH(str_col)` \u2192 `BIGINT`\n  - `STRPOS(str_col, str_col)` \u2192 `BIGINT`\n  - `FLOOR(2.5)` \u2192 `DOUBLE`\n  - `CEIL(5.5)` \u2192 `DOUBLE`",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_athena.py::TestAthena.test_func_builder",
+          "added": "Expected outputs for CONCAT_WS, CONCAT (no casts), DATE_FORMAT building TimeToStr, and exp.cast to TEXT giving a single CAST(x AS VARCHAR) for Athena."
+        },
+        {
+          "key": "tests/dialects/test_athena.py::TestAthena.test_max_nodes",
+          "added": "parse_one with read=athena should accept max_nodes=3 and raise ParseError for both the SELECT and the Hive-routed ALTER TABLE ADD COLUMNS statement."
+        },
+        {
+          "key": "tests/dialects/test_athena.py::TestAthena.test_qualify",
+          "added": "Quoted identifiers are case-insensitive in Athena; gave the exact qualify input, schema and expected lowercase output."
+        },
+        {
+          "key": "tests/test_anonymize.py::TestAnonymize.test_athena_known_function_kept",
+          "added": "Anonymizing the LISTAGG ... WITHIN GROUP query for Athena should keep LISTAGG; gave the exact expected rendered output."
+        },
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_annotate_funcs + tests/fixtures/optimizer/annotate_functions.sql",
+          "added": "Athena type annotation: LENGTH and STRPOS give BIGINT, FLOOR(2.5) and CEIL(5.5) give DOUBLE."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.37031719999999996,
+      "check": {
+        "units": {
+          "tests/dialects/test_athena.py::TestAthena.test_func_builder": {
+            "specified": true,
+            "reason": "The hidden test checks four behaviors, and the issue states each one explicitly: CONCAT_WS built for Athena should be plain CONCAT_WS('-', a, b) (the issue's expected output), CONCAT should not get CAST(... AS VARCHAR) added (stated in the function-builder bullet), DATE_FORMAT should build exp.TimeToStr as Trino does (stated), and casting a TEXT type in Athena should not double a VARCHAR cast (stated, with the same CAST(x AS VARCHAR) expectation). The failure before the fix is the CASE wrapper around CONCAT_WS, which the issue describes as the bug. The expected strings in the test match the issue's examples exactly, so a reasonable fix that makes Athena behave like Trino for these functions would pass without guessing any names or messages."
+          },
+          "tests/dialects/test_athena.py::TestAthena.test_max_nodes": {
+            "specified": true,
+            "reason": "The hidden test checks that parse_one(sql, read=\"athena\", max_nodes=3) is accepted and raises ParseError for two specific SQL strings. The issue explicitly lists this under \"Parser options\": max_nodes=3 should be accepted, and should raise ParseError (node limit exceeded) for both `SELECT a + b + c FROM t` and the Hive-routed `ALTER TABLE t ADD COLUMNS (a INT, b INT)`. It also reports the current failure as the TypeError on the unexpected max_nodes keyword, which matches the failure shown. The test only checks the exception type, not a message, so a reasonable fix passes it."
+          },
+          "tests/dialects/test_athena.py::TestAthena.test_qualify": {
+            "specified": true,
+            "reason": "The issue's \"Identifier normalization\" section states that quoted identifiers are case-insensitive in Athena, as in Trino, and gives the exact call and expected output: qualify(parse_one('SELECT \"MyCol\" FROM \"MyTable\"', read=\"athena\"), schema={\"MyTable\": {\"MyCol\": \"INT\"}}, dialect=\"athena\").sql(\"athena\") should give 'SELECT \"mytable\".\"mycol\" AS \"mycol\" FROM \"mytable\" AS \"mytable\"'. The hidden test asserts exactly that string, and the pre-fix failure (\"Column 'MyCol' could not be resolved\") is the bug the issue describes. A competent fix that makes Athena normalize quoted identifiers like Trino satisfies the test, so nothing in it depends on an unstated name or format."
+          },
+          "tests/test_anonymize.py::TestAnonymize.test_athena_known_function_kept": {
+            "specified": true,
+            "reason": "The issue explicitly lists the anonymizer requirement: functions Trino knows should count as known for Athena, and `render(sql, anonymize(sql, \"athena\"), \"athena\")` for `SELECT LISTAGG(x, ',') WITHIN GROUP (ORDER BY x) FROM t` should keep `LISTAGG` and give `SELECT LISTAGG(a, 'b') aaaaac aaaad (ORDER BY a) FROM e`. That is the exact string the hidden test asserts. The alias names come from the anonymizer's existing deterministic scheme, which the failing output (`aaaaaaa(b, 'c') aaaaad aaaae ...`) confirms, so no new naming convention is needed. The only fix a competent engineer must make is to let Athena recognise LISTAGG as a known function, as Trino does."
+          },
+          "tests/test_optimizer.py::TestOptimizer.test_annotate_funcs + tests/fixtures/optimizer/annotate_functions.sql": {
+            "specified": true,
+            "reason": "The hidden test's diff adds the `athena` dialect to existing Trino/Presto annotation fixtures (LENGTH, STRPOS as BIGINT) and adds new athena cases (FLOOR(2.5) and CEIL(5.5) as DOUBLE). The issue explicitly lists exactly these expectations under \"Type annotation (annotate_types with dialect athena) should match Trino\": LENGTH(str_col) \u2192 BIGINT, STRPOS(str_col, str_col) \u2192 BIGINT, FLOOR(2.5) \u2192 DOUBLE, CEIL(5.5) \u2192 DOUBLE. The reported failure ('INTEGER' != 'BIGINT') is the athena LENGTH case the issue describes. The expected outputs are fully determined by the issue's statement that Athena should behave like Trino for these functions, so a reasonable fix (making Athena use Trino's annotation for these functions) would satisfy the test."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0141838
+      }
+    }
+  ],
+  "statement_sha": "7e9168f610948076"
+}

@@ -1,0 +1,41 @@
+{
+  "task": 8933,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:35:03+00:00",
+  "original_statement_sha": "52d440258d89fc93",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "To clarify what I expect from the postgres generator when there's no schema expansion, with `expression = parse_one(\"SELECT * EXCEPT (a) FROM t\", read=\"bigquery\")`:\n\n- `expression.sql(\"postgres\")` at the default unsupported level should still return `SELECT * EXCEPT (a) FROM t` unchanged. It should not drop or rewrite the star. It should also log a WARNING on the `sqlglot` logger, and that message must contain `PostgreSQL does not support EXCEPT`.\n- `expression.sql(\"postgres\", unsupported_level=ErrorLevel.RAISE)` and `unsupported_level=ErrorLevel.IMMEDIATE` should both raise `UnsupportedError`.\n- duckdb and snowflake output stays `SELECT * EXCLUDE (a) FROM t`.",
+  "issue_body": "**Before you file an issue**\n- read dialect: `bigquery`\n- write dialect: `postgres`\n- Still reproduces on `main` @ `b99f5d58b1773276544b513e072273789cf2549a`\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\nfrom sqlglot.errors import ErrorLevel\n\nsql = \"SELECT * EXCEPT(a) FROM t\"\nprint(sqlglot.transpile(sql, read=\"bigquery\", write=\"postgres\")[0])\n# -> SELECT * EXCEPT (a) FROM t\n\n# DuckDB/Snowflake correctly emit EXCLUDE:\nprint(sqlglot.transpile(sql, read=\"bigquery\", write=\"duckdb\")[0])\n# -> SELECT * EXCLUDE (a) FROM t\n\n# unsupported_level=RAISE does not raise:\nprint(sqlglot.transpile(sql, read=\"bigquery\", write=\"postgres\", unsupported_level=ErrorLevel.RAISE)[0])\n# -> SELECT * EXCEPT (a) FROM t  (no exception)\n```\n\nPostgres treats `EXCEPT` as set-difference, so the emitted SQL is rejected by real `psql`:\n\n```\nERROR:  syntax error at or near \"a\"\nLINE 1: SELECT * EXCEPT (a) FROM t\n                         ^\n```\n\n**Expected**\nFor dialects without star-exclusion (postgres), either expand columns when a schema is available via `qualify`, or call `self.unsupported(...)` from `star_sql` when `except_` is set so `unsupported_level=RAISE` fails closed. Do not emit set-op `EXCEPT`.\n\n**Actual**\nPass-through `SELECT * EXCEPT (a) FROM t` for postgres; `ErrorLevel.RAISE` / `IMMEDIATE` stay silent.\n\n**Environment**\n- tobymao/sqlglot `main` @ `b99f5d58b1773276544b513e072273789cf2549a`\n- PostgreSQL 17 (local `psql`)\n\n**Related**\n#3082 (Spark, closed not planned) covers qualify/schema expansion. This report is specifically the postgres pass-through plus missing strict unsupported diagnostic.\n\nHappy to send a PR.\n\n**More detail on the expected behavior**\n\nTo clarify what I expect from the postgres generator when there's no schema expansion, with `expression = parse_one(\"SELECT * EXCEPT (a) FROM t\", read=\"bigquery\")`:\n\n- `expression.sql(\"postgres\")` at the default unsupported level should still return `SELECT * EXCEPT (a) FROM t` unchanged. It should not drop or rewrite the star. It should also log a WARNING on the `sqlglot` logger, and that message must contain `PostgreSQL does not support EXCEPT`.\n- `expression.sql(\"postgres\", unsupported_level=ErrorLevel.RAISE)` and `unsupported_level=ErrorLevel.IMMEDIATE` should both raise `UnsupportedError`.\n- duckdb and snowflake output stays `SELECT * EXCLUDE (a) FROM t`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "To clarify what I expect from the postgres generator when there's no schema expansion, with `expression = parse_one(\"SELECT * EXCEPT (a) FROM t\", read=\"bigquery\")`:\n\n- `expression.sql(\"postgres\")` at the default unsupported level should still return `SELECT * EXCEPT (a) FROM t` unchanged. It should not drop or rewrite the star. It should also log a WARNING on the `sqlglot` logger, and that message must contain `PostgreSQL does not support EXCEPT`.\n- `expression.sql(\"postgres\", unsupported_level=ErrorLevel.RAISE)` and `unsupported_level=ErrorLevel.IMMEDIATE` should both raise `UnsupportedError`.\n- duckdb and snowflake output stays `SELECT * EXCLUDE (a) FROM t`.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_postgres.py::TestPostgres.test_star_except",
+          "added": "Specified that the default postgres output stays exactly 'SELECT * EXCEPT (a) FROM t', that a WARNING containing 'PostgreSQL does not support EXCEPT' is logged on the sqlglot logger, and that RAISE and IMMEDIATE raise UnsupportedError."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.093105,
+      "check": {
+        "units": {
+          "tests/dialects/test_postgres.py::TestPostgres.test_star_except": {
+            "specified": true,
+            "reason": "The issue asks that postgres generation of a BigQuery star-except must not emit set-op EXCEPT, must call self.unsupported so that unsupported_level=RAISE fails closed, and must keep the star unchanged at the default level. It also explicitly states the required log message must contain \"PostgreSQL does not support EXCEPT\", and that duckdb/snowflake keep EXCLUDE. Every assertion in the hidden test maps to a behavior the issue spells out, so a reasonable fix that calls self.unsupported with that message in star_sql would pass. The failure before the fix (no WARNING logged) is exactly the missing unsupported diagnostic the issue describes."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0079518
+      }
+    }
+  ],
+  "statement_sha": "1c208419172f8249"
+}

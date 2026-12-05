@@ -1,0 +1,53 @@
+{
+  "task": 8948,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:35:34+00:00",
+  "original_statement_sha": "bebda27a51ef7331",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected Teradata round-trips (the result should be `exp.Execute` in every case):\n\n- `EXEC example_macro` \u2192 `EXECUTE example_macro`\n- `EXEC example_macro()` and `EXECUTE example_macro()` \u2192 `EXECUTE example_macro` (empty parentheses are dropped)\n- `EXEC example_db.example_macro(1)` \u2192 `EXECUTE example_db.example_macro(1)`\n- `EXECUTE example_macro(NULL, -2)` \u2192 unchanged\n- `EXECUTE example_macro(arg_a=1, arg_b='value')` \u2192 `EXECUTE example_macro(arg_a = 1, arg_b = 'value')`\n- `EXECUTE example_macro(DATE '2024-01-02', COALESCE(NULL, 3), 'a;b')` \u2192 `EXECUTE example_macro(CAST('2024-01-02' AS DATE), COALESCE(NULL, 3), 'a;b')`\n- `EXECUTE \"example db\".\"example macro\"(1)` \u2192 unchanged\n\nThe tree shape, for `EXEC example_db.example_macro(1, arg_b = 'value')`:\n- `expression.this` is a table-style qualified name, so `expression.name == \"example_macro\"` and `expression.this.db == \"example_db\"`.\n- `expression.expressions` holds the 2 arguments. A named argument is an `exp.EQ` whose `.this` is named `arg_b`.\n- The macro call does not appear as an `exp.Anonymous` function anywhere in the tree.\n- The tree survives a `dump()`/`load()` round trip.\n\nA `;` inside a string argument does not split the statement. Parsing `EXEC example_macro('a;b'); SELECT 1; EXECUTE example_db.example_macro(2)` gives `[Execute, Select, Execute]`, and the first statement's expressions are `['a;b']`.\n\nMalformed invocations raise `ParseError` with `error_level=ErrorLevel.RAISE`. They do not fall back to a Command. This applies to:\n- a bare `EXECUTE`\n- `EXECUTE example_macro(1` (the argument list is never closed)\n- `EXECUTE example_macro(arg_a =)` (a named argument with no value)\n\nOmitted positional arguments (`(, 2)`, `(1,)`, `(,)`, `(1,, 3)`) are the exception. They, along with `EXECUTE IMMEDIATE ...` and `EXECUTE stmt USING ...`, still fall back to a Command.",
+  "issue_body": "On upstream `main` at `3457400b5d5a1888fc8b4327c0eab04e4cc989f4`, `EXEC` macro calls raise a parse error, while `EXECUTE` calls fall back to `exp.Command`.\n\n```python\nfrom sqlglot import parse_one\n\nparse_one(\"EXEC example_db.example_macro(1, 'value')\", read=\"teradata\")\nparse_one(\"EXECUTE example_db.example_macro(1, 'value')\", read=\"teradata\")\n```\n\nExpected: an `exp.Execute` with a separately accessible macro identifier and argument expressions.\n\nA narrow parser/generator change could support ordinary macro invocations, preserve omitted arguments and other unsupported execution forms as opaque commands, and normalize `EXEC` to `EXECUTE`. This does not request full BTEQ scripting or macro execution support.\n\nAI-assisted report prepared with Codex. The examples above are invented.\n\n**More detail on the expected behavior**\n\nExpected Teradata round-trips (the result should be `exp.Execute` in every case):\n\n- `EXEC example_macro` \u2192 `EXECUTE example_macro`\n- `EXEC example_macro()` and `EXECUTE example_macro()` \u2192 `EXECUTE example_macro` (empty parentheses are dropped)\n- `EXEC example_db.example_macro(1)` \u2192 `EXECUTE example_db.example_macro(1)`\n- `EXECUTE example_macro(NULL, -2)` \u2192 unchanged\n- `EXECUTE example_macro(arg_a=1, arg_b='value')` \u2192 `EXECUTE example_macro(arg_a = 1, arg_b = 'value')`\n- `EXECUTE example_macro(DATE '2024-01-02', COALESCE(NULL, 3), 'a;b')` \u2192 `EXECUTE example_macro(CAST('2024-01-02' AS DATE), COALESCE(NULL, 3), 'a;b')`\n- `EXECUTE \"example db\".\"example macro\"(1)` \u2192 unchanged\n\nThe tree shape, for `EXEC example_db.example_macro(1, arg_b = 'value')`:\n- `expression.this` is a table-style qualified name, so `expression.name == \"example_macro\"` and `expression.this.db == \"example_db\"`.\n- `expression.expressions` holds the 2 arguments. A named argument is an `exp.EQ` whose `.this` is named `arg_b`.\n- The macro call does not appear as an `exp.Anonymous` function anywhere in the tree.\n- The tree survives a `dump()`/`load()` round trip.\n\nA `;` inside a string argument does not split the statement. Parsing `EXEC example_macro('a;b'); SELECT 1; EXECUTE example_db.example_macro(2)` gives `[Execute, Select, Execute]`, and the first statement's expressions are `['a;b']`.\n\nMalformed invocations raise `ParseError` with `error_level=ErrorLevel.RAISE`. They do not fall back to a Command. This applies to:\n- a bare `EXECUTE`\n- `EXECUTE example_macro(1` (the argument list is never closed)\n- `EXECUTE example_macro(arg_a =)` (a named argument with no value)\n\nOmitted positional arguments (`(, 2)`, `(1,)`, `(,)`, `(1,, 3)`) are the exception. They, along with `EXECUTE IMMEDIATE ...` and `EXECUTE stmt USING ...`, still fall back to a Command.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected Teradata round-trips (the result should be `exp.Execute` in every case):\n\n- `EXEC example_macro` \u2192 `EXECUTE example_macro`\n- `EXEC example_macro()` and `EXECUTE example_macro()` \u2192 `EXECUTE example_macro` (empty parentheses are dropped)\n- `EXEC example_db.example_macro(1)` \u2192 `EXECUTE example_db.example_macro(1)`\n- `EXECUTE example_macro(NULL, -2)` \u2192 unchanged\n- `EXECUTE example_macro(arg_a=1, arg_b='value')` \u2192 `EXECUTE example_macro(arg_a = 1, arg_b = 'value')`\n- `EXECUTE example_macro(DATE '2024-01-02', COALESCE(NULL, 3), 'a;b')` \u2192 `EXECUTE example_macro(CAST('2024-01-02' AS DATE), COALESCE(NULL, 3), 'a;b')`\n- `EXECUTE \"example db\".\"example macro\"(1)` \u2192 unchanged\n\nThe tree shape, for `EXEC example_db.example_macro(1, arg_b = 'value')`:\n- `expression.this` is a table-style qualified name, so `expression.name == \"example_macro\"` and `expression.this.db == \"example_db\"`.\n- `expression.expressions` holds the 2 arguments. A named argument is an `exp.EQ` whose `.this` is named `arg_b`.\n- The macro call does not appear as an `exp.Anonymous` function anywhere in the tree.\n- The tree survives a `dump()`/`load()` round trip.\n\nA `;` inside a string argument does not split the statement. Parsing `EXEC example_macro('a;b'); SELECT 1; EXECUTE example_db.example_macro(2)` gives `[Execute, Select, Execute]`, and the first statement's expressions are `['a;b']`.\n\nMalformed invocations raise `ParseError` with `error_level=ErrorLevel.RAISE`. They do not fall back to a Command. This applies to:\n- a bare `EXECUTE`\n- `EXECUTE example_macro(1` (the argument list is never closed)\n- `EXECUTE example_macro(arg_a =)` (a named argument with no value)\n\nOmitted positional arguments (`(, 2)`, `(1,)`, `(,)`, `(1,, 3)`) are the exception. They, along with `EXECUTE IMMEDIATE ...` and `EXECUTE stmt USING ...`, still fall back to a Command.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_teradata.py::TestTeradata.test_execute",
+          "added": "Listed the exact round-trip outputs, including that empty () is dropped and named args print with spaces. Described the tree shape: a table-like name with .name and .db, args in .expressions, named args as exp.EQ, no Anonymous, dump/load round trip. Added that a ';' inside a string does not split statements."
+        },
+        {
+          "key": "tests/dialects/test_teradata.py::TestTeradata.test_execute_parse_errors",
+          "added": "Stated that a bare EXECUTE, an unclosed argument list and a named argument with no value raise ParseError under ErrorLevel.RAISE. Made clear that omitted positional arguments, EXECUTE IMMEDIATE and USING forms still fall back to Command."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.1460622,
+      "check": {
+        "units": {
+          "tests/dialects/test_teradata.py::TestTeradata.test_execute": {
+            "specified": true,
+            "reason": "Every assertion in the hidden test maps to behavior the issue explicitly lists: the EXEC\u2192EXECUTE normalization, dropped empty parentheses, the round-trip outputs (including the CAST form for DATE literals, which is existing generator behavior), the tree shape (expression.this as a table-style name with db, expressions holding args, named args as EQ), the absence of Anonymous, dump/load round-trip, and the semicolon-in-string multi-statement case. The Execute class and Expr.load already exist in the repo, so the test does not depend on undefined interfaces. Nothing asserted depends on an unstated message or option."
+          },
+          "tests/dialects/test_teradata.py::TestTeradata.test_execute_command_fallback": {
+            "specified": true,
+            "reason": "The issue explicitly requires that omitted positional arguments and other unsupported execution forms (EXECUTE IMMEDIATE, EXECUTE ... USING) fall back to an opaque Command. The test's six inputs are exactly those cases. Command output preserves the input text, so the identity round-trip is determined by the fallback itself. The warning assertion depends on the existing Command-fallback log message in the parser, not on any new name or interface the issue leaves open."
+          },
+          "tests/dialects/test_teradata.py::TestTeradata.test_execute_parse_errors": {
+            "specified": true,
+            "reason": "The issue explicitly states that malformed invocations raise ParseError with error_level=ErrorLevel.RAISE and do not fall back to a Command, and it names exactly the three cases the hidden test checks: a bare EXECUTE, EXECUTE example_macro(1 with the argument list never closed, and EXECUTE example_macro(arg_a =) with a named argument lacking a value. The test only asserts that ParseError is raised, not any particular message. The failure before the fix is that no ParseError is raised and both unclosed/valueless cases fall back to a Command with a warning, which is exactly the behavior the issue asks to change. A reasonable fix that parses EXECUTE macro calls and raises on malformed ones would pass this test."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0131438
+      }
+    }
+  ],
+  "statement_sha": "2648a791ad996b49"
+}

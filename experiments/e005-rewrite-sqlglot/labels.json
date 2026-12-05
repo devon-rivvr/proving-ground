@@ -1,0 +1,1684 @@
+{
+ "7760": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_ddl": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_ddl"
+   ]
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_ddl": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_ddl"
+   ]
+  }
+ },
+ "7770": {
+  "tests/test_transpile.py::TestTranspile.test_comments": {
+   "specified": false,
+   "tests": [
+    "tests.test_transpile.TestTranspile::test_comments"
+   ]
+  }
+ },
+ "7776": {
+  "tests/dialects/test_presto.py::TestPresto.test_cast": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_presto.TestPresto::test_cast"
+   ]
+  }
+ },
+ "7802": {
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+   ]
+  }
+ },
+ "7809": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+   ]
+  }
+ },
+ "7855": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_postgres"
+   ]
+  }
+ },
+ "7921": {
+  "tests/test_optimizer.py::TestOptimizer.test_pushdown_projection + tests/fixtures/optimizer/pushdown_projections.sql": {
+   "specified": true,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_pushdown_projection"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+   ]
+  }
+ },
+ "7929": {
+  "tests/dialects/test_mysql.py::TestMySQL.test_ddl": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_mysql.TestMySQL::test_ddl"
+   ]
+  }
+ },
+ "7934": {
+  "tests/dialects/test_trino.py::TestTrino.test_inline_udf": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_trino.TestTrino::test_inline_udf"
+   ]
+  }
+ },
+ "7961": {
+  "tests/test_executor.py::TestExecutor.test_sql_three_valued_boolean_logic": {
+   "specified": false,
+   "tests": [
+    "tests.test_executor.TestExecutor::test_sql_three_valued_boolean_logic"
+   ]
+  }
+ },
+ "7968": {
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse"
+   ]
+  }
+ },
+ "7977": {
+  "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_pushdown_predicates"
+   ]
+  }
+ },
+ "7984": {
+  "tests/dialects/test_databricks.py::TestDatabricks.test_databricks": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_databricks.TestDatabricks::test_databricks"
+   ]
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_extract_date_parts": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_extract_date_parts"
+   ]
+  },
+  "tests/dialects/test_tsql.py::TestTSQL.test_day_month_year": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_tsql.TestTSQL::test_day_month_year"
+   ]
+  }
+ },
+ "8037": {
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_week": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_bigquery.TestBigQuery::test_week"
+   ]
+  }
+ },
+ "8116": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_unicode_string": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_unicode_string"
+   ]
+  }
+ },
+ "8118": {
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_joins + tests/fixtures/optimizer/optimize_joins.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_optimize_joins"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_tpcds + tests/fixtures/optimizer/tpc-ds/tpc-ds.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_tpcds"
+   ]
+  }
+ },
+ "8156": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_postgres"
+   ]
+  }
+ },
+ "8196": {
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_bigquery": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_bigquery.TestBigQuery::test_bigquery"
+   ]
+  }
+ },
+ "8229": {
+  "tests/dialects/test_mysql.py::TestMySQL.test_analyze": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_mysql.TestMySQL::test_analyze"
+   ]
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_analyze": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_analyze"
+   ]
+  },
+  "tests/dialects/test_tsql.py::TestTSQL.test_tsql": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_tsql.TestTSQL::test_tsql"
+   ]
+  },
+  "tests/test_parser.py::TestParser.test_parse_drop_schema": {
+   "specified": false,
+   "tests": [
+    "tests.test_parser.TestParser::test_parse_drop_schema"
+   ]
+  }
+ },
+ "8233": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_postgres"
+   ]
+  }
+ },
+ "8237": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_duckdb"
+   ]
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_json_extract": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_json_extract"
+   ]
+  }
+ },
+ "8246": {
+  "tests/dialects/test_starrocks.py::TestStarrocks.test_table_function": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_starrocks.TestStarrocks::test_table_function"
+   ]
+  },
+  "tests/test_lineage.py::TestLineage.test_table_udtfs": {
+   "specified": false,
+   "tests": [
+    "tests.test_lineage.TestLineage::test_table_udtfs"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_tables + tests/fixtures/optimizer/qualify_tables.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_tables"
+   ]
+  }
+ },
+ "8269": {
+  "tests/test_optimizer.py::TestOptimizer.test_traverse_union_invalid_operand": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_traverse_union_invalid_operand"
+   ]
+  }
+ },
+ "8342": {
+  "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_pushdown_predicates"
+   ]
+  }
+ },
+ "8360": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+   ]
+  }
+ },
+ "8391": {
+  "tests/dialects/test_trino.py::TestTrino.test_concat_ws": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_trino.TestTrino::test_concat_ws"
+   ]
+  },
+  "tests/dialects/test_trino.py::TestTrino.test_concat_ws_typed": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_trino.TestTrino::test_concat_ws_typed"
+   ]
+  },
+  "tests/dialects/test_trino.py::TestTrino.test_concat_ws_unknown_types": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_trino.TestTrino::test_concat_ws_unknown_types"
+   ]
+  }
+ },
+ "8431": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_identity_columns": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_identity_columns"
+   ]
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_unsupported_auto_increment": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_unsupported_auto_increment"
+   ]
+  }
+ },
+ "8434": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_timestamp_from_parts": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_timestamp_from_parts"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_annotate_types + tests/fixtures/optimizer/annotate_types.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_annotate_types"
+   ]
+  }
+ },
+ "8463": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_unnest": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_unnest"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+   ]
+  }
+ },
+ "8464": {
+  "tests/dialects/test_athena.py::TestAthena.test_func_builder": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_athena.TestAthena::test_func_builder"
+   ]
+  },
+  "tests/dialects/test_athena.py::TestAthena.test_max_nodes": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_athena.TestAthena::test_max_nodes"
+   ]
+  },
+  "tests/dialects/test_athena.py::TestAthena.test_qualify": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_athena.TestAthena::test_qualify"
+   ]
+  },
+  "tests/test_anonymize.py::TestAnonymize.test_athena_known_function_kept": {
+   "specified": false,
+   "tests": [
+    "tests.test_anonymize.TestAnonymize::test_athena_known_function_kept"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_annotate_funcs + tests/fixtures/optimizer/annotate_functions.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_annotate_funcs"
+   ]
+  }
+ },
+ "8486": {
+  "tests/test_parser.py::TestParser.test_drop_multiple_columns": {
+   "specified": false,
+   "tests": [
+    "tests.test_parser.TestParser::test_drop_multiple_columns"
+   ]
+  }
+ },
+ "8514": {
+  "tests/dialects/test_mysql.py::TestMySQL.test_null_ordering_simulation_resolves_ordered_against_projection": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_mysql.TestMySQL::test_null_ordering_simulation_resolves_ordered_against_projection"
+   ]
+  },
+  "tests/dialects/test_tsql.py::TestTSQL.test_null_ordering_simulation_resolves_ordered_against_projection": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_tsql.TestTSQL::test_null_ordering_simulation_resolves_ordered_against_projection"
+   ]
+  }
+ },
+ "8523": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_concat_ws": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_concat_ws"
+   ]
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_concat_ws_typed": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_concat_ws_typed"
+   ]
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_concat_ws_unknown_types": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_concat_ws_unknown_types"
+   ]
+  }
+ },
+ "8524": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_spark_array_slice": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_spark_array_slice"
+   ]
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_spark_array_slice_bounds": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_spark_array_slice_bounds"
+   ]
+  }
+ },
+ "8532": {
+  "tests/dialects/test_hive.py::TestHive.test_hive": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_hive.TestHive::test_hive"
+   ]
+  },
+  "tests/dialects/test_oracle.py::TestOracle.test_trunc": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_oracle.TestOracle::test_trunc"
+   ]
+  },
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_trunc": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_trunc"
+   ]
+  },
+  "tests/test_build.py::TestBuild.test_build": {
+   "specified": false,
+   "tests": [
+    "tests.test_build.TestBuild::test_build"
+   ]
+  },
+  "tests/test_executor.py::TestExecutor.test_integer_division_truncates_towards_zero": {
+   "specified": false,
+   "tests": [
+    "tests.test_executor.TestExecutor::test_integer_division_truncates_towards_zero"
+   ]
+  }
+ },
+ "8536": {
+  "tests/test_optimizer.py::TestOptimizer.test_canonicalize_internal_names + tests/fixtures/optimizer/canonicalize_internal_names.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_canonicalize_internal_names"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+   ]
+  }
+ },
+ "8572": {
+  "tests/test_optimizer.py::TestOptimizer.test_optimize + tests/fixtures/optimizer/optimizer.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_optimize"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_simplify"
+   ]
+  }
+ },
+ "8585": {
+  "tests/dialects/test_doris.py::TestDoris.test_match": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_doris.TestDoris::test_match"
+   ]
+  }
+ },
+ "8588": {
+  "tests/dialects/test_oracle.py::TestOracle.test_flashback": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_oracle.TestOracle::test_flashback"
+   ]
+  },
+  "tests/dialects/test_oracle.py::TestOracle.test_insert_partition": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_oracle.TestOracle::test_insert_partition"
+   ]
+  },
+  "tests/dialects/test_oracle.py::TestOracle.test_partition_selection": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_oracle.TestOracle::test_partition_selection"
+   ]
+  }
+ },
+ "8599": {
+  "tests/test_expressions.py::TestExprs.test_eq_case_sensitive_text": {
+   "specified": false,
+   "tests": [
+    "tests.test_expressions.TestExprs::test_eq_case_sensitive_text"
+   ]
+  }
+ },
+ "8606": {
+  "tests/dialects/test_oracle.py::TestOracle.test_alternative_quoting": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_oracle.TestOracle::test_alternative_quoting"
+   ]
+  },
+  "tests/dialects/test_oracle.py::TestOracle.test_national_alternative_quoting": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_oracle.TestOracle::test_national_alternative_quoting"
+   ]
+  },
+  "tests/test_anonymize.py::TestAnonymize.test_quotes_preserved": {
+   "specified": false,
+   "tests": [
+    "tests.test_anonymize.TestAnonymize::test_quotes_preserved"
+   ]
+  },
+  "tests/test_parser.py::TestParser.test_text_match_excludes_delimited_tokens": {
+   "specified": false,
+   "tests": [
+    "tests.test_parser.TestParser::test_text_match_excludes_delimited_tokens"
+   ]
+  }
+ },
+ "8687": {
+  "tests/dialects/test_mysql.py::TestMySQL.test_not_precedence": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_mysql.TestMySQL::test_not_precedence"
+   ]
+  }
+ },
+ "8731": {
+  "tests/dialects/test_hive.py::TestHive.test_add_columns": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_hive.TestHive::test_add_columns"
+   ]
+  }
+ },
+ "8742": {
+  "tests/test_optimizer.py::TestOptimizer.test_optimize + tests/fixtures/optimizer/optimizer.sql": {
+   "specified": true,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_optimize"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_subqueries_in_join_on": {
+   "specified": true,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_optimize_subqueries_in_join_on"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
+   ]
+  }
+ },
+ "8760": {
+  "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins + tests/fixtures/optimizer/eliminate_joins.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_eliminate_joins"
+   ]
+  }
+ },
+ "8769": {
+  "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins + tests/fixtures/optimizer/eliminate_joins.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_eliminate_joins"
+   ]
+  }
+ },
+ "8792": {
+  "tests/dialects/test_oracle.py::TestOracle.test_create_table_tablespace": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_oracle.TestOracle::test_create_table_tablespace"
+   ]
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_create_tablespace": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_create_tablespace"
+   ]
+  }
+ },
+ "8798": {
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_subqueries_in_aggregates": {
+   "specified": true,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_optimize_subqueries_in_aggregates"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
+   ]
+  }
+ },
+ "8809": {
+  "tests/dialects/test_mysql.py::TestMySQL.test_mysql": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_mysql.TestMySQL::test_mysql"
+   ]
+  }
+ },
+ "8816": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_unreserved_keywords_as_identifiers": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_unreserved_keywords_as_identifiers"
+   ]
+  }
+ },
+ "8817": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_date_trunc_preserves_date": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_date_trunc_preserves_date"
+   ]
+  },
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_timestamps": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_timestamps"
+   ]
+  }
+ },
+ "8856": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_is_operator_null_safe_comparison": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_is_operator_null_safe_comparison"
+   ]
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+   ]
+  }
+ },
+ "8857": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+   ]
+  }
+ },
+ "8892": {
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_number_like_identifiers": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_clickhouse.TestClickhouse::test_number_like_identifiers"
+   ]
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_digit_separators": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_digit_separators"
+   ]
+  }
+ },
+ "8897": {
+  "tests/dialects/test_dialect.py::TestDialect.test_table_query": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_dialect.TestDialect::test_table_query"
+   ]
+  },
+  "tests/dialects/test_mysql.py::TestMySQL.test_table_query_identifier": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_mysql.TestMySQL::test_table_query_identifier"
+   ]
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_table_query": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_table_query"
+   ]
+  },
+  "tests/dialects/test_trino.py::TestTrino.test_table_query_function": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_trino.TestTrino::test_table_query_function"
+   ]
+  }
+ },
+ "8933": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_star_except": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_star_except"
+   ]
+  }
+ },
+ "8948": {
+  "tests/dialects/test_teradata.py::TestTeradata.test_execute": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_teradata.TestTeradata::test_execute"
+   ]
+  },
+  "tests/dialects/test_teradata.py::TestTeradata.test_execute_command_fallback": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_teradata.TestTeradata::test_execute_command_fallback"
+   ]
+  },
+  "tests/dialects/test_teradata.py::TestTeradata.test_execute_parse_errors": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_teradata.TestTeradata::test_execute_parse_errors"
+   ]
+  }
+ },
+ "8959": {
+  "tests/dialects/test_dialect.py::TestDialect.test_initcap": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_dialect.TestDialect::test_initcap"
+   ]
+  }
+ },
+ "8972": {
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+   ]
+  }
+ },
+ "8990": {
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_uncorrelated_in_nulls": {
+   "specified": true,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_optimize_uncorrelated_in_nulls"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
+   ]
+  }
+ },
+ "8991": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_array_all": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_array_all"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_correlated_all": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_optimize_correlated_all"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
+   ]
+  }
+ },
+ "8992": {
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns_using_after_outer_join": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns_using_after_outer_join"
+   ]
+  }
+ },
+ "8993": {
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_uncorrelated_exists": {
+   "specified": true,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_optimize_uncorrelated_exists"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_unnest_subqueries"
+   ]
+  }
+ },
+ "8995": {
+  "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries + tests/fixtures/optimizer/merge_subqueries.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_merge_subqueries"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries_match": {
+   "specified": true,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_merge_subqueries_match"
+   ]
+  }
+ },
+ "8999": {
+  "tests/test_schema.py::TestSchema.test_cache_does_not_retain_queries": {
+   "specified": true,
+   "tests": [
+    "tests.test_schema.TestSchema::test_cache_does_not_retain_queries"
+   ]
+  },
+  "tests/test_schema.py::TestSchema.test_cache_ignores_aliases": {
+   "specified": false,
+   "tests": [
+    "tests.test_schema.TestSchema::test_cache_ignores_aliases"
+   ]
+  }
+ },
+ "9004": {
+  "tests/test_tokens.py::TestTokens.test_comment_inside_space_keywords": {
+   "specified": false,
+   "tests": [
+    "tests.test_tokens.TestTokens::test_comment_inside_space_keywords"
+   ]
+  },
+  "tests/test_transpile.py::TestTranspile.test_comments": {
+   "specified": false,
+   "tests": [
+    "tests.test_transpile.TestTranspile::test_comments"
+   ]
+  }
+ },
+ "9015": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_postgres"
+   ]
+  },
+  "tests/test_parser.py::TestParser.test_parse_intervals": {
+   "specified": true,
+   "tests": [
+    "tests.test_parser.TestParser::test_parse_intervals"
+   ]
+  }
+ },
+ "9023": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_generate_series_decimal_steps": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_generate_series_decimal_steps"
+   ]
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_generate_series_steps": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_generate_series_steps"
+   ]
+  }
+ },
+ "9025": {
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_unnest_with_offset": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_bigquery.TestBigQuery::test_unnest_with_offset"
+   ]
+  },
+  "tests/dialects/test_databricks.py::TestDatabricks.test_unnest": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_databricks.TestDatabricks::test_unnest"
+   ]
+  },
+  "tests/dialects/test_databricks.py::TestDatabricks.test_unnest_with_ordinality": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_databricks.TestDatabricks::test_unnest_with_ordinality"
+   ]
+  },
+  "tests/dialects/test_dialect.py::TestDialect.test_cross_join": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_dialect.TestDialect::test_cross_join"
+   ]
+  },
+  "tests/dialects/test_starrocks.py::TestStarrocks.test_unnest": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_starrocks.TestStarrocks::test_unnest"
+   ]
+  }
+ },
+ "9029": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_asof_join": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_asof_join"
+   ]
+  }
+ },
+ "9040": {
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_eliminate_positional_joins": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_eliminate_positional_joins"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_merge_any_join_inputs": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_merge_any_join_inputs"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_merge_asof_join_inputs": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_merge_asof_join_inputs"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_merge_positional_join_inputs": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_merge_positional_join_inputs"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_optimize + tests/fixtures/optimizer/optimizer.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_optimize"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_match_selecting_joins": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_optimize_match_selecting_joins"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_snowflake_asof_without_on": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_optimize_snowflake_asof_without_on"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_special_joins": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_optimize_special_joins"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_pushdown_predicates"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_unnest_positional_join_predicates": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_unnest_positional_join_predicates"
+   ]
+  }
+ },
+ "9070": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_date_interval_timestamp": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_date_interval_timestamp"
+   ]
+  }
+ },
+ "9072": {
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_logical_and_or": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_clickhouse.TestClickhouse::test_logical_and_or"
+   ]
+  },
+  "tests/dialects/test_dialect.py::TestDialect.test_array": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_dialect.TestDialect::test_array"
+   ]
+  }
+ },
+ "9119": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+   ]
+  }
+ },
+ "9140": {
+  "tests/dialects/test_hive.py::TestHive.test_hive": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_hive.TestHive::test_hive"
+   ]
+  }
+ },
+ "9144": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_group_concat_null_separator": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_group_concat_null_separator"
+   ]
+  }
+ },
+ "9170": {
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_star_rename_quoted": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_star_rename_quoted"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_star_rename_unexpanded": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_star_rename_unexpanded"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_star_replace_rename_unexpanded": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_star_replace_rename_unexpanded"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_scope_star_rename": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_scope_star_rename"
+   ]
+  }
+ },
+ "9175": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_sqlite"
+   ]
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_unicode": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_unicode"
+   ]
+  }
+ },
+ "9176": {
+  "tests/dialects/test_dialect.py::TestDialect.test_format": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_dialect.TestDialect::test_format"
+   ]
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_format": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_format"
+   ]
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_format_literal": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_format_literal"
+   ]
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_format_uppercase": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_format_uppercase"
+   ]
+  },
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_snowflake"
+   ]
+  }
+ },
+ "9180": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_unannotated_integer_division_does_not_mutate_expression": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_unannotated_integer_division_does_not_mutate_expression"
+   ]
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_unannotated_integer_division_targets": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_unannotated_integer_division_targets"
+   ]
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_unannotated_integer_literal_division": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_unannotated_integer_literal_division"
+   ]
+  }
+ },
+ "9182": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_length_null_terminated_text": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_length_null_terminated_text"
+   ]
+  }
+ },
+ "9212": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_regexp_full_match_to_postgres": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_regexp_full_match_to_postgres"
+   ]
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_similar_to": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_similar_to"
+   ]
+  }
+ },
+ "9231": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_duckdb"
+   ]
+  },
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_snowflake"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_simplify"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_simplify_conditional_result_type": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_simplify_conditional_result_type"
+   ]
+  }
+ },
+ "9243": {
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_stage_path_tokenization": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_stage_path_tokenization"
+   ]
+  }
+ },
+ "9245": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_absolute_value_operator": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_absolute_value_operator"
+   ]
+  }
+ },
+ "9254": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_postgres"
+   ]
+  }
+ },
+ "9263": {
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_annotate_datetime_arithmetic": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_bigquery.TestBigQuery::test_annotate_datetime_arithmetic"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_simplify"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_simplify_temporal_comparison_without_types": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_simplify_temporal_comparison_without_types"
+   ]
+  }
+ },
+ "9286": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_empty_group_by": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_empty_group_by"
+   ]
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_empty_group_by_min_max": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_empty_group_by_min_max"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_group_by_all_having_with_unexpanded_star": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_group_by_all_having_with_unexpanded_star"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+   ]
+  }
+ },
+ "9287": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_datediff": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_datediff"
+   ]
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_datediff_day_boundary": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_datediff_day_boundary"
+   ]
+  }
+ },
+ "9289": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_unicode_identifier": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_unicode_identifier"
+   ]
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_unicode_identifier_continued_uescape": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_unicode_identifier_continued_uescape"
+   ]
+  },
+  "tests/test_anonymize.py::TestAnonymize.test_tokenize_error_keeps_delimiter": {
+   "specified": false,
+   "tests": [
+    "tests.test_anonymize.TestAnonymize::test_tokenize_error_keeps_delimiter"
+   ]
+  },
+  "tests/test_anonymize.py::TestAnonymize.test_unicode_identifier_references": {
+   "specified": false,
+   "tests": [
+    "tests.test_anonymize.TestAnonymize::test_unicode_identifier_references"
+   ]
+  },
+  "tests/test_anonymize.py::TestAnonymize.test_unicode_identifier_uescape": {
+   "specified": false,
+   "tests": [
+    "tests.test_anonymize.TestAnonymize::test_unicode_identifier_uescape"
+   ]
+  }
+ },
+ "9291": {
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_gap_fill": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_bigquery.TestBigQuery::test_gap_fill"
+   ]
+  },
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_ml_functions": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_bigquery.TestBigQuery::test_ml_functions"
+   ]
+  },
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_table_function_arguments": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_bigquery.TestBigQuery::test_table_function_arguments"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_table_argument_sources": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_table_argument_sources"
+   ]
+  }
+ },
+ "9292": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_ddl_on_conflict_unsupported": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_ddl_on_conflict_unsupported"
+   ]
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_ddl": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_ddl"
+   ]
+  }
+ },
+ "9293": {
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+   ]
+  }
+ },
+ "9295": {
+  "tests/dialects/test_oracle.py::TestOracle.test_oracle": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_oracle.TestOracle::test_oracle"
+   ]
+  },
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_top_identifier": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_top_identifier"
+   ]
+  }
+ },
+ "9297": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_create_trigger": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_create_trigger"
+   ]
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_end_transaction": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_end_transaction"
+   ]
+  }
+ },
+ "9315": {
+  "tests/test_parser.py::TestParser.test_top_with_comma": {
+   "specified": false,
+   "tests": [
+    "tests.test_parser.TestParser::test_top_with_comma"
+   ]
+  }
+ },
+ "9323": {
+  "tests/dialects/test_bigquery.py::TestBigQuery.test_null_ordering_in_value_windows": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_bigquery.TestBigQuery::test_null_ordering_in_value_windows"
+   ]
+  }
+ },
+ "9328": {
+  "tests/test_lineage.py::TestLineage.test_clickhouse_forward_alias": {
+   "specified": true,
+   "tests": [
+    "tests.test_lineage.TestLineage::test_clickhouse_forward_alias"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_projection_alias_flags": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_projection_alias_flags"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_qualify_columns"
+   ]
+  }
+ },
+ "9332": {
+  "tests/dialects/test_dialect.py::TestDialect.test_order_by": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_dialect.TestDialect::test_order_by"
+   ]
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_order_by_all": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_order_by_all"
+   ]
+  }
+ },
+ "9340": {
+  "tests/test_build.py::TestBuild.test_build": {
+   "specified": false,
+   "tests": [
+    "tests.test_build.TestBuild::test_build"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_optimize_built_is_not": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_optimize_built_is_not"
+   ]
+  }
+ },
+ "9354": {
+  "tests/dialects/test_doris.py::TestDoris.test_array_filter": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_doris.TestDoris::test_array_filter"
+   ]
+  }
+ },
+ "9364": {
+  "tests/test_optimizer.py::TestOptimizer.test_merge_subqueries + tests/fixtures/optimizer/merge_subqueries.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_merge_subqueries"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql": {
+   "specified": true,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_pushdown_predicates"
+   ]
+  },
+  "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_simplify"
+   ]
+  }
+ },
+ "9365": {
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_clickhouse.TestClickhouse::test_clickhouse"
+   ]
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_dayofweek": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_dayofweek"
+   ]
+  }
+ },
+ "9381": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_every": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_every"
+   ]
+  }
+ },
+ "9386": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_extract_date_parts": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_extract_date_parts"
+   ]
+  },
+  "tests/dialects/test_sqlite.py::TestSQLite.test_extract_quarter_and_day_of_year": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_extract_quarter_and_day_of_year"
+   ]
+  }
+ },
+ "9397": {
+  "tests/dialects/test_clickhouse.py::TestClickhouse.test_array_join": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_clickhouse.TestClickhouse::test_array_join"
+   ]
+  }
+ },
+ "9399": {
+  "tests/dialects/test_doris.py::TestDoris.test_array_agg": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_doris.TestDoris::test_array_agg"
+   ]
+  }
+ },
+ "9417": {
+  "tests/dialects/test_dialect.py::TestDialect.test_nullsafe_eq": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_dialect.TestDialect::test_nullsafe_eq"
+   ]
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_duckdb": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_duckdb"
+   ]
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_extension_distance_operator": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_extension_distance_operator"
+   ]
+  }
+ },
+ "9419": {
+  "tests/dialects/test_sqlite.py::TestSQLite.test_date_timestamp_comparison": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_sqlite.TestSQLite::test_date_timestamp_comparison"
+   ]
+  }
+ },
+ "9436": {
+  "tests/dialects/test_postgres.py::TestPostgres.test_single_unit_interval": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_single_unit_interval"
+   ]
+  },
+  "tests/dialects/test_postgres.py::TestPostgres.test_single_unit_iso_interval": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_postgres.TestPostgres::test_single_unit_iso_interval"
+   ]
+  },
+  "tests/test_parser.py::TestParser.test_parse_intervals": {
+   "specified": true,
+   "tests": [
+    "tests.test_parser.TestParser::test_parse_intervals"
+   ]
+  }
+ },
+ "9446": {
+  "tests/dialects/test_doris.py::TestDoris.test_struct": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_doris.TestDoris::test_struct"
+   ]
+  }
+ },
+ "9447": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_current_datetime": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_current_datetime"
+   ]
+  }
+ },
+ "9471": {
+  "tests/dialects/test_presto.py::TestPresto.test_time": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_presto.TestPresto::test_time"
+   ]
+  },
+  "tests/dialects/test_singlestore.py::TestSingleStore.test_date_parts_functions": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_singlestore.TestSingleStore::test_date_parts_functions"
+   ]
+  },
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_snowflake"
+   ]
+  }
+ },
+ "9472": {
+  "tests/dialects/test_oracle.py::TestOracle.test_merge_ora_rowscn": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_oracle.TestOracle::test_merge_ora_rowscn"
+   ]
+  },
+  "tests/dialects/test_oracle.py::TestOracle.test_ora_rowscn_source": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_oracle.TestOracle::test_ora_rowscn_source"
+   ]
+  },
+  "tests/dialects/test_oracle.py::TestOracle.test_pseudocolumns": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_oracle.TestOracle::test_pseudocolumns"
+   ]
+  },
+  "tests/dialects/test_oracle.py::TestOracle.test_user_and_uid": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_oracle.TestOracle::test_user_and_uid"
+   ]
+  }
+ },
+ "9484": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_arg_min_max": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_arg_min_max"
+   ]
+  },
+  "tests/dialects/test_snowflake.py::TestSnowflake.test_max_by_min_by": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_snowflake.TestSnowflake::test_max_by_min_by"
+   ]
+  }
+ },
+ "9485": {
+  "tests/test_optimizer.py::TestOptimizer.test_simplify_date_interval_without_types": {
+   "specified": false,
+   "tests": [
+    "tests.test_optimizer.TestOptimizer::test_simplify_date_interval_without_types"
+   ]
+  }
+ },
+ "9491": {
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_array_constructor_with_placeholders": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_array_constructor_with_placeholders"
+   ]
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_array_slice": {
+   "specified": true,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_array_slice"
+   ]
+  },
+  "tests/dialects/test_duckdb.py::TestDuckDB.test_array_slice_with_placeholders": {
+   "specified": false,
+   "tests": [
+    "tests.dialects.test_duckdb.TestDuckDB::test_array_slice_with_placeholders"
+   ]
+  }
+ },
+ "9504": {
+  "tests/test_lineage.py::TestLineage.test_parenthesized_query": {
+   "specified": false,
+   "tests": [
+    "tests.test_lineage.TestLineage::test_parenthesized_query"
+   ]
+  }
+ }
+}

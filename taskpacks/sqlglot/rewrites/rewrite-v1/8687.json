@@ -1,0 +1,41 @@
+{
+  "task": 8687,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:27:45+00:00",
+  "original_statement_sha": "5478d84e58c4a27b",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected behavior (MySQL read, default SQL mode): `!` binds only to its immediate unary operand, and it is written back as `NOT` wrapped in parentheses, i.e. `(NOT <operand>)`. Parsing the `!` form must give the same expression tree as parsing the parenthesized `(NOT ...)` output, so `parse_one(\"SELECT !2 + 1\", read=\"mysql\") == parse_one(\"SELECT (NOT 2) + 1\", read=\"mysql\")`.\n\n`SELECT !2 + 1` should produce `SELECT (NOT 2) + 1` when written to both `mysql` and `sqlite`.\n\nMySQL \u2192 MySQL:\n\n| input | output |\n|---|---|\n| `SELECT 1 + !2` | `SELECT 1 + (NOT 2)` |\n| `SELECT !0 * 2` | `SELECT (NOT 0) * 2` |\n| `SELECT !2 ^ 1` | `SELECT (NOT 2) ^ 1` |\n| `SELECT !2 = 1` | `SELECT (NOT 2) = 1` |\n| `SELECT !2 != 1` | `SELECT (NOT 2) <> 1` |\n| `SELECT !NULL IS NULL` | `SELECT (NOT NULL) IS NULL` |\n| `SELECT !2 IN (0, 1)` | `SELECT (NOT 2) IN (0, 1)` |\n| `SELECT !2 BETWEEN 0 AND 1` | `SELECT (NOT 2) BETWEEN 0 AND 1` |\n| `SELECT -!0` | `SELECT -(NOT 0)` |\n| `SELECT !-2 + 1` | `SELECT (NOT -2) + 1` |\n| `SELECT ~!0` | `SELECT ~(NOT 0)` |\n| `SELECT ! !2 + 1` | `SELECT (NOT (NOT 2)) + 1` |\n| `SELECT !(2 + 1)` | `SELECT (NOT (2 + 1))` (the outer parentheses are still added when the operand is already parenthesized) |\n| `SELECT NOT !2 + 1` | `SELECT NOT (NOT 2) + 1` (the keyword `NOT` keeps its low precedence) |\n\nEach output above should also round-trip unchanged. The keyword form is not affected: `SELECT NOT 2 + 1` stays `SELECT NOT 2 + 1`.",
+  "issue_body": "Summary and reproduction\n\nWith `sqlglot==30.23.0`:\n\n```python\nimport sqlglot\nprint(sqlglot.transpile(\"SELECT !2 + 1\", read=\"mysql\", write=\"mysql\")[0])\n```\n\nObserved on 2026-10-19: `SELECT NOT 2 + 1`. Under MySQL's default operator precedence, the input means `(!2) + 1` and yields `1`; the output means `NOT (2 + 1)` and yields `0`. This value comparison follows [MySQL's precedence table](https://dev.mysql.com/doc/refman/8.4/en/operator-precedence.html). `HIGH_NOT_PRECEDENCE` changes the rule, so this issue concerns default SQL mode.\n\nThe [tokenizer](https://github.com/tobymao/sqlglot/blob/ad8764a0436a7b5c500b783ebe50dbf20c1e477c/sqlglot/tokens.py#L146) normalizes `!` to the same token as [`NOT`](https://github.com/tobymao/sqlglot/blob/ad8764a0436a7b5c500b783ebe50dbf20c1e477c/sqlglot/tokens.py#L351). Preserving `!` or emitting parentheses around the operand would retain the original grouping.\n\n**More detail on the expected behavior**\n\nExpected behavior (MySQL read, default SQL mode): `!` binds only to its immediate unary operand, and it is written back as `NOT` wrapped in parentheses, i.e. `(NOT <operand>)`. Parsing the `!` form must give the same expression tree as parsing the parenthesized `(NOT ...)` output, so `parse_one(\"SELECT !2 + 1\", read=\"mysql\") == parse_one(\"SELECT (NOT 2) + 1\", read=\"mysql\")`.\n\n`SELECT !2 + 1` should produce `SELECT (NOT 2) + 1` when written to both `mysql` and `sqlite`.\n\nMySQL \u2192 MySQL:\n\n| input | output |\n|---|---|\n| `SELECT 1 + !2` | `SELECT 1 + (NOT 2)` |\n| `SELECT !0 * 2` | `SELECT (NOT 0) * 2` |\n| `SELECT !2 ^ 1` | `SELECT (NOT 2) ^ 1` |\n| `SELECT !2 = 1` | `SELECT (NOT 2) = 1` |\n| `SELECT !2 != 1` | `SELECT (NOT 2) <> 1` |\n| `SELECT !NULL IS NULL` | `SELECT (NOT NULL) IS NULL` |\n| `SELECT !2 IN (0, 1)` | `SELECT (NOT 2) IN (0, 1)` |\n| `SELECT !2 BETWEEN 0 AND 1` | `SELECT (NOT 2) BETWEEN 0 AND 1` |\n| `SELECT -!0` | `SELECT -(NOT 0)` |\n| `SELECT !-2 + 1` | `SELECT (NOT -2) + 1` |\n| `SELECT ~!0` | `SELECT ~(NOT 0)` |\n| `SELECT ! !2 + 1` | `SELECT (NOT (NOT 2)) + 1` |\n| `SELECT !(2 + 1)` | `SELECT (NOT (2 + 1))` (the outer parentheses are still added when the operand is already parenthesized) |\n| `SELECT NOT !2 + 1` | `SELECT NOT (NOT 2) + 1` (the keyword `NOT` keeps its low precedence) |\n\nEach output above should also round-trip unchanged. The keyword form is not affected: `SELECT NOT 2 + 1` stays `SELECT NOT 2 + 1`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected behavior (MySQL read, default SQL mode): `!` binds only to its immediate unary operand, and it is written back as `NOT` wrapped in parentheses, i.e. `(NOT <operand>)`. Parsing the `!` form must give the same expression tree as parsing the parenthesized `(NOT ...)` output, so `parse_one(\"SELECT !2 + 1\", read=\"mysql\") == parse_one(\"SELECT (NOT 2) + 1\", read=\"mysql\")`.\n\n`SELECT !2 + 1` should produce `SELECT (NOT 2) + 1` when written to both `mysql` and `sqlite`.\n\nMySQL \u2192 MySQL:\n\n| input | output |\n|---|---|\n| `SELECT 1 + !2` | `SELECT 1 + (NOT 2)` |\n| `SELECT !0 * 2` | `SELECT (NOT 0) * 2` |\n| `SELECT !2 ^ 1` | `SELECT (NOT 2) ^ 1` |\n| `SELECT !2 = 1` | `SELECT (NOT 2) = 1` |\n| `SELECT !2 != 1` | `SELECT (NOT 2) <> 1` |\n| `SELECT !NULL IS NULL` | `SELECT (NOT NULL) IS NULL` |\n| `SELECT !2 IN (0, 1)` | `SELECT (NOT 2) IN (0, 1)` |\n| `SELECT !2 BETWEEN 0 AND 1` | `SELECT (NOT 2) BETWEEN 0 AND 1` |\n| `SELECT -!0` | `SELECT -(NOT 0)` |\n| `SELECT !-2 + 1` | `SELECT (NOT -2) + 1` |\n| `SELECT ~!0` | `SELECT ~(NOT 0)` |\n| `SELECT ! !2 + 1` | `SELECT (NOT (NOT 2)) + 1` |\n| `SELECT !(2 + 1)` | `SELECT (NOT (2 + 1))` (the outer parentheses are still added when the operand is already parenthesized) |\n| `SELECT NOT !2 + 1` | `SELECT NOT (NOT 2) + 1` (the keyword `NOT` keeps its low precedence) |\n\nEach output above should also round-trip unchanged. The keyword form is not affected: `SELECT NOT 2 + 1` stays `SELECT NOT 2 + 1`.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_mysql.py::TestMySQL.test_not_precedence",
+          "added": "Chose the `(NOT x)` parenthesized output over keeping `!`. Required that parsing the `!` input give the same tree as parsing the parenthesized output. Listed the exact output for every operator context (arithmetic, ^, =, != rendered as <>, IS, IN, BETWEEN, unary minus, ~, nested !, a parenthesized operand, and the NOT keyword followed by !). Added that SQLite output matches and that `NOT 2 + 1` stays unchanged."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.11480499999999999,
+      "check": {
+        "units": {
+          "tests/dialects/test_mysql.py::TestMySQL.test_not_precedence": {
+            "specified": true,
+            "reason": "The issue spells out the exact expected output for every case the hidden test checks, including the `(NOT ...)` wrapping rule, the `!=` to `<>` normalization, the sqlite output, the parse-equality requirement against the parenthesized form, and the keyword NOT round-trip. The failure before the fix (`SELECT NOT 2 + 1` instead of `SELECT (NOT 2) + 1`) is exactly the bug described. Nothing in the test depends on an unstated name, message or option, so a competent fix following the issue's rule would pass it."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0098158
+      }
+    }
+  ],
+  "statement_sha": "05ca68bc777af00e"
+}

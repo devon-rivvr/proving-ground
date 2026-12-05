@@ -1,0 +1,49 @@
+{
+  "task": 5297,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:09:38+00:00",
+  "original_statement_sha": "71ca2850969bc647",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected output for the example above (with exactly two spaces before the `# type: ignore[attr-defined]` comment) should be exactly this. It should be the same in default mode and with `--preview` / `--unstable`:\n\n```python\ndef _get_light_style(app: sphinx.application.Sphinx) -> Style:\n    return (\n        app  # type: ignore[no-any-return]\n        .builder.highlighter  # type: ignore[attr-defined]\n        .formatter_args[\"style\"]\n    )\n```\n\nSo the parentheses stay and each comment stays on the line where it was. `app` sits alone with its comment. `.builder` and `.highlighter` join onto one line, which ends with the second comment. `.formatter_args[\"style\"]` goes on its own line.",
+  "issue_body": "<!--\r\nPlease make sure that the bug is not already fixed either in newer versions or the\r\ncurrent development version. To confirm this, you have three options:\r\n\r\n1. Update Black's version if a newer release exists: `pip install -U black`\r\n2. Use the online formatter at <https://black.vercel.app/?version=main>, which will use\r\n   the latest main branch.\r\n3. Or run _Black_ on your machine:\r\n   - create a new virtualenv (make sure it's the same Python version);\r\n   - clone this repository;\r\n   - run `pip install -e .[d]`;\r\n   - run `pip install -r test_requirements.txt`\r\n   - make sure it's sane by running `python -m pytest`; and\r\n   - run `black` like you did last time.\r\n-->\r\n\r\n**Describe the bug**\r\n\r\n<!-- A clear and concise description of what the bug is. -->\r\nBlack fails to format code containing inline type comments within a multi-line attribute access consistently (the formatting moves the type comments to the end of line in trying to collapse the attribute access, changing meaning and triggering the `INTERNAL ERROR` check).\r\n\r\n**To Reproduce**\r\n\r\n<!--\r\nMinimal steps to reproduce the behavior with source code and Black's configuration.\r\n-->\r\n\r\nFor example, take this code:\r\n\r\n```sh-session\r\n\u276f cat /tmp/foo.py\r\n\r\ndef _get_light_style(app: sphinx.application.Sphinx) -> Style:\r\n    return (\r\n        app  # type: ignore[no-any-return]\r\n            .builder\r\n            .highlighter # type: ignore[attr-defined]\r\n            .formatter_args[\"style\"]\r\n        )\r\n\r\n```\r\n\r\nAnd run it with these arguments:\r\n\r\n```sh\r\n\u276f black /tmp/foo.py\r\n```\r\n\r\nThe resulting error is:\r\n\r\n> error: cannot format /tmp/foo.py: INTERNAL ERROR: Black produced code that is not equivalent to the source.  Please report a bug on https://github.com/psf/black/issues.  This diff might be helpful: /var/folders/y1/j465wvf92vs938kmgqh63bj80000gn/T/blk_3otrtpyx.log\r\n\r\n**Expected behavior**\r\n\r\n<!-- A clear and concise description of what you expected to happen. -->\r\nBlack preserves the inline comments between attribute accesses.\r\n\r\n**Environment**\r\n\r\n<!-- Please complete the following information: -->\r\n\r\n- Black's version: 23.9.0\r\n- OS and Python version: 3.11.0\r\n\r\n**Additional context**\r\n\r\n<!-- Add any other context about the problem here. -->\r\n\r\n\r\n```sh-session\r\n\u276f cat /var/folders/y1/j465wvf92vs938kmgqh63bj80000gn/T/blk_3otrtpyx.log\r\n--- src\r\n+++ dst\r\n@@ -106,8 +106,6 @@\r\n         None,  # NoneType\r\n     )  # /FunctionDef\r\n   type_ignores=\r\n     TypeIgnore(\r\n     )  # /TypeIgnore\r\n-    TypeIgnore(\r\n-    )  # /TypeIgnore\r\n )  # /Module\r\n\\ No newline at end of file\r\n```\r\n\r\n```sh-session\r\n\u276f black --fast /tmp/foo.py         \r\nreformatted /tmp/foo.py\r\n\r\nAll done! \u2728 \ud83c\udf70 \u2728\r\n1 file reformatted.\r\n\r\n\u276f cat /tmp/foo.py\r\ndef _get_light_style(app: sphinx.application.Sphinx) -> Style:\r\n    return app.builder.highlighter.formatter_args[  # type: ignore[no-any-return]  # type: ignore[attr-defined]\r\n        \"style\"\r\n    ]\r\n```\n\n**More detail on the expected behavior**\n\nExpected output for the example above (with exactly two spaces before the `# type: ignore[attr-defined]` comment) should be exactly this. It should be the same in default mode and with `--preview` / `--unstable`:\n\n```python\ndef _get_light_style(app: sphinx.application.Sphinx) -> Style:\n    return (\n        app  # type: ignore[no-any-return]\n        .builder.highlighter  # type: ignore[attr-defined]\n        .formatter_args[\"style\"]\n    )\n```\n\nSo the parentheses stay and each comment stays on the line where it was. `app` sits alone with its comment. `.builder` and `.highlighter` join onto one line, which ends with the second comment. `.formatter_args[\"style\"]` goes on its own line.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected output for the example above (with exactly two spaces before the `# type: ignore[attr-defined]` comment) should be exactly this. It should be the same in default mode and with `--preview` / `--unstable`:\n\n```python\ndef _get_light_style(app: sphinx.application.Sphinx) -> Style:\n    return (\n        app  # type: ignore[no-any-return]\n        .builder.highlighter  # type: ignore[attr-defined]\n        .formatter_args[\"style\"]\n    )\n```\n\nSo the parentheses stay and each comment stays on the line where it was. `app` sits alone with its comment. `.builder` and `.highlighter` join onto one line, which ends with the second comment. `.formatter_args[\"style\"]` goes on its own line.",
+      "units_addressed": [
+        {
+          "key": "tests/test_format.py::test_simple_format + tests/data/cases/type_ignore_attribute_chain.py",
+          "added": "Exact expected output layout for the example: parentheses kept, `.builder.highlighter  # type: ignore[attr-defined]` joined on one line, `.formatter_args[\"style\"]` on its own line."
+        },
+        {
+          "key": "tests/test_format.py::test_simple_format + tests/data/cases/type_ignore_attribute_chain_unstable.py",
+          "added": "Said that the same exact output is expected with --preview/--unstable."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.049281,
+      "check": {
+        "units": {
+          "tests/test_format.py::test_simple_format + tests/data/cases/type_ignore_attribute_chain.py": {
+            "specified": true,
+            "reason": "The issue states the exact expected output for the reproduction input and says it must hold in default and preview mode. The hidden test's input is the issue's example (only comment spacing differs, which black normalizes to two spaces) and its expected output matches the issue's stated output line for line. The failure before the fix (collapsing to `formatter_args[...]` with both comments on one line) is precisely the bug the issue describes. No extra names, messages or options are required, so a reasonable fix that preserves comments on their lines would produce this output."
+          },
+          "tests/test_format.py::test_simple_format + tests/data/cases/type_ignore_attribute_chain_unstable.py": {
+            "specified": true,
+            "reason": "The issue gives the exact expected output for this input shape, including where each comment stays and how the attribute chain is split and joined, and it states the same output must hold with --unstable. The hidden test's expected block matches that output. The test's input differs only in whitespace and where `.builder` sits, which a reasonable fix that keeps comments on their original lines and applies the described split would handle the same way. The failure before the fix (collapsing into `formatter_args[...]` with both comments on one line) is exactly the bug the issue describes."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0140138
+      }
+    }
+  ],
+  "statement_sha": "f78da88b7a7d9691"
+}

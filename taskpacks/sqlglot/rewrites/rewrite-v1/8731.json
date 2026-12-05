@@ -1,0 +1,41 @@
+{
+  "task": 8731,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:28:11+00:00",
+  "original_statement_sha": "e5760a027caed104",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Correction to the form above: for Snowflake and T-SQL, a grouped column add should be written as a plain comma-separated list after `ADD`, with no `COLUMN`/`COLUMNS` keyword **and no parentheses**. Hive, Spark and Oracle output stays as it is now. For the input below (read as Hive):\n\n```sql\nALTER TABLE Payments ADD COLUMNS (Stock DECIMAL(38, 0), dropid VARCHAR(500))\n```\n\nthe expected output per dialect is:\n\n- hive / spark: `ALTER TABLE Payments ADD COLUMNS (Stock DECIMAL(38, 0), dropid VARCHAR(500))`\n- oracle: `ALTER TABLE Payments ADD (Stock NUMBER(38, 0), dropid VARCHAR2(500))`\n- snowflake: `ALTER TABLE Payments ADD Stock DECIMAL(38, 0), dropid VARCHAR(500)`\n- tsql: `ALTER TABLE Payments ADD Stock NUMERIC(38, 0), dropid VARCHAR(500)`",
+  "issue_body": "For a grouped multi-column add, Snowflake and T-SQL output Hive-style `ADD COLUMNS`, which neither dialect's own grammar accepts:\n\n```python\n>>> import sqlglot\n>>> sql = \"ALTER TABLE Payments ADD COLUMNS (Stock DECIMAL(38, 0) NOT NULL, dropid VARCHAR(500) NOT NULL)\"\n>>> sqlglot.parse_one(sql, read=\"hive\").sql(dialect=\"snowflake\")\n'ALTER TABLE Payments ADD COLUMNS (Stock DECIMAL(38, 0) NOT NULL, dropid VARCHAR(500) NOT NULL)'\n>>> sqlglot.parse_one(sqlglot.parse_one(sql, read=\"hive\").sql(dialect=\"snowflake\"), read=\"snowflake\")\nParseError: Invalid expression / Unexpected token.\n```\n\nThe same happens with `dialect=\"tsql\"`. In both dialects the valid form for adding several columns at once is `ADD (a INT, b VARCHAR(5))` with no `COLUMN`/`COLUMNS` keyword, which reparses cleanly. Other dialects that emit `ADD COLUMNS (...)` are unaffected since their grammars accept it.\n\nI have a fix on a branch that adds a generator flag so Snowflake and T-SQL emit `ADD (...)`: https://github.com/tobymao/sqlglot/compare/main...princejain756:sqlglot:fix-add-columns-keyword (tests included for both dialects, full suite green). I could not open a second PR while #8713 is open, so reporting here.\n\n**More detail on the expected behavior**\n\nCorrection to the form above: for Snowflake and T-SQL, a grouped column add should be written as a plain comma-separated list after `ADD`, with no `COLUMN`/`COLUMNS` keyword **and no parentheses**. Hive, Spark and Oracle output stays as it is now. For the input below (read as Hive):\n\n```sql\nALTER TABLE Payments ADD COLUMNS (Stock DECIMAL(38, 0), dropid VARCHAR(500))\n```\n\nthe expected output per dialect is:\n\n- hive / spark: `ALTER TABLE Payments ADD COLUMNS (Stock DECIMAL(38, 0), dropid VARCHAR(500))`\n- oracle: `ALTER TABLE Payments ADD (Stock NUMBER(38, 0), dropid VARCHAR2(500))`\n- snowflake: `ALTER TABLE Payments ADD Stock DECIMAL(38, 0), dropid VARCHAR(500)`\n- tsql: `ALTER TABLE Payments ADD Stock NUMERIC(38, 0), dropid VARCHAR(500)`\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Correction to the form above: for Snowflake and T-SQL, a grouped column add should be written as a plain comma-separated list after `ADD`, with no `COLUMN`/`COLUMNS` keyword **and no parentheses**. Hive, Spark and Oracle output stays as it is now. For the input below (read as Hive):\n\n```sql\nALTER TABLE Payments ADD COLUMNS (Stock DECIMAL(38, 0), dropid VARCHAR(500))\n```\n\nthe expected output per dialect is:\n\n- hive / spark: `ALTER TABLE Payments ADD COLUMNS (Stock DECIMAL(38, 0), dropid VARCHAR(500))`\n- oracle: `ALTER TABLE Payments ADD (Stock NUMBER(38, 0), dropid VARCHAR2(500))`\n- snowflake: `ALTER TABLE Payments ADD Stock DECIMAL(38, 0), dropid VARCHAR(500)`\n- tsql: `ALTER TABLE Payments ADD Stock NUMERIC(38, 0), dropid VARCHAR(500)`",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_hive.py::TestHive.test_add_columns",
+          "added": "Says that Snowflake and T-SQL output uses no parentheses, and gives the exact expected output for hive, spark, oracle, snowflake and tsql for the sample ADD COLUMNS statement."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.09156500000000001,
+      "check": {
+        "units": {
+          "tests/dialects/test_hive.py::TestHive.test_add_columns": {
+            "specified": true,
+            "reason": "The issue gives the exact expected output for each of the four dialects in the test (hive, spark, oracle, snowflake, tsql) for the same input, including the key detail that Snowflake and T-SQL drop both the COLUMN(S) keyword and the parentheses. The test's only failing assertion is the Snowflake/T-SQL output ('ADD COLUMNS (...)' produced today versus the required 'ADD ...' list), which the issue specifies. The Oracle and type-mapping parts (NUMBER(38, 0), VARCHAR2(500), NUMERIC(38, 0)) follow from existing dialect type mappings and are already exercised elsewhere in the test suite (e.g. test_oracle.py around line 300). The generator code (generator.py alter_sql / add_column_sql) confirms the current behavior that the issue describes, so a reasonable fix following the issue's stated output would pass."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.013119800000000001
+      }
+    }
+  ],
+  "statement_sha": "56dff7a0270c0502"
+}

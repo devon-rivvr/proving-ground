@@ -1,0 +1,41 @@
+{
+  "task": 7929,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:09:57+00:00",
+  "original_statement_sha": "458b6fad8cda868b",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "When MySQL SQL is generated again, the `SET` form should come out as the usual column list plus a one-row `VALUES` clause. Columns and values keep the order of the assignments. The row alias and `ON DUPLICATE KEY UPDATE` stay as they are:\n\n- `INSERT INTO `test_table` SET `test_col_1` = 123, `test_col_2` = '456'` \u2192 `INSERT INTO `test_table` (`test_col_1`, `test_col_2`) VALUES (123, '456')`\n- `INSERT INTO t SET a = DEFAULT, b = 2 AS new ON DUPLICATE KEY UPDATE a = new.a + 1` \u2192 `INSERT INTO t (a, b) VALUES (DEFAULT, 2) AS new ON DUPLICATE KEY UPDATE a = new.a + 1`",
+  "issue_body": "This primarily applies to the `read` part of the `mysql` dialect. At this time, sqlglot uses a generic `INSERT` parser in its MySQL dialect.\n\n**Fully reproducible code snippet**\n```\nsqlglot.parse_one(\"INSERT INTO `test_table` SET `test_col_1` = 123, `test_col_2` = '456'\", dialect=\"mysql\")\n```\n\nResults in:\n```\nsqlglot.errors.ParseError: Invalid expression / Unexpected token. Line 1, Col: 28.\n  INSERT INTO `test_table` SET `test_col_1` = 123, `test_col_2` = '456'\n```\n(`SET` is indicated as an unknown token)\n\n**Official Documentation**\nhttps://dev.mysql.com/doc/refman/8.4/en/insert.html\nhttps://dev.mysql.com/doc/refman/8.0/en/insert.html\nhttps://dev.mysql.com/doc/refman/5.7/en/insert.html\n\nMore specifically (quoted from 8.4),\n> **INSERT** [LOW_PRIORITY | DELAYED | HIGH_PRIORITY] [IGNORE]\n>    [INTO] tbl_name\n>    [PARTITION (partition_name [, partition_name] ...)]\n>    **SET** assignment_list\n>    [AS row_alias[(col_alias [, col_alias] ...)]]\n>    [ON DUPLICATE KEY UPDATE assignment_list]\n\n**More detail on the expected behavior**\n\nWhen MySQL SQL is generated again, the `SET` form should come out as the usual column list plus a one-row `VALUES` clause. Columns and values keep the order of the assignments. The row alias and `ON DUPLICATE KEY UPDATE` stay as they are:\n\n- `INSERT INTO `test_table` SET `test_col_1` = 123, `test_col_2` = '456'` \u2192 `INSERT INTO `test_table` (`test_col_1`, `test_col_2`) VALUES (123, '456')`\n- `INSERT INTO t SET a = DEFAULT, b = 2 AS new ON DUPLICATE KEY UPDATE a = new.a + 1` \u2192 `INSERT INTO t (a, b) VALUES (DEFAULT, 2) AS new ON DUPLICATE KEY UPDATE a = new.a + 1`\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "When MySQL SQL is generated again, the `SET` form should come out as the usual column list plus a one-row `VALUES` clause. Columns and values keep the order of the assignments. The row alias and `ON DUPLICATE KEY UPDATE` stay as they are:\n\n- `INSERT INTO `test_table` SET `test_col_1` = 123, `test_col_2` = '456'` \u2192 `INSERT INTO `test_table` (`test_col_1`, `test_col_2`) VALUES (123, '456')`\n- `INSERT INTO t SET a = DEFAULT, b = 2 AS new ON DUPLICATE KEY UPDATE a = new.a + 1` \u2192 `INSERT INTO t (a, b) VALUES (DEFAULT, 2) AS new ON DUPLICATE KEY UPDATE a = new.a + 1`",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_mysql.py::TestMySQL.test_ddl",
+          "added": "Says the output form is (cols) VALUES (...) rather than keeping SET, with two exact input/output examples, including DEFAULT, a row alias and ON DUPLICATE KEY UPDATE."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.15439299999999997,
+      "check": {
+        "units": {
+          "tests/dialects/test_mysql.py::TestMySQL.test_ddl": {
+            "specified": true,
+            "reason": "The PR diff adds two validate_identity round-trips for MySQL INSERT ... SET. The issue explicitly gives both input SQL strings and their exact expected outputs: `INSERT INTO `test_table` SET ...` \u2192 `INSERT INTO `test_table` (`test_col_1`, `test_col_2`) VALUES (123, '456')`, and `INSERT INTO t SET a = DEFAULT, b = 2 AS new ON DUPLICATE KEY UPDATE a = new.a + 1` \u2192 `INSERT INTO t (a, b) VALUES (DEFAULT, 2) AS new ON DUPLICATE KEY UPDATE a = new.a + 1`. The failure before the fix is the parse error at the SET keyword of the first new case, which the issue describes. The issue also states the ordering and that the alias and ON DUPLICATE KEY UPDATE are preserved, so a reasonable fix produces the expected output. No unstated names or messages are needed."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.008991800000000001
+      }
+    }
+  ],
+  "statement_sha": "0dce611cc52c4f21"
+}

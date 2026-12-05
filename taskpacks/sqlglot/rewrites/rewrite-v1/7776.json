@@ -1,0 +1,41 @@
+{
+  "task": 7776,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:07:59+00:00",
+  "original_statement_sha": "8e294a8871527366",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Correction to the expected Snowflake output above: rather than `TO_TIMESTAMP`, it should be a cast to a timezone-aware timestamp. Other dialects should also get a plain cast. For `SELECT FROM_ISO8601_TIMESTAMP('2020-05-11T11:15:05')` read as Presto, the expected output is:\n\n- snowflake: `SELECT CAST('2020-05-11T11:15:05' AS TIMESTAMPTZ)`\n- spark: `SELECT CAST('2020-05-11T11:15:05' AS TIMESTAMP)`\n- databricks: `SELECT CAST('2020-05-11T11:15:05' AS TIMESTAMP)`\n- bigquery: `SELECT CAST('2020-05-11T11:15:05' AS TIMESTAMP)`\n- duckdb (unchanged): `SELECT CAST('2020-05-11T11:15:05' AS TIMESTAMPTZ)`\n- presto / trino: unchanged, `SELECT FROM_ISO8601_TIMESTAMP('2020-05-11T11:15:05')`",
+  "issue_body": "```\n>>> parsed = sqlglot.parse_one(\"select from_iso8601_timestamp('2022-07-01T07:00:00+00:00')\", \"trino\")\n>>> parsed\nSelect(\n  expressions=[\n    FromISO8601Timestamp(\n      this=Literal(this='2022-07-01T07:00:00+00:00', is_string=True))])\n>>> parsed.sql(\"snowflake\")\n\"SELECT FROM_ISO8601_TIMESTAMP('2022-07-01T07:00:00+00:00')\"\n```\n\nhttps://trino.io/docs/current/functions/datetime.html#from_iso8601_timestamp\n\nExpected: `TO_TIMESTAMP` should be used for Snowflake.\n\n**More detail on the expected behavior**\n\nCorrection to the expected Snowflake output above: rather than `TO_TIMESTAMP`, it should be a cast to a timezone-aware timestamp. Other dialects should also get a plain cast. For `SELECT FROM_ISO8601_TIMESTAMP('2020-05-11T11:15:05')` read as Presto, the expected output is:\n\n- snowflake: `SELECT CAST('2020-05-11T11:15:05' AS TIMESTAMPTZ)`\n- spark: `SELECT CAST('2020-05-11T11:15:05' AS TIMESTAMP)`\n- databricks: `SELECT CAST('2020-05-11T11:15:05' AS TIMESTAMP)`\n- bigquery: `SELECT CAST('2020-05-11T11:15:05' AS TIMESTAMP)`\n- duckdb (unchanged): `SELECT CAST('2020-05-11T11:15:05' AS TIMESTAMPTZ)`\n- presto / trino: unchanged, `SELECT FROM_ISO8601_TIMESTAMP('2020-05-11T11:15:05')`\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Correction to the expected Snowflake output above: rather than `TO_TIMESTAMP`, it should be a cast to a timezone-aware timestamp. Other dialects should also get a plain cast. For `SELECT FROM_ISO8601_TIMESTAMP('2020-05-11T11:15:05')` read as Presto, the expected output is:\n\n- snowflake: `SELECT CAST('2020-05-11T11:15:05' AS TIMESTAMPTZ)`\n- spark: `SELECT CAST('2020-05-11T11:15:05' AS TIMESTAMP)`\n- databricks: `SELECT CAST('2020-05-11T11:15:05' AS TIMESTAMP)`\n- bigquery: `SELECT CAST('2020-05-11T11:15:05' AS TIMESTAMP)`\n- duckdb (unchanged): `SELECT CAST('2020-05-11T11:15:05' AS TIMESTAMPTZ)`\n- presto / trino: unchanged, `SELECT FROM_ISO8601_TIMESTAMP('2020-05-11T11:15:05')`",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_presto.py::TestPresto.test_cast",
+          "added": "Snowflake should output CAST(... AS TIMESTAMPTZ) instead of TO_TIMESTAMP. Spark, Databricks and BigQuery should output CAST(... AS TIMESTAMP). DuckDB stays CAST(... AS TIMESTAMPTZ), and Presto and Trino keep FROM_ISO8601_TIMESTAMP."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.113929,
+      "check": {
+        "units": {
+          "tests/dialects/test_presto.py::TestPresto.test_cast": {
+            "specified": true,
+            "reason": "The issue states the expected transpiled output for each dialect the new test checks: Snowflake and DuckDB as TIMESTAMPTZ casts, Spark, Databricks and BigQuery as TIMESTAMP casts, and Presto/Trino unchanged. The only failing assertion before the fix is the Snowflake line, which the issue specifies. The existing DuckDB generator already emits the TIMESTAMPTZ cast that the issue describes, so extending the same plain-cast behavior to the other dialects is what the issue asks for. No extra names, messages or options are required."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.008655800000000002
+      }
+    }
+  ],
+  "statement_sha": "db463aebee86af76"
+}

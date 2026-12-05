@@ -1,0 +1,41 @@
+{
+  "task": 8816,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:32:26+00:00",
+  "original_statement_sha": "960b2ebf6894ff22",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "The same words should also work in these positions (Snowflake dialect, output shown is the expected round-trip):\n\n- Column in a select list, read as a plain column named after the word: `SELECT returning FROM t`, and the same for `glob`, `using`, `lateral` and `exclude`.\n- Explicit alias: `SELECT 1 AS returning` stays unchanged, and the same for `glob`, `using`, `lateral` and `exclude`.\n- Column definition: `CREATE TABLE t (returning INT)` stays unchanged, and the same for `glob`, `using`, `lateral` and `exclude`.\n- Implicit alias without `AS`: `SELECT 1 returning` should become `SELECT 1 AS returning`. The same applies to `glob`, `using` and `lateral`.\n- Table name: both `CREATE TABLE returning (x INT)` and `SELECT x FROM returning` stay unchanged, and the same for `glob`, `exclude` and `concurrently`.\n- `DESCRIBE TABLE unpivot` should parse like `DESCRIBE TABLE pivot`: the described object is a table named `unpivot`, and the statement round-trips unchanged.",
+  "issue_body": "**Fully reproducible code snippet**\n\nThe Snowflake parser rejects or misreads identifiers that Snowflake accepts unquoted. Checked on `main` (feb0e08); each statement below runs on Snowflake (checked on a live account, 10.38):\n\n```python\nimport sqlglot\n\nfor sql in [\n    \"SELECT returning FROM t\",            # ParseError: Invalid expression / Unexpected token\n    \"SELECT glob FROM t\",                 # ParseError: Required keyword: 'expression' missing\n    \"SELECT using FROM t\",                # ParseError: Invalid expression / Unexpected token\n    \"CREATE TABLE returning (x INT)\",     # ParseError: Expected table name but got RETURNING\n    \"CREATE TABLE concurrently (x INT)\",  # ParseError: Expected table name but got L_PAREN\n    \"CREATE TABLE t (exclude INT)\",       # ParseError: Expecting )\n    \"DESCRIBE TABLE pivot\",               # ParseError: Expected table name\n]:\n    sqlglot.parse_one(sql, read=\"snowflake\")\n```\n\nAnd one is parsed into something else:\n\n```python\nsqlglot.parse_one(\"SELECT lateral FROM t\", read=\"snowflake\").sql(\"snowflake\")\n# 'SELECTLATERAL SELECT * FROM t'\n```\n\nExpected each to parse with the word as an identifier and round-trip unchanged. On Snowflake, `returning`, `glob` and `exclude` work as table and column names, `concurrently` as a table name, `using` and `lateral` as column names, and `describe table pivot` describes a table named `PIVOT`.\n\n**Official Documentation**\n\nSnowflake reserved keywords (none of these words are listed): https://docs.snowflake.com/en/sql-reference/reserved-keywords\n\n**More detail on the expected behavior**\n\nThe same words should also work in these positions (Snowflake dialect, output shown is the expected round-trip):\n\n- Column in a select list, read as a plain column named after the word: `SELECT returning FROM t`, and the same for `glob`, `using`, `lateral` and `exclude`.\n- Explicit alias: `SELECT 1 AS returning` stays unchanged, and the same for `glob`, `using`, `lateral` and `exclude`.\n- Column definition: `CREATE TABLE t (returning INT)` stays unchanged, and the same for `glob`, `using`, `lateral` and `exclude`.\n- Implicit alias without `AS`: `SELECT 1 returning` should become `SELECT 1 AS returning`. The same applies to `glob`, `using` and `lateral`.\n- Table name: both `CREATE TABLE returning (x INT)` and `SELECT x FROM returning` stay unchanged, and the same for `glob`, `exclude` and `concurrently`.\n- `DESCRIBE TABLE unpivot` should parse like `DESCRIBE TABLE pivot`: the described object is a table named `unpivot`, and the statement round-trips unchanged.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "The same words should also work in these positions (Snowflake dialect, output shown is the expected round-trip):\n\n- Column in a select list, read as a plain column named after the word: `SELECT returning FROM t`, and the same for `glob`, `using`, `lateral` and `exclude`.\n- Explicit alias: `SELECT 1 AS returning` stays unchanged, and the same for `glob`, `using`, `lateral` and `exclude`.\n- Column definition: `CREATE TABLE t (returning INT)` stays unchanged, and the same for `glob`, `using`, `lateral` and `exclude`.\n- Implicit alias without `AS`: `SELECT 1 returning` should become `SELECT 1 AS returning`. The same applies to `glob`, `using` and `lateral`.\n- Table name: both `CREATE TABLE returning (x INT)` and `SELECT x FROM returning` stay unchanged, and the same for `glob`, `exclude` and `concurrently`.\n- `DESCRIBE TABLE unpivot` should parse like `DESCRIBE TABLE pivot`: the described object is a table named `unpivot`, and the statement round-trips unchanged.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_unreserved_keywords_as_identifiers",
+          "added": "Listed every position the words must work in: select-list column, explicit alias, column definition, implicit alias (normalized to `AS name` for returning/glob/using/lateral), table name in CREATE TABLE and FROM (including concurrently), and DESCRIBE TABLE unpivot as a table named unpivot."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.10251299999999999,
+      "check": {
+        "units": {
+          "tests/dialects/test_snowflake.py::TestSnowflake.test_unreserved_keywords_as_identifiers": {
+            "specified": true,
+            "reason": "The issue enumerates every behavior the hidden test checks: the five words as select-list columns, explicit AS aliases, and column definitions; implicit aliases (without AS) for returning, glob, using and lateral, with the exact expected rewrite to AS form; table names for returning, glob, exclude and concurrently; and DESCRIBE TABLE pivot/unpivot describing a table with the word as its name and round-tripping unchanged. The reported failure (SELECT returning rejected with 'Invalid expression / Unexpected token') is exactly the bug the issue describes. The expectations follow from the issue text without needing any new message, option, or interface names, so a reasonable fix to the Snowflake keyword handling should pass."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.012519800000000001
+      }
+    }
+  ],
+  "statement_sha": "709ffdfeb67504ce"
+}

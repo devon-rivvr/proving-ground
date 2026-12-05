@@ -1,0 +1,41 @@
+{
+  "task": 8342,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:18:41+00:00",
+  "original_statement_sha": "98c96178937cc38b",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected output of `pushdown_predicates` alone (on already-qualified SQL) for related cases:\n\n- `SELECT x.a FROM (SELECT x.a AS a, x.b AND x.c AS d FROM x) AS x WHERE NOT x.d` \u2192\n  `SELECT x.a FROM (SELECT x.a AS a, x.b AND x.c AS d FROM x WHERE NOT x.b OR NOT x.c) AS x WHERE TRUE`\n  (the pushed filter is printed as `NOT x.b OR NOT x.c`, not `NOT (x.b AND x.c)`).\n- A substituted projection stays wrapped in parentheses even when they aren't needed for correctness, e.g. for non-boolean expressions:\n  - `SELECT x.a FROM (SELECT x.a AS a, x.b * 1 AS c FROM x) AS x WHERE x.c = 1` \u2192\n    `SELECT x.a FROM (SELECT x.a AS a, x.b * 1 AS c FROM x WHERE (x.b * 1) = 1) AS x WHERE TRUE`\n  - `... WHERE x.c = 1 or x.c = 2` \u2192 `... FROM x WHERE (x.b * 1) = 1 OR (x.b * 1) = 2) AS x WHERE TRUE`",
+  "issue_body": "Predicate pushdown substitutes boolean projections without preserving parentheses, silently changing query results.\n\nReproduced on SQLGlot 30.18.0 and main commit a8719ad6425579b8becd9434b93c9a9f0d28b05e. Both read and write dialects: trino.\n\n## Reproduction\n```python\nimport duckdb\nimport sqlglot\nfrom sqlglot.optimizer import optimize\n\nsql = \"SELECT a, b FROM (SELECT a, b, a OR b AS d FROM t) s WHERE d = FALSE\"\nrewritten = optimize(sqlglot.parse_one(sql, dialect=\"trino\")).sql(dialect=\"trino\")\ncon = duckdb.connect()\ncon.execute(\"CREATE TABLE t (a BOOLEAN, b BOOLEAN)\")\ncon.execute(\"INSERT INTO t VALUES (TRUE, FALSE)\")\nprint(rewritten)\nprint(con.execute(sql).fetchall())        # []\nprint(con.execute(rewritten).fetchall())  # [(True, False)]\n```\nTested with DuckDB 1.0.0.\n\nActual filter: `a OR b = FALSE`. Expected: `(a OR b) = FALSE`.\n\nRelated failures on 30.18.0:\n- `a AND b AS d`, filtered with `d = FALSE`, becomes `a AND b = FALSE`.\n- `a OR b AS d`, filtered with `NOT d`, becomes `NOT a OR b`.\n\nAll three change results in truth-table tests including NULLs. Parenthesizing the inner projection `(a OR b) AS d` avoids the bug; parenthesizing only the outer alias `(d) = FALSE` does not.\n\nTracing optimizer rules shows the incorrect predicate first appears in pushdown_predicates. Its replace_aliases function returns aliases[column.name].copy() without a Paren node.\n\nOfficial documentation:\nhttps://trino.io/docs/current/functions/logical.html\nhttps://duckdb.org/docs/stable/sql/expressions/logical_operators.html\n\n**More detail on the expected behavior**\n\nExpected output of `pushdown_predicates` alone (on already-qualified SQL) for related cases:\n\n- `SELECT x.a FROM (SELECT x.a AS a, x.b AND x.c AS d FROM x) AS x WHERE NOT x.d` \u2192\n  `SELECT x.a FROM (SELECT x.a AS a, x.b AND x.c AS d FROM x WHERE NOT x.b OR NOT x.c) AS x WHERE TRUE`\n  (the pushed filter is printed as `NOT x.b OR NOT x.c`, not `NOT (x.b AND x.c)`).\n- A substituted projection stays wrapped in parentheses even when they aren't needed for correctness, e.g. for non-boolean expressions:\n  - `SELECT x.a FROM (SELECT x.a AS a, x.b * 1 AS c FROM x) AS x WHERE x.c = 1` \u2192\n    `SELECT x.a FROM (SELECT x.a AS a, x.b * 1 AS c FROM x WHERE (x.b * 1) = 1) AS x WHERE TRUE`\n  - `... WHERE x.c = 1 or x.c = 2` \u2192 `... FROM x WHERE (x.b * 1) = 1 OR (x.b * 1) = 2) AS x WHERE TRUE`\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected output of `pushdown_predicates` alone (on already-qualified SQL) for related cases:\n\n- `SELECT x.a FROM (SELECT x.a AS a, x.b AND x.c AS d FROM x) AS x WHERE NOT x.d` \u2192\n  `SELECT x.a FROM (SELECT x.a AS a, x.b AND x.c AS d FROM x WHERE NOT x.b OR NOT x.c) AS x WHERE TRUE`\n  (the pushed filter is printed as `NOT x.b OR NOT x.c`, not `NOT (x.b AND x.c)`).\n- A substituted projection stays wrapped in parentheses even when they aren't needed for correctness, e.g. for non-boolean expressions:\n  - `SELECT x.a FROM (SELECT x.a AS a, x.b * 1 AS c FROM x) AS x WHERE x.c = 1` \u2192\n    `SELECT x.a FROM (SELECT x.a AS a, x.b * 1 AS c FROM x WHERE (x.b * 1) = 1) AS x WHERE TRUE`\n  - `... WHERE x.c = 1 or x.c = 2` \u2192 `... FROM x WHERE (x.b * 1) = 1 OR (x.b * 1) = 2) AS x WHERE TRUE`",
+      "units_addressed": [
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql",
+          "added": "Exact expected output for NOT over an AND-aliased projection (`NOT x.b OR NOT x.c`), and that substituted projections keep their parentheses even for arithmetic (`(x.b * 1) = 1`, `(x.b * 1) = 1 OR (x.b * 1) = 2`)."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.15146900000000002,
+      "check": {
+        "units": {
+          "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql": {
+            "specified": true,
+            "reason": "The diff adds two new fixture cases: `x.d = FALSE` with `d = x.b OR x.c` and `NOT x.d` with `d = x.b AND x.c`. The failure shows the only mismatch is the missing parentheses around the substituted projection, `(x.b OR x.c) = FALSE`. The issue states this exact behavior: substituted boolean projections must be wrapped in parentheses, with `(a OR b) = FALSE` given as the expected filter. It also explicitly gives the expected output for the NOT/AND case (`NOT x.b OR NOT x.c`) and for the non-boolean cases (`(x.b * 1) = 1`) that show the parenthesization is kept even when not required. A reasonable fix that wraps the substituted alias in a Paren node matches all of these outputs, so the test is determined by the issue."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0091358
+      }
+    }
+  ],
+  "statement_sha": "f5587cd01cec1275"
+}

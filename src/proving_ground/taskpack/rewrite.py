@@ -154,6 +154,22 @@ def rewritten_task(task: Task, addition: str) -> Task:
     return replace(task, issue_body=rewritten_body(task, addition))
 
 
+def stored_key(task: Task, unit: spec.Unit) -> str:
+    """The key the task's labels use for a unit: its own, or the stored unit with the same tests.
+
+    Labels judged before units named the data files their tests read (black-at-merge, spec-v2)
+    have shorter keys for the same tests.
+    """
+    assert task.spec is not None
+    keys = [u["key"] for u in task.spec["units"]]
+    if unit.key in keys:
+        return unit.key
+    same = [u["key"] for u in task.spec["units"] if sorted(u["tests"]) == sorted(unit.tests)]
+    if len(same) != 1:
+        raise ValueError(f"#{task.number}: no stored label for {unit.key}")
+    return same[0]
+
+
 def unit_reason(task: Task, unit_key: str) -> str:
     """The reviewed reason for a unit's label: the review's note where it overrode or settled, then the judge's."""
     assert task.spec is not None
@@ -173,14 +189,15 @@ def writer_prompt(target: Target, task: Task) -> str:
     failures = evidence.failures_at_base(target, task)
     out = [f"<issue>\n{task.statement}\n</issue>"]
     for unit in spec.units_for(target, task):
-        specified = unit_label(task, unit.key)
+        key = stored_key(task, unit)
+        specified = unit_label(task, key)
         label = "specified" if specified else "not specified"
         out.append(
             f'<hidden_test key="{unit.key}" ids="{", ".join(unit.tests)}" label="{label}">\n'
             f"<code>\n{unit.source}\n</code>\n"
             f"<change_made_by_the_pull_request>\n{unit.change}\n</change_made_by_the_pull_request>\n"
             f"<failure_before_fix>\n{evidence.unit_failure(failures, unit.tests)}\n</failure_before_fix>\n"
-            + ("" if specified else f"<why_not_specified>\n{unit_reason(task, unit.key)}\n</why_not_specified>\n")
+            + ("" if specified else f"<why_not_specified>\n{unit_reason(task, key)}\n</why_not_specified>\n")
             + "</hidden_test>"
         )
     return "\n\n".join(out)

@@ -1,0 +1,41 @@
+{
+  "task": 9397,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T21:07:05+00:00",
+  "original_statement_sha": "07f9c9df756071a1",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "The same operands should also work with the other ARRAY JOIN forms. Each of these should parse in ClickHouse and come back out exactly as written:\n\n- `SELECT x, y FROM t LEFT ARRAY JOIN tup.2 AS x, arr[1] AS y` (LEFT ARRAY JOIN with more than one aliased operand)\n- `SELECT x, y FROM t INNER ARRAY JOIN (identity(arr))[1] AS x, identity(tup).a AS y` (the `INNER ARRAY JOIN` keywords must be kept in that order. They must not be printed as `ARRAY INNER JOIN`.)\n- `SELECT x FROM t ARRAY JOIN arr ARRAY JOIN arr AS x` (two ARRAY JOIN clauses one after the other)\n- `CREATE MATERIALIZED VIEW mv TO dst AS SELECT x FROM t ARRAY JOIN (JSONExtractKeysAndValuesRaw(s)).2 AS x` should parse as a real `Create` statement, not fall back to `Command`.",
+  "issue_body": "**Before you file an issue**\n- read dialect: `clickhouse`, write dialect: `clickhouse`\n- reproduced on main (fb46cd7) and on 30.35.0\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nfor sql in [\n    \"SELECT x FROM t ARRAY JOIN (JSONExtractKeysAndValuesRaw(s)).2 AS x\",\n    \"SELECT x FROM t ARRAY JOIN JSONExtractKeysAndValuesRaw(s).2 AS x\",\n    \"SELECT x FROM t ARRAY JOIN tup.2 AS x\",\n    \"SELECT x FROM t ARRAY JOIN (f(s))[1] AS x\",\n    \"SELECT x FROM t ARRAY JOIN f(s).a AS x\",\n    \"SELECT x FROM t ARRAY JOIN arr[1] AS x\",\n    \"SELECT (JSONExtractKeysAndValuesRaw(s)).2 AS x FROM t\",\n    \"SELECT x FROM t ARRAY JOIN tupleElement(JSONExtractKeysAndValuesRaw(s), 2) AS x\",\n]:\n    try:\n        print(\"OK  \", sqlglot.parse_one(sql, read=\"clickhouse\").sql(dialect=\"clickhouse\"))\n    except Exception as e:\n        print(\"FAIL\", type(e).__name__, str(e).splitlines()[0])\n```\n\nOutput:\n\n```\nFAIL ParseError Invalid expression / Unexpected token. Line 1, Col: 60.\nFAIL ParseError Expected table name but got <Token token_type: TokenType.NUMBER, text: 2, line: 1, col: 59, start: 58, end: 58, comments: []>. Line 1, Col: 59.\nFAIL ParseError Expected table name but got <Token token_type: TokenType.NUMBER, text: 2, line: 1, col: 32, start: 31, end: 31, comments: []>. Line 1, Col: 32.\nFAIL ParseError Invalid expression / Unexpected token. Line 1, Col: 34.\nFAIL ValueError Name needs to be a string or an Identifier, got: <class 'sqlglot.expressions.core.Anonymous'>\nOK   SELECT x FROM t ARRAY JOIN arr[1]\nOK   SELECT (JSONExtractKeysAndValuesRaw(s)).2 AS x FROM t\nOK   SELECT x FROM t ARRAY JOIN tupleElement(JSONExtractKeysAndValuesRaw(s), 2) AS x\n```\n\nExpected: statements 1\u20136 parse and round-trip unchanged. ClickHouse accepts all of them (`formatQuery` on 26.3 parses each one).\n\nThree different symptoms:\n- 1\u20134: `ParseError`. The same expressions parse in the `SELECT` list (statement 7) and in `WHERE`.\n- 5: an uncaught `ValueError` instead of a `ParseError`.\n- 6: parses, but the alias is lost in the generated SQL (`ARRAY JOIN arr[1]`), so the query changes meaning.\n\nWhat I think happens: `ClickHouseParser._parse_join` parses the right-hand side with the table parser and turns the `Table` nodes into `Column` afterwards (#4254 / #4258). An operand that is not shaped like a table reference (tuple element access, subscript on a parenthesized expression) does not fit that path.\n\nHow we hit it: ClickHouse itself rewrites `ARRAY JOIN f(s).2 AS x` to `ARRAY JOIN (f(s)).2 AS x` in `SHOW CREATE` / `system.tables.create_table_query`. A `CREATE MATERIALIZED VIEW ... AS SELECT ... ARRAY JOIN (f(s)).2 AS x` therefore falls back to `Command` (\"contains unsupported syntax\"), and tools that parse view definitions read back from ClickHouse (DataHub's ingestion in our case) get no lineage from it.\n\n**Official Documentation**\n\nhttps://clickhouse.com/docs/sql-reference/statements/select/array-join: `[LEFT] ARRAY JOIN <array>` takes a list of expressions with optional aliases.\nhttps://clickhouse.com/docs/sql-reference/operators#access-operators: `a.N` is `tupleElement(a, N)`.\n\n**LLM disclosure**\n\nThis report was prepared with the help of an LLM (Claude). The snippets above were run on main (`fb46cd7`) and on 30.35.0 before filing, and the outputs shown come from those runs. Added after filing, as `CONTRIBUTING.md` asks to disclose LLM use.\n\n**More detail on the expected behavior**\n\nThe same operands should also work with the other ARRAY JOIN forms. Each of these should parse in ClickHouse and come back out exactly as written:\n\n- `SELECT x, y FROM t LEFT ARRAY JOIN tup.2 AS x, arr[1] AS y` (LEFT ARRAY JOIN with more than one aliased operand)\n- `SELECT x, y FROM t INNER ARRAY JOIN (identity(arr))[1] AS x, identity(tup).a AS y` (the `INNER ARRAY JOIN` keywords must be kept in that order. They must not be printed as `ARRAY INNER JOIN`.)\n- `SELECT x FROM t ARRAY JOIN arr ARRAY JOIN arr AS x` (two ARRAY JOIN clauses one after the other)\n- `CREATE MATERIALIZED VIEW mv TO dst AS SELECT x FROM t ARRAY JOIN (JSONExtractKeysAndValuesRaw(s)).2 AS x` should parse as a real `Create` statement, not fall back to `Command`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "The same operands should also work with the other ARRAY JOIN forms. Each of these should parse in ClickHouse and come back out exactly as written:\n\n- `SELECT x, y FROM t LEFT ARRAY JOIN tup.2 AS x, arr[1] AS y` (LEFT ARRAY JOIN with more than one aliased operand)\n- `SELECT x, y FROM t INNER ARRAY JOIN (identity(arr))[1] AS x, identity(tup).a AS y` (the `INNER ARRAY JOIN` keywords must be kept in that order. They must not be printed as `ARRAY INNER JOIN`.)\n- `SELECT x FROM t ARRAY JOIN arr ARRAY JOIN arr AS x` (two ARRAY JOIN clauses one after the other)\n- `CREATE MATERIALIZED VIEW mv TO dst AS SELECT x FROM t ARRAY JOIN (JSONExtractKeysAndValuesRaw(s)).2 AS x` should parse as a real `Create` statement, not fall back to `Command`.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_array_join",
+          "added": "Listed round-trip cases: LEFT ARRAY JOIN with several operands; INNER ARRAY JOIN must keep its keyword order (not ARRAY INNER JOIN); two ARRAY JOIN clauses in a row; the CREATE MATERIALIZED VIEW statement must parse as Create."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.11816940000000001,
+      "check": {
+        "units": {
+          "tests/dialects/test_clickhouse.py::TestClickhouse.test_array_join": {
+            "specified": true,
+            "reason": "The issue explicitly asks for each new hidden-test behavior: the ClickHouse ARRAY JOIN operands with tuple element access (`.2`, `.a`) and subscripts on parenthesized expressions must parse and round-trip unchanged, the CREATE MATERIALIZED VIEW case must parse as a real Create rather than falling back to Command, LEFT ARRAY JOIN with multiple aliased operands must work, INNER ARRAY JOIN keyword order must be preserved, and consecutive ARRAY JOIN clauses must work. The only failing assertion before the fix is the Create check, which the issue describes directly. The test checks no unstated names, messages, or options, and the round-trip outputs are the inputs themselves, so a reasonable fix to the ARRAY JOIN operand parsing would satisfy it."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0159798
+      }
+    }
+  ],
+  "statement_sha": "dfbe0345ef2af8af"
+}

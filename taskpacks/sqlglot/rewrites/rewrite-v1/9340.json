@@ -1,0 +1,87 @@
+{
+  "task": 9340,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T21:04:00+00:00",
+  "original_statement_sha": "fe64183151ce1d69",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Some more detail on what I expect:\n\n- Only a `NOT` around `NULL`, `TRUE` or `FALSE` should merge into `IS NOT`. Any other operand under `NOT` should keep its parentheses, because `x IS NOT y` means something different. Example in SQLite:\n  - `exp.column(\"x\").is_(exp.not_(exp.column(\"y\"))).sql(\"sqlite\")` \u2192 `x IS (NOT y)`\n- Optimizing these built predicates should also work. Take `exp.select(\"x\").from_(\"(VALUES (TRUE), (FALSE), (NULL)) AS t(x)\")`, add `.where(exp.column(\"x\").is_(exp.not_(<operand>)))`, run `optimizer.optimize(..., dialect=\"duckdb\")` on it and generate DuckDB SQL. DuckDB should accept that SQL, and it should return these rows, in any order:\n  - operand `exp.null()` \u2192 `TRUE`, `FALSE`\n  - operand `exp.true()` \u2192 `FALSE`, `NULL`\n  - operand `exp.false()` \u2192 `TRUE`, `NULL`",
+  "issue_body": "**Before you file an issue**\n- Read dialect: n/a, the expression is built in Python rather than parsed\n- Write dialect: all that I tried (default, databricks, duckdb, postgres, snowflake, bigquery)\n- Still exists on main: yes (eb35161)\n\n**Fully reproducible code snippet**\n\n```python\nfrom sqlglot import exp\n\ne = exp.column(\"a\").is_(exp.not_(exp.null()))\nprint(e.sql(\"databricks\"))\n```\n\n| Version | Output |\n|---|---|\n| 30.33.0 | `a IS NOT NULL` |\n| 30.34.0, main | `a IS (NOT NULL)` |\n\nExpected: `a IS NOT NULL`. `exp.column(\"a\").is_(exp.not_(exp.true()))` has the same problem and now gives `a IS (NOT TRUE)`.\n\nDatabases reject the new output. For example, DuckDB 1.5.5:\n\n```\nParser Error: syntax error at or near \"(\"\n\nLINE 1: SELECT count(*) FROM (SELECT 1 AS a) WHERE a IS (NOT NULL)\n                                                        ^\n```\n\n**Cause**\n\nThis started with #9333 (6edd409d); its parent d3a2eafd still gives `a IS NOT NULL`. `_binop` now wraps a `Not` operand on either side of any non-`Connector` operator. That is right for `(NOT x) * 3` and `(NOT x) IS NULL`, but on the right-hand side of `IS`, `NOT` is part of the `IS NOT` operator and can't be parenthesized.\n\n**Impact**\n\nibis builds every not-null predicate this way ([`visit_NotNull`](https://github.com/ibis-project/ibis/blob/main/ibis/backends/sql/compilers/base.py#L1067-L1068): `arg.is_(sg.not_(NULL, copy=False))`), so with ibis 12.0.0, `.notnull()` now generates invalid SQL.\n\n**Possible fix**\n\nSkip the right-hand wrap for `Is`:\n\n```diff\n         if not issubclass(klass, Connector):\n             left = _wrap(left, Not)\n-            right = _wrap(right, Not)\n+            if klass is not Is:  # IS NOT x: NOT is part of the operator\n+                right = _wrap(right, Not)\n```\n\nWith this change on main, the snippet gives `a IS NOT NULL` again and `(~x).is_(exp.null())` still gives `(NOT x) IS NULL`. I ran `test_build`, `test_expressions`, `test_transpile`, `test_optimizer` and `tests/dialects`: the only failures are three `test_optimizer` subtests that also fail locally on unmodified main.\n\nA case for `test_build.py`:\n\n```python\n(lambda: x.is_(exp.not_(exp.null())), \"x IS NOT NULL\"),\n```\n\n**Official Documentation**\n- Databricks: https://docs.databricks.com/aws/en/sql/language-manual/functions/isnullop\n- PostgreSQL: https://www.postgresql.org/docs/current/functions-comparison.html\n\n**More detail on the expected behavior**\n\nSome more detail on what I expect:\n\n- Only a `NOT` around `NULL`, `TRUE` or `FALSE` should merge into `IS NOT`. Any other operand under `NOT` should keep its parentheses, because `x IS NOT y` means something different. Example in SQLite:\n  - `exp.column(\"x\").is_(exp.not_(exp.column(\"y\"))).sql(\"sqlite\")` \u2192 `x IS (NOT y)`\n- Optimizing these built predicates should also work. Take `exp.select(\"x\").from_(\"(VALUES (TRUE), (FALSE), (NULL)) AS t(x)\")`, add `.where(exp.column(\"x\").is_(exp.not_(<operand>)))`, run `optimizer.optimize(..., dialect=\"duckdb\")` on it and generate DuckDB SQL. DuckDB should accept that SQL, and it should return these rows, in any order:\n  - operand `exp.null()` \u2192 `TRUE`, `FALSE`\n  - operand `exp.true()` \u2192 `FALSE`, `NULL`\n  - operand `exp.false()` \u2192 `TRUE`, `NULL`\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Some more detail on what I expect:\n\n- Only a `NOT` around `NULL`, `TRUE` or `FALSE` should merge into `IS NOT`. Any other operand under `NOT` should keep its parentheses, because `x IS NOT y` means something different. Example in SQLite:\n  - `exp.column(\"x\").is_(exp.not_(exp.column(\"y\"))).sql(\"sqlite\")` \u2192 `x IS (NOT y)`\n- The optimizer should also handle these built predicates correctly. Take `exp.select(\"x\").from_(\"(VALUES (TRUE), (FALSE), (NULL)) AS t(x)\")`, add `.where(exp.column(\"x\").is_(exp.not_(<operand>)))`, run `optimizer.optimize(..., dialect=\"duckdb\")` on it and generate DuckDB SQL. That SQL should be valid in DuckDB and return these rows, in any order:\n  - operand `exp.null()` \u2192 `TRUE`, `FALSE`\n  - operand `exp.true()` \u2192 `FALSE`, `NULL`\n  - operand `exp.false()` \u2192 `TRUE`, `NULL`\n\n  Right now the optimized output is `\"t\".\"x\" IS (NULL AND TRUE)`, which DuckDB rejects with a syntax error. The optimizer must not simplify the `NOT` operand into something that changes the meaning of `IS NOT`.",
+      "units_addressed": [
+        {
+          "key": "tests/test_build.py::TestBuild.test_build",
+          "added": "Only NOT around NULL/TRUE/FALSE merges into IS NOT. Other operands keep their parentheses: x.is_(not_(column y)) in sqlite \u2192 `x IS (NOT y)`."
+        },
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_built_is_not",
+          "added": "Optimizing the built x IS NOT NULL/TRUE/FALSE filter over VALUES (TRUE),(FALSE),(NULL) for DuckDB must give valid SQL that returns the listed rows. The optimizer must not rewrite the NOT operand in a way that changes the result."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.215465,
+      "check": {
+        "units": {
+          "tests/test_build.py::TestBuild.test_build": {
+            "specified": true,
+            "reason": "The diff adds three cases to test_build: IS NOT NULL, IS NOT TRUE, and IS (NOT y) in sqlite. The issue explicitly asks for the first two (its expected output and the TRUE variant) and spells out the third: only NOT around NULL/TRUE/FALSE merges into IS NOT, and the issue gives the sqlite example `x IS (NOT y)`. The failure before the fix ('x IS (NOT NULL)' vs 'x IS NOT NULL') is exactly the bug the issue describes. A reasonable fix that skips the right-hand wrap for NULL/TRUE/FALSE operands but keeps parentheses for other operands would pass all three assertions."
+          },
+          "tests/test_optimizer.py::TestOptimizer.test_optimize_built_is_not": {
+            "specified": true,
+            "reason": "The hidden test checks that the optimized DuckDB SQL for `x IS NOT <operand>` (operand NULL, TRUE, FALSE) executes and returns the exact expected rows. The issue states this directly: it gives the same query shape, the three operands, the expected rows (in any order), and says the optimizer must not simplify the NOT operand into something that changes the meaning of IS NOT. The failure before the fix is a DuckDB syntax error on `IS (NULL AND TRUE)`, which is the bug the issue describes. The test does not pin the exact SQL text, so any correct fix that yields valid SQL with the right rows passes it."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [
+          {
+            "text": "The optimizer must not simplify the `NOT` operand into something that changes the meaning of `IS NOT`.",
+            "why": "This points at the optimizer's simplification as the place to change, and describes the cause in the code. The merged fix only changes `is_` and doesn't touch the optimizer."
+          }
+        ],
+        "passed": false,
+        "hint_cost_usd": 0.0105378
+      }
+    },
+    {
+      "attempt": 2,
+      "addition": "Some more detail on what I expect:\n\n- Only a `NOT` around `NULL`, `TRUE` or `FALSE` should merge into `IS NOT`. Any other operand under `NOT` should keep its parentheses, because `x IS NOT y` means something different. Example in SQLite:\n  - `exp.column(\"x\").is_(exp.not_(exp.column(\"y\"))).sql(\"sqlite\")` \u2192 `x IS (NOT y)`\n- Optimizing these built predicates should also work. Take `exp.select(\"x\").from_(\"(VALUES (TRUE), (FALSE), (NULL)) AS t(x)\")`, add `.where(exp.column(\"x\").is_(exp.not_(<operand>)))`, run `optimizer.optimize(..., dialect=\"duckdb\")` on it and generate DuckDB SQL. DuckDB should accept that SQL, and it should return these rows, in any order:\n  - operand `exp.null()` \u2192 `TRUE`, `FALSE`\n  - operand `exp.true()` \u2192 `FALSE`, `NULL`\n  - operand `exp.false()` \u2192 `TRUE`, `NULL`",
+      "units_addressed": [
+        {
+          "key": "tests/test_build.py::TestBuild.test_build",
+          "added": "Only NOT NULL/TRUE/FALSE merge into IS NOT. A non-literal operand keeps its parentheses: x.is_(not_(column('y'))) in sqlite \u2192 'x IS (NOT y)'."
+        },
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_optimize_built_is_not",
+          "added": "Optimizing the VALUES query filtered by x.is_(not_(null/true/false)) for DuckDB must give valid SQL that returns the listed rows for each operand."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.211985,
+      "check": {
+        "units": {
+          "tests/test_build.py::TestBuild.test_build": {
+            "specified": true,
+            "reason": "The issue states the expected output 'a IS NOT NULL' for NOT NULL. It also says only NOT around NULL, TRUE or FALSE should merge into IS NOT, and any other operand should keep parentheses, giving the SQLite example 'x IS (NOT y)'. Each new assertion in the diff follows from those statements. The failing assertion ('x IS (NOT NULL)' vs 'x IS NOT NULL') is the bug the issue reports. The fix is to skip the right-hand NOT wrap for Is, with merging limited to NULL/TRUE/FALSE. A reasonable fix that does this passes the test."
+          },
+          "tests/test_optimizer.py::TestOptimizer.test_optimize_built_is_not": {
+            "specified": true,
+            "reason": "The issue reports that `Column.is_(not_(null()))` (and `true()`/`false()`) generates `IS (NOT ...)`, which DuckDB rejects, and it explicitly asks that these predicates produce `IS NOT` form and that optimizing them yields DuckDB-accepted SQL returning the listed rows. The hidden test checks exactly this: the optimized SQL runs in DuckDB and returns the rows that three-valued logic dictates for NULL, TRUE and FALSE operands, and the issue spells out those same expected rows. The failure before the fix is a DuckDB parser error on `IS (NULL AND TRUE)`, which is the invalid-SQL symptom the issue describes. Nothing in the test requires an unstated name, message or exact SQL string, so a reasonable fix that meets the issue's stated behavior would pass."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0091958
+      }
+    }
+  ],
+  "statement_sha": "5e5b74b32f133cbe"
+}

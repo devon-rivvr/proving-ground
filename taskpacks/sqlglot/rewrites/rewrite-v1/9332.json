@@ -1,0 +1,45 @@
+{
+  "task": 9332,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T21:03:19+00:00",
+  "original_statement_sha": "fa4de8e7680355da",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "For ClickHouse and Snowflake, only a bare, unquoted `ALL` (any letter case) that is the only sort key of a query's `ORDER BY` should be read as the sort-all keyword. Every other `ALL` stays a normal column reference. Expected results when reading ClickHouse/Snowflake and writing DuckDB:\n\n- ClickHouse `SELECT x, y FROM t ORDER BY all DESC` \u2192 `SELECT x, y FROM t ORDER BY ALL DESC`\n- Snowflake `SELECT x, y FROM t ORDER BY all DESC NULLS LAST` \u2192 `SELECT x, y FROM t ORDER BY ALL DESC`\n- Snowflake `SELECT * FROM t ORDER BY \"ALL\"` (quoted identifier) \u2192 `SELECT * FROM t ORDER BY \"ALL\"`\n- ClickHouse `SELECT * FROM t ORDER BY t.ALL` (qualified) \u2192 `SELECT * FROM t ORDER BY t.\"ALL\"`\n- ClickHouse `SELECT * FROM t ORDER BY ALL DESC, x` (more than one sort key) \u2192 `SELECT * FROM t ORDER BY \"ALL\" DESC, x`\n- ClickHouse `SELECT * FROM t ORDER BY x, ALL` \u2192 `SELECT * FROM t ORDER BY x, \"ALL\"`\n- ClickHouse `SELECT ROW_NUMBER() OVER (ORDER BY ALL) FROM t` (ORDER BY inside a window) \u2192 `SELECT ROW_NUMBER() OVER (ORDER BY \"ALL\") FROM t`\n\nDuckDB's current behavior must not change: `SELECT ARRAY_AGG(x ORDER BY ALL) FROM t` should still round-trip unchanged in DuckDB.",
+  "issue_body": "ClickHouse and Snowflake both support `ORDER BY ALL`, which sorts by every column in the select list. See the [ClickHouse docs](https://clickhouse.com/docs/sql-reference/statements/select/order-by) and the [Snowflake docs](https://docs.snowflake.com/en/sql-reference/constructs/order-by). sqlglot sets `SUPPORTS_ORDER_BY_ALL` only for DuckDB, Spark/Databricks and SingleStore, so it parses `ALL` as a column for these two dialects and quotes it on output:\n\n```python\nimport sqlglot\nsqlglot.transpile(\"SELECT x, y FROM t ORDER BY ALL\", read=\"clickhouse\", write=\"duckdb\")\n# ['SELECT x, y FROM t ORDER BY \"ALL\"']\nsqlglot.transpile(\"SELECT x, y FROM t ORDER BY ALL\", read=\"snowflake\", write=\"duckdb\")\n# ['SELECT x, y FROM t ORDER BY \"ALL\"']\n```\n\nThe source query runs on ClickHouse (checked with chDB 26.11). The output fails on DuckDB 2.0.1 with `Binder Error: Referenced column \"ALL\" not found in FROM clause!`. Expected output:\n\n```sql\nSELECT x, y FROM t ORDER BY ALL\n```\n\nSuggested fix: set `SUPPORTS_ORDER_BY_ALL = True` for ClickHouse and Snowflake, with tests in `tests/dialects/test_dialect.py::test_order_by`: https://github.com/BenchBox-dev/benchbox-sqlglot/commit/11305387585a52dc51de193e44779c310b62c1e8. With it, both examples write `ORDER BY ALL`, and the DuckDB output returns the same rows as ClickHouse. The full test suite has no new failures against main. I could not run it on Snowflake, so that part relies on Snowflake's documentation.\n\nThis replaces #9310, whose PostgreSQL example was a mistake. I can't open a pull request here because the repository accepts them only from collaborators, so the fix is linked above in case it helps. I found this while running BenchBox benchmarks. The issue and fix were drafted with Claude.\n\n**More detail on the expected behavior**\n\nFor ClickHouse and Snowflake, only a bare, unquoted `ALL` (any letter case) that is the only sort key of a query's `ORDER BY` should be read as the sort-all keyword. Every other `ALL` stays a normal column reference. Expected results when reading ClickHouse/Snowflake and writing DuckDB:\n\n- ClickHouse `SELECT x, y FROM t ORDER BY all DESC` \u2192 `SELECT x, y FROM t ORDER BY ALL DESC`\n- Snowflake `SELECT x, y FROM t ORDER BY all DESC NULLS LAST` \u2192 `SELECT x, y FROM t ORDER BY ALL DESC`\n- Snowflake `SELECT * FROM t ORDER BY \"ALL\"` (quoted identifier) \u2192 `SELECT * FROM t ORDER BY \"ALL\"`\n- ClickHouse `SELECT * FROM t ORDER BY t.ALL` (qualified) \u2192 `SELECT * FROM t ORDER BY t.\"ALL\"`\n- ClickHouse `SELECT * FROM t ORDER BY ALL DESC, x` (more than one sort key) \u2192 `SELECT * FROM t ORDER BY \"ALL\" DESC, x`\n- ClickHouse `SELECT * FROM t ORDER BY x, ALL` \u2192 `SELECT * FROM t ORDER BY x, \"ALL\"`\n- ClickHouse `SELECT ROW_NUMBER() OVER (ORDER BY ALL) FROM t` (ORDER BY inside a window) \u2192 `SELECT ROW_NUMBER() OVER (ORDER BY \"ALL\") FROM t`\n\nDuckDB's current behavior must not change: `SELECT ARRAY_AGG(x ORDER BY ALL) FROM t` should still round-trip unchanged in DuckDB.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "For ClickHouse and Snowflake, only a bare, unquoted `ALL` (any letter case) that is the only sort key of a query's `ORDER BY` should be read as the sort-all keyword. Every other `ALL` stays a normal column reference. Expected results when reading ClickHouse/Snowflake and writing DuckDB:\n\n- ClickHouse `SELECT x, y FROM t ORDER BY all DESC` \u2192 `SELECT x, y FROM t ORDER BY ALL DESC`\n- Snowflake `SELECT x, y FROM t ORDER BY all DESC NULLS LAST` \u2192 `SELECT x, y FROM t ORDER BY ALL DESC`\n- Snowflake `SELECT * FROM t ORDER BY \"ALL\"` (quoted identifier) \u2192 `SELECT * FROM t ORDER BY \"ALL\"`\n- ClickHouse `SELECT * FROM t ORDER BY t.ALL` (qualified) \u2192 `SELECT * FROM t ORDER BY t.\"ALL\"`\n- ClickHouse `SELECT * FROM t ORDER BY ALL DESC, x` (more than one sort key) \u2192 `SELECT * FROM t ORDER BY \"ALL\" DESC, x`\n- ClickHouse `SELECT * FROM t ORDER BY x, ALL` \u2192 `SELECT * FROM t ORDER BY x, \"ALL\"`\n- ClickHouse `SELECT ROW_NUMBER() OVER (ORDER BY ALL) FROM t` (ORDER BY inside a window) \u2192 `SELECT ROW_NUMBER() OVER (ORDER BY \"ALL\") FROM t`\n\nDuckDB's current behavior must not change: `SELECT ARRAY_AGG(x ORDER BY ALL) FROM t` should still round-trip unchanged in DuckDB.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_duckdb.py::TestDuckDB.test_order_by_all",
+          "added": "Says that only a bare, unquoted ALL (any case) that is the only query-level sort key becomes the keyword in ClickHouse/Snowflake. Lists the expected DuckDB output for lowercase all with DESC / NULLS LAST, quoted \"ALL\", qualified t.ALL, ALL mixed with other keys, and window OVER (ORDER BY ALL), which all stay quoted columns except the first two. Also says DuckDB ARRAY_AGG(x ORDER BY ALL) must still round-trip unchanged."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.1290156,
+      "check": {
+        "units": {
+          "tests/dialects/test_dialect.py::TestDialect.test_order_by": {
+            "specified": true,
+            "reason": "The issue asks for ClickHouse and Snowflake to read a bare ORDER BY ALL as the sort-all keyword, and suggests setting SUPPORTS_ORDER_BY_ALL for those dialects, as DuckDB, Spark and SingleStore already do. In this repo that flag is checked in parser._parse_ordered, which replaces the sort key with exp.var(\"ALL\"). So the hidden test's exp.Var assertion is what the existing mechanism produces once the flag is set for clickhouse, snowflake and databricks. Databricks already inherits the Spark flag, and the default dialect is unchanged. The assertion is therefore a consequence of the issue's requested behavior, not a new interface."
+          },
+          "tests/dialects/test_duckdb.py::TestDuckDB.test_order_by_all": {
+            "specified": true,
+            "reason": "The issue lists every behaviour the hidden test asserts: bare ALL as the sole sort key (any case) becomes sort-all for ClickHouse and Snowflake, while quoted, qualified, multi-key and window-scoped ALL remain quoted column references. It also states DuckDB's ARRAY_AGG round-trip must not change. The failure (ORDER BY \"all\" DESC instead of ORDER BY ALL DESC) is the bug the issue describes, and the current parser's _parse_ordered only enables the ALL keyword when SUPPORTS_ORDER_BY_ALL is set, which is False for ClickHouse and Snowflake. A reasonable fix that enables the flag and adds the quoting/qualification/sole-key checks would pass the test."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0168798
+      }
+    }
+  ],
+  "statement_sha": "73226230f073dd16"
+}

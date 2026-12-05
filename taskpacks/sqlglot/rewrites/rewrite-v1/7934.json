@@ -1,0 +1,41 @@
+{
+  "task": 7934,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:10:16+00:00",
+  "original_statement_sha": "40518664620e969d",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Trino's inline function syntax should parse and round-trip in the Trino dialect. The `FUNCTION` keyword stays in the output, and the function name in the definition keeps its original case. Expected Trino output for each input:\n\n1. The example above (multi-line, `int`) \u2192 `WITH FUNCTION f(num INTEGER) RETURNS INTEGER RETURN num SELECT F(1)`. That output string should also round-trip unchanged.\n2. Several functions separated by commas, where one function has no parameters, should round-trip unchanged:\n   `WITH FUNCTION hello(name VARCHAR) RETURNS VARCHAR RETURN FORMAT('Hello %s!', name), FUNCTION bye() RETURNS VARCHAR RETURN 'Bye!' SELECT HELLO('Finn') || BYE()`\n3. A `WITH FUNCTION` clause followed by a normal `WITH` clause should round-trip unchanged:\n   `WITH FUNCTION doubled(x INTEGER) RETURNS INTEGER RETURN x * 2 WITH t AS (SELECT 3 AS v) SELECT DOUBLED(v) FROM t`\n4. A `WITH FUNCTION` clause followed by `WITH RECURSIVE` should round-trip unchanged:\n   `WITH FUNCTION f(x INTEGER) RETURNS INTEGER RETURN x WITH RECURSIVE t(n) AS (SELECT 1 AS n) SELECT F(n) FROM t`\n5. `function` can still be used as an ordinary CTE name, with or without a column list. Both of these should round-trip unchanged:\n   - `WITH function AS (SELECT 1 AS x) SELECT x FROM function`\n   - `WITH function(x) AS (SELECT 1) SELECT x FROM function`",
+  "issue_body": "We are using a CTE UDF in a complex Trino query. Parsing that CTE UDF with SQLGlot (26.25.3)  results in a ParseError exception. A normal UDF and a normal CTE query parses as expected.\n\n```\nWITH FUNCTION f(num int)\n    RETURNS int\n    RETURN num\nSELECT f(1);\n```\n`sqlglot.parse_one(sql, dialect=\"trino\")`\n\n```\nsqlglot.errors.ParseError: Expecting (. Line 1, Col: 15.\n  WITH FUNCTION f(num int)\n    RETURNS int\n    RETURN num\nSELECT f(1);\n```\n\n**More detail on the expected behavior**\n\nTrino's inline function syntax should parse and round-trip in the Trino dialect. The `FUNCTION` keyword stays in the output, and the function name in the definition keeps its original case. Expected Trino output for each input:\n\n1. The example above (multi-line, `int`) \u2192 `WITH FUNCTION f(num INTEGER) RETURNS INTEGER RETURN num SELECT F(1)`. That output string should also round-trip unchanged.\n2. Several functions separated by commas, where one function has no parameters, should round-trip unchanged:\n   `WITH FUNCTION hello(name VARCHAR) RETURNS VARCHAR RETURN FORMAT('Hello %s!', name), FUNCTION bye() RETURNS VARCHAR RETURN 'Bye!' SELECT HELLO('Finn') || BYE()`\n3. A `WITH FUNCTION` clause followed by a normal `WITH` clause should round-trip unchanged:\n   `WITH FUNCTION doubled(x INTEGER) RETURNS INTEGER RETURN x * 2 WITH t AS (SELECT 3 AS v) SELECT DOUBLED(v) FROM t`\n4. A `WITH FUNCTION` clause followed by `WITH RECURSIVE` should round-trip unchanged:\n   `WITH FUNCTION f(x INTEGER) RETURNS INTEGER RETURN x WITH RECURSIVE t(n) AS (SELECT 1 AS n) SELECT F(n) FROM t`\n5. `function` can still be used as an ordinary CTE name, with or without a column list. Both of these should round-trip unchanged:\n   - `WITH function AS (SELECT 1 AS x) SELECT x FROM function`\n   - `WITH function(x) AS (SELECT 1) SELECT x FROM function`\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Trino's inline function syntax should parse and round-trip in the Trino dialect. The `FUNCTION` keyword stays in the output, and the function name in the definition keeps its original case. Expected Trino output for each input:\n\n1. The example above (multi-line, `int`) \u2192 `WITH FUNCTION f(num INTEGER) RETURNS INTEGER RETURN num SELECT F(1)`. That output string should also round-trip unchanged.\n2. Several functions separated by commas, where one function has no parameters, should round-trip unchanged:\n   `WITH FUNCTION hello(name VARCHAR) RETURNS VARCHAR RETURN FORMAT('Hello %s!', name), FUNCTION bye() RETURNS VARCHAR RETURN 'Bye!' SELECT HELLO('Finn') || BYE()`\n3. A `WITH FUNCTION` clause followed by a normal `WITH` clause should round-trip unchanged:\n   `WITH FUNCTION doubled(x INTEGER) RETURNS INTEGER RETURN x * 2 WITH t AS (SELECT 3 AS v) SELECT DOUBLED(v) FROM t`\n4. A `WITH FUNCTION` clause followed by `WITH RECURSIVE` should round-trip unchanged:\n   `WITH FUNCTION f(x INTEGER) RETURNS INTEGER RETURN x WITH RECURSIVE t(n) AS (SELECT 1 AS n) SELECT F(n) FROM t`\n5. `function` can still be used as an ordinary CTE name, with or without a column list. Both of these should round-trip unchanged:\n   - `WITH function AS (SELECT 1 AS x) SELECT x FROM function`\n   - `WITH function(x) AS (SELECT 1) SELECT x FROM function`",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_trino.py::TestTrino.test_inline_udf",
+          "added": "Gave the exact Trino output for each input: the original example in normalized form; several comma-separated functions, including one with no parameters; WITH FUNCTION followed by WITH and by WITH RECURSIVE; and `function` used as an ordinary CTE name, with and without a column list."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.10744900000000002,
+      "check": {
+        "units": {
+          "tests/dialects/test_trino.py::TestTrino.test_inline_udf": {
+            "specified": true,
+            "reason": "The issue lists the exact expected Trino output for each of the test's inputs: the single-function example with int normalized to INTEGER and F(1) uppercased, the comma-separated functions with a zero-arg function, the WITH FUNCTION followed by WITH and by WITH RECURSIVE cases, and the two uses of function as a CTE name. Each expected string in the hidden test matches the issue. The failure before the fix is the parser rejecting WITH FUNCTION (it expects a CTE name followed by a parenthesis), which is the bug the issue describes. Normalization behaviors such as int\u2192INTEGER are already how the generator handles types, so a reasonable fix produces the same output. Nothing in the test goes beyond what the issue states."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0179798
+      }
+    }
+  ],
+  "statement_sha": "baaecd2afd6e387c"
+}

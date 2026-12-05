@@ -1,0 +1,87 @@
+{
+  "task": 5487,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:16:35+00:00",
+  "original_statement_sha": "c796710fd6746ff0",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "To be specific about which of the two outcomes I expect: Black should **format the file successfully, not refuse it**. After formatting, the cookie should still sit below line 2, where Python ignores it. This applies even when the file is pure ASCII and even when the encoding name is unknown. Everything else is formatted as usual. Expected results for `format_file_contents(src, fast=False, mode=DEFAULT_MODE)`:\n\n| input | output |\n|---|---|\n| `\"\\n\\n# -*- coding: latin-1 -*-\\nx  =  1\\n\"` | `\"\\n\\n# -*- coding: latin-1 -*-\\nx = 1\\n\"` |\n| `\"\\n\\n\\n\\n# -*- coding: latin-1 -*-\\nx  =  1\\n\"` | `\"\\n\\n# -*- coding: latin-1 -*-\\nx = 1\\n\"` |\n| `\"\\n\\n# comment\\n# vim: set fileencoding=cp1252 :\\nx  =  1\\n\"` | `\"\\n# comment\\n# vim: set fileencoding=cp1252 :\\nx = 1\\n\"` |\n| `\"\\n\\n# coding: unknown-encoding\\nx  =  1\\n\"` | `\"\\n\\n# coding: unknown-encoding\\nx = 1\\n\"` |\n\nThe same applies to files on disk. Take a UTF-8 file containing `'\\n\\n# -*- coding: latin-1 -*-\\nx  =  \"\u00e9\"\\n'`, either with no BOM or with a leading UTF-8 BOM. Running `format_file_in_place(path, fast=False, mode=DEFAULT_MODE, write_back=WriteBack.YES)` should return `True` and raise no error. Afterwards the file should contain exactly its original prefix (nothing, or the BOM), followed by `'\\n\\n# -*- coding: latin-1 -*-\\nx = \"\u00e9\"\\n'` encoded as UTF-8.",
+  "issue_body": "**Describe the bug**\n\nIf a file starts with blank lines and has a coding cookie on line 3 or later then python ignores that cookie and reads the file as utf-8. Black removes the leading blank lines so the cookie ends up on line 1 where python does read it. The file is still written back as utf-8 though so any non ascii text gets decoded differently the next time it runs\n\nThe AST safety check doesnt catch it because it compares the decoded text and there the cookie is just a comment. Black exits 0 and says the file was reformatted\n\n**To Reproduce**\n\nFor example, take this code (saved as utf-8)\n\n```python\n\n\n# -*- coding: latin-1 -*-\nx = \"\u00e9\"\nprint(repr(x), len(x))\n```\n\nAnd run it with these arguments\n\n```sh\n$ python file.py\n'\u00e9' 1\n$ black file.py\nreformatted file.py\n$ echo $?\n0\n$ python file.py\n'\u00c3\u00a9' 2\n```\n\nSame thing with a vim modeline like `# vim: set fileencoding=cp1252 :` and with `# coding: ascii` the file stops importing at all (SyntaxError: encoding problem: ascii). It also happens through stdin with `--stdin-filename`, with `--fast`, with `--line-ranges` and through blackd\n\n**Expected behavior**\n\nBlack shouldnt change what the file means. It should either keep the file decoding the same way or refuse to format it with an error like it does when the AST check fails\n\n**Environment**\n\n- Black's version: main (a7c2368)\n- OS and Python version: Linux (WSL2) Python 3.14.4 and also checked on 3.13\n\n**Additional context**\n\nThe blank lines get removed by `EmptyLineTracker` (no empty lines before the first line in the file) and the encoding used to write the file comes from `decode_bytes` which only looks at the first two lines of the original. Nothing checks that the output still decodes back to the same text\n\nIf the file is plain ascii nothing actually changes so those cases are fine. It only breaks when there is non ascii text or when the file has a utf-8 BOM\n\nHappy to open a PR for this. I have a fix that refuses to format only when the output wouldnt decode back to the same text plus tests for it\n\n**More detail on the expected behavior**\n\nTo be specific about which of the two outcomes I expect: Black should **format the file successfully, not refuse it**. After formatting, the cookie should still sit below line 2, where Python ignores it. This applies even when the file is pure ASCII and even when the encoding name is unknown. Everything else is formatted as usual. Expected results for `format_file_contents(src, fast=False, mode=DEFAULT_MODE)`:\n\n| input | output |\n|---|---|\n| `\"\\n\\n# -*- coding: latin-1 -*-\\nx  =  1\\n\"` | `\"\\n\\n# -*- coding: latin-1 -*-\\nx = 1\\n\"` |\n| `\"\\n\\n\\n\\n# -*- coding: latin-1 -*-\\nx  =  1\\n\"` | `\"\\n\\n# -*- coding: latin-1 -*-\\nx = 1\\n\"` |\n| `\"\\n\\n# comment\\n# vim: set fileencoding=cp1252 :\\nx  =  1\\n\"` | `\"\\n# comment\\n# vim: set fileencoding=cp1252 :\\nx = 1\\n\"` |\n| `\"\\n\\n# coding: unknown-encoding\\nx  =  1\\n\"` | `\"\\n\\n# coding: unknown-encoding\\nx = 1\\n\"` |\n\nThe same applies to files on disk. Take a UTF-8 file containing `'\\n\\n# -*- coding: latin-1 -*-\\nx  =  \"\u00e9\"\\n'`, either with no BOM or with a leading UTF-8 BOM. Running `format_file_in_place(path, fast=False, mode=DEFAULT_MODE, write_back=WriteBack.YES)` should return `True` and raise no error. Afterwards the file should contain exactly its original prefix (nothing, or the BOM), followed by `'\\n\\n# -*- coding: latin-1 -*-\\nx = \"\u00e9\"\\n'` encoded as UTF-8.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "To be specific about which of the two outcomes I expect: Black should **format the file successfully** and keep the cookie ignored. It should do that by keeping only as many leading blank lines as are needed for the cookie to stay on line 3. That means at most two blank lines, and fewer if other lines already come before the cookie. This applies even when the file is pure ASCII, and even when the encoding name is unknown. Everything else is formatted as usual. Expected results for `format_file_contents(src, fast=False, mode=DEFAULT_MODE)`:\n\n| input | output |\n|---|---|\n| `\"\\n\\n# -*- coding: latin-1 -*-\\nx  =  1\\n\"` | `\"\\n\\n# -*- coding: latin-1 -*-\\nx = 1\\n\"` |\n| `\"\\n\\n\\n\\n# -*- coding: latin-1 -*-\\nx  =  1\\n\"` | `\"\\n\\n# -*- coding: latin-1 -*-\\nx = 1\\n\"` |\n| `\"\\n\\n# comment\\n# vim: set fileencoding=cp1252 :\\nx  =  1\\n\"` | `\"\\n# comment\\n# vim: set fileencoding=cp1252 :\\nx = 1\\n\"` |\n| `\"\\n\\n# coding: unknown-encoding\\nx  =  1\\n\"` | `\"\\n\\n# coding: unknown-encoding\\nx = 1\\n\"` |\n\nThe same applies to files on disk. Take a UTF-8 file containing `'\\n\\n# -*- coding: latin-1 -*-\\nx  =  \"\u00e9\"\\n'`, either without a BOM or with a leading UTF-8 BOM. `format_file_in_place(path, fast=False, mode=DEFAULT_MODE, write_back=WriteBack.YES)` should return `True`. The file should then contain exactly the original prefix (no BOM, or the BOM) followed by `'\\n\\n# -*- coding: latin-1 -*-\\nx = \"\u00e9\"\\n'` encoded as UTF-8. Black should not raise an error for this file.",
+      "units_addressed": [
+        {
+          "key": "tests/test_black.py::BlackTestCase.test_ignored_encoding_declaration_stays_ignored",
+          "added": "Says to format rather than refuse, keeping at most two leading blank lines so the cookie stays on line 3, with the four exact input/output cases (two blank lines kept, four reduced to two, one kept before a comment when the modeline is on line 4, unknown encoding treated the same)."
+        },
+        {
+          "key": "tests/test_black.py::BlackTestCase.test_ignored_encoding_declaration_stays_ignored_in_file",
+          "added": "Says that format_file_in_place returns True for the non-ASCII latin-1 cookie file, with or without a BOM, and that the exact bytes written back keep the BOM (if any) and the two blank lines, encoded as UTF-8."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.06531300000000001,
+      "check": {
+        "units": {
+          "tests/test_black.py::BlackTestCase.test_ignored_encoding_declaration_stays_ignored": {
+            "specified": true,
+            "reason": "The issue explicitly requires keeping only as many leading blank lines as needed to keep the cookie on line 3 (at most two, fewer if other lines precede it), applying even to ASCII files and unknown encoding names. Its expected-results table lists the same four input/output pairs as the hidden test. The failure before the fix (both blank lines stripped) is exactly the bug described, so a competent fix following the issue would pass this test."
+          },
+          "tests/test_black.py::BlackTestCase.test_ignored_encoding_declaration_stays_ignored_in_file": {
+            "specified": true,
+            "reason": "The issue explicitly says Black should format the file successfully, keep the coding cookie on line 3 by keeping at most two leading blank lines (fewer if other lines precede the cookie), and that this applies to files on disk with or without a UTF-8 BOM, with format_file_in_place returning True and no error. The hidden test checks exactly this: for a latin-1 cookie on line 3 with two leading blank lines, the output keeps \"\\n\\n\" and formats `x  =  \"\u00e9\"` to `x = \"\u00e9\"`, with and without a BOM. The failure before the fix (leading blank lines dropped, cookie moved to line 1) is the bug the issue describes. Nothing in the test requires an unstated name or message."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [
+          {
+            "text": "It should do that by keeping only as many leading blank lines as are needed for the cookie to stay on line 3. That means at most two blank lines, and fewer if other lines already come before the cookie.",
+            "why": "Describes the implementation technique (retain up to two leading blank lines) rather than only input/output behavior, mirroring the merged fix's approach."
+          }
+        ],
+        "passed": false,
+        "hint_cost_usd": 0.012035800000000001
+      }
+    },
+    {
+      "attempt": 2,
+      "addition": "To be specific about which of the two outcomes I expect: Black should **format the file successfully, not refuse it**. After formatting, the cookie should still sit below line 2, where Python ignores it. This applies even when the file is pure ASCII and even when the encoding name is unknown. Everything else is formatted as usual. Expected results for `format_file_contents(src, fast=False, mode=DEFAULT_MODE)`:\n\n| input | output |\n|---|---|\n| `\"\\n\\n# -*- coding: latin-1 -*-\\nx  =  1\\n\"` | `\"\\n\\n# -*- coding: latin-1 -*-\\nx = 1\\n\"` |\n| `\"\\n\\n\\n\\n# -*- coding: latin-1 -*-\\nx  =  1\\n\"` | `\"\\n\\n# -*- coding: latin-1 -*-\\nx = 1\\n\"` |\n| `\"\\n\\n# comment\\n# vim: set fileencoding=cp1252 :\\nx  =  1\\n\"` | `\"\\n# comment\\n# vim: set fileencoding=cp1252 :\\nx = 1\\n\"` |\n| `\"\\n\\n# coding: unknown-encoding\\nx  =  1\\n\"` | `\"\\n\\n# coding: unknown-encoding\\nx = 1\\n\"` |\n\nThe same applies to files on disk. Take a UTF-8 file containing `'\\n\\n# -*- coding: latin-1 -*-\\nx  =  \"\u00e9\"\\n'`, either with no BOM or with a leading UTF-8 BOM. Running `format_file_in_place(path, fast=False, mode=DEFAULT_MODE, write_back=WriteBack.YES)` should return `True` and raise no error. Afterwards the file should contain exactly its original prefix (nothing, or the BOM), followed by `'\\n\\n# -*- coding: latin-1 -*-\\nx = \"\u00e9\"\\n'` encoded as UTF-8.",
+      "units_addressed": [
+        {
+          "key": "tests/test_black.py::BlackTestCase.test_ignored_encoding_declaration_stays_ignored",
+          "added": "Black should format the file rather than refuse it, with the cookie staying below line 2. Includes exact input/output for four cases: two blank lines, four blank lines, a comment followed by a vim modeline, and an unknown encoding."
+        },
+        {
+          "key": "tests/test_black.py::BlackTestCase.test_ignored_encoding_declaration_stays_ignored_in_file",
+          "added": "format_file_in_place with WriteBack.YES returns True and raises no error. The exact resulting bytes are given for the file both without a BOM and with a UTF-8 BOM, and the prefix is preserved."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.066941,
+      "check": {
+        "units": {
+          "tests/test_black.py::BlackTestCase.test_ignored_encoding_declaration_stays_ignored": {
+            "specified": true,
+            "reason": "The issue gives an explicit table of inputs and expected outputs for format_file_contents(src, fast=False, mode=DEFAULT_MODE), and the hidden test checks exactly those four cases. The rule behind them is stated: after formatting, the coding cookie must still sit below line 2, where Python ignores it. The test's failure (leading blank lines fully removed, cookie moved to line 1) is the bug the issue describes. The expected outputs follow from that rule and the table, so a reasonable fix that meets the issue's stated outcome would pass."
+          },
+          "tests/test_black.py::BlackTestCase.test_ignored_encoding_declaration_stays_ignored_in_file": {
+            "specified": true,
+            "reason": "The issue's \"More detail on the expected behavior\" section explicitly chooses the outcome: Black should format the file successfully rather than refuse, keep the coding cookie below line 2 so Python ignores it, and the on-disk case should return True with the file containing its original prefix (nothing or the BOM) followed by the expected text, encoded as UTF-8. It names the same input, the same expected output (`'\\n\\n# -*- coding: latin-1 -*-\\nx = \"\u00e9\"\\n'`), and the BOM variant. The failure shown (leading blank lines removed so the cookie lands on line 1) is exactly the bug the issue describes. Nothing in the test depends on an unstated message, name or option."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0107118
+      }
+    }
+  ],
+  "statement_sha": "9bd2fb75183a611e"
+}

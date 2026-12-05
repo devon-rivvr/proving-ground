@@ -1,0 +1,75 @@
+{
+  "task": 8156,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:15:45+00:00",
+  "original_statement_sha": "8c323206fddb47b6",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected behavior:\n\n- `a ? b` (read postgres) should parse into an expression of class `exp.JSONBContainsTopKey` and round-trip as `a ? b`.\n- `x ? y` (read postgres) should be written as `x ? y` in both the default dialect (`\"\"`) and postgres. It should not become `JSONB_CONTAINS(x, y)`.\n- `JSONB_CONTAINS(x, y)` (read postgres) should still parse to `exp.JSONBContains` and round-trip unchanged in Postgres as `JSONB_CONTAINS(x, y)`. It should not become `x ? y`.\n- `a @> b` (read postgres) should still parse to `exp.ArrayContainsAll` and round-trip as `a @> b`.",
+  "issue_body": "In PostgreSQL, `jsonb_contains(x, y)` implements JSONB containment and is equivalent to `x @> y`. SQLGlot instead generates `x ? y`, which tests whether the text value `y` exists as a top-level key or array element in `x`.\n\n**Fully reproducible code snippet**\n\n```python\nimport sqlglot\n\nsql = \"SELECT jsonb_contains(x, y)\"\nprint(sqlglot.parse_one(sql, read=\"postgres\").sql(dialect=\"postgres\"))\n```\n\nActual:\n\n```\nSELECT x ? y\n```\n\nExpected:\n\n```\nSELECT x @> y\n```\n\nPreserving `jsonb_contains(x, y)` would also be semantically correct.\n\nThe behavior is not specific to `read=\"postgres\"`. The default, Postgres, and DuckDB parsers all produce `exp.JSONBContains` for the function call, and the Postgres generator emits `?` for that node.\n\n## Why this is incorrect\n\nA well-typed containment call has a JSONB right-hand side:\n\n```python\nimport sqlglot\n\nsql = \"\"\"SELECT jsonb_contains('{\"a\": 1}'::jsonb, '{\"a\": 1}'::jsonb)\"\"\"\nprint(sqlglot.transpile(sql, read=\"postgres\", write=\"postgres\")[0])\n```\n\nSQLGlot generates:\n\n```\nSELECT CAST('{\"a\": 1}' AS JSONB) ? CAST('{\"a\": 1}' AS JSONB)\n```\n\nOn PostgreSQL 17.10, the original expression returns `true`, while the generated expression fails because `?` accepts `text`, not `jsonb`:\n\n```sql\nSELECT jsonb_contains('{\"a\": 1}'::jsonb, '{\"a\": 1}'::jsonb);\n-- t\n\nSELECT CAST('{\"a\": 1}' AS JSONB) ? CAST('{\"a\": 1}' AS JSONB);\n-- ERROR:  operator does not exist: jsonb ? jsonb\n```\n\n**Official Documentation**\n\nPostgreSQL documents [`@>` as containment and `?` as top-level existence](https://www.postgresql.org/docs/current/functions-json.html). The [containment documentation](https://www.postgresql.org/docs/current/datatype-json.html#JSON-CONTAINMENT) also describes these as distinct operations. PostgreSQL's catalogs map `jsonb_contains` to `@>` and `jsonb_exists` to `?`.\n\nThe operators themselves are unaffected: both `x @> y` and `x ? y` round-trip correctly.\n\n## Cause\n\n`exp.JSONBContains` is a `Func` named `JSONB_CONTAINS` (`sqlglot/expressions/json.py`), so the shared function parser maps `jsonb_contains(...)` to that node.\n\nSeparately, the Postgres parser also represents the `?` operator as `exp.JSONBContains`, and the Postgres generator emits `?` for every `exp.JSONBContains`. The AST therefore cannot distinguish a parsed `jsonb_contains(...)` call from a parsed `?` operator.\n\nBy contrast, PostgreSQL's `@>` operator is represented as `exp.ArrayContainsAll`.\n\n## Suggested direction\n\nOverride the inherited Postgres function mapping for `JSONB_CONTAINS` so that the function call builds the same node as `@>`. This lets Postgres output canonicalize `jsonb_contains(x, y)` to `x @> y` without changing how a real `x ? y` operator is represented or generated.\n\nDo not emit `@>` for every `JSONBContains`. That would change real `?` queries.\n\n---\n\n*Investigated with LLM assistance; reproduced against SQLGlot `main` at `aa3e8f2de` (`30.17.1.dev2`) and verified against PostgreSQL 17.10.*\n\n**More detail on the expected behavior**\n\nExpected behavior:\n\n- `a ? b` (read postgres) should parse into an expression of class `exp.JSONBContainsTopKey` and round-trip as `a ? b`.\n- `x ? y` (read postgres) should be written as `x ? y` in both the default dialect (`\"\"`) and postgres. It should not become `JSONB_CONTAINS(x, y)`.\n- `JSONB_CONTAINS(x, y)` (read postgres) should still parse to `exp.JSONBContains` and round-trip unchanged in Postgres as `JSONB_CONTAINS(x, y)`. It should not become `x ? y`.\n- `a @> b` (read postgres) should still parse to `exp.ArrayContainsAll` and round-trip as `a @> b`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "On reflection, the cleaner way to keep the two operations apart is to give the `?` operator its own AST node, instead of re-routing the function call. Expected behavior:\n\n- The Postgres `?` operator should parse into a new expression class, `exp.JSONBContainsTopKey`. This sits next to the existing `exp.JSONBContainsAnyTopKeys` (`?|`) and `exp.JSONBContainsAllTopKeys` (`?&`). Like those, it should be written as the infix operator in every dialect, including the default one:\n  - `a ? b` (read postgres) \u2192 `exp.JSONBContainsTopKey`, round-trips as `a ? b`\n  - `x ? y` (read postgres) \u2192 write `\"\"` (default dialect): `x ? y`; write postgres: `x ? y`\n- `JSONB_CONTAINS(x, y)` (read postgres) should still parse to `exp.JSONBContains` and round-trip unchanged in Postgres as `JSONB_CONTAINS(x, y)`. It should not become `x ? y`.\n- `a @> b` (read postgres) should still parse to `exp.ArrayContainsAll` and round-trip as `a @> b`.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+          "added": "Named the new node exp.JSONBContainsTopKey for the `?` operator. Specified that the default dialect writes `x ? y` as `x ? y`. Specified that JSONB_CONTAINS(x, y) stays exp.JSONBContains and round-trips verbatim in postgres, and that `a @> b` stays exp.ArrayContainsAll."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.2291006,
+      "check": {
+        "units": {
+          "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+            "specified": true,
+            "reason": "The diff adds three checks: `x ? y` must generate `x ? y` in the default dialect, `JSONB_CONTAINS(x, y)` must parse to `exp.JSONBContains`, and `a ? b` must parse to `exp.JSONBContainsTopKey`. The issue spells out each of these: the default-dialect infix output, the function node staying `JSONBContains`, and the new `exp.JSONBContainsTopKey` class name. The `a @> b` to `exp.ArrayContainsAll` check matches existing behavior that the issue says to keep. The failure before the fix (`'JSONB_CONTAINS(x, y)' != 'x ? y'`) is exactly the default-dialect output the issue asks to change. Nothing in the diff depends on an unstated message or option, so a reasonable fix can pass it."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [
+          {
+            "text": "On reflection, the cleaner way to keep the two operations apart is to give the `?` operator its own AST node, instead of re-routing the function call.",
+            "why": "This prescribes the implementation approach (a new AST node for `?` rather than remapping the function), which is a design and technique hint and not an input/output behavior."
+          },
+          {
+            "text": "This sits next to the existing `exp.JSONBContainsAnyTopKeys` (`?|`) and `exp.JSONBContainsAllTopKeys` (`?&`).",
+            "why": "This tells the agent where to put the new class and which existing classes to copy, which is guidance on the implementation."
+          }
+        ],
+        "passed": false,
+        "hint_cost_usd": 0.0206078
+      }
+    },
+    {
+      "attempt": 2,
+      "addition": "Expected behavior:\n\n- `a ? b` (read postgres) should parse into an expression of class `exp.JSONBContainsTopKey` and round-trip as `a ? b`.\n- `x ? y` (read postgres) should be written as `x ? y` in both the default dialect (`\"\"`) and postgres. It should not become `JSONB_CONTAINS(x, y)`.\n- `JSONB_CONTAINS(x, y)` (read postgres) should still parse to `exp.JSONBContains` and round-trip unchanged in Postgres as `JSONB_CONTAINS(x, y)`. It should not become `x ? y`.\n- `a @> b` (read postgres) should still parse to `exp.ArrayContainsAll` and round-trip as `a @> b`.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+          "added": "States that `?` parses to exp.JSONBContainsTopKey, that `x ? y` is written as `x ? y` in the default and postgres dialects, that JSONB_CONTAINS(x, y) stays exp.JSONBContains and round-trips unchanged, and that `a @> b` stays exp.ArrayContainsAll."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.213553,
+      "check": {
+        "units": {
+          "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+            "specified": true,
+            "reason": "The diff changes the expected output of `x ? y` from JSONB_CONTAINS(x, y) to `x ? y` in the default dialect, which the issue states as expected. It adds identity checks that JSONB_CONTAINS(x, y) parses to exp.JSONBContains, that `a ? b` parses to exp.JSONBContainsTopKey, and that `a @> b` parses to exp.ArrayContainsAll. The issue spells out each of these, including the JSONBContainsTopKey class name, which does not yet exist in the repo but is given explicitly. The failure before the fix is the `x ? y` output mismatch the issue describes. Nothing in the diff depends on an unstated message, option or name."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0168398
+      }
+    }
+  ],
+  "statement_sha": "2d4a77d188958956"
+}

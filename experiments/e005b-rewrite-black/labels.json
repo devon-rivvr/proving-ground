@@ -1,0 +1,457 @@
+{
+ "4881": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_wrap_comprehension_in.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_wrap_comprehension_in]"
+   ]
+  }
+ },
+ "5189": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtonoff_comment_only_with.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[fmtonoff_comment_only_with]"
+   ]
+  }
+ },
+ "5211": {
+  "tests/test_black.py::BlackTestCase.test_invalid_black_num_workers": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_invalid_black_num_workers"
+   ]
+  }
+ },
+ "5237": {
+  "tests/test_black.py::BlackTestCase.test_for_handled_unexpected_eof_error": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_for_handled_unexpected_eof_error"
+   ]
+  },
+  "tests/test_black.py::BlackTestCase.test_format_file_contents": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_format_file_contents"
+   ]
+  },
+  "tests/test_black.py::BlackTestCase.test_lib2to3_parse": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_lib2to3_parse"
+   ]
+  },
+  "tests/test_black.py::test_invalid_input_error_includes_path_location": {
+   "specified": true,
+   "tests": [
+    "tests.test_black::test_invalid_input_error_includes_path_location"
+   ]
+  },
+  "tests/test_blackd.py::BlackDTestCase.test_blackd_request_syntax_error": {
+   "specified": false,
+   "tests": [
+    "tests.test_blackd.BlackDTestCase::test_blackd_request_syntax_error"
+   ]
+  },
+  "tests/test_format.py::test_patma_invalid": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_patma_invalid"
+   ]
+  }
+ },
+ "5241": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/unstable_comment_on_optional_parens.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[unstable_comment_on_optional_parens]"
+   ]
+  }
+ },
+ "5259": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_symmetric_list_concatenation.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_symmetric_list_concatenation]"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_symmetric_list_concatenation_line_length.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_symmetric_list_concatenation_line_length]"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_symmetric_list_concatenation_skip_magic.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_symmetric_list_concatenation_skip_magic]"
+   ]
+  }
+ },
+ "5297": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/type_ignore_attribute_chain.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[type_ignore_attribute_chain]"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/type_ignore_attribute_chain_unstable.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[type_ignore_attribute_chain_unstable]"
+   ]
+  }
+ },
+ "5304": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_generator_parentheses.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_redundant_generator_parentheses]"
+   ]
+  }
+ },
+ "5383": {
+  "tests/test_black.py::test_fmt_off_reindent_reports_black_not_the_user": {
+   "specified": false,
+   "tests": [
+    "tests.test_black::test_fmt_off_reindent_reports_black_not_the_user"
+   ]
+  }
+ },
+ "5386": {
+  "tests/test_black.py::BlackTestCase.test_find_project_root_no_common_parent": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_find_project_root_no_common_parent"
+   ]
+  },
+  "tests/test_black.py::BlackTestCase.test_no_common_parent_warns_and_formats": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_no_common_parent_warns_and_formats"
+   ]
+  }
+ },
+ "5395": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/trailing_comment_after_optional_parens.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[trailing_comment_after_optional_parens]"
+   ]
+  }
+ },
+ "5401": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/fmtskip_paired_header.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[fmtskip_paired_header]"
+   ]
+  }
+ },
+ "5408": {
+  "tests/test_black.py::BlackTestCase.test_github_output_in_cli": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_github_output_in_cli"
+   ]
+  },
+  "tests/test_black.py::BlackTestCase.test_report_write_github_outputs": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_report_write_github_outputs"
+   ]
+  }
+ },
+ "5411": {
+  "tests/test_black.py::BlackTestCase.test_format_file_in_place_diff_without_stdout_buffer": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_format_file_in_place_diff_without_stdout_buffer"
+   ]
+  },
+  "tests/test_black.py::BlackTestCase.test_format_stdin_to_stdout_without_buffer": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_format_stdin_to_stdout_without_buffer"
+   ]
+  },
+  "tests/test_black.py::BlackTestCase.test_reformat_code_without_stdout_buffer": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_reformat_code_without_stdout_buffer"
+   ]
+  }
+ },
+ "5427": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_return_annotation_brackets_string.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_return_annotation_brackets_string]"
+   ]
+  }
+ },
+ "5434": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__regression.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_long_strings__regression]"
+   ]
+  }
+ },
+ "5449": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__duplicate_comments.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_long_strings__duplicate_comments]"
+   ]
+  }
+ },
+ "5475": {
+  "tests/test_black.py::TestDeFactoAPI.test_subscript_chain_long_line_performance": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.TestDeFactoAPI::test_subscript_chain_long_line_performance"
+   ]
+  }
+ },
+ "5487": {
+  "tests/test_black.py::BlackTestCase.test_ignored_encoding_declaration_stays_ignored": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_ignored_encoding_declaration_stays_ignored"
+   ]
+  },
+  "tests/test_black.py::BlackTestCase.test_ignored_encoding_declaration_stays_ignored_in_file": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_ignored_encoding_declaration_stays_ignored_in_file"
+   ]
+  }
+ },
+ "5515": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__regression.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_long_strings__regression]"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_raw_string_boundary.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_raw_string_boundary]"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_raw_string_merge.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_raw_string_merge]"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_raw_string_width.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_raw_string_width]"
+   ]
+  }
+ },
+ "5516": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_list_parentheses.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_redundant_list_parentheses]"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_top_level_parentheses.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_top_level_parentheses]"
+   ]
+  }
+ },
+ "5518": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_method_chain_comment.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_method_chain_comment]"
+   ]
+  }
+ },
+ "5539": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_redundant_comparison_parentheses.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_redundant_comparison_parentheses]"
+   ]
+  }
+ },
+ "5542": {
+  "tests/test_black.py::TestCaching.test_interrupted_run_is_not_reported_as_success": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[check-process-pool]",
+    "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[check-thread-pool]",
+    "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[diff-process-pool]",
+    "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[diff-thread-pool]",
+    "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[format-process-pool]",
+    "tests.test_black.TestCaching::test_interrupted_run_is_not_reported_as_success[format-thread-pool]"
+   ]
+  }
+ },
+ "5562": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__overloaded_operators.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_long_strings__overloaded_operators]"
+   ]
+  }
+ },
+ "5627": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_dict_values.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_long_dict_values]"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_long_strings]"
+   ]
+  }
+ },
+ "5634": {
+  "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_formats_preceding_code_and_preserves_trailing": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_fmt_off_unclosed_formats_preceding_code_and_preserves_trailing"
+   ]
+  },
+  "tests/test_black.py::BlackTestCase.test_fmt_off_unclosed_trailing_blank_lines": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_fmt_off_unclosed_trailing_blank_lines"
+   ]
+  }
+ },
+ "5637": {
+  "tests/test_black.py::BlackTestCase.test_is_filesystem_root": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_is_filesystem_root"
+   ]
+  },
+  "tests/test_black.py::BlackTestCase.test_is_filesystem_root_error_handling": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_is_filesystem_root_error_handling"
+   ]
+  },
+  "tests/test_black.py::BlackTestCase.test_warn_on_reformatting_root": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_warn_on_reformatting_root"
+   ]
+  }
+ },
+ "5666": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__regression.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_long_strings__regression]"
+   ]
+  }
+ },
+ "5669": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_keep_long_single_imports.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_keep_long_single_imports]"
+   ]
+  }
+ },
+ "5686": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/type_ignore_parenthesized_expression.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[type_ignore_parenthesized_expression]"
+   ]
+  }
+ },
+ "5687": {
+  "tests/test_black.py::test_docstring_doctests_remain_executable + tests/data/cases/docstring_doctest_tabs.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_black::test_docstring_doctests_remain_executable[docstring_doctest_tabs-18-False]",
+    "tests.test_black::test_docstring_doctests_remain_executable[docstring_doctest_tabs-18-True]"
+   ]
+  },
+  "tests/test_black.py::test_docstring_doctests_remain_executable + tests/data/cases/docstring_doctest_whitespace.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_black::test_docstring_doctests_remain_executable[docstring_doctest_whitespace-6-False]",
+    "tests.test_black::test_docstring_doctests_remain_executable[docstring_doctest_whitespace-6-True]"
+   ]
+  },
+  "tests/test_black.py::test_docstring_with_custom_doctest_option": {
+   "specified": true,
+   "tests": [
+    "tests.test_black::test_docstring_with_custom_doctest_option"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_custom_option.py": {
+   "specified": true,
+   "tests": [
+    "tests.test_format::test_simple_format[docstring_doctest_custom_option]"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_malformed.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[docstring_doctest_malformed]"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_tabs.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[docstring_doctest_tabs]"
+   ]
+  },
+  "tests/test_format.py::test_simple_format + tests/data/cases/docstring_doctest_whitespace.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[docstring_doctest_whitespace]"
+   ]
+  }
+ },
+ "5748": {
+  "tests/test_black.py::BlackTestCase.test_code_in_pyproject_toml": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_code_in_pyproject_toml"
+   ]
+  }
+ },
+ "5785": {
+  "tests/test_black.py::BlackTestCase.test_cli_rejects_malformed_pyproject_toml_without_traceback": {
+   "specified": true,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_cli_rejects_malformed_pyproject_toml_without_traceback"
+   ]
+  },
+  "tests/test_black.py::BlackTestCase.test_cli_with_explicit_valid_config_ignores_malformed_project_toml": {
+   "specified": false,
+   "tests": [
+    "tests.test_black.BlackTestCase::test_cli_with_explicit_valid_config_ignores_malformed_project_toml"
+   ]
+  }
+ },
+ "5787": {
+  "tests/test_format.py::test_simple_format + tests/data/cases/preview_long_strings__comparison_operand.py": {
+   "specified": false,
+   "tests": [
+    "tests.test_format::test_simple_format[preview_long_strings__comparison_operand]"
+   ]
+  }
+ }
+}

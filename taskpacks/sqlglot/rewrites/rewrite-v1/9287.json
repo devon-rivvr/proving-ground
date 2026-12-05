@@ -1,0 +1,45 @@
+{
+  "task": 9287,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:57:11+00:00",
+  "original_statement_sha": "b0eaa05edb707bb6",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "On the form to use: I'd prefer SQLite's `'start of day'` modifier to wrapping each operand in `DATE()`. The output should be exactly this:\n\n| read dialect | input | SQLite output |\n|---|---|---|\n| duckdb | `DATE_DIFF('day', b, a)` | `CAST((JULIANDAY(a, 'start of day') - JULIANDAY(b, 'start of day')) AS INTEGER)` |\n| mysql | `DATEDIFF(a, b)` | `CAST((JULIANDAY(a, 'start of day') - JULIANDAY(b, 'start of day')) AS INTEGER)` |\n| snowflake | `DATEDIFF(DAY, b, a)` | `CAST((JULIANDAY(a, 'start of day') - JULIANDAY(b, 'start of day')) AS INTEGER)` |\n\nThis should only apply when the source dialect's DATEDIFF counts day boundaries, as DuckDB, MySQL and Snowflake do. The generic (default sqlglot dialect) `DATEDIFF(a, b, 'day')` should keep its current SQLite output, `CAST((JULIANDAY(a) - JULIANDAY(b)) AS INTEGER)`. That includes when it is generated with `unsupported_level=ErrorLevel.RAISE`, which should not raise. The other units (hour, year, nanosecond and so on) stay as they are.",
+  "issue_body": "For timestamps, the SQLite output for a DAY difference counts whole 24-hour periods, while DuckDB, Snowflake and most other engines count the calendar-day boundaries crossed:\n\n```python\nimport sqlglot\nsqlglot.transpile(\"SELECT DATE_DIFF('day', TIMESTAMP '2024-03-01 23:59:59', TIMESTAMP '2024-03-02 00:00:00')\", read=\"duckdb\", write=\"sqlite\")\n# [\"SELECT CAST((JULIANDAY(DATETIME('2024-03-02 00:00:00')) - JULIANDAY(DATETIME('2024-03-01 23:59:59'))) AS INTEGER)\"]\n```\n\n| a | b | DuckDB `DATE_DIFF('day', b, a)` | SQLite output |\n|---|---|---|---|\n| 2024-03-02 00:00:00 | 2024-03-01 23:59:59 | 1 | 0 |\n| 2024-03-01 23:59:59 | 2024-03-02 00:00:00 | -1 | 0 |\n| 2024-03-02 12:00:00 | 2024-03-01 12:00:01 | 1 | 0 |\n\nTaking the date of each operand first gives DuckDB's result in all of these cases, as well as for plain dates and across a year boundary:\n\n```sql\nCAST(JULIANDAY(DATE(a)) - JULIANDAY(DATE(b)) AS INTEGER)\n```\n\nThis only changes the DAY unit. I haven't prepared a patch because it changes the existing `test_datediff` expectation, and you may prefer a different form.\n\nI can't open a pull request here because the repository now accepts them only from collaborators. I found this while running BenchBox benchmarks. This issue was drafted with Claude.\n\n**More detail on the expected behavior**\n\nOn the form to use: I'd prefer SQLite's `'start of day'` modifier to wrapping each operand in `DATE()`. The output should be exactly this:\n\n| read dialect | input | SQLite output |\n|---|---|---|\n| duckdb | `DATE_DIFF('day', b, a)` | `CAST((JULIANDAY(a, 'start of day') - JULIANDAY(b, 'start of day')) AS INTEGER)` |\n| mysql | `DATEDIFF(a, b)` | `CAST((JULIANDAY(a, 'start of day') - JULIANDAY(b, 'start of day')) AS INTEGER)` |\n| snowflake | `DATEDIFF(DAY, b, a)` | `CAST((JULIANDAY(a, 'start of day') - JULIANDAY(b, 'start of day')) AS INTEGER)` |\n\nThis should only apply when the source dialect's DATEDIFF counts day boundaries, as DuckDB, MySQL and Snowflake do. The generic (default sqlglot dialect) `DATEDIFF(a, b, 'day')` should keep its current SQLite output, `CAST((JULIANDAY(a) - JULIANDAY(b)) AS INTEGER)`. That includes when it is generated with `unsupported_level=ErrorLevel.RAISE`, which should not raise. The other units (hour, year, nanosecond and so on) stay as they are.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "On the form to use: I'd prefer SQLite's `'start of day'` modifier to wrapping each operand in `DATE()`. The output should be exactly this:\n\n| read dialect | input | SQLite output |\n|---|---|---|\n| duckdb | `DATE_DIFF('day', b, a)` | `CAST((JULIANDAY(a, 'start of day') - JULIANDAY(b, 'start of day')) AS INTEGER)` |\n| mysql | `DATEDIFF(a, b)` | `CAST((JULIANDAY(a, 'start of day') - JULIANDAY(b, 'start of day')) AS INTEGER)` |\n| snowflake | `DATEDIFF(DAY, b, a)` | `CAST((JULIANDAY(a, 'start of day') - JULIANDAY(b, 'start of day')) AS INTEGER)` |\n\nThis should only apply when the source dialect's DATEDIFF counts day boundaries, as DuckDB, MySQL and Snowflake do. The generic (default sqlglot dialect) `DATEDIFF(a, b, 'day')` should keep its current SQLite output, `CAST((JULIANDAY(a) - JULIANDAY(b)) AS INTEGER)`. That includes when it is generated with `unsupported_level=ErrorLevel.RAISE`, which should not raise. The other units (hour, year, nanosecond and so on) stay as they are.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_sqlite.py::TestSQLite.test_datediff",
+          "added": "Gave the exact SQLite output, using the 'start of day' JULIANDAY modifier, for DuckDB DATE_DIFF('day', b, a), MySQL DATEDIFF(a, b) and Snowflake DATEDIFF(DAY, b, a). Stated that the generic DATEDIFF(a, b, 'day') keeps its current output, CAST((JULIANDAY(a) - JULIANDAY(b)) AS INTEGER), and that other units stay unchanged."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.1312988,
+      "check": {
+        "units": {
+          "tests/dialects/test_sqlite.py::TestSQLite.test_datediff": {
+            "specified": true,
+            "reason": "The issue gives the exact SQLite output for the DuckDB, MySQL and Snowflake day-difference inputs, which are the only new assertions the diff adds. It also states that the generic DATEDIFF(a, b, 'day') keeps its current output with unsupported_level=ErrorLevel.RAISE not raising, and that hour, year and nanosecond units are unchanged. The failure before the fix is exactly the missing 'start of day' form for the read case, which the issue specifies. The remaining assertions already pass and are covered by existing behavior. A competent fix that uses the source dialect's day semantics and the 'start of day' modifier would pass."
+          },
+          "tests/dialects/test_sqlite.py::TestSQLite.test_datediff_day_boundary": {
+            "specified": true,
+            "reason": "The hidden test runs DuckDB DATE_DIFF('day', a, b) and DATE_DIFF('day', b, a) on two TIMESTAMP values, transpiles to SQLite, executes it, and expects (1, -1). The issue explicitly states that DuckDB counts calendar-day boundaries, and its table lists the same case (2024-03-02 00:00:00 vs 2024-03-01 23:59:59 gives 1, the reverse gives -1). A fix that makes SQLite day differences follow DuckDB's day-boundary semantics produces these values. The test checks executed results, not a specific SQL string, so it does not depend on an unstated form. The failure before the fix, (0, 0) instead of (1, -1), is exactly the truncation bug the issue describes."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0083798
+      }
+    }
+  ],
+  "statement_sha": "4bcb1d3fbbfc15ad"
+}

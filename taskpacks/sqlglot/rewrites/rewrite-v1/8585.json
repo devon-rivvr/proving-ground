@@ -1,0 +1,41 @@
+{
+  "task": 8585,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:25:48+00:00",
+  "original_statement_sha": "032f3d08cc286de6",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected behavior in the Doris dialect (round-trips unless an output is shown):\n\n- All seven operators parse to the existing `exp.Match` node. The operator variant is stored in its `kind` arg: `MATCH` \u2192 no kind (`None`), `MATCH_ANY` \u2192 `\"ANY\"`, `MATCH_ALL` \u2192 `\"ALL\"`, `MATCH_PHRASE` \u2192 `\"PHRASE\"`, `MATCH_PHRASE_PREFIX` \u2192 `\"PHRASE_PREFIX\"`, `MATCH_PHRASE_EDGE` \u2192 `\"PHRASE_EDGE\"`, `MATCH_REGEXP` \u2192 `\"REGEXP\"`.\n- Operator keywords are case-insensitive and are written back in uppercase: `c match_regexp '^key_word.*'` \u2192 `c MATCH_REGEXP '^key_word.*'`.\n- These round-trip unchanged: `c MATCH_PHRASE 'word1 word2 ~3'`, `c MATCH_PHRASE 'word1 word2 ~3+'`, `c MATCH 'hello world' USING ANALYZER std_analyzer`, `c MATCH_ANY 'x' USING ANALYZER \\`kw_analyzer\\``.\n- Precedence: `NOT c MATCH_ANY 'x' AND d MATCH_ALL 'y' OR e = 1` round-trips unchanged.\n- The negated infix form is accepted and printed with a prefix `NOT`: `c NOT MATCH_ALL 'word1 word2'` \u2192 `NOT c MATCH_ALL 'word1 word2'`. `c NOT LIKE 'x%'` must still round-trip unchanged.\n- `match_any` can still be used as an identifier: `SELECT c AS match_any FROM t` \u2192 ``SELECT c AS `match_any` FROM t``.\n- `USING ANALYZER` with no name after it (`c MATCH_ANY 'x' USING ANALYZER`) raises a `ParseError`.\n- Writing to other dialects: plain `c MATCH 'x'` is written as `c MATCH 'x'` for SQLite. `c MATCH_ALL 'x'` (and the other variants that have a kind) raises `UnsupportedError` when written for SQLite with `unsupported_level` set to raise.",
+  "issue_body": "Doris' full-text search operators fail to parse in the Doris dialect:\n\n```python\n>>> import sqlglot\n>>> sqlglot.parse_one(\"SELECT * FROM t WHERE c MATCH_ANY 'word1 word2'\", read=\"doris\")\nsqlglot.errors.ParseError: Invalid expression / Unexpected token. Line 1, Col: 33.\n```\n\nThe same happens for `MATCH`, `MATCH_ALL`, `MATCH_PHRASE`, `MATCH_PHRASE_PREFIX`, `MATCH_PHRASE_EDGE` and `MATCH_REGEXP`. All of them are infix, the right operand has to be a string literal, and each can take a trailing `USING ANALYZER <name>`:\nhttps://doris.apache.org/docs/sql-manual/basic-element/operators/conditional-operators/full-text-search-operators\n\nFound through apache/superset#36770, where SQL Lab rejects these queries before they reach Doris. I'm opening a PR with a fix.\n\n**More detail on the expected behavior**\n\nExpected behavior in the Doris dialect (round-trips unless an output is shown):\n\n- All seven operators parse to the existing `exp.Match` node. The operator variant is stored in its `kind` arg: `MATCH` \u2192 no kind (`None`), `MATCH_ANY` \u2192 `\"ANY\"`, `MATCH_ALL` \u2192 `\"ALL\"`, `MATCH_PHRASE` \u2192 `\"PHRASE\"`, `MATCH_PHRASE_PREFIX` \u2192 `\"PHRASE_PREFIX\"`, `MATCH_PHRASE_EDGE` \u2192 `\"PHRASE_EDGE\"`, `MATCH_REGEXP` \u2192 `\"REGEXP\"`.\n- Operator keywords are case-insensitive and are written back in uppercase: `c match_regexp '^key_word.*'` \u2192 `c MATCH_REGEXP '^key_word.*'`.\n- These round-trip unchanged: `c MATCH_PHRASE 'word1 word2 ~3'`, `c MATCH_PHRASE 'word1 word2 ~3+'`, `c MATCH 'hello world' USING ANALYZER std_analyzer`, `c MATCH_ANY 'x' USING ANALYZER \\`kw_analyzer\\``.\n- Precedence: `NOT c MATCH_ANY 'x' AND d MATCH_ALL 'y' OR e = 1` round-trips unchanged.\n- The negated infix form is accepted and printed with a prefix `NOT`: `c NOT MATCH_ALL 'word1 word2'` \u2192 `NOT c MATCH_ALL 'word1 word2'`. `c NOT LIKE 'x%'` must still round-trip unchanged.\n- `match_any` can still be used as an identifier: `SELECT c AS match_any FROM t` \u2192 ``SELECT c AS `match_any` FROM t``.\n- `USING ANALYZER` with no name after it (`c MATCH_ANY 'x' USING ANALYZER`) raises a `ParseError`.\n- Writing to other dialects: plain `c MATCH 'x'` is written as `c MATCH 'x'` for SQLite. `c MATCH_ALL 'x'` (and the other variants that have a kind) raises `UnsupportedError` when written for SQLite with `unsupported_level` set to raise.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected behavior in the Doris dialect (round-trips unless an output is shown):\n\n- All seven operators parse to the existing `exp.Match` node. The operator variant is stored in its `kind` arg: `MATCH` \u2192 no kind (`None`), `MATCH_ANY` \u2192 `\"ANY\"`, `MATCH_ALL` \u2192 `\"ALL\"`, `MATCH_PHRASE` \u2192 `\"PHRASE\"`, `MATCH_PHRASE_PREFIX` \u2192 `\"PHRASE_PREFIX\"`, `MATCH_PHRASE_EDGE` \u2192 `\"PHRASE_EDGE\"`, `MATCH_REGEXP` \u2192 `\"REGEXP\"`.\n- Operator keywords are case-insensitive and are written back in uppercase: `c match_regexp '^key_word.*'` \u2192 `c MATCH_REGEXP '^key_word.*'`.\n- These round-trip unchanged: `c MATCH_PHRASE 'word1 word2 ~3'`, `c MATCH_PHRASE 'word1 word2 ~3+'`, `c MATCH 'hello world' USING ANALYZER std_analyzer`, `c MATCH_ANY 'x' USING ANALYZER \\`kw_analyzer\\``.\n- Precedence: `NOT c MATCH_ANY 'x' AND d MATCH_ALL 'y' OR e = 1` round-trips unchanged.\n- The negated infix form is accepted and printed with a prefix `NOT`: `c NOT MATCH_ALL 'word1 word2'` \u2192 `NOT c MATCH_ALL 'word1 word2'`. `c NOT LIKE 'x%'` must still round-trip unchanged.\n- `match_any` can still be used as an identifier: `SELECT c AS match_any FROM t` \u2192 ``SELECT c AS `match_any` FROM t``.\n- `USING ANALYZER` with no name after it (`c MATCH_ANY 'x' USING ANALYZER`) raises a `ParseError`.\n- Writing to other dialects: plain `c MATCH 'x'` is written as `c MATCH 'x'` for SQLite. `c MATCH_ALL 'x'` (and the other variants that have a kind) raises `UnsupportedError` when written for SQLite with `unsupported_level` set to raise.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_doris.py::TestDoris.test_match",
+          "added": "Said that operators are stored as exp.Match with exact `kind` values. Gave the exact round-trip outputs, uppercasing, and the NOT MATCH_ALL \u2192 NOT c MATCH_ALL rewrite, plus that NOT LIKE is unchanged. Covered the match_any alias quoting, the ParseError for a dangling USING ANALYZER, plain MATCH being written for SQLite, and UnsupportedError for MATCH_ALL in SQLite."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.1243766,
+      "check": {
+        "units": {
+          "tests/dialects/test_doris.py::TestDoris.test_match": {
+            "specified": true,
+            "reason": "The issue spells out every behavior the hidden test asserts: the seven operators and their kind values, uppercase output, round-trips for the ~3 phrase strings and USING ANALYZER forms, precedence, the NOT prefix rendering with NOT LIKE unchanged, match_any as an identifier, the ParseError for a bare USING ANALYZER, and the SQLite write behavior (plain MATCH passes through, variants with a kind raise UnsupportedError). The failing assertion is the parse error on MATCH, which the issue describes. The existing exp.Match node (a Binary predicate) is the target the issue names, so nothing in the test requires an unstated name or message."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.016835799999999998
+      }
+    }
+  ],
+  "statement_sha": "af6d8b6cf68776bf"
+}

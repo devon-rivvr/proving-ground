@@ -1,0 +1,41 @@
+{
+  "task": 8760,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:29:53+00:00",
+  "original_statement_sha": "7c863b6490753a7a",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Related cases I'd expect `eliminate_joins` to handle once this is fixed. All of these are already qualified, and each should come out unchanged unless the case says the join is removed:\n\n1. **Set-returning functions can produce more than one row.** A SELECT with no FROM is not a single row if any of its projections is set-returning, such as `UNNEST`. These joins must stay:\n   - `SELECT x.a FROM x CROSS JOIN (SELECT UNNEST(ARRAY(1, 1)) AS b) AS y` \u2192 unchanged\n   - `SELECT x.a FROM x LEFT JOIN (SELECT UNNEST(ARRAY(1, 1)) AS b) AS y ON x.a = y.b` \u2192 unchanged\n   - `SELECT x.a FROM x CROSS JOIN (SELECT COUNT(*) AS b, UNNEST(ARRAY(1, 2)) AS c FROM y) AS y` \u2192 unchanged\n\n2. **`LIMIT 1` still means at most one row.** That is enough to remove a `LEFT JOIN` whose columns aren't used, because an empty right side doesn't drop any left rows. Only the `CROSS JOIN` case from this issue should stop being removed:\n   - `SELECT x.a FROM x LEFT JOIN (SELECT y.b AS b FROM y WHERE y.b > 100 LIMIT 1) AS y ON x.a = y.b` \u2192 `SELECT x.a FROM x`\n   - `SELECT x.a FROM x CROSS JOIN (SELECT y.b AS b FROM y LIMIT 1) AS y` \u2192 unchanged\n   - `SELECT x.a FROM x LEFT JOIN (SELECT y.b AS b FROM y FETCH FIRST 1 ROWS ONLY) AS y ON x.a = y.b` \u2192 unchanged",
+  "issue_body": "### Description\n\n`_has_single_output_row` in `sqlglot/optimizer/eliminate_joins.py` treats `_is_limit_1` as \"guarantees exactly\none output row\" (`_has_single_output_row`, lines 121-126; `_is_limit_1`, lines 129-131). `LIMIT 1` guarantees\n**at most** one row, not at least one: if the child is\nempty (or all rows are filtered out), the subquery returns zero rows and the `CROSS JOIN` must return zero rows.\n\n`eliminate_joins` removes the join anyway, returning all outer rows.\n\n### Reproducer (sqlglot 30.24.0)\n\n```python\nimport sqlglot\nfrom sqlglot.optimizer import optimize\n\nsql = \"SELECT a.k FROM a CROSS JOIN (SELECT b.k FROM b WHERE b.v > 100 LIMIT 1) AS sub\"\nprint(optimize(sqlglot.parse_one(sql),\n               schema={\"a\": {\"k\": \"INT\"}, \"b\": {\"k\": \"INT\", \"v\": \"INT\"}}).sql())\n# SELECT \"a\".\"k\" AS \"k\" FROM \"a\" AS \"a\"\n```\n\nData: `a = {(1)}`, `b = {(1, 10)}` (no row satisfies `v > 100`).\n\n- Expected: `[]` (the cross-join side is empty).\n- Actual: `[(1,)]`.\n\n### Root cause\n\n`eliminate_joins.py:56-65` (`_should_eliminate_join`) + `eliminate_joins.py:121-126` (`_has_single_output_row`, `_is_limit_1` at 129-131):\n`_is_limit_1` is accepted as proof of a single output row. `LIMIT 1` only caps cardinality at 1; it does not\nguarantee existence.\n\n### Suggested fix\n\nRemove `_is_limit_1` from `_has_single_output_row`, or require a proven non-empty child (e.g. an ungrouped\naggregate, a `VALUES` row, or a table with a known non-empty constraint) in addition to `LIMIT 1`.\n\n**More detail on the expected behavior**\n\nRelated cases I'd expect `eliminate_joins` to handle once this is fixed. All of these are already qualified, and each should come out unchanged unless the case says the join is removed:\n\n1. **Set-returning functions can produce more than one row.** A SELECT with no FROM is not a single row if any of its projections is set-returning, such as `UNNEST`. These joins must stay:\n   - `SELECT x.a FROM x CROSS JOIN (SELECT UNNEST(ARRAY(1, 1)) AS b) AS y` \u2192 unchanged\n   - `SELECT x.a FROM x LEFT JOIN (SELECT UNNEST(ARRAY(1, 1)) AS b) AS y ON x.a = y.b` \u2192 unchanged\n   - `SELECT x.a FROM x CROSS JOIN (SELECT COUNT(*) AS b, UNNEST(ARRAY(1, 2)) AS c FROM y) AS y` \u2192 unchanged\n\n2. **`LIMIT 1` still means at most one row.** That is enough to remove a `LEFT JOIN` whose columns aren't used, because an empty right side doesn't drop any left rows. Only the `CROSS JOIN` case from this issue should stop being removed:\n   - `SELECT x.a FROM x LEFT JOIN (SELECT y.b AS b FROM y WHERE y.b > 100 LIMIT 1) AS y ON x.a = y.b` \u2192 `SELECT x.a FROM x`\n   - `SELECT x.a FROM x CROSS JOIN (SELECT y.b AS b FROM y LIMIT 1) AS y` \u2192 unchanged\n   - `SELECT x.a FROM x LEFT JOIN (SELECT y.b AS b FROM y FETCH FIRST 1 ROWS ONLY) AS y ON x.a = y.b` \u2192 unchanged\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Related cases I'd expect `eliminate_joins` to handle once this is fixed. All of these are already qualified, and each should come out unchanged unless the case says the join is removed:\n\n1. **Set-returning functions can produce more than one row.** A SELECT with no FROM is not a single row if any of its projections is set-returning, such as `UNNEST`. These joins must stay:\n   - `SELECT x.a FROM x CROSS JOIN (SELECT UNNEST(ARRAY(1, 1)) AS b) AS y` \u2192 unchanged\n   - `SELECT x.a FROM x LEFT JOIN (SELECT UNNEST(ARRAY(1, 1)) AS b) AS y ON x.a = y.b` \u2192 unchanged\n   - `SELECT x.a FROM x CROSS JOIN (SELECT COUNT(*) AS b, UNNEST(ARRAY(1, 2)) AS c FROM y) AS y` \u2192 unchanged\n\n2. **`LIMIT 1` still means at most one row.** That is enough to remove a `LEFT JOIN` whose columns aren't used, because an empty right side doesn't drop any left rows. Only the `CROSS JOIN` case from this issue should stop being removed:\n   - `SELECT x.a FROM x LEFT JOIN (SELECT y.b AS b FROM y WHERE y.b > 100 LIMIT 1) AS y ON x.a = y.b` \u2192 `SELECT x.a FROM x`\n   - `SELECT x.a FROM x CROSS JOIN (SELECT y.b AS b FROM y LIMIT 1) AS y` \u2192 unchanged\n   - `SELECT x.a FROM x LEFT JOIN (SELECT y.b AS b FROM y FETCH FIRST 1 ROWS ONLY) AS y ON x.a = y.b` \u2192 unchanged",
+      "units_addressed": [
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins + tests/fixtures/optimizer/eliminate_joins.sql",
+          "added": "Says a FROM-less SELECT with a set-returning function such as UNNEST is not a single row, and gives the expected results for the UNNEST CROSS JOIN, LEFT JOIN and aggregate cases. Also says LIMIT 1 still allows removing an unused LEFT JOIN (the filtered LIMIT 1 case is removed) while the CROSS JOIN LIMIT 1 and FETCH FIRST cases stay unchanged."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.18924440000000003,
+      "check": {
+        "units": {
+          "tests/test_optimizer.py::TestOptimizer.test_eliminate_joins + tests/fixtures/optimizer/eliminate_joins.sql": {
+            "specified": true,
+            "reason": "The failing assertion is the set-returning UNNEST case, which the issue explicitly lists as a must-stay-unchanged case. The LIMIT 1 CROSS JOIN case and the LEFT JOIN LIMIT 1 and FETCH cases are also spelled out in the issue. The remaining expectations (aggregates with HAVING, QUALIFY, OFFSET, GROUP BY, FROM-less WHERE) follow from the issue's principle that only provably single-row children can be cross-joined away, and the current code already behaves that way. No new names, messages or output formats are required, so a reasonable fix can pass the test."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0110438
+      }
+    }
+  ],
+  "statement_sha": "e278f0e6a2ec0221"
+}

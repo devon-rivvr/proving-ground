@@ -1,0 +1,41 @@
+{
+  "task": 8116,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:14:24+00:00",
+  "original_statement_sha": "5332df10cb59bc46",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "The fix should apply to every dialect, not only PostgreSQL. Parsing with `read=\"postgres\"` and generating for each target should give:\n\n`SELECT U&'can''t'`:\n- postgres, presto, athena: `SELECT U&'can''t'` (inside a `U&'...'` literal the apostrophe is always doubled, even in dialects whose normal string escape is a backslash, because a backslash there starts a code point)\n- duckdb: `SELECT 'can''t'`\n- bigquery: `SELECT 'can\\'t'`\n\nDialects without `U&` literals fall back to a plain string that uses their own escaping.\n\nOther round-trips that should hold for PostgreSQL:\n- `SELECT U&'a''b''c'` \u2192 unchanged\n- `SELECT U&'can''t !0061' UESCAPE '!' AS label` \u2192 unchanged\n\nA string containing a real newline, `SELECT U&'a<newline>b'`:\n- postgres, athena: `SELECT U&'a<newline>b'`. The newline stays a raw line break inside the `U&` literal and is not written as `\\n`.\n- duckdb: `SELECT 'a<newline>b'` (raw newline)\n- bigquery: `SELECT 'a\\nb'` (escaped as backslash-n)",
+  "issue_body": "\ufeff## Bug description\n\nSQLGlot parses a PostgreSQL Unicode escape string containing an escaped apostrophe, but the PostgreSQL generator can emit the decoded apostrophe without doubling it again. The generated SQL is then invalid or no longer represents the same AST.\n\nThis is a generated-SQL correctness defect. The reproduction uses only a benign literal and does not execute SQL or claim a security boundary.\n\n## Environment\n\n- SQLGlot: upstream `main@5258f24934a0f68cb42c6698db6e4992eedeb1c9`\n- Python: CPython 3.12.10 on Windows\n- Surface: PostgreSQL parse -> generate -> reparse\n\n## Reproduction\n\n```python\nfrom sqlglot import parse_one\n\nexpression = parse_one(\"SELECT U&'can''t'\", read=\"postgres\")\ngenerated = expression.sql(dialect=\"postgres\")\nprint(generated)\nparse_one(generated, read=\"postgres\")\n```\n\nAt the affected base, the output is:\n\n```text\nSELECT U&'can't'\n```\n\nReparsing the generated output raises `TokenError` because the apostrophe terminates the Unicode string early. The expected output keeps the escaped delimiter, for example `SELECT U&'can''t'`, and reparses to the same expression.\n\n## Expected behavior\n\nThe generator should re-escape apostrophes after Unicode escape substitution so that generated PostgreSQL remains valid and preserves the parsed expression.\n\n## Negative controls\n\n- A Unicode string without an apostrophe round-trips normally.\n- The ordinary bitwise expression `SELECT u & 5 FROM t` remains a bitwise expression.\n- The local validation fix reparses the apostrophe case to an equal AST and preserves backslash and custom `UESCAPE` controls.\n\n## Root cause and suggested fix\n\nThe shared `Generator.unicodestring_sql` method inserted decoded text between Unicode delimiters without escaping the target delimiter. The validated local fix calls the existing string escaper with `escape_backslash=False` and the selected right delimiter. This preserves Unicode escape backslashes while doubling the delimiter.\n\n## Documentation\n\n- PostgreSQL lexical structure and string constants: https://www.postgresql.org/docs/current/sql-syntax-lexical.html\n- SQLGlot generator source: https://github.com/tobymao/sqlglot/blob/main/sqlglot/generator.py\n\n## Local verification\n\n- Exact-base output/reparse failure reproduced deterministically.\n- Local fix commit: `322423a0c7e2f7b6682d5442dd57b2ad5fabcb77`.\n- Focused PostgreSQL test, PostgreSQL module (29 tests), relevant PostgreSQL/Presto/Oracle/generator suite (82 tests), and no-`UNICODE_START` control (26 tests) passed locally.\n- Full repository CI was not run in the local worker; please run the normal project checks.\n\n**More detail on the expected behavior**\n\nThe fix should apply to every dialect, not only PostgreSQL. Parsing with `read=\"postgres\"` and generating for each target should give:\n\n`SELECT U&'can''t'`:\n- postgres, presto, athena: `SELECT U&'can''t'` (inside a `U&'...'` literal the apostrophe is always doubled, even in dialects whose normal string escape is a backslash, because a backslash there starts a code point)\n- duckdb: `SELECT 'can''t'`\n- bigquery: `SELECT 'can\\'t'`\n\nDialects without `U&` literals fall back to a plain string that uses their own escaping.\n\nOther round-trips that should hold for PostgreSQL:\n- `SELECT U&'a''b''c'` \u2192 unchanged\n- `SELECT U&'can''t !0061' UESCAPE '!' AS label` \u2192 unchanged\n\nA string containing a real newline, `SELECT U&'a<newline>b'`:\n- postgres, athena: `SELECT U&'a<newline>b'`. The newline stays a raw line break inside the `U&` literal and is not written as `\\n`.\n- duckdb: `SELECT 'a<newline>b'` (raw newline)\n- bigquery: `SELECT 'a\\nb'` (escaped as backslash-n)\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "The fix should apply to every dialect, not only PostgreSQL. Parsing with `read=\"postgres\"` and generating for each target should give:\n\n`SELECT U&'can''t'`:\n- postgres, presto, athena: `SELECT U&'can''t'` (inside a `U&'...'` literal the apostrophe is always doubled, even in dialects whose normal string escape is a backslash, because a backslash there starts a code point)\n- duckdb: `SELECT 'can''t'`\n- bigquery: `SELECT 'can\\'t'`\n\nDialects without `U&` literals fall back to a plain string that uses their own escaping.\n\nOther round-trips that should hold for PostgreSQL:\n- `SELECT U&'a''b''c'` \u2192 unchanged\n- `SELECT U&'can''t !0061' UESCAPE '!' AS label` \u2192 unchanged\n\nA string containing a real newline, `SELECT U&'a<newline>b'`:\n- postgres, athena: `SELECT U&'a<newline>b'`. The newline stays a raw line break inside the `U&` literal and is not written as `\\n`.\n- duckdb: `SELECT 'a<newline>b'` (raw newline)\n- bigquery: `SELECT 'a\\nb'` (escaped as backslash-n)",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_postgres.py::TestPostgres.test_unicode_string",
+          "added": "Expected outputs for U&'can''t' in athena/presto/postgres/duckdb/bigquery, extra identity cases (a''b''c, UESCAPE with apostrophe), and newline handling for postgres/athena/duckdb/bigquery."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.117924,
+      "check": {
+        "units": {
+          "tests/dialects/test_postgres.py::TestPostgres.test_unicode_string": {
+            "specified": true,
+            "reason": "The issue states the core bug: the shared Generator.unicodestring_sql does not double the apostrophe after decoding, so U&'can''t' is emitted as U&'can't'. The failing assertion in the hidden test is exactly this. The issue also spells out the expected output for each target dialect (postgres, presto, athena, duckdb, bigquery) for the apostrophe case, including the bigquery form 'can\\'t' and the duckdb form 'can''t'. For the newline case it states the raw-newline behavior for postgres, athena and duckdb, and the backslash-n escape for bigquery. The multi-delimiter and UESCAPE round-trips are listed explicitly as well. Nothing in the test requires an unstated name, message or option, and a reasonable fix that re-escapes the target delimiter with backslash escaping left alone produces these outputs."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0110478
+      }
+    }
+  ],
+  "statement_sha": "3734e5cae39918c9"
+}

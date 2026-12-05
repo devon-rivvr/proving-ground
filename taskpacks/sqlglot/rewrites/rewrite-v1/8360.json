@@ -1,0 +1,41 @@
+{
+  "task": 8360,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:19:09+00:00",
+  "original_statement_sha": "de638f11b8db3f7c",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected SQLite output when reading DuckDB `SELECT DATE_ADD(d, INTERVAL <amount> <unit>) FROM t`:\n\n| DuckDB amount | SQLite output |\n|---|---|\n| `INTERVAL 1 DAY` (already works) | `SELECT DATE(d, '1 DAY') FROM t` |\n| `INTERVAL (-1) DAY` | `SELECT DATE(d, '-1 DAY') FROM t` (a parenthesized numeric literal still becomes a plain string modifier with no parentheses) |\n| `INTERVAL (n) DAY` | `SELECT DATE(d, (n) \\|\\| ' DAY') FROM t` |\n| `INTERVAL (n + 1) DAY` | `SELECT DATE(d, (n + 1) \\|\\| ' DAY') FROM t` |\n| `INTERVAL (-n) MONTH` | `SELECT DATE(d, (-n) \\|\\| ' MONTH') FROM t` |\n| `INTERVAL (NULL) DAY` | `SELECT DATE(d, (NULL) \\|\\| ' DAY') FROM t` |\n\nIf the amount is not a number literal, it is wrapped in parentheses, followed by `|| ' UNIT'`, with a single space before the unit name. `NULL` gets no special handling.",
+  "issue_body": "`DATE_ADD` with a column as the interval amount is translated to a literal SQLite modifier, so a valid date becomes `NULL`.\n\nReproduced on `main` at `3ca824895ef423f7895fb13d72357548c0f1f367`, with Python 3.13.15, DuckDB 1.5.5 and SQLite 3.53.1.\n\n```python\nimport sqlite3\n\nimport duckdb\nimport sqlglot\n\nsource = \"\"\"\nSELECT CAST(DATE_ADD(d, INTERVAL (n) DAY) AS DATE)\nFROM (SELECT DATE '2024-01-15' AS d, 3 AS n) AS t\n\"\"\"\noutput = sqlglot.transpile(source, read=\"duckdb\", write=\"sqlite\")[0]\nprint(output)\nprint(\"DuckDB:\", duckdb.sql(source).fetchall())\nwith sqlite3.connect(\":memory:\") as connection:\n    print(\"SQLite:\", connection.execute(output).fetchall())\n```\n\nOutput:\n\n```text\nSELECT DATE(DATE(d, '(n) DAY')) FROM (SELECT DATE('2024-01-15') AS d, 3 AS n) AS t\nDuckDB: [(datetime.date(2024, 1, 18),)]\nSQLite: [(None,)]\n```\n\nExpected SQLite result: `[('2024-01-18',)]`. The modifier needs the value of `n`, e.g. `n || ' DAY'`, rather than the text `'(n) DAY'`. Positive, negative and zero column values all exhibit the problem; literal `INTERVAL 3 DAY` works.\n\nThis concerns function-form `DATE_ADD`, not the binary `DATE + INTERVAL` proposal in #8347. The explicit outer date cast keeps timestamp representation outside this reproduction.\n\nReferences: [DuckDB variable interval amounts](https://duckdb.org/docs/current/sql/data_types/interval.html), [SQLite date modifiers](https://www.sqlite.org/lang_datefunc.html#modifiers).\n\nReproduction and report prepared with GitHub Copilot.\n\n**More detail on the expected behavior**\n\nExpected SQLite output when reading DuckDB `SELECT DATE_ADD(d, INTERVAL <amount> <unit>) FROM t`:\n\n| DuckDB amount | SQLite output |\n|---|---|\n| `INTERVAL 1 DAY` (already works) | `SELECT DATE(d, '1 DAY') FROM t` |\n| `INTERVAL (-1) DAY` | `SELECT DATE(d, '-1 DAY') FROM t` (a parenthesized numeric literal still becomes a plain string modifier with no parentheses) |\n| `INTERVAL (n) DAY` | `SELECT DATE(d, (n) \\|\\| ' DAY') FROM t` |\n| `INTERVAL (n + 1) DAY` | `SELECT DATE(d, (n + 1) \\|\\| ' DAY') FROM t` |\n| `INTERVAL (-n) MONTH` | `SELECT DATE(d, (-n) \\|\\| ' MONTH') FROM t` |\n| `INTERVAL (NULL) DAY` | `SELECT DATE(d, (NULL) \\|\\| ' DAY') FROM t` |\n\nIf the amount is not a number literal, it is wrapped in parentheses, followed by `|| ' UNIT'`, with a single space before the unit name. `NULL` gets no special handling.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected SQLite output when reading DuckDB `SELECT DATE_ADD(d, INTERVAL <amount> <unit>) FROM t`:\n\n| DuckDB amount | SQLite output |\n|---|---|\n| `INTERVAL 1 DAY` (already works) | `SELECT DATE(d, '1 DAY') FROM t` |\n| `INTERVAL (-1) DAY` | `SELECT DATE(d, '-1 DAY') FROM t` (a parenthesized numeric literal still becomes a plain string modifier with no parentheses) |\n| `INTERVAL (n) DAY` | `SELECT DATE(d, (n) \\|\\| ' DAY') FROM t` |\n| `INTERVAL (n + 1) DAY` | `SELECT DATE(d, (n + 1) \\|\\| ' DAY') FROM t` |\n| `INTERVAL (-n) MONTH` | `SELECT DATE(d, (-n) \\|\\| ' MONTH') FROM t` |\n| `INTERVAL (NULL) DAY` | `SELECT DATE(d, (NULL) \\|\\| ' DAY') FROM t` |\n\nIf the amount is not a number literal, it is wrapped in parentheses, followed by `|| ' UNIT'`, with a single space before the unit name. `NULL` gets no special handling.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+          "added": "Added a table of exact SQLite outputs. A parenthesized negative literal `(-1)` becomes `'-1 DAY'`. A column, an expression, a unary minus or `NULL` becomes `(expr) || ' UNIT'`, keeping the parentheses."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.158469,
+      "check": {
+        "units": {
+          "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+            "specified": true,
+            "reason": "The issue's table gives the exact expected SQLite output for each DuckDB amount form the hidden test checks, including the rule that numeric literals lose their parentheses and other amounts become (expr) || ' UNIT'. The failing assertion (current output '(-1) DAY' vs expected '-1 DAY') is covered by the issue's stated behavior. The existing dateadd_sql in sqlglot/generators/sqlite.py only handles string literals, so the fix is what the issue describes."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.008843799999999999
+      }
+    }
+  ],
+  "statement_sha": "ac99e159a348c06f"
+}

@@ -1,0 +1,45 @@
+{
+  "task": 8990,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:37:38+00:00",
+  "original_statement_sha": "3eee53b56abe1e64",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "For clarity, this is the behavior I'd expect from `unnest_subqueries` on its own (input already qualified). NULL and FALSE count as the same anywhere the predicate reaches the `WHERE` only through `AND`, `OR` and parentheses, with no `NOT`, `IS NULL`, `= FALSE`, `COALESCE` and so on in between. In those places the predicate should still be unnested into the usual LEFT JOIN plus `NOT _u_0.b IS NULL` form, and the surrounding parentheses should stay as they are:\n\n- `SELECT x.a FROM x WHERE x.a > 1 AND ((x.a IN (SELECT y.b AS b FROM y))) ORDER BY x.a`\n  \u2192 `SELECT x.a FROM x LEFT JOIN (SELECT y.b AS b FROM y GROUP BY y.b) AS _u_0 ON x.a = _u_0.b WHERE x.a > 1 AND ((NOT _u_0.b IS NULL)) ORDER BY x.a`\n- The same query with `x.a = ANY (SELECT y.b AS b FROM y)` in place of the `IN` should give exactly the same output.\n- `SELECT x.a FROM x WHERE x.a = 1 OR x.a IN (SELECT y.b AS b FROM y) ORDER BY x.a`\n  \u2192 `SELECT x.a FROM x LEFT JOIN (SELECT y.b AS b FROM y GROUP BY y.b) AS _u_0 ON x.a = _u_0.b WHERE x.a = 1 OR NOT _u_0.b IS NULL ORDER BY x.a`\n\nIn any other position, the query should come back unchanged:\n\n- `SELECT x.a, x.a IN (SELECT y.b AS b FROM y) AS r FROM x` (also with `= ANY`)\n- `SELECT x.a FROM x WHERE NOT (x.a = ANY (SELECT y.b AS b FROM y))`\n- `SELECT x.a FROM x WHERE (x.a > ANY (SELECT y.b AS b FROM y)) = FALSE`",
+  "issue_body": "`unnest_subqueries` rewrites an uncorrelated `x IN (SELECT ...)` into a LEFT JOIN plus `NOT _u_0.b IS NULL`. That turns the NULL results of `IN` into FALSE. In a `WHERE` this usually doesn't matter, but it changes results when the predicate is projected, negated, or used with `IS NULL` / `COALESCE`.\n\n**Repro** (sqlglot `main` at 466a644, read and write dialect duckdb):\n\n```python\nfrom sqlglot.optimizer import optimize\n\nschema = {\"x\": {\"a\": \"INT\"}, \"y\": {\"b\": \"INT\", \"c\": \"INT\"}}\nsql = \"SELECT x.a, x.a IN (SELECT y.b FROM y) AS r FROM x\"\nprint(optimize(sql, schema=schema, dialect=\"duckdb\").sql(\"duckdb\"))\n# WITH \"_u_0\" AS (SELECT \"y\".\"b\" AS \"b\" FROM \"y\" AS \"y\" GROUP BY \"y\".\"b\")\n# SELECT \"x\".\"a\" AS \"a\", NOT \"_u_0\".\"b\" IS NULL AS \"r\" FROM \"x\" AS \"x\" LEFT JOIN \"_u_0\" AS \"_u_0\" ON \"_u_0\".\"b\" = \"x\".\"a\"\n```\n\nWith `x(a) = 1, 2, 3, NULL` and `y(b, c) = (1, 1), (NULL, 2)` in DuckDB:\n\n- original: `[(1, True), (2, None), (3, None), (None, None)]`\n- optimized: `[(1, True), (2, False), (3, False), (None, False)]`\n\n**Expected**: `IN` returns NULL when the left side is NULL, or when there is no match and the subquery returns a NULL ([DuckDB docs](https://duckdb.org/docs/stable/sql/expressions/in)). The rewrite should either keep that (e.g. only apply it where NULL and FALSE are equivalent, like a top-level `WHERE` conjunct) or skip the unnesting otherwise.\n\nI found this with differential testing against DuckDB and used Claude (an AI assistant) to help narrow it down; I checked the repro and results myself.\n\n**More detail on the expected behavior**\n\nFor clarity, this is the behavior I'd expect from `unnest_subqueries` on its own (input already qualified). NULL and FALSE count as the same anywhere the predicate reaches the `WHERE` only through `AND`, `OR` and parentheses, with no `NOT`, `IS NULL`, `= FALSE`, `COALESCE` and so on in between. In those places the predicate should still be unnested into the usual LEFT JOIN plus `NOT _u_0.b IS NULL` form, and the surrounding parentheses should stay as they are:\n\n- `SELECT x.a FROM x WHERE x.a > 1 AND ((x.a IN (SELECT y.b AS b FROM y))) ORDER BY x.a`\n  \u2192 `SELECT x.a FROM x LEFT JOIN (SELECT y.b AS b FROM y GROUP BY y.b) AS _u_0 ON x.a = _u_0.b WHERE x.a > 1 AND ((NOT _u_0.b IS NULL)) ORDER BY x.a`\n- The same query with `x.a = ANY (SELECT y.b AS b FROM y)` in place of the `IN` should give exactly the same output.\n- `SELECT x.a FROM x WHERE x.a = 1 OR x.a IN (SELECT y.b AS b FROM y) ORDER BY x.a`\n  \u2192 `SELECT x.a FROM x LEFT JOIN (SELECT y.b AS b FROM y GROUP BY y.b) AS _u_0 ON x.a = _u_0.b WHERE x.a = 1 OR NOT _u_0.b IS NULL ORDER BY x.a`\n\nIn any other position, the query should come back unchanged:\n\n- `SELECT x.a, x.a IN (SELECT y.b AS b FROM y) AS r FROM x` (also with `= ANY`)\n- `SELECT x.a FROM x WHERE NOT (x.a = ANY (SELECT y.b AS b FROM y))`\n- `SELECT x.a FROM x WHERE (x.a > ANY (SELECT y.b AS b FROM y)) = FALSE`\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "For clarity, this is the behavior I'd expect from `unnest_subqueries` on its own (input already qualified). NULL and FALSE count as the same anywhere the predicate reaches the `WHERE` only through `AND`, `OR` and parentheses, with no `NOT`, `IS NULL`, `= FALSE`, `COALESCE` and so on in between. In those places the predicate should still be unnested into the usual LEFT JOIN plus `NOT _u_0.b IS NULL` form, and the surrounding parentheses should stay as they are:\n\n- `SELECT x.a FROM x WHERE x.a > 1 AND ((x.a IN (SELECT y.b AS b FROM y))) ORDER BY x.a`\n  \u2192 `SELECT x.a FROM x LEFT JOIN (SELECT y.b AS b FROM y GROUP BY y.b) AS _u_0 ON x.a = _u_0.b WHERE x.a > 1 AND ((NOT _u_0.b IS NULL)) ORDER BY x.a`\n- The same query with `x.a = ANY (SELECT y.b AS b FROM y)` in place of the `IN` should give exactly the same output.\n- `SELECT x.a FROM x WHERE x.a = 1 OR x.a IN (SELECT y.b AS b FROM y) ORDER BY x.a`\n  \u2192 `SELECT x.a FROM x LEFT JOIN (SELECT y.b AS b FROM y GROUP BY y.b) AS _u_0 ON x.a = _u_0.b WHERE x.a = 1 OR NOT _u_0.b IS NULL ORDER BY x.a`\n\nIn any other position, the query should come back unchanged:\n\n- `SELECT x.a, x.a IN (SELECT y.b AS b FROM y) AS r FROM x` (also with `= ANY`)\n- `SELECT x.a FROM x WHERE NOT (x.a = ANY (SELECT y.b AS b FROM y))`\n- `SELECT x.a FROM x WHERE (x.a > ANY (SELECT y.b AS b FROM y)) = FALSE`",
+      "units_addressed": [
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql",
+          "added": "Stated that IN/ANY reached only through AND/OR/parentheses in WHERE is still unnested, and gave the exact outputs for the parenthesized-conjunct case (parentheses kept: `((NOT _u_0.b IS NULL))`) and for the OR case. Listed the projected, negated and `(> ANY) = FALSE` cases, which should come back unchanged."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.278157,
+      "check": {
+        "units": {
+          "tests/test_optimizer.py::TestOptimizer.test_optimize_uncorrelated_in_nulls": {
+            "specified": true,
+            "reason": "The test only checks that the optimized query returns the same rows as the original in DuckDB. The issue states the required outcome: NULL must not become FALSE where the predicate is projected, negated, or used with IS NULL/COALESCE, and the rewrite is allowed where NULL and FALSE coincide (AND/OR/parentheses in WHERE). Any fix that preserves NULL semantics passes the test, whether it skips unnesting or restricts the rewrite to safe positions. The test's ORDER BY ordering check follows from result preservation, and the subquery variants (empty, all-NULL, and the = ANY form) are covered by the issue's stated semantics. The failure shown (rows (2, None) becoming (2, False) in a projected IN) is exactly the bug the issue describes, so nothing extra is required."
+          },
+          "tests/test_optimizer.py::TestOptimizer.test_unnest_subqueries + tests/fixtures/optimizer/unnest_subqueries.sql": {
+            "specified": true,
+            "reason": "The diff adds six new fixture cases: projected IN and = ANY left unchanged, negated ANY left unchanged, parenthesized ANY/IN conjunct unnested, equality around a different ANY left unchanged, and IN under OR unnested. The issue explicitly lists each of these queries, and gives the exact expected output for the parenthesized-conjunct and OR-unnesting cases, including the preserved parentheses. It also states that projected, negated and IS NULL-style positions must come back unchanged. The failure before the fix (projected IN rewritten to NOT _u_0.b IS NULL with a LEFT JOIN) is exactly the bug the issue describes. A competent fix that keeps NULL semantics and unnests only where NULL and FALSE are equivalent would produce the expected outputs, so nothing in the diff depends on an unstated name, message or choice."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.013267800000000001
+      }
+    }
+  ],
+  "statement_sha": "c468bc74826a381f"
+}

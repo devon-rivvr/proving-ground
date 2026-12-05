@@ -1,0 +1,115 @@
+{
+  "task": 7938,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:11:32+00:00",
+  "original_statement_sha": "ad76941005c610a4",
+  "passed": false,
+  "excluded_reason": "checks_failed",
+  "addition": "Expected behavior for the postgres dialect (read and write both `postgres`):\n\n**What users see when parsing:** `sqlglot.parse_one(\"r IS NOT NULL\", read=\"postgres\")` should return an `exp.Is` expression whose `args.get(\"negate\")` is `True`. This matches how `a NOT LIKE b` already parses to `exp.Like` with `negate` set. `NOT r IS NULL` should still parse to a `Not` that wraps an `Is`, so the two inputs no longer compare equal.\n\n**Round trips:**\n- `SELECT r IS NOT NULL FROM t` \u2192 `SELECT r IS NOT NULL FROM t`\n- `SELECT NOT r IS NULL FROM t` \u2192 `SELECT NOT r IS NULL FROM t`\n- `SELECT NOT r IS NOT NULL FROM t` \u2192 `SELECT NOT r IS NOT NULL FROM t`\n- `SELECT r NOTNULL FROM t` \u2192 `SELECT r IS NOT NULL FROM t`\n- `SELECT r ISNULL FROM t` \u2192 `SELECT r IS NULL FROM t`\n\n**Optimizer `simplify` with dialect `postgres`:**\n- `NULL IS NOT NULL` \u2192 `FALSE`\n- `'a' IS NOT NULL` \u2192 `TRUE`\n- `r IS NULL OR r IS NOT NULL` \u2192 `r IS NOT NULL OR r IS NULL` (not folded to TRUE)\n- `r IS NULL AND r IS NOT NULL` \u2192 `r IS NOT NULL AND r IS NULL` (not folded or deduplicated)\n- `r IS NOT NULL AND r > 5` \u2192 `r > 5 AND r IS NOT NULL` (no error)",
+  "issue_body": null,
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected behavior for the postgres dialect (read and write both `postgres`):\n\n**Representation:** parsing `r IS NOT NULL` should produce a single `exp.Is` node with its `negate` arg set to `True`. It should not produce a new node class or `Not(Is(...))`. `NOT r IS NULL` stays `Not(Is(...))`, so the two no longer compare equal.\n\n**Round trips:**\n- `SELECT r IS NOT NULL FROM t` \u2192 `SELECT r IS NOT NULL FROM t`\n- `SELECT NOT r IS NULL FROM t` \u2192 `SELECT NOT r IS NULL FROM t`\n- `SELECT NOT r IS NOT NULL FROM t` \u2192 `SELECT NOT r IS NOT NULL FROM t`\n- `SELECT r NOTNULL FROM t` \u2192 `SELECT r IS NOT NULL FROM t`\n- `SELECT r ISNULL FROM t` \u2192 `SELECT r IS NULL FROM t`\n\n**Optimizer `simplify` with dialect `postgres`:**\n- `NULL IS NOT NULL` \u2192 `FALSE`\n- `'a' IS NOT NULL` \u2192 `TRUE`\n- `r IS NULL OR r IS NOT NULL` \u2192 `r IS NOT NULL OR r IS NULL` (no folding to TRUE)\n- `r IS NULL AND r IS NOT NULL` \u2192 `r IS NOT NULL AND r IS NULL` (no folding or deduplication)\n- `r IS NOT NULL AND r > 5` \u2192 `r > 5 AND r IS NOT NULL` (no error)",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_postgres.py::TestPostgres.test_preserve_is_not_null",
+          "added": "Says the AST should be exp.Is with negate=True. Lists the round trips for IS NOT NULL, NOT IS NULL, NOT IS NOT NULL and the NOTNULL/ISNULL postfix forms."
+        },
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
+          "added": "Lists the exact simplify outputs in postgres: constant folding of NULL/'a' IS NOT NULL, no complement folding or deduplication, the canonical operand order, and the IS NOT NULL plus comparison case."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.41424900000000003,
+      "check": {
+        "units": {
+          "tests/dialects/test_dialect.py::TestDialect.test_is_unknown": {
+            "specified": true,
+            "reason": "The failure is that a postgres-read `x IS NOT UNKNOWN` regenerates as `NOT x IS NULL` instead of `x IS NOT NULL`. The issue requires `IS NOT NULL` to be represented as a single `Is` node with `negate=True` rather than `Not(Is(...))`, so a negated `Is` must be emitted as `IS NOT NULL`. The test's other expectations (`NOT x IS NULL` from non-postgres `IS NOT UNKNOWN`, and `x IS NULL` from `IS UNKNOWN`) are unchanged behaviour, consistent with a parser that only produces the negated node for the `IS NOT NULL` spelling. The one unstated point is that the default dialect (not just postgres) should emit `IS NOT NULL`. That follows naturally from the AST representation the issue prescribes, so I judge the test specified. Confidence is moderate because the issue frames the expected behaviour around postgres only."
+          },
+          "tests/dialects/test_dialect.py::TestDialect.test_is_with_dcolon": {
+            "specified": true,
+            "reason": "The issue requires that postgres `r IS NOT NULL` parse to a single exp.Is with negate=True, distinct from Not(Is(...)), and that it round-trip as IS NOT NULL. The hidden test's new postgres block checks exactly this when writing with the default dialect. The unchanged base/duckdb/redshift block requires IS NOT NULL input to keep producing NOT ... IS NULL, which is consistent with the issue scoping its expected behavior to postgres. The failure (NOT col IS NULL emitted instead of col IS NOT NULL) is the behavior the issue describes."
+          },
+          "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+            "specified": true,
+            "reason": "The only change the hidden test makes is that `deleted NOTNULL` must generate `deleted IS NOT NULL` instead of `NOT deleted IS NULL`. The issue explicitly lists `SELECT r NOTNULL FROM t` \u2192 `SELECT r IS NOT NULL FROM t` as an expected postgres round trip, and it requires `NOT r IS NULL` to remain distinct. The current parser (parser.py ~5950-5954) builds `Not(Is(...))` for NOTNULL, which is exactly the behavior the issue says is wrong, so the failure is the one the issue describes. The neighbouring assertion `NOT deleted ISNULL` \u2192 `NOT deleted IS NULL` is unchanged and matches the issue's `NOT r IS NULL` stays `Not(Is)` requirement. A competent fix that follows the issue produces the expected string, so the test is specified."
+          },
+          "tests/dialects/test_postgres.py::TestPostgres.test_preserve_is_not_null": {
+            "specified": true,
+            "reason": "Every assertion in the hidden test matches behavior the issue spells out. The issue asks that `r IS NOT NULL` parse to a single exp.Is with negate=True, and lists the postgres round-trips for IS NOT NULL, NOT ... IS NULL, NOT ... IS NOT NULL, NOTNULL and ISNULL. The test uses the postgres test class's parse_one and validate_identity, so the dialect is already determined. The failure shown (`SELECT NOT r IS NULL` instead of `SELECT r IS NOT NULL`) is the bug the issue describes, so no extra message, name or interface is needed."
+          },
+          "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+            "specified": true,
+            "reason": "The hidden test adds postgres-dialect cases to simplify.sql. Each expected output matches a case the issue lists explicitly under \"Optimizer simplify with dialect postgres\", including `NULL IS NOT NULL` \u2192 FALSE, `'a' IS NOT NULL` \u2192 TRUE, the non-folding of the complement and dedup cases, and `r IS NOT NULL AND r > 5` \u2192 `r > 5 AND r IS NOT NULL`. The issue also specifies the representation requirement (a single `Is` node with `negate` set), which is what makes `IS NOT NULL` survive generation. The failing output `NOT r IS NULL AND r > 5` is exactly the normalization the issue reports. The test's other assertions are pre-existing and unchanged by the diff. The one thing I did not verify is the exact operand ordering in the `OR`/`AND` outputs, but the issue states those same outputs, so a fix that meets the issue should produce them."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [
+          {
+            "text": "parsing `r IS NOT NULL` should produce a single `exp.Is` node with its `negate` arg set to `True`. It should not produce a new node class or `Not(Is(...))`.",
+            "why": "This prescribes the AST representation (a `negate` arg on `exp.Is`), which is the implementation design. The issue left that choice open (new node or flag)."
+          }
+        ],
+        "passed": false,
+        "hint_cost_usd": 0.0284818
+      }
+    },
+    {
+      "attempt": 2,
+      "addition": "Expected behavior for the postgres dialect (read and write both `postgres`):\n\n**What users see when parsing:** `sqlglot.parse_one(\"r IS NOT NULL\", read=\"postgres\")` should return an `exp.Is` expression whose `args.get(\"negate\")` is `True`. This matches how `a NOT LIKE b` already parses to `exp.Like` with `negate` set. `NOT r IS NULL` should still parse to a `Not` that wraps an `Is`, so the two inputs no longer compare equal.\n\n**Round trips:**\n- `SELECT r IS NOT NULL FROM t` \u2192 `SELECT r IS NOT NULL FROM t`\n- `SELECT NOT r IS NULL FROM t` \u2192 `SELECT NOT r IS NULL FROM t`\n- `SELECT NOT r IS NOT NULL FROM t` \u2192 `SELECT NOT r IS NOT NULL FROM t`\n- `SELECT r NOTNULL FROM t` \u2192 `SELECT r IS NOT NULL FROM t`\n- `SELECT r ISNULL FROM t` \u2192 `SELECT r IS NULL FROM t`\n\n**Optimizer `simplify` with dialect `postgres`:**\n- `NULL IS NOT NULL` \u2192 `FALSE`\n- `'a' IS NOT NULL` \u2192 `TRUE`\n- `r IS NULL OR r IS NOT NULL` \u2192 `r IS NOT NULL OR r IS NULL` (not folded to TRUE)\n- `r IS NULL AND r IS NOT NULL` \u2192 `r IS NOT NULL AND r IS NULL` (not folded or deduplicated)\n- `r IS NOT NULL AND r > 5` \u2192 `r > 5 AND r IS NOT NULL` (no error)",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_postgres.py::TestPostgres.test_preserve_is_not_null",
+          "added": "The parse result users can observe (exp.Is with negate=True, as with NOT LIKE); round trips for IS NOT NULL, NOT ... IS NULL, NOT ... IS NOT NULL, NOTNULL and ISNULL."
+        },
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql",
+          "added": "Expected postgres simplify output for each case: constant folding, no complement or dedup folding, operand order, and no error next to a comparison."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.420433,
+      "check": {
+        "units": {
+          "tests/dialects/test_dialect.py::TestDialect.test_is_unknown": {
+            "specified": false,
+            "reason": "The issue asks that postgres `r IS NOT NULL` parse to an Is node with negate set and round-trip in postgres. The hidden test instead checks that postgres `x IS NOT UNKNOWN` (which the issue never mentions) is read and emitted in the default dialect as `x IS NOT NULL`. Meanwhile the unchanged block requires the default dialect's `x IS NOT UNKNOWN` to stay `NOT x IS NULL`. So a passing fix must treat UNKNOWN differently by dialect, and must generate the default dialect's negated-Is output as `IS NOT NULL`. Neither the UNKNOWN mapping nor the default-dialect output is given by the issue, and a reasonable fix could easily choose differently (for example, changing the base parser globally, or leaving the UNKNOWN path as Not(Is)). The test is therefore not fully specified by the issue."
+          },
+          "tests/dialects/test_dialect.py::TestDialect.test_is_with_dcolon": {
+            "specified": true,
+            "reason": "The failing assertion requires that a postgres-parsed `col IS NOT NULL` be represented so that the default generator prints `col IS NOT NULL`, while the default parser still produces `NOT col IS NULL`. The issue asks for postgres `IS NOT NULL` to parse to `exp.Is` with `negate=True` (a flag on Is, which the issue names as an acceptable representation). Once that node exists, emitting `IS NOT NULL` for a negated Is is the natural generator behavior, so the test's expectation follows from the issue. The unchanged base-dialect block constrains the fix to be dialect-specific on parsing, which matches the issue's postgres-scoped expected behavior. The residual risk is that the issue never states the default-dialect output of the new node, so a fix could in principle print it differently. I judge that risk small, so the test is specified."
+          },
+          "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+            "specified": true,
+            "reason": "The diff changes one expectation: `... WHERE deleted NOTNULL` should now generate `... WHERE deleted IS NOT NULL`, where it previously generated `NOT deleted IS NULL`. The issue states this exact round trip under \"Expected behavior\": `SELECT r NOTNULL FROM t` \u2192 `SELECT r IS NOT NULL FROM t`. The failure before the fix is the same mismatch (`NOT deleted IS NULL` emitted). The issue also requires that `IS NOT NULL` keep its own form, which makes the fix produce this output. The other assertions in the test already passed before the fix and are not changed by the diff, so no unstated behavior is needed."
+          },
+          "tests/dialects/test_postgres.py::TestPostgres.test_preserve_is_not_null": {
+            "specified": true,
+            "reason": "The issue states every behavior the test checks. It gives the postgres round trips for `r IS NOT NULL`, `NOT r IS NULL`, `NOT r IS NOT NULL`, `r NOTNULL` \u2192 `r IS NOT NULL`, and `r ISNULL` \u2192 `r IS NULL`. It also specifies that `parse_one(\"r IS NOT NULL\", read=\"postgres\")` must return an `exp.Is` with `args.get(\"negate\")` True, matching how `NOT LIKE` already parses to `Like` with `negate`. The test's expectations are therefore the issue's stated requirements, and the failure before the fix (`NOT r IS NULL` emitted for `r IS NOT NULL`) is exactly the bug the issue describes. No extra name, message or interface is needed beyond the `negate` flag the issue already names."
+          },
+          "tests/test_optimizer.py::TestOptimizer.test_simplify + tests/fixtures/optimizer/simplify.sql": {
+            "specified": true,
+            "reason": "The added fixture lines are exactly the cases the issue lists under \"Optimizer simplify with dialect postgres\": NULL IS NOT NULL -> FALSE, 'a' IS NOT NULL -> TRUE, the complement-law non-folding, the non-deduplication, and the range-simplifier case with r > 5. The current failure ('NOT r IS NULL AND r > 5' instead of 'r > 5 AND r IS NOT NULL') is caused by the parser turning `IS NOT NULL` into Not(Is), which the issue explicitly asks to change so that it becomes an exp.Is with negate=True. The issue also gives the round-trip expectations. A competent fix that follows the issue would produce the expected strings; the operand order follows from existing canonical sorting of the simplifier rather than from a new choice."
+          }
+        },
+        "all_specified": false,
+        "mechanical_flags": [],
+        "hints": [
+          {
+            "text": "This matches how `a NOT LIKE b` already parses to `exp.Like` with `negate` set.",
+            "why": "It points the implementer to an existing pattern to copy, the `negate` flag on `Like`. That is a design hint for the implementation, not a statement of input or output."
+          }
+        ],
+        "passed": false,
+        "hint_cost_usd": 0.0309738
+      }
+    }
+  ]
+}

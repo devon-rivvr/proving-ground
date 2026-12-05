@@ -1,0 +1,41 @@
+{
+  "task": 5189,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:07:31+00:00",
+  "original_statement_sha": "e0fe168dd63b3ae4",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Black should format the reproducer from the issue (with target versions 3.10 and up) to exactly this output:\n\n```python\nwith open(\"bug.txt\", \"r\", encoding=\"utf-8\") as fh1:\n    pass\n# fmt: off\n# fmt: on\n\n# xxx\n# fmt: off\n# fmt: on\nwith open(\"bug.txt\", \"r\", encoding=\"utf-8\") as fh2:\n    pass\n\n\ndef fn(str: str) -> float:\n    match str:\n        case _:\n            pass\n```\n\nSo there should be exactly one blank line before `# xxx`, which is the same as the current output except that the current output has two. There should be no blank line between the second `# fmt: on` and the second `with`, and that `with` stays at column 0. The two blank lines before `def fn` are the usual ones.",
+  "issue_body": "<!--\nPlease make sure that the bug is not already fixed either in newer versions or the\ncurrent development version. To confirm this, you have three options:\n\n1. Update Black's version if a newer release exists: `pip install -U black`\n2. Install the latest `main` branch directly:\n   `pip install \"black @ git+https://github.com/psf/black.git\"`\n3. Or run _Black_ from source on your machine:\n   - create a new virtualenv (make sure it's the same Python version);\n   - clone this repository;\n   - run `pip install -e .[d]`;\n   - run `pip install --group tests`\n   - make sure it's sane by running `python -m pytest -n auto`; and\n   - run `black` like you did last time.\n-->\n\n**Describe the bug**\n\nGiven particular inputs, Black crashes with an INTERNAL ERROR that I have not made sense of.\n\n**To Reproduce**\n\nPut this code in `bug.py`:\n```python\nwith open(\"bug.txt\", \"r\", encoding=\"utf-8\") as fh1:\n    pass\n# fmt: off\n# fmt: on\n# xxx\n# fmt: off\n# fmt: on\nwith open(\"bug.txt\", \"r\", encoding=\"utf-8\") as fh2:\n    pass\ndef fn(str: str) -> float:\n    match str:\n        case _:\n            pass\n```\nAnd run `black bug.py`.\n\nThe resulting error is:\n\n```\nerror: cannot format bug.py: INTERNAL ERROR: Black 26.5.2.dev29+gb74b23013 on Python (CPython) 3.14.5 produced invalid code: unindent does not match any outer indentation level (<unknown>, line 10). Please report a bug on https://github.com/psf/black/issues.  This invalid output might be helpful: /run/user/1000/tmpdir/blk_tnip9iro.log\n\nOh no! \ud83d\udca5 \ud83d\udc94 \ud83d\udca5\n1 file failed to reformat.\n```\nThe `.log` file reads\n```\n  File \"/home/lukeshu/Projects/sbc-harness/sbc-harness-hardware/build-aux/venv/lib/python3.14/site-packages/black/__init__.py\", line 1652, in assert_equivalent\n    dst_ast = parse_ast(dst)\n  File \"/home/lukeshu/Projects/sbc-harness/sbc-harness-hardware/build-aux/venv/lib/python3.14/site-packages/black/parsing.py\", line 162, in parse_ast\n    raise SyntaxError(first_error)\nwith open(\"bug.txt\", \"r\", encoding=\"utf-8\") as fh1:\n    pass\n# fmt: off\n# fmt: on\n\n\n# xxx\n# fmt: off\n# fmt: on\n with open(\"bug.txt\", \"r\", encoding=\"utf-8\") as fh2:\n    pass\n\n\ndef fn(str: str) -> float:\n    match str:\n        case _:\n            pass\n```\n\n**Expected behavior**\n\nI expected Black to not crash.\n\n**Environment**\n\n<!-- Please complete the following information: -->\n\nObserved with both\n```\n$ black --version\nblack, 26.5.1 (compiled: no)\nPython (CPython) 3.14.5\n```\nand\n```\n(venv) $ black --version\nblack, 26.5.2.dev29+gb74b23013 (compiled: no)\nPython (CPython) 3.14.5\n```\nOn Parabola GNU/Linux-libre (like Arch Linux).\n\n**Additional context**\n\nRunning `python bug.py` returns without error---CPython does not encounter a syntax error.  While minimizing the reproducer, I often got a case instead of an INTERNAL ERROR, Black told me I had invalid input with a syntax error, but I believed the input to be valid syntax.\n\n**More detail on the expected behavior**\n\nBlack should format the reproducer from the issue (with target versions 3.10 and up) to exactly this output:\n\n```python\nwith open(\"bug.txt\", \"r\", encoding=\"utf-8\") as fh1:\n    pass\n# fmt: off\n# fmt: on\n\n# xxx\n# fmt: off\n# fmt: on\nwith open(\"bug.txt\", \"r\", encoding=\"utf-8\") as fh2:\n    pass\n\n\ndef fn(str: str) -> float:\n    match str:\n        case _:\n            pass\n```\n\nSo there should be exactly one blank line before `# xxx`, which is the same as the current output except that the current output has two. There should be no blank line between the second `# fmt: on` and the second `with`, and that `with` stays at column 0. The two blank lines before `def fn` are the usual ones.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Black should format the reproducer from the issue (with target versions 3.10 and up) to exactly this output:\n\n```python\nwith open(\"bug.txt\", \"r\", encoding=\"utf-8\") as fh1:\n    pass\n# fmt: off\n# fmt: on\n\n# xxx\n# fmt: off\n# fmt: on\nwith open(\"bug.txt\", \"r\", encoding=\"utf-8\") as fh2:\n    pass\n\n\ndef fn(str: str) -> float:\n    match str:\n        case _:\n            pass\n```\n\nSo there should be exactly one blank line before `# xxx`, which is the same as the current output except that the current output has two. There should be no blank line between the second `# fmt: on` and the second `with`, and that `with` stays at column 0. The two blank lines before `def fn` are the usual ones.",
+      "units_addressed": [
+        {
+          "key": "tests/test_format.py::test_simple_format + tests/data/cases/fmtonoff_comment_only_with.py",
+          "added": "Gave the exact expected output for the reproducer at target version 3.10 and up: one blank line before '# xxx' (not two), no blank line before the second 'with', which stays at column 0, and two blank lines before 'def fn'."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.036781,
+      "check": {
+        "units": {
+          "tests/test_format.py::test_simple_format + tests/data/cases/fmtonoff_comment_only_with.py": {
+            "specified": true,
+            "reason": "The issue gives the exact expected output for the reproducer, targeting Python 3.10+. The hidden test's input and expected output match that reproducer and the stated expectations: one blank line before '# xxx', no blank line before the second 'with' at column 0, and two blank lines before 'def fn'. The failure before the fix (an extra blank line before '# xxx' and a leading space before the second 'with') is exactly the behavior the issue describes as wrong. A reasonable fix that makes the issue's output correct will pass the test."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.011771799999999999
+      }
+    }
+  ],
+  "statement_sha": "f0fc75a2d314a760"
+}

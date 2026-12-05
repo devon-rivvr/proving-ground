@@ -1,0 +1,41 @@
+{
+  "task": 9254,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:54:45+00:00",
+  "original_statement_sha": "df54c9380ef1883a",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Only the plain key/value form (no extra clauses) should become `JSON_OBJECT_AGG(k, v)`. If the aggregate has any of the SQL/JSON clauses, Postgres output should keep the `JSON_OBJECTAGG` name and the `k: v` form, with the clauses written exactly as given and no comma before them. Postgres \u2192 Postgres should give back the same SQL:\n\n- `SELECT JSON_OBJECTAGG(k: v ABSENT ON NULL) FROM t` \u2192 `SELECT JSON_OBJECTAGG(k: v ABSENT ON NULL) FROM t`\n- `SELECT JSON_OBJECTAGG(k: v WITHOUT UNIQUE KEYS) FROM t` \u2192 `SELECT JSON_OBJECTAGG(k: v WITHOUT UNIQUE KEYS) FROM t` (keep `WITHOUT UNIQUE KEYS` in the output)\n- `SELECT JSON_OBJECTAGG(k: v FORMAT JSON) FROM t` \u2192 `SELECT JSON_OBJECTAGG(k: v FORMAT JSON) FROM t`\n- `SELECT JSON_OBJECTAGG(k: v RETURNING BYTEA FORMAT JSON ENCODING UTF8) FROM t` \u2192 `SELECT JSON_OBJECTAGG(k: v RETURNING BYTEA FORMAT JSON ENCODING UTF8) FROM t`",
+  "issue_body": "A `JSON_OBJECTAGG` with a key/value pair is written for Postgres as `JSON_OBJECT_AGG(k: v)`, which is invalid there.\n\n```python\nfrom sqlglot import transpile\ntranspile(\"SELECT JSON_OBJECTAGG(k VALUE v) FROM t\", read=\"postgres\", write=\"postgres\")\ntranspile(\"SELECT JSON_OBJECTAGG(k, v) FROM t\", read=\"mysql\", write=\"postgres\")\ntranspile(\"SELECT JSON_OBJECTAGG(KEY k VALUE v) FROM t\", read=\"oracle\", write=\"postgres\")\n# all three: ['SELECT JSON_OBJECT_AGG(k: v) FROM t']\n# expected:  ['SELECT JSON_OBJECT_AGG(k, v) FROM t']\n\ntranspile(\"SELECT JSON_OBJECTAGG(k VALUE v ABSENT ON NULL) FROM t\", read=\"postgres\", write=\"postgres\")\n# ['SELECT JSON_OBJECT_AGG(k: v, ABSENT ON NULL) FROM t']\n```\n\nOn Postgres 17, `FROM (VALUES ('a', 1), ('b', NULL)) t(k, v)`:\n- `JSON_OBJECTAGG(k VALUE v)` and `JSON_OBJECT_AGG(k, v)` both return `{ \"a\" : 1, \"b\" : null }`.\n- `JSON_OBJECT_AGG(k: v)` fails with `syntax error at or near \":\"`.\n- `JSON_OBJECTAGG(k: v ABSENT ON NULL)` returns `{ \"a\" : 1 }`.\n\nThe Postgres generator maps `exp.JSONObjectAgg` with `rename_func(\"JSON_OBJECT_AGG\")`, which keeps the `JSONKeyValue` as `k: v`.\n\nDocs: https://www.postgresql.org/docs/current/functions-aggregate.html (`json_object_agg`, `json_objectagg`)\n\n**More detail on the expected behavior**\n\nOnly the plain key/value form (no extra clauses) should become `JSON_OBJECT_AGG(k, v)`. If the aggregate has any of the SQL/JSON clauses, Postgres output should keep the `JSON_OBJECTAGG` name and the `k: v` form, with the clauses written exactly as given and no comma before them. Postgres \u2192 Postgres should give back the same SQL:\n\n- `SELECT JSON_OBJECTAGG(k: v ABSENT ON NULL) FROM t` \u2192 `SELECT JSON_OBJECTAGG(k: v ABSENT ON NULL) FROM t`\n- `SELECT JSON_OBJECTAGG(k: v WITHOUT UNIQUE KEYS) FROM t` \u2192 `SELECT JSON_OBJECTAGG(k: v WITHOUT UNIQUE KEYS) FROM t` (keep `WITHOUT UNIQUE KEYS` in the output)\n- `SELECT JSON_OBJECTAGG(k: v FORMAT JSON) FROM t` \u2192 `SELECT JSON_OBJECTAGG(k: v FORMAT JSON) FROM t`\n- `SELECT JSON_OBJECTAGG(k: v RETURNING BYTEA FORMAT JSON ENCODING UTF8) FROM t` \u2192 `SELECT JSON_OBJECTAGG(k: v RETURNING BYTEA FORMAT JSON ENCODING UTF8) FROM t`\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Only the plain key/value form (no extra clauses) should become `JSON_OBJECT_AGG(k, v)`. If the aggregate has any of the SQL/JSON clauses, Postgres output should keep the `JSON_OBJECTAGG` name and the `k: v` form, with the clauses written exactly as given and no comma before them. Postgres \u2192 Postgres should give back the same SQL:\n\n- `SELECT JSON_OBJECTAGG(k: v ABSENT ON NULL) FROM t` \u2192 `SELECT JSON_OBJECTAGG(k: v ABSENT ON NULL) FROM t`\n- `SELECT JSON_OBJECTAGG(k: v WITHOUT UNIQUE KEYS) FROM t` \u2192 `SELECT JSON_OBJECTAGG(k: v WITHOUT UNIQUE KEYS) FROM t` (keep `WITHOUT UNIQUE KEYS` in the output)\n- `SELECT JSON_OBJECTAGG(k: v FORMAT JSON) FROM t` \u2192 `SELECT JSON_OBJECTAGG(k: v FORMAT JSON) FROM t`\n- `SELECT JSON_OBJECTAGG(k: v RETURNING BYTEA FORMAT JSON ENCODING UTF8) FROM t` \u2192 `SELECT JSON_OBJECTAGG(k: v RETURNING BYTEA FORMAT JSON ENCODING UTF8) FROM t`",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_postgres.py::TestPostgres.test_postgres",
+          "added": "Said that only the plain key/value case becomes JSON_OBJECT_AGG(k, v). Clause-bearing forms (ABSENT ON NULL, WITHOUT UNIQUE KEYS, FORMAT JSON, RETURNING ... FORMAT JSON ENCODING UTF8) keep the JSON_OBJECTAGG name and k: v, with no comma, and round-trip exactly. Gave the four exact input/output strings."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.215257,
+      "check": {
+        "units": {
+          "tests/dialects/test_postgres.py::TestPostgres.test_postgres": {
+            "specified": true,
+            "reason": "The issue explicitly gives the expected outputs for every new assertion the diff adds: the plain key/value form (postgres, mysql, oracle reads) must become JSON_OBJECT_AGG(k, v), and the four Postgres identity cases with extra clauses must round-trip unchanged with the JSON_OBJECTAGG name and k: v form. The parser already handles these clauses (_parse_json_object parses ABSENT ON NULL, WITHOUT UNIQUE KEYS, FORMAT JSON and RETURNING/ENCODING), and the Postgres generator uses rename_func, so the failing assertion (k: v vs k, v) is exactly the behavior the issue describes. A reasonable fix that switches on whether extra clauses are present meets the test."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.011011799999999999
+      }
+    }
+  ],
+  "statement_sha": "6bbb3d9c4155c772"
+}

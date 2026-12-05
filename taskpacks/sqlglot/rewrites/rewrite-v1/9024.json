@@ -1,0 +1,79 @@
+{
+  "task": 9024,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:42:58+00:00",
+  "original_statement_sha": "c74c0895eb1bfcfc",
+  "passed": false,
+  "excluded_reason": "checks_failed",
+  "addition": "The same structure should come back from parsing. `sqlglot.parse_one(\"CONVERT(DECODE('e9', 'hex'), 'LATIN1', 'UTF8')\", read=\"postgres\")` should:\n- return an `exp.ConvertToCharset` instance, with `expression.args[\"source\"] == exp.Literal.string(\"LATIN1\")` and `expression.args[\"dest\"] == exp.Literal.string(\"UTF8\")`\n- generate `CONVERT(DECODE('e9', 'hex'), 'LATIN1', 'UTF8')` again for Postgres\n- have type `VARBINARY` after `annotate_types(expression, dialect=\"postgres\")`, because Postgres `convert` returns `bytea`\n\nColumn arguments should also come back unchanged:\n`SELECT CONVERT(bytes, src_encoding, dest_encoding) FROM (VALUES (DECODE('e9', 'hex'), 'LATIN1', 'UTF8')) AS t(bytes, src_encoding, dest_encoding)`",
+  "issue_body": null,
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "When the three-argument Postgres `CONVERT` is parsed, it should become the existing `exp.ConvertToCharset` node, not an anonymous function and not a new node type. The first argument goes in `this`, the source encoding in `source` and the destination encoding in `dest`. For example, parsing `CONVERT(DECODE('e9', 'hex'), 'LATIN1', 'UTF8')` with `read=\"postgres\"` should:\n- give an `exp.ConvertToCharset` whose `source` is `exp.Literal.string(\"LATIN1\")` and whose `dest` is `exp.Literal.string(\"UTF8\")`\n- generate the same SQL in Postgres: `CONVERT(DECODE('e9', 'hex'), 'LATIN1', 'UTF8')`\n- have type `VARBINARY` after `annotate_types(expression, dialect=\"postgres\")`, since Postgres returns `bytea`\n\nColumn arguments should round-trip unchanged too:\n`SELECT CONVERT(bytes, src_encoding, dest_encoding) FROM (VALUES (DECODE('e9', 'hex'), 'LATIN1', 'UTF8')) AS t(bytes, src_encoding, dest_encoding)`",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_postgres.py::TestPostgres.test_convert",
+          "added": "Says the parse must produce the existing exp.ConvertToCharset node with source/dest args (the example's values given as literals), that annotate_types with the postgres dialect returns VARBINARY, and adds the column-argument round-trip example."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.1243778,
+      "check": {
+        "units": {
+          "tests/dialects/test_postgres.py::TestPostgres.test_convert": {
+            "specified": true,
+            "reason": "The issue names the target node (exp.ConvertToCharset), the argument slots (this, source, dest), the round-trip SQL outputs, and the VARBINARY result type after annotate_types with postgres. The test checks exactly these. The current code already has ConvertToCharset with dest/source args, and the generator emits CONVERT(this, dest, source), which is Oracle's order, so a Postgres-specific generator change is needed, but the issue fully specifies the required output. Nothing in the test requires an unstated message, name, or option."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [
+          {
+            "text": "it should become the existing `exp.ConvertToCharset` node, not an anonymous function and not a new node type",
+            "why": "Tells the agent which existing expression class to use in the implementation, rather than only stating input/output behavior."
+          },
+          {
+            "text": "The first argument goes in `this`, the source encoding in `source` and the destination encoding in `dest`.",
+            "why": "Specifies the internal argument mapping of the node, which is an implementation detail of the parser."
+          }
+        ],
+        "passed": false,
+        "hint_cost_usd": 0.0120858
+      }
+    },
+    {
+      "attempt": 2,
+      "addition": "The same structure should come back from parsing. `sqlglot.parse_one(\"CONVERT(DECODE('e9', 'hex'), 'LATIN1', 'UTF8')\", read=\"postgres\")` should:\n- return an `exp.ConvertToCharset` instance, with `expression.args[\"source\"] == exp.Literal.string(\"LATIN1\")` and `expression.args[\"dest\"] == exp.Literal.string(\"UTF8\")`\n- generate `CONVERT(DECODE('e9', 'hex'), 'LATIN1', 'UTF8')` again for Postgres\n- have type `VARBINARY` after `annotate_types(expression, dialect=\"postgres\")`, because Postgres `convert` returns `bytea`\n\nColumn arguments should also come back unchanged:\n`SELECT CONVERT(bytes, src_encoding, dest_encoding) FROM (VALUES (DECODE('e9', 'hex'), 'LATIN1', 'UTF8')) AS t(bytes, src_encoding, dest_encoding)`",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_postgres.py::TestPostgres.test_convert",
+          "added": "Parsing the example returns an exp.ConvertToCharset whose source and dest args are the given literals. It round-trips unchanged and annotates as VARBINARY. The case with column arguments also round-trips unchanged."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.12176100000000001,
+      "check": {
+        "units": {
+          "tests/dialects/test_postgres.py::TestPostgres.test_convert": {
+            "specified": true,
+            "reason": "The issue states the expected node class (exp.ConvertToCharset), the source and dest argument values, the round-trip SQL output, and the VARBINARY annotated type. The existing ConvertToCharset expression and its generator already emit CONVERT(this, dest, source), and Oracle already maps CONVERT to it, so the required behavior follows from wiring up Postgres parsing without any unspecified name, message or option."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [
+          {
+            "text": "return an `exp.ConvertToCharset` instance, with `expression.args[\"source\"] == exp.Literal.string(\"LATIN1\")` and `expression.args[\"dest\"] == exp.Literal.string(\"UTF8\")`",
+            "why": "Names the specific internal expression class and its arg keys to use, which points the implementer to the node to build in the parser."
+          }
+        ],
+        "passed": false,
+        "hint_cost_usd": 0.0116138
+      }
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "task": 5637,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:22:03+00:00",
+  "original_statement_sha": "de0da8ea018bfefb",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected behavior:\n\n- When a path given on the command line resolves to the filesystem root (for example `black /`), print this exact line to **stderr**:\n  `Warning: formatting the filesystem root can affect files outside your project.`\n  After that, carry on as usual, since this is only a warning. The warning should still appear when no Python files are found, for example alongside `No Python files are present to be formatted. Nothing to do \ud83d\ude34`.\n- If the root is passed more than once (`black / /`), print the warning only once.\n- Do not print the warning for an ordinary directory (for example a temp dir) or for stdin (`black -`).\n- Callers should also be able to check this directly with `black.files.is_filesystem_root(path)`. It takes a `Path` and returns a bool:\n  - `Path(\"/\")` and `Path(\"/\").resolve()` \u2192 `True`\n  - a normal directory, or a file inside it (for example `<tmpdir>/file.py`) \u2192 `False`\n  - if the path cannot be resolved because resolving it raises `OSError` (for example permission denied) or `RuntimeError` (for example a symlink loop), it returns `False` and does not raise, even for `Path(\"/\")`.",
+  "issue_body": "**Is your feature request related to a problem? Please describe.**\r\nThe `.` and `/` characters are very close together, and this can lead to accidentally reformatting from the wrong directory.\r\n<!-- A clear and concise description of what the problem is.\r\ne.g. I'm always frustrated when [...] -->\r\n\r\n**Describe the solution you'd like**\r\n@ichard26 suggested to have a warning like with `rm -rf /`, and I agree with this suggestion.\r\n<!-- A clear and concise description of what you want to\r\nhappen. -->\r\n\r\n**Describe alternatives you've considered**\r\n\r\n<!-- A clear and concise description of any\r\nalternative solutions or features you've considered. -->\r\n\r\n**Additional context**\r\n\r\n<!-- Add any other context or screenshots about the feature request\r\nhere. -->\n\n**More detail on the expected behavior**\n\nExpected behavior:\n\n- When a path given on the command line resolves to the filesystem root (for example `black /`), print this exact line to **stderr**:\n  `Warning: formatting the filesystem root can affect files outside your project.`\n  After that, carry on as usual, since this is only a warning. The warning should still appear when no Python files are found, for example alongside `No Python files are present to be formatted. Nothing to do \ud83d\ude34`.\n- If the root is passed more than once (`black / /`), print the warning only once.\n- Do not print the warning for an ordinary directory (for example a temp dir) or for stdin (`black -`).\n- Callers should also be able to check this directly with `black.files.is_filesystem_root(path)`. It takes a `Path` and returns a bool:\n  - `Path(\"/\")` and `Path(\"/\").resolve()` \u2192 `True`\n  - a normal directory, or a file inside it (for example `<tmpdir>/file.py`) \u2192 `False`\n  - if the path cannot be resolved because resolving it raises `OSError` (for example permission denied) or `RuntimeError` (for example a symlink loop), it returns `False` and does not raise, even for `Path(\"/\")`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected behavior:\n\n- When a path given on the command line resolves to the filesystem root (for example `black /`), print this exact line to **stderr**:\n  `Warning: formatting the filesystem root can affect files outside your project.`\n  Then carry on as usual; this is only a warning. It should appear even if no Python files end up being found, for example together with `No Python files are present to be formatted. Nothing to do \ud83d\ude34`.\n- If the root is passed more than once (`black / /`), print the warning only once.\n- Do not print the warning for an ordinary directory (for example a temp dir) or for stdin (`black -`).\n- Please also expose a helper `black.files.is_filesystem_root(path: Path) -> bool`:\n  - `is_filesystem_root(Path(\"/\"))` and `is_filesystem_root(Path(\"/\").resolve())` \u2192 `True`\n  - a normal directory, or a file inside it (for example `<tmpdir>/file.py`) \u2192 `False`\n  - It resolves the path with `Path.resolve()`. If that raises `OSError` (for example permission denied) or `RuntimeError` (for example a symlink loop), it returns `False` instead of raising.",
+      "units_addressed": [
+        {
+          "key": "tests/test_black.py::BlackTestCase.test_is_filesystem_root",
+          "added": "Named the helper black.files.is_filesystem_root(path: Path) -> bool and listed the expected results for \"/\", the resolved root, a temp dir and a file inside it."
+        },
+        {
+          "key": "tests/test_black.py::BlackTestCase.test_is_filesystem_root_error_handling",
+          "added": "Said the helper uses Path.resolve() and returns False when that raises OSError or RuntimeError."
+        },
+        {
+          "key": "tests/test_black.py::BlackTestCase.test_warn_on_reformatting_root",
+          "added": "Gave the exact warning text, said it goes to stderr, is printed even when no files are found, and appears once when root is repeated, and said there is no warning for normal directories or stdin."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.053305000000000005,
+      "check": {
+        "units": {
+          "tests/test_black.py::BlackTestCase.test_is_filesystem_root": {
+            "specified": true,
+            "reason": "The hidden test calls black.files.is_filesystem_root with the filesystem root (resolved and unresolved) and with a temporary directory and a file inside it. The issue explicitly requires a helper `black.files.is_filesystem_root(path: Path) -> bool` that returns True for `/` (including `Path(\"/\").resolve()`) and False for a normal directory or a file inside it, resolving the path with Path.resolve(). The test's expectations follow directly from that spec. The failure before the fix is only the missing attribute, which the issue asks to add. Nothing in the test depends on an unspecified message, name, or option."
+          },
+          "tests/test_black.py::BlackTestCase.test_is_filesystem_root_error_handling": {
+            "specified": true,
+            "reason": "The issue gives the helper's module path, name, signature, and return type, and states that it resolves via Path.resolve() and returns False on OSError or RuntimeError. The hidden test patches Path.resolve to raise each of those and asserts False for Path(\"/\"). The only failure before the fix is the missing attribute, which the issue specifies. The test does not check any other behavior."
+          },
+          "tests/test_black.py::BlackTestCase.test_warn_on_reformatting_root": {
+            "specified": true,
+            "reason": "The issue gives the exact warning line, says it goes to stderr, and says it should appear even when no Python files are found. It also requires one warning for repeated roots, and no warning for a normal directory or stdin. The hidden test checks exactly these behaviors and nothing else. The failure before the fix is just the missing warning in stderr, which the issue asks for. The test does not depend on any other interface, since the is_filesystem_root helper is not exercised by it."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [
+          {
+            "text": "Please also expose a helper `black.files.is_filesystem_root(path: Path) -> bool`:",
+            "why": "Dictates a specific module and helper function to add, which is implementation placement rather than observable behavior."
+          },
+          {
+            "text": "It resolves the path with `Path.resolve()`. If that raises `OSError` (for example permission denied) or `RuntimeError` (for example a symlink loop), it returns `False` instead of raising.",
+            "why": "Prescribes the technique (Path.resolve with specific exception handling) used inside the helper."
+          }
+        ],
+        "passed": false,
+        "hint_cost_usd": 0.0091498
+      }
+    },
+    {
+      "attempt": 2,
+      "addition": "Expected behavior:\n\n- When a path given on the command line resolves to the filesystem root (for example `black /`), print this exact line to **stderr**:\n  `Warning: formatting the filesystem root can affect files outside your project.`\n  After that, carry on as usual, since this is only a warning. The warning should still appear when no Python files are found, for example alongside `No Python files are present to be formatted. Nothing to do \ud83d\ude34`.\n- If the root is passed more than once (`black / /`), print the warning only once.\n- Do not print the warning for an ordinary directory (for example a temp dir) or for stdin (`black -`).\n- Callers should also be able to check this directly with `black.files.is_filesystem_root(path)`. It takes a `Path` and returns a bool:\n  - `Path(\"/\")` and `Path(\"/\").resolve()` \u2192 `True`\n  - a normal directory, or a file inside it (for example `<tmpdir>/file.py`) \u2192 `False`\n  - if the path cannot be resolved because resolving it raises `OSError` (for example permission denied) or `RuntimeError` (for example a symlink loop), it returns `False` and does not raise, even for `Path(\"/\")`.",
+      "units_addressed": [
+        {
+          "key": "tests/test_black.py::BlackTestCase.test_is_filesystem_root",
+          "added": "Stated that `black.files.is_filesystem_root(path)` is callable, takes a Path and returns a bool. Listed the expected results: True for `/` and for resolved `/`, and False for a temp dir and for a file inside it."
+        },
+        {
+          "key": "tests/test_black.py::BlackTestCase.test_is_filesystem_root_error_handling",
+          "added": "Stated that it returns False instead of raising when resolving the path raises OSError or RuntimeError, even for `/`."
+        },
+        {
+          "key": "tests/test_black.py::BlackTestCase.test_warn_on_reformatting_root",
+          "added": "Gave the exact warning text and that it goes to stderr. Stated that it is printed once even when root is passed more than once, that it still appears when no files are found, and that it is not printed for a normal directory or for stdin."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.06262100000000001,
+      "check": {
+        "units": {
+          "tests/test_black.py::BlackTestCase.test_is_filesystem_root": {
+            "specified": true,
+            "reason": "The issue names the function black.files.is_filesystem_root, its Path parameter and bool return, and gives the expected results for \"/\", its resolved form, a normal directory, and a file inside a directory. The hidden test asserts exactly these cases, so a competent fix passes it. The failure before the fix is simply the missing attribute, which the issue's required function addresses."
+          },
+          "tests/test_black.py::BlackTestCase.test_is_filesystem_root_error_handling": {
+            "specified": true,
+            "reason": "The issue names `black.files.is_filesystem_root(path)`, says it takes a Path and returns a bool, and explicitly requires that when resolving the path raises OSError or RuntimeError it returns False without raising, \"even for Path(\"/\")\". The hidden test checks exactly that: it patches Path.resolve to raise each error and expects False for Path(\"/\"). A fix that follows the issue's wording (call resolve, catch OSError/RuntimeError, return False) passes. The test does not depend on any unstated message, name, or option."
+          },
+          "tests/test_black.py::BlackTestCase.test_warn_on_reformatting_root": {
+            "specified": true,
+            "reason": "The issue gives the exact warning text, that it goes to stderr, that it is printed once when the root is passed repeatedly, that it is not printed for ordinary directories or stdin, and that it still appears when no Python files are found. The hidden test checks exactly these behaviors. The failure before the fix is the absence of that warning in stderr, which the issue specifies. The test does not depend on any unstated name, option or message."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0073718
+      }
+    }
+  ],
+  "statement_sha": "27b3c195611dddd3"
+}

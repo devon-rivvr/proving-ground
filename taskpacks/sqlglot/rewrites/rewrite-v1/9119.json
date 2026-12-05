@@ -1,0 +1,41 @@
+{
+  "task": 9119,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:47:09+00:00",
+  "original_statement_sha": "8b5725b68c8d5b7d",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected output for `SELECT CHAR(72, 105, x)` read as SQLite, for each dialect:\n\n- sqlite, mysql, clickhouse (their CHAR takes several arguments, so leave it unchanged): `SELECT CHAR(72, 105, x)`\n- duckdb, postgres, snowflake, bigquery, oracle, spark, trino: `SELECT CHR(72) || CHR(105) || CHR(x)`, which is one single-argument call per argument chained with `||` in order.\n- tsql: `SELECT CHAR(72) + CHAR(105) + CHAR(x)`, which is one single-argument `CHAR` per argument chained with `+`.",
+  "issue_body": "**Fully reproducible code snippet**\n\n  SQLite's `char(X1, X2, ..., XN)` returns a string made of all the code points. When writing other dialects only the first one survives, or an\n  invalid call is produced:\n\n  ```python\n  import sqlglot\n  for d in [\"duckdb\", \"postgres\", \"bigquery\"]:\n      print(d, sqlglot.parse_one(\"SELECT CHAR(72, 105)\", read=\"sqlite\").sql(dialect=d))\n  # duckdb   SELECT CHR(72)         -> 'H' (SQLite gives 'Hi')\n  # postgres SELECT CHR(72, 105)    -> error, chr takes one argument\n  # bigquery SELECT CHR(72, 105)    -> error, CHR takes one argument\n  ```\n\n  The parsed `Chr` node has both arguments, so the DuckDB generator is dropping the rest. Something like `CHR(72) || CHR(105)` for dialects whose\n  CHR is single-argument would keep the meaning.\n\n  **Official Documentation**\n  - SQLite char(): https://www.sqlite.org/lang_corefunc.html#char\n  - DuckDB chr(code_point): https://duckdb.org/docs/stable/sql/functions/text (see `chr(code_point)`)\n  - Postgres chr(integer): https://www.postgresql.org/docs/current/functions-string.html\n\n  (I used an LLM to help find this; I checked the results against SQLite and DuckDB myself.)\n\n**More detail on the expected behavior**\n\nExpected output for `SELECT CHAR(72, 105, x)` read as SQLite, for each dialect:\n\n- sqlite, mysql, clickhouse (their CHAR takes several arguments, so leave it unchanged): `SELECT CHAR(72, 105, x)`\n- duckdb, postgres, snowflake, bigquery, oracle, spark, trino: `SELECT CHR(72) || CHR(105) || CHR(x)`, which is one single-argument call per argument chained with `||` in order.\n- tsql: `SELECT CHAR(72) + CHAR(105) + CHAR(x)`, which is one single-argument `CHAR` per argument chained with `+`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected output for `SELECT CHAR(72, 105, x)` read as SQLite, for each dialect:\n\n- sqlite, mysql, clickhouse (their CHAR takes several arguments, so leave it unchanged): `SELECT CHAR(72, 105, x)`\n- duckdb, postgres, snowflake, bigquery, oracle, spark, trino: `SELECT CHR(72) || CHR(105) || CHR(x)`, which is one single-argument call per argument chained with `||` in order.\n- tsql: `SELECT CHAR(72) + CHAR(105) + CHAR(x)`, which is one single-argument `CHAR` per argument chained with `+`.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+          "added": "Gave the exact output of SELECT CHAR(72, 105, x) for each dialect: unchanged for sqlite/mysql/clickhouse, CHR(..) || chain for duckdb/postgres/snowflake/bigquery/oracle/spark/trino, and CHAR(..) + chain for tsql."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.172069,
+      "check": {
+        "units": {
+          "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+            "specified": true,
+            "reason": "The only assertion the diff adds is the validate_all for \"SELECT CHAR(72, 105, x)\". The issue spells out the expected output for every dialect in that test: sqlite, mysql and clickhouse keep CHAR(...) unchanged; the listed dialects get CHR(...) calls joined by ||; tsql gets CHAR(...) calls joined by +. The failure before the fix ('SELECT CHR(72)' versus the expected chained output) is exactly the bug the issue describes, and the expected strings follow from the issue's stated behavior without needing any new name or option. The remaining assertions in the test predate the fix and are not part of this task."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0182798
+      }
+    }
+  ],
+  "statement_sha": "4e7dd3a7d6edf223"
+}

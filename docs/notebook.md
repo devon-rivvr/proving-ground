@@ -22,6 +22,7 @@ Ideas not on this list stay under Ideas until Devon moves them here.
    It checks whether merged changes there make valid tasks: tests that fail before the fix and pass after it, in a sealed container, with a linked ticket as the task statement.
 4. **Rewrite the issue** (idea 1) on black and sqlglot: the causal test of e002's finding that unclear issues cost about 40 points.
    Approved by Devon on 2026-12-05 as e005 ([pre-registration](../experiments/e005-rewrite-sqlglot/preregistration.md)): Sonnet 5.5 with the issue as written against the issue plus an addition that states what the hidden tests check (`proving-ground rewrite`), on 120 sqlglot tasks and the 38 black ones; a pilot on 6 tasks passed every check.
+   Rewrites done 2026-12-05: 118 of 120 sqlglot and 35 of 38 black tasks passed every check, and a hand check of 12 found all correct ([rewrites](../taskpacks/sqlglot/rewrites/README.md)); the five left out have tests that pin how the code is built. The trials (708 and 210) start after e004's results.
 5. **A private task pack on that codebase, with the interface stated** (idea 9), then the same rewrite experiment on its own tickets.
    The spike said go only with that changed task design, and Devon chose it on 2026-12-05.
 6. **A public TypeScript web-app target** (for example Next.js with Postgres), scouted as sqlglot was, so the results cover more than Python libraries.

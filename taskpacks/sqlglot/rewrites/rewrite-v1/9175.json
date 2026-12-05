@@ -1,0 +1,49 @@
+{
+  "task": 9175,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:49:05+00:00",
+  "original_statement_sha": "570ce84d2b2d6939",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected DuckDB output: wrap every `UNICODE(...)` call as `NULLIF(UNICODE(<arg>), -1)`, whatever the argument is. Don't special-case empty-string literals. Writing back to SQLite should leave the call unchanged.\n\n| SQLite input | DuckDB output |\n|---|---|\n| `UNICODE(x)` | `NULLIF(UNICODE(x), -1)` |\n| `SELECT UNICODE('')` | `SELECT NULLIF(UNICODE(''), -1)` |\n| `SELECT UNICODE(NULL)` | `SELECT NULLIF(UNICODE(NULL), -1)` |\n| `SELECT UNICODE('A')` | `SELECT NULLIF(UNICODE('A'), -1)` |\n| `SELECT UNICODE('\u03a9')` | `SELECT NULLIF(UNICODE('\u03a9'), -1)` |\n| `SELECT UNICODE('\ud83d\ude00')` | `SELECT NULLIF(UNICODE('\ud83d\ude00'), -1)` |\n| `SELECT UNICODE(LOWER(''))` | `SELECT NULLIF(UNICODE(LOWER('')), -1)` |\n\nOther dialects should stay as they are now. For example, `UNICODE(x)` still becomes `ASCII(x)` in Postgres and `ORD(CONVERT(x USING utf32))` in MySQL.",
+  "issue_body": "SQLite `UNICODE('')` returns NULL for an empty string, whereas the translated DuckDB query returns -1.\n\n```python\nimport sqlite3\nimport duckdb\nimport sqlglot\n\nquery = \"SELECT UNICODE('')\"\ngenerated = sqlglot.transpile(query, read=\"sqlite\", write=\"duckdb\")[0]\nprint(generated)  # SELECT UNICODE('')\nprint(sqlite3.connect(\":memory:\").execute(query).fetchone())  # (None,)\nprint(duckdb.sql(generated).fetchone())                     # (-1,)\n```\n\nReproduced on current main `80c71376aebf4bdd3fd0c271d54204482df217f0`, SQLite 3.53.1 and DuckDB 2.0.0.\n\nAI assistance: OpenAI Codex assisted reproduction, implementation, and testing. The problem description was supplied by the contributor.\n\n**More detail on the expected behavior**\n\nExpected DuckDB output: wrap every `UNICODE(...)` call as `NULLIF(UNICODE(<arg>), -1)`, whatever the argument is. Don't special-case empty-string literals. Writing back to SQLite should leave the call unchanged.\n\n| SQLite input | DuckDB output |\n|---|---|\n| `UNICODE(x)` | `NULLIF(UNICODE(x), -1)` |\n| `SELECT UNICODE('')` | `SELECT NULLIF(UNICODE(''), -1)` |\n| `SELECT UNICODE(NULL)` | `SELECT NULLIF(UNICODE(NULL), -1)` |\n| `SELECT UNICODE('A')` | `SELECT NULLIF(UNICODE('A'), -1)` |\n| `SELECT UNICODE('\u03a9')` | `SELECT NULLIF(UNICODE('\u03a9'), -1)` |\n| `SELECT UNICODE('\ud83d\ude00')` | `SELECT NULLIF(UNICODE('\ud83d\ude00'), -1)` |\n| `SELECT UNICODE(LOWER(''))` | `SELECT NULLIF(UNICODE(LOWER('')), -1)` |\n\nOther dialects should stay as they are now. For example, `UNICODE(x)` still becomes `ASCII(x)` in Postgres and `ORD(CONVERT(x USING utf32))` in MySQL.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected DuckDB output: wrap every `UNICODE(...)` call as `NULLIF(UNICODE(<arg>), -1)`, whatever the argument is. Don't special-case empty-string literals. Writing back to SQLite should leave the call unchanged.\n\n| SQLite input | DuckDB output |\n|---|---|\n| `UNICODE(x)` | `NULLIF(UNICODE(x), -1)` |\n| `SELECT UNICODE('')` | `SELECT NULLIF(UNICODE(''), -1)` |\n| `SELECT UNICODE(NULL)` | `SELECT NULLIF(UNICODE(NULL), -1)` |\n| `SELECT UNICODE('A')` | `SELECT NULLIF(UNICODE('A'), -1)` |\n| `SELECT UNICODE('\u03a9')` | `SELECT NULLIF(UNICODE('\u03a9'), -1)` |\n| `SELECT UNICODE('\ud83d\ude00')` | `SELECT NULLIF(UNICODE('\ud83d\ude00'), -1)` |\n| `SELECT UNICODE(LOWER(''))` | `SELECT NULLIF(UNICODE(LOWER('')), -1)` |\n\nOther dialects should stay as they are now. For example, `UNICODE(x)` still becomes `ASCII(x)` in Postgres and `ORD(CONVERT(x USING utf32))` in MySQL.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite",
+          "added": "Specified that `UNICODE(x)` (a column argument) becomes `NULLIF(UNICODE(x), -1)` in DuckDB, and that other dialects stay as they are."
+        },
+        {
+          "key": "tests/dialects/test_sqlite.py::TestSQLite.test_unicode",
+          "added": "Specified the exact DuckDB form `NULLIF(UNICODE(<arg>), -1)` for every argument (`''`, NULL, `'A'`, `'\u03a9'`, `'\ud83d\ude00'`, `LOWER('')`), with no special case for empty strings, and that writing back to SQLite leaves the call unchanged."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.185749,
+      "check": {
+        "units": {
+          "tests/dialects/test_sqlite.py::TestSQLite.test_sqlite": {
+            "specified": true,
+            "reason": "The only change the PR made to the test is adding the line \"duckdb\": \"NULLIF(UNICODE(x), -1)\" to the UNICODE(x) write expectations. The issue explicitly asks for every UNICODE(...) call to become NULLIF(UNICODE(<arg>), -1) when written to DuckDB, and its table includes the exact case UNICODE(x). The failure before the fix (UNICODE(x) returned instead of NULLIF(UNICODE(x), -1)) is precisely the gap the issue describes. The rest of the test's expectations are unchanged and the issue says other dialects stay as they are, so the test is fully determined by the issue."
+          },
+          "tests/dialects/test_sqlite.py::TestSQLite.test_unicode": {
+            "specified": true,
+            "reason": "The issue states the exact required DuckDB output: wrap every UNICODE(...) call as NULLIF(UNICODE(<arg>), -1) with no special-casing, and it leaves the SQLite write unchanged. It also includes a table listing the same arguments the hidden test uses ('', NULL, 'A', '\u03a9', '\ud83d\ude00', LOWER('')). The failure before the fix is the DuckDB line, which is exactly the missing NULLIF wrapper the issue describes. The SQLite round-trip assertion is already satisfied by the current code. Nothing in the test requires a new name, message, or option that the issue does not give."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.009155799999999999
+      }
+    }
+  ],
+  "statement_sha": "31741fa37287bb49"
+}

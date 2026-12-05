@@ -1,0 +1,41 @@
+{
+  "task": 7968,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:12:09+00:00",
+  "original_statement_sha": "89ff1c48a6c6b692",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Correction to the expected output above: ClickHouse should render a column type change as `ALTER COLUMN <col> TYPE <type>`, not `MODIFY COLUMN` and not `SET DATA TYPE`. The type mapping stays as it is today, so Postgres `BIGINT` still becomes `Nullable(Int64)`.\n\n- read postgres `ALTER TABLE t ALTER COLUMN c TYPE BIGINT` \u2192 write clickhouse `ALTER TABLE t ALTER COLUMN c TYPE Nullable(Int64)`\n- read clickhouse `ALTER TABLE t ALTER COLUMN c TYPE Nullable(Int64)` \u2192 write clickhouse `ALTER TABLE t ALTER COLUMN c TYPE Nullable(Int64)` (unchanged round-trip)\n- repro B should likewise produce `ALTER TABLE t ALTER COLUMN c TYPE Nullable(Int32)`",
+  "issue_body": "**Before you file an issue**\n- read dialect: clickhouse (and postgres in repro A)\n- write dialect: clickhouse\n- Confirmed the issue still exists on the latest release (30.11.0) and main: the ClickHouse Generator does not override altercolumn_sql, so it falls back to the base implementation using ALTER_SET_TYPE = \"SET DATA TYPE\".\n\n**Fully reproducible code snippet**\n```python\nimport sqlglot\nfrom sqlglot import exp\n\n# A) Transpiling a column type change into ClickHouse\nprint(sqlglot.transpile(\"ALTER TABLE t ALTER COLUMN c TYPE BIGINT\", read=\"postgres\", write=\"clickhouse\")[0])\n# Actual:   ALTER TABLE t ALTER COLUMN c SET DATA TYPE Nullable(Int64)\n# Expected: ALTER TABLE t MODIFY COLUMN c Int64\n\n# B) Building the AST directly (e.g. as a tool like SQLMesh does) and rendering ClickHouse\nprint(\n    exp.Alter(\n        this=exp.to_table(\"t\"),\n        kind=\"TABLE\",\n        actions=[\n            exp.AlterColumn(\n                this=exp.column(\"c\"),\n                dtype=exp.DataType.build(\"Nullable(Int32)\", dialect=\"clickhouse\"),\n            )\n        ],\n    ).sql(dialect=\"clickhouse\")\n)\n# Actual:   ALTER TABLE t ALTER COLUMN c SET DATA TYPE Nullable(Int32)\n# Expected: ALTER TABLE t MODIFY COLUMN c Nullable(Int32)\n```\n\n**Official Documentation**\n- ClickHouse ALTER TABLE ... MODIFY COLUMN: https://clickhouse.com/docs/en/sql-reference/statements/alter/column#modify-column\n\n**More detail on the expected behavior**\n\nCorrection to the expected output above: ClickHouse should render a column type change as `ALTER COLUMN <col> TYPE <type>`, not `MODIFY COLUMN` and not `SET DATA TYPE`. The type mapping stays as it is today, so Postgres `BIGINT` still becomes `Nullable(Int64)`.\n\n- read postgres `ALTER TABLE t ALTER COLUMN c TYPE BIGINT` \u2192 write clickhouse `ALTER TABLE t ALTER COLUMN c TYPE Nullable(Int64)`\n- read clickhouse `ALTER TABLE t ALTER COLUMN c TYPE Nullable(Int64)` \u2192 write clickhouse `ALTER TABLE t ALTER COLUMN c TYPE Nullable(Int64)` (unchanged round-trip)\n- repro B should likewise produce `ALTER TABLE t ALTER COLUMN c TYPE Nullable(Int32)`\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Correction to the expected output above: ClickHouse should render a column type change as `ALTER COLUMN <col> TYPE <type>`, not `MODIFY COLUMN` and not `SET DATA TYPE`. The type mapping stays as it is today, so Postgres `BIGINT` still becomes `Nullable(Int64)`.\n\n- read postgres `ALTER TABLE t ALTER COLUMN c TYPE BIGINT` \u2192 write clickhouse `ALTER TABLE t ALTER COLUMN c TYPE Nullable(Int64)`\n- read clickhouse `ALTER TABLE t ALTER COLUMN c TYPE Nullable(Int64)` \u2192 write clickhouse `ALTER TABLE t ALTER COLUMN c TYPE Nullable(Int64)` (unchanged round-trip)\n- repro B should likewise produce `ALTER TABLE t ALTER COLUMN c TYPE Nullable(Int32)`",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse",
+          "added": "Corrected the expected ClickHouse output to `ALTER COLUMN c TYPE <type>` instead of MODIFY COLUMN. Stated that Postgres BIGINT still maps to Nullable(Int64). Added the exact expected strings for the postgres\u2192clickhouse case and the clickhouse round-trip."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.203985,
+      "check": {
+        "units": {
+          "tests/dialects/test_clickhouse.py::TestClickhouse.test_clickhouse": {
+            "specified": true,
+            "reason": "The only behavior the PR's diff adds is a validate_all asserting that ClickHouse renders a column type change as `ALTER COLUMN c TYPE Nullable(Int64)`, both from Postgres `BIGINT` input and as a ClickHouse round-trip. The issue states this exact expected output, explicitly rejects `MODIFY COLUMN` and `SET DATA TYPE`, and says the type mapping stays as it is today. The failure before the fix (`SET DATA TYPE Nullable(Int64)` vs `TYPE Nullable(Int64)`) is precisely the difference the issue describes. A competent fix that overrides the ClickHouse alter-column generation to emit `TYPE` would pass this test, so nothing here requires an unstated name, message or option."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0075998
+      }
+    }
+  ],
+  "statement_sha": "730be4171f35593b"
+}

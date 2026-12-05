@@ -1,0 +1,87 @@
+{
+  "task": 8992,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:39:08+00:00",
+  "original_statement_sha": "10ca6c2deba276e8",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "More cases, all with `qualify_columns` (read and write in the default dialect unless noted):\n\n- **Inner join chains change too.** Every `USING` join that follows another `USING` join on the same column should use the merged key, not only joins after an outer join:\n  - `SELECT x.b FROM x JOIN y USING (b) JOIN z USING (b)` \u2192\n    `SELECT x.b AS b FROM x AS x JOIN y AS y ON x.b = y.b JOIN z AS z ON COALESCE(x.b, y.b) = z.b`\n  - `SELECT b FROM x JOIN y USING (b) JOIN z USING (b)` \u2192\n    `SELECT COALESCE(x.b, y.b, z.b) AS b FROM x AS x JOIN y AS y ON x.b = y.b JOIN z AS z ON COALESCE(x.b, y.b) = z.b`\n- **No schema for the tables.** The merged key is still the COALESCE of the earlier joined tables, in join order:\n  - `SELECT a FROM t1 FULL JOIN t2 USING (a) JOIN t3 USING (a)` \u2192\n    `SELECT COALESCE(t1.a, t2.a, t3.a) AS a FROM t1 AS t1 FULL JOIN t2 AS t2 ON t1.a = t2.a JOIN t3 AS t3 ON COALESCE(t1.a, t2.a) = t3.a`\n- **Other join kinds after a FULL or RIGHT `USING` join (duckdb).** After both `qualify` and `optimize`, the query must return the same rows as the original. Each case starts with `a FULL|RIGHT JOIN b USING (k)` and continues with one of these:\n  - `JOIN c USING (k)`\n  - `LEFT JOIN c USING (k)`\n  - `FULL JOIN c USING (k)`\n  - `SEMI JOIN c USING (k)`\n  - `ANTI JOIN c USING (k)`\n  - `NATURAL JOIN c`\n  - `ANTI JOIN (VALUES (0)) AS d(k) USING (k) JOIN c USING (k)`\n\n  In each case the condition on `c` compares `COALESCE(a.k, b.k)` with `c.k`. In the last case, the condition on `JOIN c` should still be `COALESCE(a.k, b.k) = c.k` and must not mention `d`. If it does, DuckDB fails with \"Referenced table d not found\".",
+  "issue_body": "When a single-column `USING` follows a FULL or RIGHT join, `qualify_columns` expands it against the first table's column rather than the merged key. Rows that only exist on the right side of the outer join then lose their match in the next join.\n\n**Repro** (sqlglot `main` at 466a644, read and write dialect duckdb):\n\n```python\nfrom sqlglot.optimizer import optimize\n\nschema = {\n    \"a\": {\"k\": \"INT\", \"va\": \"VARCHAR\"},\n    \"b\": {\"k\": \"INT\", \"vb\": \"VARCHAR\"},\n    \"c\": {\"k\": \"INT\", \"vc\": \"VARCHAR\"},\n}\nsql = \"SELECT k, a.va, b.vb, c.vc FROM a FULL JOIN b USING (k) JOIN c USING (k)\"\nprint(optimize(sql, schema=schema, dialect=\"duckdb\").sql(\"duckdb\"))\n# SELECT COALESCE(\"a\".\"k\", \"b\".\"k\", \"c\".\"k\") AS \"k\", ... FROM \"a\" AS \"a\"\n# FULL JOIN \"b\" AS \"b\" ON \"a\".\"k\" = \"b\".\"k\" JOIN \"c\" AS \"c\" ON \"a\".\"k\" = \"c\".\"k\"\n```\n\nWith `a = (1, 'a1')`, `b = (1, 'b1'), (2, 'b2')`, `c = (1, 'c1'), (2, 'c2')` in DuckDB:\n\n- original: `[(1, 'a1', 'b1', 'c1'), (2, None, 'b2', 'c2')]`\n- optimized: `[(1, 'a1', 'b1', 'c1')]`\n\nSame with `a RIGHT JOIN b USING (k) LEFT JOIN c USING (k)`: the original gives `(2, 'b2', 'c2')`, the optimized query gives `(2, 'b2', None)`.\n\n**Expected**: the second join condition uses the merged key, `COALESCE(a.k, b.k) = c.k`. That's what `USING` means after an outer join, and what the multi-column `USING` path in `_expand_using` already does.\n\nI found this with differential testing against DuckDB and used Claude (an AI assistant) to help narrow it down; I checked the repro and results myself.\n\n**More detail on the expected behavior**\n\nMore cases, all with `qualify_columns` (read and write in the default dialect unless noted):\n\n- **Inner join chains change too.** Every `USING` join that follows another `USING` join on the same column should use the merged key, not only joins after an outer join:\n  - `SELECT x.b FROM x JOIN y USING (b) JOIN z USING (b)` \u2192\n    `SELECT x.b AS b FROM x AS x JOIN y AS y ON x.b = y.b JOIN z AS z ON COALESCE(x.b, y.b) = z.b`\n  - `SELECT b FROM x JOIN y USING (b) JOIN z USING (b)` \u2192\n    `SELECT COALESCE(x.b, y.b, z.b) AS b FROM x AS x JOIN y AS y ON x.b = y.b JOIN z AS z ON COALESCE(x.b, y.b) = z.b`\n- **No schema for the tables.** The merged key is still the COALESCE of the earlier joined tables, in join order:\n  - `SELECT a FROM t1 FULL JOIN t2 USING (a) JOIN t3 USING (a)` \u2192\n    `SELECT COALESCE(t1.a, t2.a, t3.a) AS a FROM t1 AS t1 FULL JOIN t2 AS t2 ON t1.a = t2.a JOIN t3 AS t3 ON COALESCE(t1.a, t2.a) = t3.a`\n- **Other join kinds after a FULL or RIGHT `USING` join (duckdb).** After both `qualify` and `optimize`, the query must return the same rows as the original. Each case starts with `a FULL|RIGHT JOIN b USING (k)` and continues with one of these:\n  - `JOIN c USING (k)`\n  - `LEFT JOIN c USING (k)`\n  - `FULL JOIN c USING (k)`\n  - `SEMI JOIN c USING (k)`\n  - `ANTI JOIN c USING (k)`\n  - `NATURAL JOIN c`\n  - `ANTI JOIN (VALUES (0)) AS d(k) USING (k) JOIN c USING (k)`\n\n  In each case the condition on `c` compares `COALESCE(a.k, b.k)` with `c.k`. In the last case, the condition on `JOIN c` should still be `COALESCE(a.k, b.k) = c.k` and must not mention `d`. If it does, DuckDB fails with \"Referenced table d not found\".\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "More cases, all with `qualify_columns` (read and write in the default dialect unless noted):\n\n- **Inner join chains change too.** The merged key should be used for every `USING` join that follows another `USING` join on the same column, not just after outer joins:\n  - `SELECT x.b FROM x JOIN y USING (b) JOIN z USING (b)` \u2192\n    `SELECT x.b AS b FROM x AS x JOIN y AS y ON x.b = y.b JOIN z AS z ON COALESCE(x.b, y.b) = z.b`\n  - `SELECT b FROM x JOIN y USING (b) JOIN z USING (b)` \u2192\n    `SELECT COALESCE(x.b, y.b, z.b) AS b FROM x AS x JOIN y AS y ON x.b = y.b JOIN z AS z ON COALESCE(x.b, y.b) = z.b`\n- **No schema for the tables.** The merged key is still the COALESCE of the earlier joined tables, in join order:\n  - `SELECT a FROM t1 FULL JOIN t2 USING (a) JOIN t3 USING (a)` \u2192\n    `SELECT COALESCE(t1.a, t2.a, t3.a) AS a FROM t1 AS t1 FULL JOIN t2 AS t2 ON t1.a = t2.a JOIN t3 AS t3 ON COALESCE(t1.a, t2.a) = t3.a`\n- **Other join kinds after a FULL or RIGHT `USING` join (duckdb).** The query must still return the same rows as the original after `qualify` and after `optimize`. Here `a FULL|RIGHT JOIN b USING (k)` is followed by any of these:\n  - `JOIN c USING (k)`\n  - `LEFT JOIN c USING (k)`\n  - `FULL JOIN c USING (k)`\n  - `SEMI JOIN c USING (k)`\n  - `ANTI JOIN c USING (k)`\n  - `NATURAL JOIN c`\n  - `ANTI JOIN (VALUES (0)) AS d(k) USING (k) JOIN c USING (k)`\n\n  In each case the condition uses the merged key `COALESCE(a.k, b.k)`. A table brought in by a SEMI or ANTI join cannot be referenced later, so it must never be part of a later merged key. In the last case the `JOIN c` condition must not mention `d`; otherwise DuckDB fails with \"Referenced table d not found\".",
+      "units_addressed": [
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
+          "added": "Stated that inner USING chains also use the merged COALESCE key, with exact expected outputs for both x/y/z inner-join fixtures, and gave the exact output for the no-schema t1 FULL JOIN t2 USING (a) JOIN t3 USING (a) case."
+        },
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns_using_after_outer_join",
+          "added": "Listed the join forms after a FULL/RIGHT USING join (JOIN, LEFT, FULL, SEMI, ANTI, NATURAL, and ANTI JOIN d then JOIN c) that must return the original rows after qualify and optimize. Stated that SEMI/ANTI-joined tables must not appear in a later merged key, so the last case must not reference d."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.250021,
+      "check": {
+        "units": {
+          "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+            "specified": true,
+            "reason": "The diff changes exactly three expectations in the qualify_columns fixture: two inner-join chains (`JOIN z USING (b)` after `JOIN y USING (b)`) now expect `ON COALESCE(x.b, y.b) = z.b` instead of `x.b = z.b`, and a new no-schema case expects `ON COALESCE(t1.a, t2.a) = t3.a`. The issue explicitly gives both of these as expected outputs, including the no-schema case with the merged key being the COALESCE of earlier joined tables in join order. The failure before the fix (`ON t2.a = t3.a` vs expected `ON COALESCE(t1.a, t2.a) = t3.a`) is exactly the behavior the issue describes. The exact COALESCE argument order follows from the stated join-order rule, so a reasonable fix produces the same text."
+          },
+          "tests/test_optimizer.py::TestOptimizer.test_qualify_columns_using_after_outer_join": {
+            "specified": true,
+            "reason": "The issue describes the bug precisely: after a FULL or RIGHT single-column USING join, the next USING join should use the merged key COALESCE(a.k, b.k) instead of the left table's column. The hidden test checks exactly this in its failure output (rows with a NULL-keyed left side are lost, e.g. (2, None, 'b2', 'c2')). The issue also explicitly lists every join kind the test loops over (JOIN, LEFT JOIN, FULL JOIN, SEMI JOIN, ANTI JOIN, the ANTI JOIN with VALUES d case, NATURAL JOIN) for both FULL and RIGHT, and requires that the result rows match the original query. The test only compares result rows in DuckDB, not exact SQL text, so any reasonable fix that makes the merged key semantics right passes. The SEMI/ANTI-table exclusion requirement is stated in the issue too. Nothing in the test depends on an unstated name, message, or option."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [
+          {
+            "text": "A table brought in by a SEMI or ANTI join cannot be referenced later, so it must never be part of a later merged key.",
+            "why": "It tells the agent how to build the merged key: exclude SEMI and ANTI joined tables from the tracked tables. That is an implementation technique, not an input/output statement."
+          }
+        ],
+        "passed": false,
+        "hint_cost_usd": 0.0131658
+      }
+    },
+    {
+      "attempt": 2,
+      "addition": "More cases, all with `qualify_columns` (read and write in the default dialect unless noted):\n\n- **Inner join chains change too.** Every `USING` join that follows another `USING` join on the same column should use the merged key, not only joins after an outer join:\n  - `SELECT x.b FROM x JOIN y USING (b) JOIN z USING (b)` \u2192\n    `SELECT x.b AS b FROM x AS x JOIN y AS y ON x.b = y.b JOIN z AS z ON COALESCE(x.b, y.b) = z.b`\n  - `SELECT b FROM x JOIN y USING (b) JOIN z USING (b)` \u2192\n    `SELECT COALESCE(x.b, y.b, z.b) AS b FROM x AS x JOIN y AS y ON x.b = y.b JOIN z AS z ON COALESCE(x.b, y.b) = z.b`\n- **No schema for the tables.** The merged key is still the COALESCE of the earlier joined tables, in join order:\n  - `SELECT a FROM t1 FULL JOIN t2 USING (a) JOIN t3 USING (a)` \u2192\n    `SELECT COALESCE(t1.a, t2.a, t3.a) AS a FROM t1 AS t1 FULL JOIN t2 AS t2 ON t1.a = t2.a JOIN t3 AS t3 ON COALESCE(t1.a, t2.a) = t3.a`\n- **Other join kinds after a FULL or RIGHT `USING` join (duckdb).** After both `qualify` and `optimize`, the query must return the same rows as the original. Each case starts with `a FULL|RIGHT JOIN b USING (k)` and continues with one of these:\n  - `JOIN c USING (k)`\n  - `LEFT JOIN c USING (k)`\n  - `FULL JOIN c USING (k)`\n  - `SEMI JOIN c USING (k)`\n  - `ANTI JOIN c USING (k)`\n  - `NATURAL JOIN c`\n  - `ANTI JOIN (VALUES (0)) AS d(k) USING (k) JOIN c USING (k)`\n\n  In each case the condition on `c` compares `COALESCE(a.k, b.k)` with `c.k`. In the last case, the condition on `JOIN c` should still be `COALESCE(a.k, b.k) = c.k` and must not mention `d`. If it does, DuckDB fails with \"Referenced table d not found\".",
+      "units_addressed": [
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
+          "added": "Exact expected output for inner-join USING chains (COALESCE(x.b, y.b) = z.b) and for the no-schema FULL JOIN chain (COALESCE(t1.a, t2.a) = t3.a)."
+        },
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns_using_after_outer_join",
+          "added": "Lists the follow-on join kinds (JOIN, LEFT, FULL, SEMI, ANTI, NATURAL, ANTI d then JOIN c) that must keep the original results after qualify and optimize. States that the condition on c must be COALESCE(a.k, b.k) = c.k and must not mention the anti-joined d."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.251873,
+      "check": {
+        "units": {
+          "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+            "specified": true,
+            "reason": "The diff changes only two existing USING-chain expectations (inner join `JOIN z USING (b)` now expects `ON COALESCE(x.b, y.b) = z.b`, in both the qualified-alias and bare-projection forms) and adds one new no-schema case `FULL JOIN t2 USING (a) JOIN t3 USING (a)` expecting `ON COALESCE(t1.a, t2.a) = t3.a`. The issue states all three expected outputs verbatim, and explicitly says that every USING join after another USING join on the same column should use the merged key, with the COALESCE taken in join order. The failure before the fix is exactly the new no-schema case, where the code emits `t2.a = t3.a`, which the issue identifies as the bug. Nothing in the diff requires a new name, message, or option, so a reasonable fix that follows the issue would pass these assertions."
+          },
+          "tests/test_optimizer.py::TestOptimizer.test_qualify_columns_using_after_outer_join": {
+            "specified": true,
+            "reason": "The issue explicitly lists every join kind the hidden test exercises (JOIN, LEFT, FULL, SEMI, ANTI, NATURAL, and the ANTI JOIN over VALUES followed by JOIN), for both FULL and RIGHT outer USING joins. Its expected behavior is that the join after an outer USING join conditions on COALESCE(a.k, b.k) = c.k, and that the query returns the same rows as the original, with the d-table case explicitly required not to reference d. The test checks only executed row results against DuckDB's output, so it does not depend on an exact SQL string, name, or option. The failure before the fix (missing (2, None, 'b2', 'c2') rows) is the row-mismatch bug the issue describes. A competent fix that implements the merged-key behavior would pass it."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.010327800000000002
+      }
+    }
+  ],
+  "statement_sha": "2e043dd84c72f37e"
+}

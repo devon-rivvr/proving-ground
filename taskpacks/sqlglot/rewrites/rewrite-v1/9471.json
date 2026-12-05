@@ -1,0 +1,57 @@
+{
+  "task": 9471,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T21:10:29+00:00",
+  "original_statement_sha": "a4697bc5fa20c942",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected exact output: the whole expression is wrapped in parentheses, and there are no extra parentheses around the `% 7` term:\n\n- Snowflake \u2192 Databricks: `SELECT DAYOFWEEKISO('2024-01-15'::DATE)` \u2192 `SELECT ((DAYOFWEEK(CAST('2024-01-15' AS DATE)) + 5) % 7 + 1)`\n- Presto \u2192 Spark: `DAY_OF_WEEK(CAST('2012-08-08 01:00:00' AS TIMESTAMP))` \u2192 `((DAYOFWEEK(CAST('2012-08-08 01:00:00' AS TIMESTAMP)) + 5) % 7 + 1)`\n- Default dialect \u2192 SingleStore: `SELECT DAYOFWEEK_ISO('2014-04-18')` \u2192 `SELECT ((DAYOFWEEK('2014-04-18') + 5) % 7 + 1)`. When SingleStore reads that same SQL back, it should produce the identical string.",
+  "issue_body": "```python\nsqlglot.transpile(\"SELECT DAYOFWEEKISO(DATE '2009-07-27')\", read=\"snowflake\", write=\"databricks\")\n# [\"SELECT ((DAYOFWEEK(CAST('2009-07-27' AS DATE)) % 7) + 1)\"]\n```\n\n2009-07-27 is a Monday: ISO is `1`, but Databricks returns `3`. `(DAYOFWEEK(d) % 7) + 1` converts ISO to Sunday-based numbering (the Presto generator uses it correctly), but Spark2 and SingleStore apply it in the other direction.\n\nThe ISO form is `((DAYOFWEEK(d) + 5) % 7) + 1`. On Databricks it matches `EXTRACT(DAYOFWEEK_ISO FROM d)` for all seven weekdays.\n\nSuggested fix (2 lines, plus 2 test expectations): https://github.com/honeydew-ai/sqlglot/pull/4\n\nRelated: #9365, #8021.\n\n**More detail on the expected behavior**\n\nExpected exact output: the whole expression is wrapped in parentheses, and there are no extra parentheses around the `% 7` term:\n\n- Snowflake \u2192 Databricks: `SELECT DAYOFWEEKISO('2024-01-15'::DATE)` \u2192 `SELECT ((DAYOFWEEK(CAST('2024-01-15' AS DATE)) + 5) % 7 + 1)`\n- Presto \u2192 Spark: `DAY_OF_WEEK(CAST('2012-08-08 01:00:00' AS TIMESTAMP))` \u2192 `((DAYOFWEEK(CAST('2012-08-08 01:00:00' AS TIMESTAMP)) + 5) % 7 + 1)`\n- Default dialect \u2192 SingleStore: `SELECT DAYOFWEEK_ISO('2014-04-18')` \u2192 `SELECT ((DAYOFWEEK('2014-04-18') + 5) % 7 + 1)`. When SingleStore reads that same SQL back, it should produce the identical string.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected exact output: the whole expression is wrapped in parentheses, and there are no extra parentheses around the `% 7` term:\n\n- Snowflake \u2192 Databricks: `SELECT DAYOFWEEKISO('2024-01-15'::DATE)` \u2192 `SELECT ((DAYOFWEEK(CAST('2024-01-15' AS DATE)) + 5) % 7 + 1)`\n- Presto \u2192 Spark: `DAY_OF_WEEK(CAST('2012-08-08 01:00:00' AS TIMESTAMP))` \u2192 `((DAYOFWEEK(CAST('2012-08-08 01:00:00' AS TIMESTAMP)) + 5) % 7 + 1)`\n- Default dialect \u2192 SingleStore: `SELECT DAYOFWEEK_ISO('2014-04-18')` \u2192 `SELECT ((DAYOFWEEK('2014-04-18') + 5) % 7 + 1)`. When SingleStore reads that same SQL back, it should produce the identical string.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_presto.py::TestPresto.test_time",
+          "added": "Exact Spark output for Presto DAY_OF_WEEK: ((DAYOFWEEK(...) + 5) % 7 + 1), with no parentheses around the modulo term."
+        },
+        {
+          "key": "tests/dialects/test_singlestore.py::TestSingleStore.test_date_parts_functions",
+          "added": "Exact SingleStore output for DAYOFWEEK_ISO: SELECT ((DAYOFWEEK('2014-04-18') + 5) % 7 + 1). The same string must come back unchanged when SingleStore reads it."
+        },
+        {
+          "key": "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake",
+          "added": "Exact Databricks output for Snowflake DAYOFWEEKISO('2024-01-15'::DATE): SELECT ((DAYOFWEEK(CAST('2024-01-15' AS DATE)) + 5) % 7 + 1)."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.279221,
+      "check": {
+        "units": {
+          "tests/dialects/test_presto.py::TestPresto.test_time": {
+            "specified": true,
+            "reason": "The only changed expectation is the Spark output for DAY_OF_WEEK of a timestamp. The issue states this exact output for the Presto -> Spark case: \"((DAYOFWEEK(CAST('2012-08-08 01:00:00' AS TIMESTAMP)) + 5) % 7 + 1)\". It also gives the formula and the placement of the parentheses. The failure before the fix is that the old formula \"((DAYOFWEEK(...) % 7) + 1)\" is produced, which the issue says is wrong. A competent fix following the issue would produce the expected string."
+          },
+          "tests/dialects/test_singlestore.py::TestSingleStore.test_date_parts_functions": {
+            "specified": true,
+            "reason": "The issue gives the exact expected SingleStore output for the default-dialect DAYOFWEEK_ISO input: SELECT ((DAYOFWEEK('2014-04-18') + 5) % 7 + 1), and says SingleStore reading that same SQL back should produce the identical string. The hidden test's only changed lines are these two expectations, which match the issue's example exactly. The failure before the fix is the old ((DAYOFWEEK(...) % 7) + 1) output, which the issue describes as the wrong formula. The other assertions in the test are unchanged and already pass. A competent fix following the issue's ((DAYOFWEEK(d) + 5) % 7 + 1) form would pass this test."
+          },
+          "tests/dialects/test_snowflake.py::TestSnowflake.test_snowflake": {
+            "specified": true,
+            "reason": "The diff adds one expectation: Snowflake `DAYOFWEEKISO('2024-01-15'::DATE)` written to Databricks must equal `SELECT ((DAYOFWEEK(CAST('2024-01-15' AS DATE)) + 5) % 7 + 1)`. The issue states this exact output as its expected result for this same Snowflake-to-Databricks case, including the parenthesization with no extra parentheses around the `% 7` term. The failure before the fix is the current inverse formula `((DAYOFWEEK(...) % 7) + 1)`, which the issue describes as the bug. A competent fix that follows the issue's stated ISO formula produces the expected string, so nothing here depends on an unstated choice."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.008811800000000002
+      }
+    }
+  ],
+  "statement_sha": "f3f78e909e8adfee"
+}

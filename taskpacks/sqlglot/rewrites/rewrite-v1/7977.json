@@ -1,0 +1,41 @@
+{
+  "task": 7977,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:12:40+00:00",
+  "original_statement_sha": "37b01cd5f558d7c8",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "After further checking, the `ON`-origin and `FULL JOIN` variants I called out of scope above should also be fixed here, since they have the same preserved-side problem. Expected `pushdown_predicates` output (default dialect):\n\n- `SELECT x.a, y.b FROM x RIGHT JOIN y ON x.a = y.b WHERE y.b = 3` stays unchanged.\n- `SELECT x.a, y.b FROM x RIGHT JOIN (SELECT b FROM y) AS y ON x.a = y.b WHERE y.b = 3` becomes\n  `SELECT x.a, y.b FROM x RIGHT JOIN (SELECT b FROM y WHERE b = 3) AS y ON x.a = y.b WHERE TRUE`. Pushing into an isolated source is still allowed.\n- `SELECT x.a, y.b FROM x RIGHT JOIN (SELECT b FROM y) AS y ON x.a = y.b AND y.b = 3` stays unchanged. An `ON` predicate must not be pushed into the preserved source of a `RIGHT JOIN` as a filter. Today it becomes `... (SELECT b FROM y WHERE b = 3) AS y ON x.a = y.b AND TRUE`, which is wrong.\n- `SELECT x.a, y.b FROM x FULL JOIN (SELECT b FROM y) AS y ON x.a = y.b AND y.b = 3` stays unchanged. The same rule applies to `FULL JOIN`.\n- `SELECT x.a, y.b FROM x FULL JOIN y ON x.a = y.b WHERE y.b = 3` stays unchanged. A `FULL JOIN` preserves both sides, so a `WHERE` predicate on either side is not pushed into `ON`.",
+  "issue_body": "\ufeff**Before you file an issue**\r\n\r\n- The defect is reproduced on current `main` commit `33de21fc21cdc05755a2de39318b292c10ccec0f`.\n- The relevant path is SQLGlot's dialect-independent optimizer, so separate\n  read and write dialect settings do not apply.\n- Fresh open and closed issue, pull-request, source-history, and release\n  searches found no exact duplicate. Issue #873 and PR #875 are related prior\n  art, not duplicates: they addressed left/non-preserved pushdown below a\n  `RIGHT JOIN` and deliberately retained safe isolated right-side selection.\n\r\n**Fully reproducible code snippet**\r\n\r\n```python\r\nfrom sqlglot import parse_one\r\nfrom sqlglot.optimizer.pushdown_predicates import pushdown_predicates\r\n\r\nquery = parse_one(\"\"\"\r\nSELECT x.id AS xid, y.id AS yid, y.flag AS yflag\r\nFROM x AS x RIGHT JOIN y AS y ON x.id = y.id\r\nWHERE y.flag = 1\r\n\"\"\")\r\nprint(pushdown_predicates(query).sql())\r\n```\r\n\r\nThe output moves `y.flag = 1` into `ON` and replaces `WHERE` with `TRUE`.\r\nWith `x = [(1, 0), (2, 1)]` and `y = [(1, 1), (2, 0), (99, 1)]`, the\r\noriginal query returns y IDs 1 and 99. The rewritten query also returns y ID\r\n2 as an unmatched preserved row. A left-side predicate and an INNER JOIN are\r\nnegative controls and remain safe to push.\r\n\r\n**Expected behavior**\r\n\r\nA post-join filter on the preserved side must not become a match-only ON predicate.\r\n\r\n**Root cause**\r\n\r\nThe placement rule treats the preserved right side as safe for WHERE-to-ON movement.\r\n\r\n**Proposed correction**\r\n\r\nKeep direct or unisolated preserved-right-side `WHERE` filters after the\n`RIGHT JOIN`. Retain deterministic, right-side-local pushdown into a simple\nisolated source and retain safe `INNER JOIN` behavior.\n\r\n**Validation**\r\n\r\nSeven focused optimizer methods and their adversarial subtests pass. The full\noptimizer suite passes 89 tests. Mypy passes for 181 source files. Ruff lint\nand format checks and `git diff --check` pass.\n\nSeparate confirmed `ON`-origin variants for `RIGHT JOIN` and `FULL JOIN`, and\nthe separate `FULL JOIN` left-side `WHERE` variant, are outside this issue and\nare not claimed fixed.\n\r\n**Official Documentation**\r\n\r\n- SQLGlot optimizer and executor API: https://sqlglot.com/sqlglot.html\r\n- Repository contribution guide: https://github.com/tobymao/sqlglot/blob/main/CONTRIBUTING.md\n\n**More detail on the expected behavior**\n\nAfter further checking, the `ON`-origin and `FULL JOIN` variants I called out of scope above should also be fixed here, since they have the same preserved-side problem. Expected `pushdown_predicates` output (default dialect):\n\n- `SELECT x.a, y.b FROM x RIGHT JOIN y ON x.a = y.b WHERE y.b = 3` stays unchanged.\n- `SELECT x.a, y.b FROM x RIGHT JOIN (SELECT b FROM y) AS y ON x.a = y.b WHERE y.b = 3` becomes\n  `SELECT x.a, y.b FROM x RIGHT JOIN (SELECT b FROM y WHERE b = 3) AS y ON x.a = y.b WHERE TRUE`. Pushing into an isolated source is still allowed.\n- `SELECT x.a, y.b FROM x RIGHT JOIN (SELECT b FROM y) AS y ON x.a = y.b AND y.b = 3` stays unchanged. An `ON` predicate must not be pushed into the preserved source of a `RIGHT JOIN` as a filter. Today it becomes `... (SELECT b FROM y WHERE b = 3) AS y ON x.a = y.b AND TRUE`, which is wrong.\n- `SELECT x.a, y.b FROM x FULL JOIN (SELECT b FROM y) AS y ON x.a = y.b AND y.b = 3` stays unchanged. The same rule applies to `FULL JOIN`.\n- `SELECT x.a, y.b FROM x FULL JOIN y ON x.a = y.b WHERE y.b = 3` stays unchanged. A `FULL JOIN` preserves both sides, so a `WHERE` predicate on either side is not pushed into `ON`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "After further checking, the `ON`-origin and `FULL JOIN` variants I called out of scope above should also be fixed here, since they have the same preserved-side problem. Expected `pushdown_predicates` output (default dialect):\n\n- `SELECT x.a, y.b FROM x RIGHT JOIN y ON x.a = y.b WHERE y.b = 3` stays unchanged.\n- `SELECT x.a, y.b FROM x RIGHT JOIN (SELECT b FROM y) AS y ON x.a = y.b WHERE y.b = 3` becomes\n  `SELECT x.a, y.b FROM x RIGHT JOIN (SELECT b FROM y WHERE b = 3) AS y ON x.a = y.b WHERE TRUE`. Pushing into an isolated source is still allowed.\n- `SELECT x.a, y.b FROM x RIGHT JOIN (SELECT b FROM y) AS y ON x.a = y.b AND y.b = 3` stays unchanged. An `ON` predicate must not be pushed into the preserved source of a `RIGHT JOIN` as a filter. Today it becomes `... (SELECT b FROM y WHERE b = 3) AS y ON x.a = y.b AND TRUE`, which is wrong.\n- `SELECT x.a, y.b FROM x FULL JOIN (SELECT b FROM y) AS y ON x.a = y.b AND y.b = 3` stays unchanged. The same rule applies to `FULL JOIN`.\n- `SELECT x.a, y.b FROM x FULL JOIN y ON x.a = y.b WHERE y.b = 3` stays unchanged. A `FULL JOIN` preserves both sides, so a `WHERE` predicate on either side is not pushed into `ON`.",
+      "units_addressed": [
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql",
+          "added": "Brought the ON-origin RIGHT/FULL JOIN variants and the FULL JOIN WHERE variant into scope. Gave the exact expected output for each case: the ON-origin RIGHT and FULL JOIN predicates with an isolated subquery source stay unchanged, the FULL JOIN WHERE predicate stays, the direct-table RIGHT JOIN WHERE stays, and the isolated-source RIGHT JOIN WHERE is pushed into the subquery."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.14984899999999998,
+      "check": {
+        "units": {
+          "tests/test_optimizer.py::TestOptimizer.test_pushdown_predicates + tests/fixtures/optimizer/pushdown_predicates.sql": {
+            "specified": true,
+            "reason": "The diff adds five fixture cases, and each expected output is stated in the issue, including its \"More detail on the expected behavior\" section. The failing assertion (RIGHT JOIN with an ON predicate on the preserved subquery side, which must stay unchanged) is explicitly required by the issue. The isolated-subquery pushdown output (WHERE TRUE left behind) matches the existing convention in the fixture, so any reasonable fix produces the same text."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0120158
+      }
+    }
+  ],
+  "statement_sha": "30a78e1d3ac7946e"
+}

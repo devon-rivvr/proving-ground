@@ -1,0 +1,41 @@
+{
+  "task": 8599,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:26:51+00:00",
+  "original_statement_sha": "83e1836188bff671",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "This goes beyond the JSON example. Any node that holds text whose case matters should compare unequal when only the case of that text differs. Each pair below must compare **not equal** (`parse_one(a, read=...) != parse_one(b, read=...)`):\n\n- postgres: `E'a'` vs `E'A'`\n- postgres: `$$a$$` vs `$$A$$`\n- postgres: `CREATE FUNCTION f() AS $$a$$` vs `CREATE FUNCTION f() AS $$A$$`\n- postgres: `U&'a'` vs `U&'A'`\n- default dialect: `N'a'` vs `N'A'`\n- default dialect: `x -> 'a'` vs `x -> 'A'`\n- default dialect: `JSON_EXTRACT(x, '$[\"a\", \"b\"]')` vs `JSON_EXTRACT(x, '$[\"A\", \"b\"]')`\n- singlestore: `x::?a` vs `x::?A`\n- default dialect: `:a` vs `:A`\n- mysql: ``CREATE DEFINER=`a`@`%` VIEW v AS SELECT 1`` vs ``CREATE DEFINER=`A`@`%` VIEW v AS SELECT 1``\n- Expressions built directly whose function names differ only in case:\n  - `exp.AnonymousAggFunc(this=\"sumMap\", expressions=[])` vs `exp.AnonymousAggFunc(this=\"summap\", expressions=[])`, and the same for `exp.CombinedAggFunc`\n  - `exp.ParameterizedAgg(this=\"quantileGK\", expressions=[], params=[])` vs `exp.ParameterizedAgg(this=\"quantilegk\", expressions=[], params=[])`, and the same for `exp.CombinedParameterizedAgg`\n\nSome text should still compare **equal** regardless of case:\n\n- postgres hex strings: `x'FF'` == `x'ff'`\n- When a statement falls back to an unparsed command (the usual \"unsupported syntax\" parser warning is still logged), the keyword ignores case but the rest of the text does not:\n  - `GRANT a` != `GRANT A`\n  - `VACUUM a` == `vacuum a`",
+  "issue_body": "### Situation:\n\nThe hash algorithm on exp.Expression look for a case-sensitive flag : **_hash_raw_args**\n\nThe flag is currently set for exp.Literal and exp.Identifier. \n\n### Problem: \nSome nodes does not have the flag and are wrongly considered case-insensitive.\n\n### Example:\n```python\nfrom sqlglot.optimizer import optimize\nq = \"SELECT * FROM (SELECT j ->> 'Key' AS v FROM t) AS x JOIN (SELECT j ->> 'key' AS v FROM t) AS y ON x.v = y.v\"\nprint(optimize(parse_one(q, dialect=\"postgres\"), schema={\"t\": {\"j\": \"JSONB\"}}, dialect=\"postgres\").sql(dialect=\"postgres\"))\n```\n### Result: \n```sql\nWITH \"x\" AS (SELECT \"t\".\"j\" ->> 'Key' AS \"v\" FROM \"t\" AS \"t\") SELECT \"x\".\"v\" AS \"v\", \"y\".\"v\" AS \"v\" FROM \"x\" AS \"x\" JOIN \"x\" AS \"y\" ON \"x\".\"v\" = \"y\".\"v\"\n```\n-> since wrapper nodes of 'Key' and 'key' are considered equals, the optimizer rewrite the query (using a cte for 'Key'), which drop 'key'\n\n**More detail on the expected behavior**\n\nThis goes beyond the JSON example. Any node that holds text whose case matters should compare unequal when only the case of that text differs. Each pair below must compare **not equal** (`parse_one(a, read=...) != parse_one(b, read=...)`):\n\n- postgres: `E'a'` vs `E'A'`\n- postgres: `$$a$$` vs `$$A$$`\n- postgres: `CREATE FUNCTION f() AS $$a$$` vs `CREATE FUNCTION f() AS $$A$$`\n- postgres: `U&'a'` vs `U&'A'`\n- default dialect: `N'a'` vs `N'A'`\n- default dialect: `x -> 'a'` vs `x -> 'A'`\n- default dialect: `JSON_EXTRACT(x, '$[\"a\", \"b\"]')` vs `JSON_EXTRACT(x, '$[\"A\", \"b\"]')`\n- singlestore: `x::?a` vs `x::?A`\n- default dialect: `:a` vs `:A`\n- mysql: ``CREATE DEFINER=`a`@`%` VIEW v AS SELECT 1`` vs ``CREATE DEFINER=`A`@`%` VIEW v AS SELECT 1``\n- Expressions built directly whose function names differ only in case:\n  - `exp.AnonymousAggFunc(this=\"sumMap\", expressions=[])` vs `exp.AnonymousAggFunc(this=\"summap\", expressions=[])`, and the same for `exp.CombinedAggFunc`\n  - `exp.ParameterizedAgg(this=\"quantileGK\", expressions=[], params=[])` vs `exp.ParameterizedAgg(this=\"quantilegk\", expressions=[], params=[])`, and the same for `exp.CombinedParameterizedAgg`\n\nSome text should still compare **equal** regardless of case:\n\n- postgres hex strings: `x'FF'` == `x'ff'`\n- When a statement falls back to an unparsed command (the usual \"unsupported syntax\" parser warning is still logged), the keyword ignores case but the rest of the text does not:\n  - `GRANT a` != `GRANT A`\n  - `VACUUM a` == `vacuum a`\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "This goes beyond the JSON example. Any node that holds text whose case matters should compare unequal when only the case of that text differs. Each pair below must compare **not equal** (`parse_one(a, read=...) != parse_one(b, read=...)`):\n\n- postgres: `E'a'` vs `E'A'`\n- postgres: `$$a$$` vs `$$A$$`\n- postgres: `CREATE FUNCTION f() AS $$a$$` vs `CREATE FUNCTION f() AS $$A$$`\n- postgres: `U&'a'` vs `U&'A'`\n- default dialect: `N'a'` vs `N'A'`\n- default dialect: `x -> 'a'` vs `x -> 'A'`\n- default dialect: `JSON_EXTRACT(x, '$[\"a\", \"b\"]')` vs `JSON_EXTRACT(x, '$[\"A\", \"b\"]')`\n- singlestore: `x::?a` vs `x::?A`\n- default dialect: `:a` vs `:A`\n- mysql: ``CREATE DEFINER=`a`@`%` VIEW v AS SELECT 1`` vs ``CREATE DEFINER=`A`@`%` VIEW v AS SELECT 1``\n- Expressions built directly whose function names differ only in case:\n  - `exp.AnonymousAggFunc(this=\"sumMap\", expressions=[])` vs `exp.AnonymousAggFunc(this=\"summap\", expressions=[])`, and the same for `exp.CombinedAggFunc`\n  - `exp.ParameterizedAgg(this=\"quantileGK\", expressions=[], params=[])` vs `exp.ParameterizedAgg(this=\"quantilegk\", expressions=[], params=[])`, and the same for `exp.CombinedParameterizedAgg`\n\nSome text should still compare **equal** regardless of case:\n\n- postgres hex strings: `x'FF'` == `x'ff'`\n- When a statement falls back to an unparsed command (the usual \"unsupported syntax\" parser warning is still logged), the keyword ignores case but the rest of the text does not:\n  - `GRANT a` != `GRANT A`\n  - `VACUUM a` == `vacuum a`",
+      "units_addressed": [
+        {
+          "key": "tests/test_expressions.py::TestExprs.test_eq_case_sensitive_text",
+          "added": "Listed every input pair that must compare unequal: escape, dollar-quoted, unicode and national strings; the JSON arrow and JSON_EXTRACT paths; singlestore and colon placeholders; the mysql DEFINER; and the four ClickHouse aggregate classes built directly. Also listed the pairs that must stay equal: hex strings (x'FF' == x'ff') and the command-fallback split (GRANT payload keeps its case, VACUUM keyword ignores it, warning still logged)."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.1164898,
+      "check": {
+        "units": {
+          "tests/test_expressions.py::TestExprs.test_eq_case_sensitive_text": {
+            "specified": true,
+            "reason": "Every assertion in the hidden test corresponds to a case the issue explicitly lists: the ten dialect-specific literal/identifier pairs that must compare unequal, the AnonymousAggFunc/CombinedAggFunc and ParameterizedAgg/CombinedParameterizedAgg name-case pairs, the postgres hex-string pair that must compare equal, and the command-fallback GRANT/VACUUM pairs with the parser warning logged. The reported failure (ByteString(this=a) == ByteString(this=A) for E'a' vs E'A') is the first item the issue describes. Nothing in the test requires an unstated message, name, or interface, so a reasonable fix following the issue would satisfy it."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.014515799999999999
+      }
+    }
+  ],
+  "statement_sha": "aab761a25d813d66"
+}

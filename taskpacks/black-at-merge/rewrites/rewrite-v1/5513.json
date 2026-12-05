@@ -1,0 +1,115 @@
+{
+  "task": 5513,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:17:26+00:00",
+  "original_statement_sha": "0b8c468b67b403b3",
+  "passed": false,
+  "excluded_reason": "checks_failed",
+  "addition": "Expected behavior when using `--diff` / `--color-diff` with several files:\n\n- `black.concurrency._is_tempdir_too_long_for_unix_sockets()` (no arguments) should report whether the current temp dir is too long for a multiprocessing AF_UNIX socket. The answer should follow the current `sys.platform` and `tempfile.gettempdir()` values at the time of the call:\n  - `sys.platform == \"win32\"`, any temp dir (even `\"/long\" * 50`) \u2192 `False`\n  - `\"darwin\"`, temp dir `\"/tmp\"` \u2192 `False`\n  - `\"darwin\"`, temp dir `\"/var/folders/\" + \"a\" * 80` \u2192 `True`\n  - `\"linux\"`, temp dir `\"/tmp\"` \u2192 `False`\n  - `\"linux\"`, temp dir `\"/tmp/\" + \"a\" * 80` \u2192 `True`\n- When the temp dir is too long (for example on darwin with temp dir `\"/very/long/temp/dir\" * 10`), running with `--diff` should print an error through Black's `err(...)` whose text contains `AF_UNIX path limit`, then exit with `SystemExit` code 1. It should not show the multiprocessing traceback.\n- If the multiprocessing `Manager()` fails to start with `OSError` (e.g. `OSError(\"AF_UNIX path too long\")`) or with `EOFError`, Black should print an error through `err(...)` whose text contains `Cannot start multiprocessing manager for --diff`, then exit with `SystemExit` code 1. It should not show a traceback.",
+  "issue_body": null,
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected behavior when using `--diff` / `--color-diff` with several files:\n\n- **Check the temp dir before starting the manager.** Add a module-level helper `black.concurrency._is_tempdir_too_long_for_unix_sockets()` that takes no arguments and returns a bool. It reads the platform from `sys.platform` and the temp dir from `tempfile.gettempdir()`. A socket path is the temp dir plus about 32 characters (`/pymp-XXXXXXXX/listener-XXXXXXXX`), and the AF_UNIX limit is 104 bytes on macOS and 108 on Linux. The helper should return:\n  - `sys.platform == \"win32\"` with any temp dir, even `\"/long\" * 50` \u2192 `False`\n  - `\"darwin\"` with `\"/tmp\"` \u2192 `False`\n  - `\"darwin\"` with `\"/var/folders/\" + \"a\" * 80` \u2192 `True`\n  - `\"linux\"` with `\"/tmp\"` \u2192 `False`\n  - `\"linux\"` with `\"/tmp/\" + \"a\" * 80` \u2192 `True`\n- **When the helper returns `True`** (for example on darwin with the temp dir `\"/very/long/temp/dir\" * 10`), Black must not try to start the multiprocessing manager. It should print an error with `err(...)` whose text contains `AF_UNIX path limit` and then exit with `SystemExit` code 1.\n- **If starting the manager still fails** with either `OSError` (e.g. `OSError(\"AF_UNIX path too long\")`) or `EOFError`, Black should print an error with `err(...)` whose text contains `Cannot start multiprocessing manager for --diff` and exit with `SystemExit` code 1. It should not show a traceback.",
+      "units_addressed": [
+        {
+          "key": "tests/test_concurrency_manager_shutdown.py::test_is_tempdir_too_long_for_unix_sockets",
+          "added": "Helper name and signature, inputs from sys.platform and tempfile.gettempdir, per-platform limits and the listed True/False cases."
+        },
+        {
+          "key": "tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_long_tempdir_error",
+          "added": "Check runs before the manager starts. On a too-long temp dir, an error containing 'AF_UNIX path limit' is printed via err and Black exits with code 1."
+        },
+        {
+          "key": "tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_manager_failure_error",
+          "added": "OSError or EOFError from starting the manager gives an error containing 'Cannot start multiprocessing manager for --diff' via err, and exit code 1."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.11414099999999999,
+      "check": {
+        "units": {
+          "tests/test_concurrency_manager_shutdown.py::test_is_tempdir_too_long_for_unix_sockets": {
+            "specified": true,
+            "reason": "The issue names the helper, its signature, its inputs (sys.platform and tempfile.gettempdir()), the path-length rule (temp dir + ~32 chars vs. 104 on macOS / 108 on Linux), and gives the expected result for each of the five cases the test checks. The test's inputs sit well away from the limit boundary, so any reasonable implementation of the stated rule passes. The test fails before the fix only because the helper is missing."
+          },
+          "tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_long_tempdir_error": {
+            "specified": true,
+            "reason": "The issue explicitly specifies this case: on darwin with the temp dir \"/very/long/temp/dir\" * 10, Black must not start the manager, must print an err(...) whose text contains \"AF_UNIX path limit\", and must exit with SystemExit code 1. The test checks only those things, and the required message fragment is given verbatim in the issue. The code path (Manager() created unconditionally for DIFF mode) matches the test's single-source setup. The failure before the fix (EOFError from manager startup) is the behavior the issue asks to guard against."
+          },
+          "tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_manager_failure_error": {
+            "specified": true,
+            "reason": "The issue states the required behavior for a failing manager start: print an err(...) message containing 'Cannot start multiprocessing manager for --diff' and exit with SystemExit code 1, for both OSError and EOFError. The test checks only that message substring and the exit code, and it patches concurrency.Manager and concurrency.err, which exist at module level in src/black/concurrency.py. The failure before the fix is the unguarded Manager() call at line 197 propagating the exception, which the issue's requirement covers."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [
+          {
+            "text": "Add a module-level helper `black.concurrency._is_tempdir_too_long_for_unix_sockets()` that takes no arguments and returns a bool.",
+            "why": "Names the specific internal helper function and module to create, which dictates the implementation location and structure."
+          },
+          {
+            "text": "It reads the platform from `sys.platform` and the temp dir from `tempfile.gettempdir()`. A socket path is the temp dir plus about 32 characters (`/pymp-XXXXXXXX/listener-XXXXXXXX`), and the AF_UNIX limit is 104 bytes on macOS and 108 on Linux.",
+            "why": "Describes the implementation technique and the cause of the bug (socket path length computation), not just input/output behavior."
+          },
+          {
+            "text": "**Check the temp dir before starting the manager.**",
+            "why": "Prescribes the order/placement of the check in the code flow."
+          }
+        ],
+        "passed": false,
+        "hint_cost_usd": 0.015473800000000001
+      }
+    },
+    {
+      "attempt": 2,
+      "addition": "Expected behavior when using `--diff` / `--color-diff` with several files:\n\n- `black.concurrency._is_tempdir_too_long_for_unix_sockets()` (no arguments) should report whether the current temp dir is too long for a multiprocessing AF_UNIX socket. The answer should follow the current `sys.platform` and `tempfile.gettempdir()` values at the time of the call:\n  - `sys.platform == \"win32\"`, any temp dir (even `\"/long\" * 50`) \u2192 `False`\n  - `\"darwin\"`, temp dir `\"/tmp\"` \u2192 `False`\n  - `\"darwin\"`, temp dir `\"/var/folders/\" + \"a\" * 80` \u2192 `True`\n  - `\"linux\"`, temp dir `\"/tmp\"` \u2192 `False`\n  - `\"linux\"`, temp dir `\"/tmp/\" + \"a\" * 80` \u2192 `True`\n- When the temp dir is too long (for example on darwin with temp dir `\"/very/long/temp/dir\" * 10`), running with `--diff` should print an error through Black's `err(...)` whose text contains `AF_UNIX path limit`, then exit with `SystemExit` code 1. It should not show the multiprocessing traceback.\n- If the multiprocessing `Manager()` fails to start with `OSError` (e.g. `OSError(\"AF_UNIX path too long\")`) or with `EOFError`, Black should print an error through `err(...)` whose text contains `Cannot start multiprocessing manager for --diff`, then exit with `SystemExit` code 1. It should not show a traceback.",
+      "units_addressed": [
+        {
+          "key": "tests/test_concurrency_manager_shutdown.py::test_is_tempdir_too_long_for_unix_sockets",
+          "added": "Gave the callable's exact name and that it takes no arguments, said its answer follows sys.platform and tempfile.gettempdir() at call time, and listed the expected True/False result for each platform and temp-dir case."
+        },
+        {
+          "key": "tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_long_tempdir_error",
+          "added": "With a too-long temp dir on darwin (e.g. '/very/long/temp/dir' * 10), --diff prints an err() message containing 'AF_UNIX path limit' and exits with SystemExit code 1."
+        },
+        {
+          "key": "tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_manager_failure_error",
+          "added": "If Manager() raises OSError or EOFError, Black prints an err() message containing 'Cannot start multiprocessing manager for --diff' and exits with code 1."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.107837,
+      "check": {
+        "units": {
+          "tests/test_concurrency_manager_shutdown.py::test_is_tempdir_too_long_for_unix_sockets": {
+            "specified": true,
+            "reason": "The issue names the function exactly, `black.concurrency._is_tempdir_too_long_for_unix_sockets()`, takes no arguments, and gives the expected result for each platform and temp dir the test uses: win32 is always False, darwin and linux are False for \"/tmp\" and True for a path with roughly 80 extra characters, and the answer follows the current sys.platform and tempfile.gettempdir(). The test's values sit far from any reasonable AF_UNIX length limit (about 104 on macOS and 108 on Linux), so any sensible threshold passes. The test checks nothing beyond what the issue states."
+          },
+          "tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_long_tempdir_error": {
+            "specified": true,
+            "reason": "The issue spells out the required behavior: `_is_tempdir_too_long_for_unix_sockets()` depends on sys.platform and tempfile.gettempdir(); for a too-long temp dir (e.g. darwin with \"/very/long/temp/dir\" * 10) running with --diff must print an error via err(...) whose text contains \"AF_UNIX path limit\" and exit with SystemExit code 1, without a multiprocessing traceback. The hidden test checks exactly these things: the exit code 1 and the \"AF_UNIX path limit\" substring in err messages. The failure before the fix is the uncaught FileNotFoundError from Manager() startup, which the issue describes. The test's monkeypatched platform and temp dir match the issue's examples, so a reasonable fix following the issue would pass."
+          },
+          "tests/test_concurrency_manager_shutdown.py::test_schedule_formatting_manager_failure_error": {
+            "specified": true,
+            "reason": "The issue explicitly states that if Manager() fails with OSError (e.g. OSError(\"AF_UNIX path too long\")) or EOFError, Black should print an error through err(...) whose text contains \"Cannot start multiprocessing manager for --diff\", then exit with SystemExit code 1, with no traceback. The test checks exactly that. The test relies on module-level names `Manager` and `err` in black.concurrency, which already exist (imported at lines 17 and 27 of src/black/concurrency.py), so monkeypatching works. The failure before the fix is the uncaught exception from Manager(), which the issue's described behavior addresses directly."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [
+          {
+            "text": "`black.concurrency._is_tempdir_too_long_for_unix_sockets()` (no arguments) should report whether the current temp dir is too long for a multiprocessing AF_UNIX socket.",
+            "why": "Names the specific internal helper function, its module and signature that the agent must create."
+          }
+        ],
+        "passed": false,
+        "hint_cost_usd": 0.0133378
+      }
+    }
+  ]
+}

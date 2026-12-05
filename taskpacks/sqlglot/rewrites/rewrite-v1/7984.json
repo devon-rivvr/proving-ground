@@ -1,0 +1,57 @@
+{
+  "task": 7984,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:13:07+00:00",
+  "original_statement_sha": "c668df0a3d282ebf",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "The same applies to `MONTH` and `YEAR`. These are the outputs I'd expect:\n\n- T-SQL \u2192 PostgreSQL, where the argument has no known type: `SELECT DAY(x), MONTH(x), YEAR(x)` should become `SELECT EXTRACT(DAY FROM CAST(x AS DATE)), EXTRACT(MONTH FROM CAST(x AS DATE)), EXTRACT(YEAR FROM CAST(x AS DATE))`.\n- T-SQL \u2192 PostgreSQL after running `annotate_types` on the parsed tree, where the argument is already a DATE: `SELECT DAY(CAST(x AS DATE))` should become `SELECT EXTRACT(DAY FROM CAST(x AS DATE))`, with no extra cast.\n- T-SQL \u2192 PostgreSQL after running `annotate_types`, where the argument is annotated with a type that is not a date or time (for example an INT): `WITH t AS (SELECT 1 AS col) SELECT YEAR(t.col) FROM t` should be reported as unsupported. With `unsupported_level=ErrorLevel.RAISE` it should raise `UnsupportedError`.\n- T-SQL \u2192 default sqlglot dialect: `DAY(x)` \u2192 `DAY(CAST(x AS DATE))`, `MONTH(x)` \u2192 `MONTH(CAST(x AS DATE))` and `YEAR(x)` \u2192 `YEAR(CAST(x AS DATE))`.\n- T-SQL \u2192 T-SQL should round-trip unchanged. `DAY(x)`, `MONTH(x)` and `YEAR(x)` stay the same, and so does `WITH t AS (SELECT 0 AS col) SELECT YEAR(col) FROM t`, with no cast added.\n- Databricks \u2192 T-SQL: `CREATE TABLE foo (x INT GENERATED ALWAYS AS (YEAR(y)))` should become `CREATE TABLE foo (x AS YEAR(y))`. Today it gives `YEAR(CAST(y AS DATE))`, and the cast should not be there.",
+  "issue_body": "**Fully reproducible code snippet**\n\n```\nimport sqlglot\nsql=sqlglot.parse_one('SELECT DAY(FieldDate) FROM t', read='tsql')\nsql.sql(dialect='postgres')\n```\nResults:\n'SELECT DAY(FieldDate) FROM t'\n\nExpected results:\n'SELECT EXTRACT(DAY FROM FieldDate) FROM t'\n\n\n**Official Documentation**\nhttps://www.postgresql.org/docs/18/functions-datetime.html#FUNCTIONS-DATETIME-EXTRACT\n\n**More detail on the expected behavior**\n\nThe same applies to `MONTH` and `YEAR`. These are the outputs I'd expect:\n\n- T-SQL \u2192 PostgreSQL, where the argument has no known type: `SELECT DAY(x), MONTH(x), YEAR(x)` should become `SELECT EXTRACT(DAY FROM CAST(x AS DATE)), EXTRACT(MONTH FROM CAST(x AS DATE)), EXTRACT(YEAR FROM CAST(x AS DATE))`.\n- T-SQL \u2192 PostgreSQL after running `annotate_types` on the parsed tree, where the argument is already a DATE: `SELECT DAY(CAST(x AS DATE))` should become `SELECT EXTRACT(DAY FROM CAST(x AS DATE))`, with no extra cast.\n- T-SQL \u2192 PostgreSQL after running `annotate_types`, where the argument is annotated with a type that is not a date or time (for example an INT): `WITH t AS (SELECT 1 AS col) SELECT YEAR(t.col) FROM t` should be reported as unsupported. With `unsupported_level=ErrorLevel.RAISE` it should raise `UnsupportedError`.\n- T-SQL \u2192 default sqlglot dialect: `DAY(x)` \u2192 `DAY(CAST(x AS DATE))`, `MONTH(x)` \u2192 `MONTH(CAST(x AS DATE))` and `YEAR(x)` \u2192 `YEAR(CAST(x AS DATE))`.\n- T-SQL \u2192 T-SQL should round-trip unchanged. `DAY(x)`, `MONTH(x)` and `YEAR(x)` stay the same, and so does `WITH t AS (SELECT 0 AS col) SELECT YEAR(col) FROM t`, with no cast added.\n- Databricks \u2192 T-SQL: `CREATE TABLE foo (x INT GENERATED ALWAYS AS (YEAR(y)))` should become `CREATE TABLE foo (x AS YEAR(y))`. Today it gives `YEAR(CAST(y AS DATE))`, and the cast should not be there.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "The same applies to `MONTH` and `YEAR`. These are the outputs I'd expect:\n\n- T-SQL \u2192 PostgreSQL, where the argument has no known type: `SELECT DAY(x), MONTH(x), YEAR(x)` should become `SELECT EXTRACT(DAY FROM CAST(x AS DATE)), EXTRACT(MONTH FROM CAST(x AS DATE)), EXTRACT(YEAR FROM CAST(x AS DATE))`.\n- T-SQL \u2192 PostgreSQL after running `annotate_types` on the parsed tree, where the argument is already a DATE: `SELECT DAY(CAST(x AS DATE))` should become `SELECT EXTRACT(DAY FROM CAST(x AS DATE))`, with no extra cast.\n- T-SQL \u2192 PostgreSQL after running `annotate_types`, where the argument is annotated with a type that is not a date or time (for example an INT): `WITH t AS (SELECT 1 AS col) SELECT YEAR(t.col) FROM t` should be reported as unsupported. With `unsupported_level=ErrorLevel.RAISE` it should raise `UnsupportedError`.\n- T-SQL \u2192 default sqlglot dialect: `DAY(x)` \u2192 `DAY(CAST(x AS DATE))`, `MONTH(x)` \u2192 `MONTH(CAST(x AS DATE))` and `YEAR(x)` \u2192 `YEAR(CAST(x AS DATE))`.\n- T-SQL \u2192 T-SQL should round-trip unchanged. `DAY(x)`, `MONTH(x)` and `YEAR(x)` stay the same, and so does `WITH t AS (SELECT 0 AS col) SELECT YEAR(col) FROM t`, with no cast added.\n- Databricks \u2192 T-SQL: `CREATE TABLE foo (x INT GENERATED ALWAYS AS (YEAR(y)))` should become `CREATE TABLE foo (x AS YEAR(y))`. Today it gives `YEAR(CAST(y AS DATE))`, and the cast should not be there.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_databricks.py::TestDatabricks.test_databricks",
+          "added": "Databricks \u2192 T-SQL: the generated column YEAR(y) should be output as `CREATE TABLE foo (x AS YEAR(y))`, with no CAST."
+        },
+        {
+          "key": "tests/dialects/test_postgres.py::TestPostgres.test_extract_date_parts",
+          "added": "T-SQL \u2192 Postgres: an untyped argument becomes EXTRACT(... FROM CAST(x AS DATE)) for DAY, MONTH and YEAR. An argument annotated as DATE gets no extra cast. A non-date annotated argument (YEAR on INT col) raises UnsupportedError when unsupported_level=RAISE."
+        },
+        {
+          "key": "tests/dialects/test_tsql.py::TestTSQL.test_day_month_year",
+          "added": "T-SQL \u2192 default dialect gives DAY/MONTH/YEAR(CAST(x AS DATE)). The T-SQL round trip is unchanged, including `WITH t AS (SELECT 0 AS col) SELECT YEAR(col) FROM t`."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.196515,
+      "check": {
+        "units": {
+          "tests/dialects/test_databricks.py::TestDatabricks.test_databricks": {
+            "specified": true,
+            "reason": "The PR changed one expectation: the T-SQL output for the Databricks generated column must be `CREATE TABLE foo (x AS YEAR(y))` instead of `CREATE TABLE foo (x AS YEAR(CAST(y AS DATE)))`. The issue states this exact case, and says the cast should not be there. The failure before the fix shows only the extra CAST, which the issue explicitly asks to remove. The rest of the test is unchanged and already passes."
+          },
+          "tests/dialects/test_postgres.py::TestPostgres.test_extract_date_parts": {
+            "specified": true,
+            "reason": "The issue spells out every expectation the hidden test checks: the EXTRACT output with a CAST to DATE for an untyped argument, no added cast when the argument is already a DATE after annotate_types, and an UnsupportedError for an INT-annotated argument when unsupported_level is RAISE. The test asserts the exact SQL strings the issue gives. The repo already has exp.Day, exp.Month and exp.Year expression classes, so the fix is in the Postgres generator and the type-based cast logic. The failure before the fix (DAY(x) output unchanged) is the behavior the issue describes. Nothing in the test depends on an unstated name, message or option."
+          },
+          "tests/dialects/test_tsql.py::TestTSQL.test_day_month_year": {
+            "specified": true,
+            "reason": "The hidden test checks three things, and the issue states each of them directly. The issue's \"T-SQL \u2192 default sqlglot dialect\" bullet gives DAY(x) \u2192 DAY(CAST(x AS DATE)), and the same for MONTH and YEAR. The \"T-SQL \u2192 T-SQL should round-trip unchanged\" bullet covers DAY(x), MONTH(x), YEAR(x) and the WITH t AS (SELECT 0 AS col) SELECT YEAR(col) FROM t case. The failure before the fix is the first assertion, 'DAY(x)' != 'DAY(CAST(x AS DATE))', which is the behavior the issue asks for. The test uses only the existing validate_all/validate_identity helpers and the existing default dialect, so it needs no new names or messages. The test is specified by the issue."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0305718
+      }
+    }
+  ],
+  "statement_sha": "ba27462ddd64d8a2"
+}

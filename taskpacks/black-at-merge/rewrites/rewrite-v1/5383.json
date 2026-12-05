@@ -1,0 +1,41 @@
+{
+  "task": 5383,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:10:35+00:00",
+  "original_statement_sha": "26292ce7787ba3de",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "One more related problem: when Black's own reformatted output fails to parse, Black should report it as Black's bug, not as a syntax error in my file. Right now the message looks exactly like the one you get for a genuinely broken source file.\n\nFor example, take this file (`reindent.py`). It is valid Python and uses 2-space indentation:\n\n```python\nif __name__ == \"__main__\":\n  foo = 3\n  # fmt: off\n  bar = 1\n  baz  =  2\n  # fmt: on\n  qux = 4\n```\n\nRunning `black reindent.py` with default settings currently prints:\n\n```\nerror: cannot parse: /path/to/reindent.py:5:0\n      baz  =  2\n    ^\nParseError: bad input\n```\n\nExpected, as long as Black's output for an input like this still fails to re-parse:\n- The exit code is 123.\n- stderr starts with `error: INTERNAL ERROR:`, and the message uses the same wording as Black's other internal-error reports: it says Black `produced invalid code` and asks to report a bug at `https://github.com/psf/black/issues`.\n- The parse location is still included, after the internal-error text: stderr still contains `cannot parse: /path/to/reindent.py:<line>:<col>`. That location now refers to Black's output, not to the user's source.",
+  "issue_body": "<!--\r\nPlease make sure that the bug is not already fixed either in newer versions or the\r\ncurrent development version. To confirm this, you have three options:\r\n\r\n1. Update Black's version if a newer release exists: `pip install -U black`\r\n2. Use the online formatter at <https://black.vercel.app/?version=main>, which will use\r\n   the latest main branch.\r\n3. Or run _Black_ on your machine:\r\n   - create a new virtualenv (make sure it's the same Python version);\r\n   - clone this repository;\r\n   - run `pip install -e .[d]`;\r\n   - run `pip install -r test_requirements.txt`\r\n   - make sure it's sane by running `python -m pytest`; and\r\n   - run `black` like you did last time.\r\n-->\r\n\r\n**Describe the bug**\r\n\r\nCode that is valid python syntax gives:\r\n```\r\nerror: cannot format bug_with_black_autoformatter.py: unindent does not match any outer indentation level (<tokenize>, line 4)\r\n\r\nOh no! \ud83d\udca5 \ud83d\udc94 \ud83d\udca5\r\n1 file failed to reformat.\r\n```\r\n\r\n<!-- A clear and concise description of what the bug is. -->\r\n\r\n**To Reproduce**\r\nhttps://black.vercel.app/?version=main%3E&state=_Td6WFoAAATm1rRGAgAhARYAAAB0L-Wj4ADuAJRdAD2IimZxl1N_Wlws4TMyioAEHvymg6UIHhjuL4u9Oa7M3Bizxl0vPANAhEBiT8-fRu9Q-bJ6pLVlHCH7DrJ7_UM9vSx0SQl3h6nFpHrpQiw1sj4eJ1EnO4Zc179ROMi5VwkyyjB3T76GG6vJhnG6OGpwtvAsUsCFar9Bk1lcDEyDx7_El_LaKcZSGqI8A2N9PWVpU_gAd0hX5nTcl1AAAbAB7wEAAEHVIWuxxGf7AgAAAAAEWVo=\r\n\r\n```python\r\nif __name__ == \"__main__\":\r\n  foo = 3\r\n  # fmt: off\r\n  bar = [\r\n    0, 0, 0, 0, 0, 0]\r\n  # fmt: on\r\n  baz = 4\r\n  print(foo, bar, baz)\r\n```\r\n\r\n<!--\r\nMinimal steps to reproduce the behavior with source code and Black's configuration.\r\n-->\r\n\r\nrun it with `$ black bug_with_black_autoformatter.py`\r\n\r\nThe resulting error is:\r\n\r\n```\r\n$ black bug_with_black_autoformatter.py\r\nerror: cannot format bug_with_black_autoformatter.py: unindent does not match any outer indentation level (<tokenize>, line 4)\r\n\r\nOh no! \ud83d\udca5 \ud83d\udc94 \ud83d\udca5\r\n1 file failed to reformat.\r\n```\r\n\r\nNote that it is valid python code:\r\n\r\n```\r\n$ python bug_with_black_autoformatter.py\r\n3 [0, 0, 0, 0, 0, 0] 4\r\n```\r\n\r\n\r\n**Expected behavior**\r\n\r\nBlack auto-formats the code.\r\n\r\n**Environment**\r\n\r\nReproduced in https://black.vercel.app/\n\n**More detail on the expected behavior**\n\nOne more related problem: when Black's own reformatted output fails to parse, Black should report it as Black's bug, not as a syntax error in my file. Right now the message looks exactly like the one you get for a genuinely broken source file.\n\nFor example, take this file (`reindent.py`). It is valid Python and uses 2-space indentation:\n\n```python\nif __name__ == \"__main__\":\n  foo = 3\n  # fmt: off\n  bar = 1\n  baz  =  2\n  # fmt: on\n  qux = 4\n```\n\nRunning `black reindent.py` with default settings currently prints:\n\n```\nerror: cannot parse: /path/to/reindent.py:5:0\n      baz  =  2\n    ^\nParseError: bad input\n```\n\nExpected, as long as Black's output for an input like this still fails to re-parse:\n- The exit code is 123.\n- stderr starts with `error: INTERNAL ERROR:`, and the message uses the same wording as Black's other internal-error reports: it says Black `produced invalid code` and asks to report a bug at `https://github.com/psf/black/issues`.\n- The parse location is still included, after the internal-error text: stderr still contains `cannot parse: /path/to/reindent.py:<line>:<col>`. That location now refers to Black's output, not to the user's source.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "One more related problem: when Black's own reformatted output fails to parse, Black should report it as Black's bug, not as a syntax error in my file. Right now the message looks exactly like the one you get for a genuinely broken source file.\n\nFor example, take this file (`reindent.py`). It is valid Python and uses 2-space indentation:\n\n```python\nif __name__ == \"__main__\":\n  foo = 3\n  # fmt: off\n  bar = 1\n  baz  =  2\n  # fmt: on\n  qux = 4\n```\n\nRunning `black reindent.py` with default settings currently prints:\n\n```\nerror: cannot parse: /path/to/reindent.py:5:0\n      baz  =  2\n    ^\nParseError: bad input\n```\n\nExpected, as long as Black's output for an input like this still fails to re-parse:\n- The exit code is 123.\n- stderr starts with `error: INTERNAL ERROR:`, and the message uses the same wording as Black's other internal-error reports: it says Black `produced invalid code` and asks to report a bug at `https://github.com/psf/black/issues`.\n- The parse location is still included, after the internal-error text: stderr still contains `cannot parse: /path/to/reindent.py:<line>:<col>`. That location now refers to Black's output, not to the user's source.",
+      "units_addressed": [
+        {
+          "key": "tests/test_black.py::test_fmt_off_reindent_reports_black_not_the_user",
+          "added": "Gave the example 2-space-indented input with a fmt: off region. When Black's output for it fails to re-parse: exit code 123, stderr starts with 'error: INTERNAL ERROR:', it contains 'produced invalid code' and the issues URL, and the 'cannot parse: <path>:' location is kept after the internal-error text."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.078236,
+      "check": {
+        "units": {
+          "tests/test_black.py::test_fmt_off_reindent_reports_black_not_the_user": {
+            "specified": true,
+            "reason": "The issue explicitly requires exit code 123, stderr starting with \"error: INTERNAL ERROR:\", the \"produced invalid code\" wording and issues URL (matching Black's existing internal-error message in src/black/__init__.py), and keeping the parse location after the internal-error text. The failing assertion is the startswith check, which the issue asks to change. Nothing the test checks relies on an unstated name, option or message."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.010595799999999999
+      }
+    }
+  ],
+  "statement_sha": "a5f8aaacdeedc35f"
+}

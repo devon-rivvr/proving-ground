@@ -1,0 +1,41 @@
+{
+  "task": 9245,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:54:18+00:00",
+  "original_statement_sha": "61c6084aaaf3c131",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "Expected Postgres \u2192 Postgres round-trips, including how far the `@` operand extends:\n\n| Input | Output |\n|---|---|\n| `SELECT @ x` | `SELECT ABS(x)` |\n| `SELECT @ -5.0` | `SELECT ABS(-5.0)` |\n| `SELECT @ -3 + 1` | `SELECT ABS(-3 + 1)` |\n| `SELECT @ x > 1` | `SELECT ABS(x) > 1` |\n| `SELECT @ -3 & 3` | `SELECT ABS(-3) & 3` |\n| `SELECT 2 * @ -3` | `SELECT 2 * ABS(-3)` |\n| `SELECT @ DECIMAL '-1.25'` | `SELECT ABS(CAST('-1.25' AS DECIMAL))` |\n\nSo the operand of `@` takes in arithmetic like `+`, but it stops before comparisons (`>`) and bitwise `&`.\n\nA bare `@` with no operand, as in `SELECT @`, should raise a `ParseError`.",
+  "issue_body": "In Postgres, `@` is the prefix absolute value operator. sqlglot tokenizes it as a parameter, so it's written back as `$x`, and `@ -5.0`, the example in the Postgres docs, fails to parse.\n\n```python\nfrom sqlglot import parse_one\nparse_one(\"SELECT @ x FROM t\", read=\"postgres\").sql(\"postgres\")\n# 'SELECT $x FROM t'      expected: 'SELECT ABS(x) FROM t'\nparse_one(\"SELECT @ -5.0\", read=\"postgres\")\n# ParseError: Required keyword: 'this' missing for <class 'sqlglot.expressions.core.Parameter'>\n```\n\nOn Postgres 17:\n- `SELECT @ x FROM (VALUES (-3)) t(x)` returns `3`.\n- `SELECT @ -3 + 1` returns `2`, the same as `ABS(-3 + 1)`.\n- `SELECT $x FROM (VALUES (-3)) AS t(x)` fails with `syntax error at or near \"$\"`.\n\nDuckDB's parser already handles `@` this way.\n\nDocs: https://www.postgresql.org/docs/current/functions-math.html (Table 9.4, `@ numeric_type`)\n\n**More detail on the expected behavior**\n\nExpected Postgres \u2192 Postgres round-trips, including how far the `@` operand extends:\n\n| Input | Output |\n|---|---|\n| `SELECT @ x` | `SELECT ABS(x)` |\n| `SELECT @ -5.0` | `SELECT ABS(-5.0)` |\n| `SELECT @ -3 + 1` | `SELECT ABS(-3 + 1)` |\n| `SELECT @ x > 1` | `SELECT ABS(x) > 1` |\n| `SELECT @ -3 & 3` | `SELECT ABS(-3) & 3` |\n| `SELECT 2 * @ -3` | `SELECT 2 * ABS(-3)` |\n| `SELECT @ DECIMAL '-1.25'` | `SELECT ABS(CAST('-1.25' AS DECIMAL))` |\n\nSo the operand of `@` takes in arithmetic like `+`, but it stops before comparisons (`>`) and bitwise `&`.\n\nA bare `@` with no operand, as in `SELECT @`, should raise a `ParseError`.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "Expected Postgres \u2192 Postgres round-trips, including how far the `@` operand extends:\n\n| Input | Output |\n|---|---|\n| `SELECT @ x` | `SELECT ABS(x)` |\n| `SELECT @ -5.0` | `SELECT ABS(-5.0)` |\n| `SELECT @ -3 + 1` | `SELECT ABS(-3 + 1)` |\n| `SELECT @ x > 1` | `SELECT ABS(x) > 1` |\n| `SELECT @ -3 & 3` | `SELECT ABS(-3) & 3` |\n| `SELECT 2 * @ -3` | `SELECT 2 * ABS(-3)` |\n| `SELECT @ DECIMAL '-1.25'` | `SELECT ABS(CAST('-1.25' AS DECIMAL))` |\n\nSo the operand of `@` takes in arithmetic like `+`, but it stops before comparisons (`>`) and bitwise `&`.\n\nA bare `@` with no operand, as in `SELECT @`, should raise a `ParseError`.",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_postgres.py::TestPostgres.test_absolute_value_operator",
+          "added": "Added a table of input\u2192output cases. It fixes where the operand stops: it includes +, but not > or & (`@ -3 & 3` \u2192 `ABS(-3) & 3`, `@ x > 1` \u2192 `ABS(x) > 1`). It also covers `2 * @ -3` and the typed literal `@ DECIMAL '-1.25'` \u2192 `ABS(CAST('-1.25' AS DECIMAL))`, and says a bare `SELECT @` must raise ParseError."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.094477,
+      "check": {
+        "units": {
+          "tests/dialects/test_postgres.py::TestPostgres.test_absolute_value_operator": {
+            "specified": true,
+            "reason": "The issue states the `@` prefix absolute-value operator on Postgres, and its \"More detail on the expected behavior\" table gives the exact expected Postgres-to-Postgres output for each input the hidden test checks: `@ x`, `@ -5.0`, `@ -3 + 1`, `@ x > 1`, `@ -3 & 3`, `2 * @ -3`, and `@ DECIMAL '-1.25'`. It also states that a bare `SELECT @` must raise a ParseError. The output format is ABS(...) and the operand-precedence boundaries are spelled out, so a reasonable fix has no free choice that would change these results. The test's failure (`'SELECT $x'` instead of `'SELECT ABS(x)'`) matches the reported bug. Nothing in the test requires an unstated name, message or option."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.008575800000000001
+      }
+    }
+  ],
+  "statement_sha": "c56e9cc699683934"
+}

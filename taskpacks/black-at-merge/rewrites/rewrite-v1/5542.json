@@ -1,0 +1,41 @@
+{
+  "task": 5542,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:19:53+00:00",
+  "original_statement_sha": "feba8e1aaedecf0a",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "For an interrupted multi-file run (Ctrl+C / SIGINT, or SIGTERM), in the normal, `--check` and `--diff` modes and with both the process-pool and thread-pool workers (e.g. `--workers 1`), the expected result is:\n\n- exit code `1`\n- stderr includes a new line `Aborting...` as well as the existing `Aborted!`\n- stderr does not include `All done!`\n- files that were still pending when the signal came stay unchanged on disk and are not written to the cache. Files that finished before the interrupt are still saved in the cache as they are now.",
+  "issue_body": "**Describe the bug**\n\nif black is formatting more than one file and the run gets interrupted with ctrl+c or SIGTERM it prints Aborted! but then still prints All done and exits 0\n\nso black --check passes even though some files never got checked. only the files that finished before the signal end up in the report and the cancelled ones are just dropped\n\n**To Reproduce**\n\nmake a folder with a bunch of already formatted files and one that isnt\n\n```sh\nmkdir demo && cd demo && git init -q\npython - <<'EOF'\nfrom pathlib import Path\nsrc = \"\".join(f\"def f_{i}(a, b):\\n    return a + b * {i}\\n\\n\\n\" for i in range(3000)).rstrip() + \"\\n\"\nfor i in range(1, 400):\n    Path(f\"a_{i:03}.py\").write_text(src)\nPath(\"zz_unformatted.py\").write_text(\"x  =  1\\n\")\nEOF\n```\n\nrun it normally and it fails like it should\n\n```\n$ black --check .\nwould reformat /path/to/demo/zz_unformatted.py\n\nOh no! \ud83d\udca5 \ud83d\udc94 \ud83d\udca5\n1 file would be reformatted, 399 files would be left unchanged.\n$ echo $?\n1\n```\n\nrun it again and hit ctrl+c a few seconds in\n\n```\n$ black --check .\nAborted!\nAll done! \u2728 \ud83c\udf70 \u2728\n19 files would be left unchanged.\n$ echo $?\n0\n```\n\n`kill -TERM <pid of black>` does the same thing. it also means something like `black --check . && git push` keeps going after ctrl+c because black exited 0\n\nwith a single file it works fine, ctrl+c gives Aborted! and exit 1\n\n**Expected behavior**\n\nan interrupted run shouldnt look like a success. it should exit non zero like the single file case does and not print All done\n\n**Environment**\n\n- Black's version: 26.10.1 (compiled: yes) and current main (11cff13)\n- OS and Python version: Linux (WSL2) with Python 3.11 and 3.14\n\n**Additional context**\n\nlooks like the cancelled tasks in `schedule_formatting` in `src/black/concurrency.py` get collected but never counted anywhere and the function returns normally, so `main()` builds the exit code only from the files that finished. I could reproduce it back to 22.1.0\n\ndepending on timing a worker can get killed in the middle of a file and then you get 123 instead, but most of my runs ended with 0\n\nI have a fix with a test on my fork (raise after the cleanup so it exits 1 like the single file path) and can open a PR if that sounds ok\n\n**More detail on the expected behavior**\n\nFor an interrupted multi-file run (Ctrl+C / SIGINT, or SIGTERM), in the normal, `--check` and `--diff` modes and with both the process-pool and thread-pool workers (e.g. `--workers 1`), the expected result is:\n\n- exit code `1`\n- stderr includes a new line `Aborting...` as well as the existing `Aborted!`\n- stderr does not include `All done!`\n- files that were still pending when the signal came stay unchanged on disk and are not written to the cache. Files that finished before the interrupt are still saved in the cache as they are now.\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "For an interrupted multi-file run (Ctrl+C / SIGINT, or SIGTERM), in the normal, `--check` and `--diff` modes and with both the process-pool and thread-pool workers (e.g. `--workers 1`), the expected result is:\n\n- exit code `1`\n- stderr includes a new line `Aborting...` as well as the existing `Aborted!`\n- stderr does not include `All done!`\n- files that were still pending when the signal came stay unchanged on disk and are not written to the cache. Files that finished before the interrupt are still saved in the cache as they are now.",
+      "units_addressed": [
+        {
+          "key": "tests/test_black.py::TestCaching.test_interrupted_run_is_not_reported_as_success",
+          "added": "Gave the exact new stderr message `Aborting...`, which must appear along with `Aborted!`. Restated the expected result for all output modes and both pool types: exit code 1, no `All done!`, pending files left unchanged and not cached, and finished files still cached."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.056437799999999996,
+      "check": {
+        "units": {
+          "tests/test_black.py::TestCaching.test_interrupted_run_is_not_reported_as_success": {
+            "specified": true,
+            "reason": "The issue explicitly specifies exit code 1, a new 'Aborting...' stderr line alongside 'Aborted!', no 'All done!', and cache/disk behavior for pending versus finished files, in normal, --check and --diff modes with both process-pool and thread-pool workers. The current code (cancel() prints only 'Aborted!', and schedule_formatting drops cancelled tasks without counting them) confirms the bug the test exposes. Nothing the test asserts goes beyond what the issue describes."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.0085118
+      }
+    }
+  ],
+  "statement_sha": "7ab9b58cd9a2c4f4"
+}

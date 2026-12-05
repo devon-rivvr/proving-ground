@@ -1,0 +1,49 @@
+{
+  "task": 8463,
+  "version": "rewrite-v1",
+  "writer_model": "claude-opus-5-5",
+  "hint_model": "claude-sonnet-5-5",
+  "judge": "claude-haiku-5-5 spec-v4",
+  "written_at": "2026-12-05T20:21:13+00:00",
+  "original_statement_sha": "2e05b77c245f5ec4",
+  "passed": true,
+  "excluded_reason": null,
+  "addition": "The same query should come out like this in other dialects and in the optimizer:\n\n- Round trips that should keep every alias column:\n  - `SELECT r.v, r.idx FROM t CROSS JOIN LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v, idx)` should come back unchanged.\n  - `SELECT * FROM t, LATERAL UNNEST(t.a) WITH ORDINALITY AS r`, with a table alias and no column list, should come back unchanged.\n  - `SELECT * FROM t, LATERAL UNNEST(t.a, t.b) WITH ORDINALITY AS r(x, y, idx)` should come back unchanged.\n- Reading `SELECT r.v, r.idx FROM t, LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v, idx)` as postgres:\n  - Written as duckdb, it should be `SELECT r.v, r.idx FROM t, LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v, idx)`.\n  - Written as spark, it should stay `SELECT r.v, r.idx FROM t LATERAL VIEW POSEXPLODE(t.a) r AS idx, v`. That is the current output: the position column comes first and there is no index shift or subquery.\n- Running `sqlglot.optimizer.qualify.qualify` on that query (read as postgres, no schema) should not raise `Unknown column: idx`. It should produce `SELECT r.v AS v, r.idx AS idx FROM t AS t, LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v, idx)` (shown without identifier quoting).",
+  "issue_body": "Hey, \n\nFirst of all, thanks for your work !\n\nI'm using sqlglot (version 30.20.0), and I encountered an issue when trying to convert a query using `LATERAL UNNEST` back and forth.\n\n```python\nfrom sqlglot import parse_one\n\n# This works\nsql = \"SELECT r.idx FROM t, UNNEST(t.a) WITH ORDINALITY AS r(v, idx)\"\nprint(parse_one(sql, read=\"postgres\").sql(dialect=\"postgres\"))\n# SELECT r.idx FROM t, UNNEST(t.a) WITH ORDINALITY AS r(v, idx)\n\n# Adding lateral makes idx disappear\nsql = \"SELECT r.v, r.idx FROM t, LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v, idx)\"\nprint(parse_one(sql, read=\"postgres\").sql(dialect=\"postgres\"))\n# SELECT r.v, r.idx FROM t, LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v)\n-- ERROR:  column r.idx does not exist\n```\n\nCould you look into this ?\n\n**More detail on the expected behavior**\n\nThe same query should come out like this in other dialects and in the optimizer:\n\n- Round trips that should keep every alias column:\n  - `SELECT r.v, r.idx FROM t CROSS JOIN LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v, idx)` should come back unchanged.\n  - `SELECT * FROM t, LATERAL UNNEST(t.a) WITH ORDINALITY AS r`, with a table alias and no column list, should come back unchanged.\n  - `SELECT * FROM t, LATERAL UNNEST(t.a, t.b) WITH ORDINALITY AS r(x, y, idx)` should come back unchanged.\n- Reading `SELECT r.v, r.idx FROM t, LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v, idx)` as postgres:\n  - Written as duckdb, it should be `SELECT r.v, r.idx FROM t, LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v, idx)`.\n  - Written as spark, it should stay `SELECT r.v, r.idx FROM t LATERAL VIEW POSEXPLODE(t.a) r AS idx, v`. That is the current output: the position column comes first and there is no index shift or subquery.\n- Running `sqlglot.optimizer.qualify.qualify` on that query (read as postgres, no schema) should not raise `Unknown column: idx`. It should produce `SELECT r.v AS v, r.idx AS idx FROM t AS t, LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v, idx)` (shown without identifier quoting).\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "addition": "The same query should come out like this in other dialects and in the optimizer:\n\n- Round trips that should keep every alias column:\n  - `SELECT r.v, r.idx FROM t CROSS JOIN LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v, idx)` should come back unchanged.\n  - `SELECT * FROM t, LATERAL UNNEST(t.a) WITH ORDINALITY AS r`, with a table alias and no column list, should come back unchanged.\n  - `SELECT * FROM t, LATERAL UNNEST(t.a, t.b) WITH ORDINALITY AS r(x, y, idx)` should come back unchanged.\n- Reading `SELECT r.v, r.idx FROM t, LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v, idx)` as postgres:\n  - Written as duckdb, it should be `SELECT r.v, r.idx FROM t, LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v, idx)`.\n  - Written as spark, it should stay `SELECT r.v, r.idx FROM t LATERAL VIEW POSEXPLODE(t.a) r AS idx, v`. That is the current output: the position column comes first and there is no index shift or subquery.\n- Running `sqlglot.optimizer.qualify.qualify` on that query (read as postgres, no schema) should not raise `Unknown column: idx`. It should produce `SELECT r.v AS v, r.idx AS idx FROM t AS t, LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v, idx)` (shown without identifier quoting).",
+      "units_addressed": [
+        {
+          "key": "tests/dialects/test_postgres.py::TestPostgres.test_unnest",
+          "added": "Added three round-trip cases that must come back unchanged (CROSS JOIN LATERAL, alias with no column list, two arrays with r(x, y, idx)). Added the exact duckdb output and the exact spark output, which is the current POSEXPLODE form `r AS idx, v` and must stay that way."
+        },
+        {
+          "key": "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql",
+          "added": "Running qualify on the postgres LATERAL UNNEST ... WITH ORDINALITY AS r(v, idx) query must not raise, and must give `SELECT r.v AS v, r.idx AS idx FROM t AS t, LATERAL UNNEST(t.a) WITH ORDINALITY AS r(v, idx)`."
+        }
+      ],
+      "cannot_specify": [],
+      "writer_cost_usd": 0.240865,
+      "check": {
+        "units": {
+          "tests/dialects/test_postgres.py::TestPostgres.test_unnest": {
+            "specified": true,
+            "reason": "The hidden test checks only behaviours the issue lists explicitly: the three round trips that must come back unchanged, the duckdb output that keeps r(v, idx), and the spark POSEXPLODE output the issue gives as current behaviour. The failure before the fix (idx dropped from r(v, idx)) is the bug the issue reports. The UNNEST(c) and UNNEST(ARRAY[1]) assertions predate the change and already pass, so they are not new requirements. I did not execute the test; this is based on reading the parser and generator code and the issue text."
+          },
+          "tests/test_optimizer.py::TestOptimizer.test_qualify_columns + tests/fixtures/optimizer/qualify_columns.sql": {
+            "specified": true,
+            "reason": "The hidden test diff adds one postgres fixture case whose input and expected output match the issue's qualify example exactly. The failure before the fix is the `Unknown column: idx` error the issue reports. The rest of the test is pre-existing behaviour that already passes, so it is not a requirement of this task."
+          }
+        },
+        "all_specified": true,
+        "mechanical_flags": [],
+        "hints": [],
+        "passed": true,
+        "hint_cost_usd": 0.009199800000000001
+      }
+    }
+  ],
+  "statement_sha": "6c893b2fbc35ab0f"
+}

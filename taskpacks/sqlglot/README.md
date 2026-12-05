@@ -39,9 +39,11 @@ In #7807, #8537 and #9026 the pull request's new assertions already pass before 
 - **Four workers.** With one worker per core, the executor's TPC-H and TPC-DS tests ran the Docker VM out of memory and crashed workers looked like failing tests; the suite runs four workers, and images carry a hash of their recipe so an outdated one is rebuilt.
 - **Fixture files.** Many tests read their cases from `tests/fixtures/optimizer/<name>.sql`, and many fixes add cases there only.
   A test is linked to the pull request, and shown to the judge and the reviewers, with every fixture file its function names that the pull request changed (25 of the 199 units).
-- **History rewrites.** The merge commits of #7957, #8523 and #8709 are not on today's main, which holds a copy of each.
-  The build uses main's copy and records GitHub's commit in `details.github_merge_commit`.
-  The copies of #8523 and #8709 are the same change; #7957's copy also adds tests that the pull request on GitHub does not have, so it is invalid.
+- **History rewrites.** The merge commits of #7880, #7957, #8285, #8360, #8523 and #8709 are not on today's main.
+  In each case the merged commit was amended and force-pushed 4 to 17 minutes later, on the same parent, and main holds the amended commit; it changes the same files with different content (for #8709 it also rewrites the tokenizer's fallback).
+  The build uses main's commit and records GitHub's in `details.github_merge_commit`, so the workspace, the hidden tests, the judge's diff and the grading all come from the fix as it stands on main.
+  The main commits of #7957 and #8285 also change test files that the pull request on GitHub does not list, so those two are invalid.
+  (Until 2026-12-05 this README said the copies of #8523 and #8709 were the same change; GitHub's commits show they are not.)
 
 ## Task statement check
 

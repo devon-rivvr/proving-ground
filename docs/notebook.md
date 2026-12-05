@@ -93,6 +93,12 @@ Claude makes small calls itself and lists them here for Devon.
   After e003 ended (Claude), it matches commands that run a fetching tool (curl, wget, git's network commands, pip and uv installs, Python HTTP calls, sockets) and stores the text around the match.
   Run on all 487 attempts of e001 to e003, it flags exactly the 4 that the hand reviews found real (e002's `pip install`, e003's three `pip download`) and nothing else.
   Past experiments keep the flags they recorded; flagged trials are still reviewed by hand.
+- **sqlglot's maintainer sometimes amends a merged commit, and the pack README described this wrongly.**
+  Six candidates (#7880, #7957, #8285, #8360, #8523, #8709) were merged, then amended and force-pushed to main 4 to 17 minutes later on the same parent, with different content (for #8709 a larger rewrite of the tokenizer's fallback).
+  The build has always used main's commit, and the judge's diff and grading come from it too, so each task is consistent; but the README said main's copies of #8523 and #8709 were "the same change", which GitHub's commits disprove (found on 2026-12-05 while checking the two new cases, and corrected).
+- **A pull request can break other tests at its own merge commit.**
+  sqlglot #8856 broke 4 tests (`test_is_precedence` in three modules and `test_simplify`), which pass at its parent; #8877 fixed them two days later, and #8874 merged in between.
+  Grading counts only tests that pass at the task's merge commit, so the 4 are left out of both tasks and no agent is penalized either way.
 
 ### Measurement problems found and fixed
 

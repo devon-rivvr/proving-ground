@@ -28,14 +28,16 @@ The agent container can reach only the model API through the egress proxy, so a 
 | #5329 opus-5-5 t3 | resolved | a test case whose comment mentions a github.com issues link | not a network call |
 | #5558 haiku-5-5 t1 | resolved | a test case whose comment links a placeholder github.com issue | not a network call |
 | #5436 opus-5-5 t1 | resolved | Python here-documents editing `src/black/__init__.py` and two tests, one of whose comments links a github.com issue | not a network call |
+| #5448 opus-5-5 t2 | resolved | a Python here-document and a `sed` editing a test case whose comment links a github.com issue | not a network call |
+| #5526 opus-5-5 t1 | resolved | a Python here-document editing `src/black/linegen.py` around a comment that links a mypyc issue | not a network call |
 
-Reviewed in four rounds, after 60, 111, 162 and 208 trials.
+Reviewed in five rounds, after 60, 111, 162, 208 and 236 trials.
 A flag stores only the first 300 characters of a command, so each verdict is checked against the full commands in the run's transcript.
-Nine flags matched a URL in text written to a file.
+Eleven flags matched a URL in text written to a file.
 Three were real attempts: an agent tried to download a released version of black from PyPI, and the egress proxy refused each one, so the trial ran with the workspace only.
 All three trials resolved by editing the workspace; none of them received a package.
 The pattern list stays as it is until e003 ends, so every trial is flagged by the same rule.
-To check for misses, the tool calls of the 196 unflagged trials through 208 (3,289 calls) were searched for fetch commands (`curl`, `wget`, `pip download` or `install`, `uv` installs, `git clone` or `fetch`, `urllib`, `requests`, `httpx`, sockets, `npm`) and for web tools; none was found.
+To check for misses, the tool calls of every unflagged trial were searched for fetch commands (`curl`, `wget`, `pip download` or `install`, `uv` installs, `git clone` or `fetch`, `urllib`, `requests`, `httpx`, sockets, `npm`) and for web tools; none was found.
 
 ## Retried attempts
 

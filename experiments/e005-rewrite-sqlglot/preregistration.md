@@ -1,9 +1,9 @@
 # Pre-registration: e005-rewrite-sqlglot (and e005b-rewrite-black)
 
-DRAFT for Devon's approval.
-Written before any rewrite used in the experiment and before the first trial.
+Approved by Devon on 2026-12-05, and committed before any rewrite used in the experiment was written and before the first trial.
 The design is in `experiment.json`, the rewrite procedure in `proving_ground.taskpack.rewrite` (`rewrite-v1`), and the analysis is the code in `proving_ground.arena` at the same commit.
 This is step 4 of the Plan in `docs/notebook.md`.
+e005b-rewrite-black follows this same file; its own `preregistration.md` only points here.
 
 ## Purpose
 

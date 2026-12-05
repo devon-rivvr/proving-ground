@@ -21,7 +21,7 @@ Ideas not on this list stay under Ideas until Devon moves them here.
    It is read-only on that codebase, and its details and results stay out of this repository; here it is recorded only as go or no-go.
    It checks whether merged changes there make valid tasks: tests that fail before the fix and pass after it, in a sealed container, with a linked ticket as the task statement.
 4. **Rewrite the issue** (idea 1) on black and sqlglot: the causal test of e002's finding that unclear issues cost about 40 points.
-   Drafted 2026-12-05 for Devon's approval as e005 ([draft pre-registration](../experiments/e005-rewrite-sqlglot/preregistration.md)): Sonnet 5.5 with the issue as written against the issue plus an addition that states what the hidden tests check (`proving-ground rewrite`), on 120 sqlglot tasks and the 38 black ones; a pilot on 6 tasks passed every check.
+   Approved by Devon on 2026-12-05 as e005 ([pre-registration](../experiments/e005-rewrite-sqlglot/preregistration.md)): Sonnet 5.5 with the issue as written against the issue plus an addition that states what the hidden tests check (`proving-ground rewrite`), on 120 sqlglot tasks and the 38 black ones; a pilot on 6 tasks passed every check.
 5. **A private task pack on that codebase, with the interface stated** (idea 9), then the same rewrite experiment on its own tickets.
    The spike said go only with that changed task design, and Devon chose it on 2026-12-05.
 6. **A public TypeScript web-app target** (for example Next.js with Postgres), scouted as sqlglot was, so the results cover more than Python libraries.
@@ -59,6 +59,7 @@ Claude makes small calls itself and lists them here for Devon.
 - **2026-12-04**: before e004 runs, build and review the other 188 sqlglot candidates, so the headline set grows from 49 to about 120 tasks.
   With 49 tasks e004 would detect e003's 12-point difference with a probability of only about 0.56 to 0.75; with about 120, its MDE is about 8 points. The e004 pre-registration is redrafted for the full set and approved by Devon before the first trial.
 - **2026-12-05**: the order of work is fixed in the Plan above. While e004 runs, Claude does a read-only feasibility spike on a private codebase, recorded here only as go or no-go.
+- **2026-12-05**: Devon approved the e005 pre-registration (rewrite the issue): Sonnet 5.5 only, sqlglot's 120 sampled tasks decide and black's 38 replicate, rewrites written while e004 runs and trials after e004's results.
 - **2026-12-05**: the private-codebase spike found that most hidden tests there import files or names the ticket never gives; Devon chose to build that pack with task statements that state the interface the tests use (idea 9), over grading only behavior tests or dropping the pack.
 - **2026-12-05**: Devon approved the e004 pre-registration: 126 tasks, 3 trials per task and arm (756), medium effort, and a 7-day stop at 40% (raised from 25%, since the run should use about 20 points of the window), resuming after the window resets.
 

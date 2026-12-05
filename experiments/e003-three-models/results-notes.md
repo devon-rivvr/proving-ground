@@ -78,7 +78,8 @@ Of 107 failed trials, 39 made every hidden FAIL_TO_PASS test pass and failed onl
   - #5170: all 6 Haiku and Sonnet trials failed only on `yield_singleton_tuple_stable`, which checks that `yield x,` stays unchanged in the stable style; all 3 Opus trials passed it by adding a preview feature in `mode.py`, with the future-style docs and the schema, close to the files the pull request itself changed; no Haiku or Sonnet trial touched `mode.py`.
     black's contributing guide in the workspace (`docs/contributing/the_basics.md`) says "most style changes must be added to the `--preview` style", so the requirement follows from the codebase and the test is fair.
   - #5471: both failing Opus trials collapsed `..` in paths without following symlinks (the diff's own comment says so), which `test_get_sources_parent_dir_path_through_symlink` guards against; the pre-fix code passes it, so the trials broke working behavior.
-- To check that these failures are not flaky, all 39 trials were graded again in fresh workspaces (result below).
+- To check that these failures are not flaky, all 39 trials were graded again in fresh workspaces ([script](checks/regrade_broken_other_tests.py), [output](checks/regrade_broken_other_tests.jsonl)).
+  Every one reproduced exactly: the same tests broke, every FAIL_TO_PASS test passed again, and none was resolved.
 
 ## Exploratory, not pre-registered: how fragile the Opus call is
 

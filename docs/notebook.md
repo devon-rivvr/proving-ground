@@ -6,9 +6,8 @@ New entries are added as they happen, and nothing important is kept only outside
 
 ## Running now
 
-The `spec-v4` judge, then the repro check, on the 184 new sqlglot tasks (started 2026-12-05), for e004.
-The build of the other 188 candidates finished on 2026-12-05: 184 are valid, so the pack has 300 valid tasks of 308.
-Of the 4 invalid, #8476, #8573 and #8908 have no test that fails after reversal (a fix for the compiled extension the suite leaves out, new cases that already pass in pure Python, and a speed fix), and main's copy of #8285 adds tests in `test_clickhouse.py` and `test_mysql.py` that the pull request on GitHub does not have, as #7957's did.
+The blind review of the 341 units of the 184 new sqlglot tasks (two reviewers, started 2026-12-05), for e004.
+Done before it on 2026-12-05: the build (184 of the other 188 candidates valid, so 300 of 308), the `spec-v4` judge (81 of the 184 fully specified before review), the repro probe (167 show the bug) and a hand check of the other 17.
 
 ## Plan
 
@@ -117,6 +116,9 @@ Claude makes small calls itself and lists them here for Devon.
 - **A pull request can break other tests at its own merge commit.**
   sqlglot #8856 broke 4 tests (`test_is_precedence` in three modules and `test_simplify`), which pass at its parent; #8877 fixed them two days later, and #8874 merged in between.
   Grading counts only tests that pass at the task's merge commit, so the 4 are left out of both tasks and no agent is penalized either way.
+- **A merged change does not always fix the issue it closes.**
+  sqlglot #9374 says it fixes issue #9370 (reserved words left unquoted for Databricks), but its merged commit only adds `CURRENT_PATH` handling, and the issue's bug shows before and after; in #8642 the fix adds cache evictions at other sites than the one the issue names.
+  Both were found by the repro hand check on 2026-12-05; their hidden tests check behavior the issue never asks for, so the review should keep them out of the headline set, and the spot checks confirm it.
 
 ### Measurement problems found and fixed
 

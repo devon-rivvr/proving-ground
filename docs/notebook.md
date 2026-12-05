@@ -6,7 +6,9 @@ New entries are added as they happen, and nothing important is kept only outside
 
 ## Running now
 
-Nothing is running. e003 finished late on 2026-12-04 (below); the other 188 sqlglot candidates are being built for e004.
+The `spec-v4` judge, then the repro check, on the 184 new sqlglot tasks (started 2026-12-05), for e004.
+The build of the other 188 candidates finished on 2026-12-05: 184 are valid, so the pack has 300 valid tasks of 308.
+Of the 4 invalid, #8476, #8573 and #8908 have no test that fails after reversal (a fix for the compiled extension the suite leaves out, new cases that already pass in pure Python, and a speed fix), and main's copy of #8285 adds tests in `test_clickhouse.py` and `test_mysql.py` that the pull request on GitHub does not have, as #7957's did.
 
 ## Decisions
 
@@ -113,7 +115,7 @@ None of these is approved yet.
 3. **Repeat e003's most interesting comparison on sqlglot**, to see whether it holds on a second repository: Opus against Sonnet, the only called difference, and a fragile one.
 4. **Effort**: Opus at medium against Opus at high.
 5. **Judge cost**: `spec-v3` did as well as `spec-v4` without reading the code; use it if judging cost matters, and record the judge's time per unit next time.
-6. **The rest of sqlglot**: 188 candidates beyond the first sample.
+6. **The rest of sqlglot**: 188 candidates beyond the first sample (being added for e004: built on 2026-12-05, review next).
 7. **A realistic checkout**: give the agent's workspace the generated files an install writes (black's `_black_version.py`), as the grading image already does; a change to the agent's environment, so it starts with a new experiment and is stated in its pre-registration.
 8. **Label pull-request-added tests that already pass**: extend the task statement check to them, so a hidden test that decides a task is always judged.
 

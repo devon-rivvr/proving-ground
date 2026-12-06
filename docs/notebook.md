@@ -6,7 +6,7 @@ New entries are added as they happen, and nothing important is kept only outside
 
 ## Running now
 
-e004, Opus 5.5 against Sonnet 5.5 on the 126 sqlglot headline tasks (756 trials), approved by Devon and started on 2026-12-05; about 28 to 36 hours ([pre-registration](../experiments/e004-sqlglot-opus-sonnet/preregistration.md)).
+e005, rewrite the issue: Sonnet 5.5 with the issue as written against the rewritten issue, on 118 sqlglot tasks (e005-rewrite-sqlglot, 708 trials) and then 35 black tasks (e005b-rewrite-black, 210 trials), started on 2026-12-06 after e004's results ([pre-registration](../experiments/e005-rewrite-sqlglot/preregistration.md)).
 The feasibility spike on a private codebase (step 3 of the Plan) finished on 2026-12-05: go on infrastructure, no-go on fairness as tasks are defined today; Devon chose to build its pack with task statements that give the interface (Plan step 5).
 
 ## Plan
@@ -16,7 +16,7 @@ Work follows this list; a change of order or a new step is made with Devon and l
 Ideas not on this list stay under Ideas until Devon moves them here.
 
 1. **Finish the sqlglot expansion** (done 2026-12-05): judge, repro check and blind review of the 184 new tasks; update the pack README, this notebook and the explainer.
-2. **e004, Opus 5.5 against Sonnet 5.5 on sqlglot** (running): pre-registration approved by Devon on 2026-12-05, 126 tasks, about 30 hours.
+2. **e004, Opus 5.5 against Sonnet 5.5 on sqlglot** (done 2026-12-06): no difference can be called, +3 points (95% interval -1 to +7); see Findings.
 3. **While e004 runs: a feasibility spike on a private codebase** (a TypeScript web app), approved by Devon (done 2026-12-05: go on infrastructure, no-go on fairness as tasks are defined today; see Findings).
    It is read-only on that codebase, and its details and results stay out of this repository; here it is recorded only as go or no-go.
    It checks whether merged changes there make valid tasks: tests that fail before the fix and pass after it, in a sealed container, with a linked ticket as the task statement.
@@ -74,6 +74,10 @@ Claude makes small calls itself and lists them here for Devon.
 - **Opus 5.5 resolves more black tasks than Sonnet 5.5, by 12 points, and the call is fragile** (e003, 36 headline tasks, all at medium effort: Opus 76%, Sonnet 64%, Haiku 61%; [results](../experiments/e003-three-models/results.md), [notes](../experiments/e003-three-models/results-notes.md)).
   The 97.5% interval is +1 to +24 points, below the planned 21-point MDE; Opus wins 8 tasks and loses 1, and leaving out any one of the 8 puts zero in the interval.
   Its list-price estimate is about 3.6 times Sonnet's.
+- **On sqlglot, Opus 5.5 and Sonnet 5.5 cannot be told apart** (e004, 126 headline tasks, 756 trials, medium effort: Opus 91%, Sonnet 88%, +3 points, 95% interval -1 to +7; [results](../experiments/e004-sqlglot-opus-sonnet/results.md), [notes](../experiments/e004-sqlglot-opus-sonnet/results-notes.md)).
+  e003's 12-point difference on black does not show here, but the tasks were near the ceiling: both arms resolved every trial of 101 tasks and none of 5, and of the other 20 Opus led on 13 and Sonnet on 6.
+  sqlglot's headline tasks are much easier for both models than black's (88 to 91% against 64 to 76%), so the question "is Opus better" now needs harder tasks, such as the not fully specified ones, to answer; the observed spread (sd 0.24) puts a repeat's MDE at about 6 points.
+  Opus's list-price estimate was 2.8 times Sonnet's ($0.31 against $0.11 per resolved trial). All 21 trials that fixed the bug but broke another test failed the same way when graded again, and within each of their 5 tasks every one broke the same existing test.
 - **Haiku and Sonnet 5.5 still cannot be told apart** on black, now in three experiments (e001: 73% and 67% on 11 tasks; e002: 27% each on 16; e003: 61% and 64% on 36, difference -3 points, 97.5% interval -15 to +9).
   Haiku costs about a fifth of Sonnet's list-price estimate and takes about twice the turns.
 - **A third of failures fixed the bug and broke something else** (e003: 39 of 107 failed trials passed every hidden test).
@@ -165,5 +169,6 @@ None of these is approved yet.
 ## Open questions
 
 - Does the Haiku and Sonnet result on black hold on sqlglot, whose issues usually carry the exact SQL in and out?
+- Answered 2026-12-06: does e003's Opus lead hold on sqlglot? No difference can be called (+3 points, interval -1 to +7), on tasks near the ceiling for both models.
 - Answered 2026-12-04: how many sqlglot tasks are fully specified? 49 of 116 (42%), close to black-at-merge's 36 of 79 (46%).
 - Answered 2026-12-04: does the judge do as well on sqlglot, where its pre-fix failure shows only a test's first failing assertion? Better: 91% agreement with the review.

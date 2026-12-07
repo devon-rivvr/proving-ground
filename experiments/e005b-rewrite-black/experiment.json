@@ -59,7 +59,7 @@
  "infra_retries": 2,
  "network": "api_only",
  "five_hour_max": 0.6,
- "seven_day_max": 0.4,
+ "seven_day_max": 0.5,
  "alpha": 0.05,
  "power": 0.8,
  "assumed_sd": 0.4,
@@ -72,6 +72,6 @@
   "effort": "medium for both arms, passed as --effort medium.",
   "alpha": "0.05: one comparison per experiment.",
   "claude_code_version": "2.1.336",
-  "budget": "seven_day_max 0.40, resuming after the window resets; about 11 points of the 7-day window for both experiments together."
+  "budget": "seven_day_max 0.50 (raised from 0.40 by Devon on 2026-12-07, during the run, so black finishes without waiting for the reset), resuming after the window resets; about 11 points of the 7-day window for both experiments together."
  }
 }

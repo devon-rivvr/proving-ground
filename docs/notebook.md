@@ -64,6 +64,7 @@ Claude makes small calls itself and lists them here for Devon.
 - **2026-12-05**: Devon approved the e005 pre-registration (rewrite the issue): Sonnet 5.5 only, sqlglot's 120 sampled tasks decide and black's 38 replicate, rewrites written while e004 runs and trials after e004's results.
 - **2026-12-05**: the private-codebase spike found that most hidden tests there import files or names the ticket never gives; Devon chose to build that pack with task statements that state the interface the tests use (idea 9), over grading only behavior tests or dropping the pack.
 - **2026-12-05**: Devon approved the e004 pre-registration: 126 tasks, 3 trials per task and arm (756), medium effort, and a 7-day stop at 40% (raised from 25%, since the run should use about 20 points of the window), resuming after the window resets.
+- **2026-12-07**: Devon raised e005's 7-day stop from 40% to 50% during the run, in both experiments' `experiment.json`: at about 1.85 points per 100 trials the window would have reached 40% about 70 trials into black and paused until the 2026-12-08 17:00 UTC reset. The stop guards Devon's own use of the subscription, not the measurement, so no design, metric or analysis changes; the pre-registration keeps its original text and the results notes record the change. The sqlglot process loaded 40% at its start, so if it stops near its end, black starts under 50% and sqlglot is resumed after it.
 
 ## Findings
 

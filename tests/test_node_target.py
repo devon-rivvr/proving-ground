@@ -261,3 +261,23 @@ def test_a_run_in_which_every_test_file_failed_to_load_ran_and_passed_nothing() 
     nothing_loaded = SuiteResult({}, 1.0, unloadable={"/repo/tests/unit/cart.spec.ts": "Error: Cannot find module"})
     assert nothing_loaded.ran
     assert not SuiteResult({}, 1.0).ran  # no results and nothing unloadable: the suite did not run
+
+
+def test_refreshing_a_statement_replaces_the_text_and_voids_the_labels_only_when_the_text_changed(
+    tmp_path: Path,
+) -> None:
+    target = node_target(tmp_path)
+    path = build.statement_path(target, 12)
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"id": "ABC-345", "title": "(pending)", "body": "(pending)", "source": build.PENDING}))
+    task = replace(graded_task(), number=12, issue_title="(pending)", issue_body="(pending)", spec={"units": {}})
+    task.details["statement_source"] = build.PENDING
+    assert build.refresh_statement(target, task)  # the ticket number changes, the text does not
+    assert task.issue_number == 345 and task.spec == {"units": {}}
+    path.write_text(json.dumps({"id": "ABC-345", "title": "Fix it", "body": "Steps.", "source": "api"}))
+    assert build.refresh_statement(target, task)
+    assert (task.issue_title, task.issue_body, task.issue_number) == ("Fix it", "Steps.", 345)
+    assert task.details["statement_source"] == "api" and task.spec is None
+    task.spec = {"units": {}}
+    assert not build.refresh_statement(target, task)
+    assert task.spec == {"units": {}}

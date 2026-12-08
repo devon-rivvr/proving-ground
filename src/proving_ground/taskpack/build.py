@@ -209,6 +209,20 @@ def new_task(target: Target, number: int, baseline: Baseline, pr: dict | None = 
     )
 
 
+def refresh_statement(target: Target, task: Task) -> bool:
+    """Put the task's statement file into the task again. A changed statement voids the task
+    statement check, whose labels judged the old text. Returns whether anything changed."""
+    iss = file_statement(target, task.number)
+    before = (task.issue_number, task.issue_title, task.issue_body, task.details.get("statement_source"))
+    task.issue_number, task.issue_title, task.issue_body = iss["number"], iss["title"], iss["body"]
+    task.details["ticket"], task.details["statement_source"] = iss["key"], iss["source"]
+    task.details["issue_created_at"] = iss["createdAt"]
+    changed = before != (task.issue_number, task.issue_title, task.issue_body, iss["source"])
+    if changed and before[1:3] != (task.issue_title, task.issue_body):
+        task.spec = None
+    return changed
+
+
 def without_changelog(target: Target) -> list[str]:
     """Pathspecs for the whole tree except the changelog, if the target keeps one."""
     return [".", f":!{target.changelog}"] if target.changelog else ["."]

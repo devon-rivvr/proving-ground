@@ -188,6 +188,17 @@ def cmd_mark_stale(target: Target, args: argparse.Namespace) -> None:
     print(f"#{task.number} marked stale")
 
 
+def cmd_statements(target: Target, args: argparse.Namespace) -> None:
+    """Put each task's statement file into the task again, for a target whose statements are files."""
+    if target.statements != "file":
+        raise SystemExit(f"{target.name}'s statements are GitHub issues, read when a task is built")
+    numbers = args.prs or [t.number for t in load_tasks(target)]
+    changed = []
+    for number in numbers:
+        update_task(target, number, lambda t: changed.append(t.number) if build.refresh_statement(target, t) else None)
+    print(f"{len(numbers)} tasks read, {len(changed)} changed: {' '.join(map(str, changed)) or '-'}")
+
+
 def cmd_images(target: Target, args: argparse.Namespace) -> None:
     """Build the test and agent images: the target's default environment, or every pinned one."""
     envs_needed = sorted({t.env for t in load_tasks(target)} - {None}) if target.base == "merge" else [None]
@@ -285,6 +296,8 @@ def main(argv: list[str] | None = None) -> None:
     ):
         p = sub.add_parser(name, help=text)
         p.add_argument("--dir", type=Path, help="the review folder (default: .work/review/<target>)")
+    p = sub.add_parser("statements", help="put each task's statement file into the task again (file statements)")
+    p.add_argument("prs", nargs="*", type=int)
     sub.add_parser("summary", help="counts of valid, invalid and specified tasks")
     sub.add_parser("review-sheet", help="write the task statement review sheet")
     p = sub.add_parser("label", help="record a person's review of one test unit")
@@ -328,6 +341,7 @@ def main(argv: list[str] | None = None) -> None:
         "rewrite": cmd_rewrite,
         "run": cmd_run,
         "review-packets": cmd_review_packets,
+        "statements": cmd_statements,
         "summary": cmd_summary,
         "review-sheet": cmd_review_sheet,
         "label": cmd_label,

@@ -255,3 +255,9 @@ def test_a_bare_npx_runs_an_installed_tool_and_is_not_a_fetch() -> None:
     ]  # fmt: skip
     for command in fetches:
         assert runner.network_flags([command]), command
+
+
+def test_a_run_in_which_every_test_file_failed_to_load_ran_and_passed_nothing() -> None:
+    nothing_loaded = SuiteResult({}, 1.0, unloadable={"/repo/tests/unit/cart.spec.ts": "Error: Cannot find module"})
+    assert nothing_loaded.ran
+    assert not SuiteResult({}, 1.0).ran  # no results and nothing unloadable: the suite did not run

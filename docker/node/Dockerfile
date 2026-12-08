@@ -1,7 +1,8 @@
 # Test and agent images for a node target, as two stages over one dependency stage, so
 # both images share the layers that install the dependencies and the test browser.
 # The build context is the commit's package.json, package-lock.json and .npmrc (empty
-# when the commit has none); NODE_VERSION is the commit's .nvmrc version (proving_ground.env).
+# when the commit has none), and playwright-suite.mjs from this folder; NODE_VERSION is the
+# commit's .nvmrc version (proving_ground.env).
 #
 # The dependencies are installed once, in /opt/deps, from the lockfile, and linked into
 # the mounted source tree at run time: a reversed checkout needs no reinstall, and the
@@ -25,6 +26,10 @@ RUN if [ -x node_modules/.bin/playwright ]; then \
       node_modules/.bin/playwright install --with-deps chromium && chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"; \
     fi
 ENV PATH=/opt/deps/node_modules/.bin:$PATH
+# A runner for Playwright suites in which one spec file that fails to load costs only its
+# own tests (see the script); a target's test command may use it.
+COPY playwright-suite.mjs /usr/local/bin/playwright-suite
+RUN chmod 755 /usr/local/bin/playwright-suite
 
 # The test image: the source tree is mounted at /repo and the results go to /out.
 # The tree may be a worktree whose .git points outside the container, or a copy with no

@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import shlex
 import time
 import uuid
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from subprocess import TimeoutExpired
 
@@ -20,6 +21,9 @@ class SuiteResult:
     outcomes: dict[str, str]  # test id -> pass, fail, skip or crash
     seconds: float
     timed_out: bool = False
+    # Test files that failed to load, so their tests have no outcome (docker/node's
+    # playwright-suite writes them to unloadable.json): file -> the error's first line.
+    unloadable: dict[str, str] = field(default_factory=dict)
 
     @property
     def crashed(self) -> bool:
@@ -29,8 +33,9 @@ class SuiteResult:
     def ran(self) -> bool:
         """Whether the run says anything about the code. A run in which a test worker was
         killed (by the machine running out of memory, say) does not: the tests that worker
-        held failed for a reason that has nothing to do with the code."""
-        return bool(self.outcomes) and not self.crashed
+        held failed for a reason that has nothing to do with the code. A run in which every
+        test file failed to load does: none of its tests passed."""
+        return bool(self.outcomes or self.unloadable) and not self.crashed
 
 
 # What Playwright reports for the tests of a worker process that was killed.
@@ -67,6 +72,7 @@ def run_suite(
     out.mkdir(parents=True, exist_ok=True)
     junit = out / "junit.xml"
     junit.unlink(missing_ok=True)
+    (out / "unloadable.json").unlink(missing_ok=True)
     name = f"pg-suite-{uuid.uuid4().hex[:12]}"
     cmd = ["nice", "-n", "10", "docker", "run", "--rm", "--name", name]
     if pytest_addopts:
@@ -80,4 +86,6 @@ def run_suite(
     except TimeoutExpired:
         sh("docker", "kill", name, check=False)
         return SuiteResult({}, time.monotonic() - start, timed_out=True)
-    return SuiteResult(parse_junit(junit), time.monotonic() - start)
+    unloadable_file = out / "unloadable.json"
+    unloadable = json.loads(unloadable_file.read_text()) if unloadable_file.exists() else {}
+    return SuiteResult(parse_junit(junit), time.monotonic() - start, unloadable=unloadable)

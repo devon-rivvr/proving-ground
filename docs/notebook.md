@@ -151,6 +151,8 @@ Claude makes small calls itself and lists them here for Devon.
 
 ### Measurement problems found and fixed
 
+- **One spec file that failed to load made Playwright run no tests at all** (found 2026-12-08 on the private pack's first 15 builds, 6 of them invalid for it). A task's hidden specs often import a module the fix creates, so before the fix they cannot load, and Playwright then reports "No tests found" for the whole suite. In grading the same would have scored an agent that never created the module, or broke any import, as an infrastructure failure. A runner in the node image (`docker/node/playwright-suite.mjs`) now lists the tests first, leaves out the files that fail to load, runs the rest and records the left-out files; their tests have no result, so they count as not passing. The 6 tasks are being rebuilt; the first two are valid, each with its hidden spec recorded as unloadable for a missing module.
+
 - **A test worker killed for memory looked like a failing test** (found 2026-12-08 on the private pack's first suite runs, before any task was built). With 4 workers in 7.75 GB, 10 tests failed only because the machine killed their worker, and which tests depends on timing. In a build that marks tests broken at random; in grading it would score an agent failure for the machine. The harness now reads a killed worker's tests as a crash, and a run with a crash as one that did not run: a build stops, and a trial is an infrastructure failure, retried under the pre-registered rule.
 
 - A trial could pass by editing another test to agree with its fix; grading now restores the whole tests folder, and e002 was regraded.

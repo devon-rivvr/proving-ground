@@ -10,7 +10,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from proving_ground.config import WORK, Target
+from proving_ground.config import Target
 
 
 @dataclass
@@ -66,7 +66,7 @@ def save_task(target: Target, task: Task) -> None:
 @contextmanager
 def pack_lock(target: Target) -> Iterator[None]:
     """Hold the pack's lock, so two commands never write the same task at once."""
-    path = WORK / "locks" / f"{target.name}.lock"
+    path = target.work / "locks" / f"{target.name}.lock"
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w") as f:
         fcntl.flock(f, fcntl.LOCK_EX)

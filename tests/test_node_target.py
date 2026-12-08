@@ -1,0 +1,257 @@
+"""A private node target: local target files, node environments, file statements and prompts."""
+
+import json
+import subprocess
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from proving_ground import env, runner
+from proving_ground.arena.experiment import load_experiment
+from proving_ground.config import BLACK, EXPERIMENTS, PACKS, WORK, Target, all_targets, local_targets
+from proving_ground.runner import AGENT_PROMPT, agent_prompt
+from proving_ground.suite import SuiteResult, parse_junit
+from proving_ground.taskpack import build
+from proving_ground.taskpack.model import Baseline, Task
+from proving_ground.taskpack.testids import spec_file_linked
+
+LOCAL = """
+[targets.app]
+repo = "org/app"
+test_image = "pg-app-test"
+changelog = ""
+source_prefix = "src/"
+tests_prefix = "tests/"
+env_excluded = ["tests/flaky.spec.ts::x"]
+base = "merge"
+stack = "node"
+test_command = "npx run-tests"
+statements = "file"
+statement_kind = "ticket"
+root = "{root}"
+"""
+
+
+def node_target(root: Path) -> Target:
+    return Target(
+        name="app", repo="org/app", test_image="pg-app-test", changelog="", source_prefix="src/",
+        tests_prefix="tests/", env_excluded=frozenset(), base="merge", stack="node",
+        test_command="npx run-tests", statements="file", statement_kind="ticket", root=root,
+    )  # fmt: skip
+
+
+def test_a_local_target_keeps_its_pack_work_and_experiments_under_its_root(tmp_path: Path) -> None:
+    path = tmp_path / "targets.toml"
+    path.write_text(LOCAL.format(root=tmp_path / "private"))
+    target = local_targets(path)["app"]
+    assert target.stack == "node"
+    assert target.env_excluded == frozenset({"tests/flaky.spec.ts::x"})
+    assert target.pack == tmp_path / "private" / "pack"
+    assert target.work == tmp_path / "private" / "work"
+    assert target.experiments == tmp_path / "private" / "experiments"
+    assert target.clone == tmp_path / "private" / "work" / "app"
+    assert target.workspace(3).is_relative_to(tmp_path / "private")
+    # A public target keeps everything in this repository.
+    assert (BLACK.pack, BLACK.work, BLACK.experiments) == (PACKS / "black", WORK, EXPERIMENTS)
+
+
+def test_local_targets_refuse_unknown_settings_public_names_and_a_node_target_without_tests(tmp_path: Path) -> None:
+    path = tmp_path / "targets.toml"
+    path.write_text(LOCAL.format(root=tmp_path) + 'colour = "red"\n')
+    with pytest.raises(ValueError, match="unknown settings"):
+        local_targets(path)
+    path.write_text(LOCAL.format(root=tmp_path).replace("[targets.app]", "[targets.black]"))
+    with pytest.raises(ValueError, match="public names"):
+        all_targets(path)
+    with pytest.raises(ValueError, match="test_command"):
+        replace(node_target(tmp_path), test_command="")
+    assert local_targets(tmp_path / "missing.toml") == {}
+
+
+def test_the_node_version_comes_from_nvmrc_or_the_engines_major() -> None:
+    assert env.node_version({".nvmrc": "v24.22.2\n", "package.json": "{}"}) == "24.22.2"
+    assert env.node_version({"package.json": json.dumps({"engines": {"node": "24.x"}})}) == "24"
+    assert env.node_version({"package.json": json.dumps({"engines": {"node": ">=22"}})}) == "22"
+    with pytest.raises(ValueError, match="Node version"):
+        env.node_version({"package.json": "{}"})
+
+
+def git_repo(path: Path, files: dict[str, str]) -> str:
+    path.mkdir(parents=True)
+    for name, text in files.items():
+        (path / name).write_text(text)
+    for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@e", "commit", "-qm", "x"]):
+        subprocess.run(["git", *args], cwd=path, check=True)
+    return subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=path, capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def test_a_node_environment_is_the_commits_install_files_named_by_their_hash(tmp_path: Path) -> None:
+    target = node_target(tmp_path)
+    files = {"package.json": '{"name": "app"}', "package-lock.json": "{}", ".nvmrc": "24.22.2\n", "README.md": "x"}
+    sha = git_repo(target.clone, files)
+    env_id = env.pin(target, sha, "2026-11-16T00:00:00Z")
+    stored = env.node_env_dir(target, env_id)
+    assert sorted(p.name for p in stored.iterdir()) == [".nvmrc", "package-lock.json", "package.json"]
+    assert env_id == env.node_env_id({k: v for k, v in files.items() if k != "README.md"})
+    assert env.pin(target, sha, "2026-12-01T00:00:00Z") == env_id  # the date plays no part
+    assert env.node_env_id({"a": "1", "b": "2"}) == env.node_env_id({"b": "2", "a": "1"})
+    assert env.node_env_id({"a": "1"}) != env.node_env_id({"a": "2"})
+
+
+def test_a_node_commit_without_a_lockfile_has_no_environment(tmp_path: Path) -> None:
+    target = node_target(tmp_path)
+    sha = git_repo(target.clone, {"package.json": "{}"})
+    with pytest.raises(ValueError, match=r"package-lock\.json"):
+        env.pin(target, sha, "")
+
+
+def test_a_file_statement_gives_the_ticket_key_and_number(tmp_path: Path) -> None:
+    target = node_target(tmp_path)
+    path = build.statement_path(target, 12)
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"id": "ABC-345", "title": "Fix it", "body": "Steps.", "created_at": "2026-11-01"}))
+    assert build.file_statement(target, 12) == {
+        "number": 345, "title": "Fix it", "body": "Steps.", "createdAt": "2026-11-01", "key": "ABC-345",
+    }  # fmt: skip
+    with pytest.raises(ValueError, match="no statement file"):
+        build.file_statement(target, 13)
+
+
+def test_pathspecs_leave_out_the_changelog_only_when_there_is_one(tmp_path: Path) -> None:
+    assert build.without_changelog(BLACK) == [".", ":!CHANGES.md"]
+    assert build.without_changelog(node_target(tmp_path)) == ["."]
+
+
+def test_a_node_test_belongs_to_the_task_when_its_spec_file_is_one_the_pull_request_changed() -> None:
+    files = ["tests/logic/excel.spec.ts", "tests/helpers/stub.ts"]
+    assert spec_file_linked("logic/excel.spec.ts::lists funds", files, "tests/")
+    assert spec_file_linked("tests/logic/excel.spec.ts::lists funds", files, "tests/")
+    assert not spec_file_linked("logic/other.spec.ts::lists funds", files, "tests/")
+    assert not spec_file_linked("helpers/stub.ts::x", ["tests/logic/excel.spec.ts"], "tests/")
+
+
+def test_the_python_prompt_is_unchanged_and_a_node_target_gets_its_own(tmp_path: Path) -> None:
+    assert agent_prompt(BLACK, "S") == AGENT_PROMPT.format(repo="psf/black", statement="S", changelog="CHANGES.md")
+    node = agent_prompt(node_target(tmp_path), "Fix the export.")
+    assert "Resolve this ticket by changing the code in /work" in node
+    assert "<ticket>\nFix the export.\n</ticket>" in node
+    assert "Python" not in node and "changelog" not in node.lower()
+
+
+def test_an_experiment_lives_under_its_targets_experiments_folder(tmp_path: Path) -> None:
+    folder = tmp_path / "e1"
+    folder.mkdir()
+    design = {
+        "name": "e1", "target": "app", "tasks": [1], "baseline_arm": "a", "trials": 1, "seed": 1,
+        "arms": [{"name": "a", "model": "m"}],
+    }  # fmt: skip
+    (folder / "experiment.json").write_text(json.dumps(design))
+    experiment = load_experiment("e1", tmp_path)
+    assert experiment.folder == folder
+
+
+def graded_task() -> Task:
+    return Task(
+        target="app", number=7, title="t", merged_at="", merge_sha="m1", base_head="m1", issue_number=1,
+        issue_title="i", issue_body="b", test_files=["tests/logic/a.spec.ts"], other_files=["src/a.ts"],
+        fail_to_pass=["logic/a.spec.ts::adds", "logic/a.spec.ts::rounds"], env="e1",
+    )  # fmt: skip
+
+
+def fake_suite(monkeypatch: pytest.MonkeyPatch, runs: list[dict[str, str]]) -> list[list[str] | None]:
+    """Replace the suite with one that returns `runs` in order and records what it was asked to run."""
+    asked: list[list[str] | None] = []
+
+    def run(image: str, tree: Path, out: Path, *, timeout: float, only: list[str] | None = None) -> SuiteResult:
+        assert not (tree / "node_modules").exists() and not (tree / ".git").exists()
+        asked.append(only)
+        return SuiteResult(runs[len(asked) - 1], 1.0)
+
+    monkeypatch.setattr(runner, "run_suite", run)
+    monkeypatch.setattr(runner, "reset_tests", lambda *args: None)
+    return asked
+
+
+def workspace(tmp_path: Path) -> Path:
+    path = tmp_path / "workspace"
+    (path / ".git").mkdir(parents=True)
+    (path / "src").mkdir()
+    (path / "src" / "a.ts").write_text("export const a = 1\n")
+    (path / "node_modules").symlink_to("/opt/deps/node_modules")  # dangling on the host, as in a trial
+    return path
+
+
+BASELINE = Baseline(
+    head="m1", passing=["logic/a.spec.ts::adds", "logic/a.spec.ts::rounds", "logic/b.spec.ts::x"], seconds=1
+)
+
+
+def test_a_node_trial_that_fails_a_fail_to_pass_test_is_graded_without_the_whole_suite(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = fake_suite(monkeypatch, [{"logic/a.spec.ts::adds": "pass", "logic/a.spec.ts::rounds": "fail"}])
+    result = runner.grade(node_target(tmp_path), graded_task(), BASELINE, workspace(tmp_path), tmp_path / "run")
+    assert asked == [["tests/logic/a.spec.ts"]]
+    assert result["suite_stage"] == "fail_to_pass_only"
+    assert result["fail_to_pass_failed"] == ["logic/a.spec.ts::rounds"]
+    assert not result["resolved"]
+    assert runner.classify({"result_subtype": "success"}, result) == ("agent_failure", "tests_fail")
+
+
+def test_a_node_trial_that_passes_its_fail_to_pass_tests_is_decided_by_the_whole_suite(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    passing = {"logic/a.spec.ts::adds": "pass", "logic/a.spec.ts::rounds": "pass"}
+    asked = fake_suite(monkeypatch, [passing, passing | {"logic/b.spec.ts::x": "fail"}])
+    result = runner.grade(node_target(tmp_path), graded_task(), BASELINE, workspace(tmp_path), tmp_path / "run")
+    assert asked == [["tests/logic/a.spec.ts"], None]
+    assert result["suite_stage"] == "full"
+    assert result["pass_to_pass_failed"] == ["logic/b.spec.ts::x"]
+    assert not result["resolved"]
+
+    asked = fake_suite(monkeypatch, [passing, passing | {"logic/b.spec.ts::x": "pass"}])
+    result = runner.grade(node_target(tmp_path), graded_task(), BASELINE, workspace(tmp_path / "2"), tmp_path / "run2")
+    assert result["resolved"]
+
+
+def test_a_python_trial_is_graded_by_one_run_of_the_whole_suite(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    task = replace(graded_task(), fail_to_pass=["tests.test_a::test_x"])
+    asked = fake_suite(monkeypatch, [{"tests.test_a::test_x": "fail"}])
+    result = runner.grade(BLACK, task, Baseline(head="m1", passing=[], seconds=1), workspace(tmp_path), tmp_path / "r")
+    assert asked == [None]
+    assert result["suite_stage"] == "full"
+
+
+def test_a_test_whose_worker_was_killed_is_a_crash_and_the_run_says_nothing(tmp_path: Path) -> None:
+    junit = tmp_path / "junit.xml"
+    junit.write_text(
+        '<testsuites><testsuite name="logic/a.spec.ts">'
+        '<testcase classname="logic/a.spec.ts" name="adds"/>'
+        '<testcase classname="logic/a.spec.ts" name="rounds"><failure message="expect(received).toBe(2)"/></testcase>'
+        '<testcase classname="logic/b.spec.ts" name="x"><error message="worker process exited unexpectedly'
+        ' (code=null, signal=SIGKILL)"/></testcase>'
+        "</testsuite></testsuites>"
+    )
+    outcomes = parse_junit(junit)
+    assert outcomes == {
+        "logic/a.spec.ts::adds": "pass",
+        "logic/a.spec.ts::rounds": "fail",
+        "logic/b.spec.ts::x": "crash",
+    }
+    assert not SuiteResult(outcomes, 1.0).ran
+    assert SuiteResult({"logic/a.spec.ts::rounds": "fail"}, 1.0).ran
+
+
+def test_a_bare_npx_runs_an_installed_tool_and_is_not_a_fetch() -> None:
+    assert runner.network_flags(["npx tsc --noEmit", "CI=1 npx playwright test --project=logic x"]) == []
+    fetches = [
+        "npx --yes cowsay hi", "npx -p typescript tsc", "pnpm dlx x", "yarn dlx x", "bunx x", "npm i lodash",
+        "npm ci", "npm exec --package=x y", "curl https://example.com",
+    ]  # fmt: skip
+    for command in fetches:
+        assert runner.network_flags([command]), command

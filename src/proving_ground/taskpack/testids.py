@@ -1,4 +1,4 @@
-"""Pytest test ids and the test functions behind them."""
+"""Test ids and the tests behind them: pytest's, and the spec files of a node test runner."""
 
 from __future__ import annotations
 
@@ -108,3 +108,12 @@ def module_paths(dotted: str) -> list[str]:
     gives tests/test_optimizer/TestOptimizer.py, then tests/test_optimizer.py."""
     parts = dotted.split(".")
     return ["/".join(parts[:i]) + ".py" for i in range(len(parts), 1, -1)]
+
+
+def spec_file_linked(test_id: str, test_files: list[str], tests_prefix: str) -> bool:
+    """Whether a node test runner's test (JUnit classname "<spec file>::<title>", the spec
+    file relative to the tests folder or to the repository) is in a spec file the pull
+    request changed. A spec file is the unit a pull request adds or edits in these suites;
+    a test in any other file that breaks is another test broken, not the task's."""
+    spec = test_id.split("::", 1)[0]
+    return any(path in (spec, f"{tests_prefix}{spec}") for path in test_files)

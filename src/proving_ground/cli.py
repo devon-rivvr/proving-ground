@@ -213,11 +213,11 @@ def cmd_run(target: Target, args: argparse.Namespace) -> None:
 
 
 def cmd_arena_freeze(target: Target, args: argparse.Namespace) -> None:
-    print(units.freeze_labels(load_experiment(args.name)))
+    print(units.freeze_labels(load_experiment(args.name, target.experiments)))
 
 
 def cmd_arena_run(target: Target, args: argparse.Namespace) -> None:
-    experiment = load_experiment(args.name)
+    experiment = load_experiment(args.name, target.experiments)
     try:
         arena_batch.run_experiment(experiment, log=lambda m: print(m, flush=True))
     except arena_batch.WindowExhaustedError as e:
@@ -226,24 +226,25 @@ def cmd_arena_run(target: Target, args: argparse.Namespace) -> None:
 
 
 def cmd_arena_report(target: Target, args: argparse.Namespace) -> None:
-    print(arena_report.write_report(load_experiment(args.name)))
+    print(arena_report.write_report(load_experiment(args.name, target.experiments)))
 
 
 def cmd_arena_regrade(target: Target, args: argparse.Namespace) -> None:
-    experiment = load_experiment(args.name)
+    experiment = load_experiment(args.name, target.experiments)
     rows = arena_regrade.regrade_experiment(experiment, log=lambda m: print(m, flush=True))
     print(f"{len(rows)} trials graded again; {len(arena_regrade.changed(rows))} would change outcome")
     print(arena_report.write_report(experiment))
 
 
 def cmd_arena_recheck(target: Target, args: argparse.Namespace) -> None:
-    experiment = load_experiment(args.name)
+    experiment = load_experiment(args.name, target.experiments)
     rows = arena_recheck.recheck_experiment(experiment, log=lambda m: print(m, flush=True))
     print(arena_recheck.summary(rows).removeprefix("- "))
 
 
 def cmd_arena_compare(target: Target, args: argparse.Namespace) -> None:
-    print(arena_compare.write_comparison(load_experiment(args.a), load_experiment(args.b)))
+    a, b = (load_experiment(name, target.experiments) for name in (args.a, args.b))
+    print(arena_compare.write_comparison(a, b))
 
 
 def main(argv: list[str] | None = None) -> None:

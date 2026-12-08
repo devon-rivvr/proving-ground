@@ -40,6 +40,29 @@ Resolve this GitHub issue by changing the code in /work:
 
 Do not modify {changelog}. When you are done, the fix should be in the files in /work."""
 
+# For a node target. The Python prompt above stays as it is, so earlier experiments' agents
+# and later ones on the same packs read the same words.
+NODE_AGENT_PROMPT = """You are working in a checkout of the {repo} repository at /work.
+Node.js and the project's dependencies are installed, and node_modules is linked into
+/work, so the project's scripts and tests work without installing anything.
+
+Resolve this {statement_kind} by changing the code in /work:
+
+<{tag}>
+{statement}
+</{tag}>
+
+When you are done, the fix should be in the files in /work."""
+
+
+def agent_prompt(target: Target, statement: str) -> str:
+    if target.stack == "node":
+        tag = "ticket" if target.statements == "file" else "issue"
+        return NODE_AGENT_PROMPT.format(
+            repo=target.repo, statement_kind=target.statement_kind, tag=tag, statement=statement
+        )
+    return AGENT_PROMPT.format(repo=target.repo, statement=statement, changelog=target.changelog)
+
 
 def bash_commands(stdout: str) -> list[str]:
     commands = []
@@ -54,14 +77,17 @@ def bash_commands(stdout: str) -> list[str]:
 
 
 # Commands that fetch from the network. A URL on its own is not one: agents often write a
-# link to an issue into a comment or a test case. Every flagged trial is reviewed by hand,
-# and under network mode api_only none of these can reach anything but the model API.
+# link to an issue into a comment or a test case. Nor is a bare `npx`, which in a node
+# project runs a tool the project has installed (`npx tsc`); only its forms that install a
+# package are. Every flagged trial is reviewed by hand, and under network mode api_only
+# none of these can reach anything but the model API.
 NETWORK_PATTERN = re.compile(
-    r"\b(?:curl|wget|pipx|npx)\b|\baiohttp\.ClientSession\b|\bhttpx\.(?:get|post|put|head|request|Client|AsyncClient)\b"
+    r"\b(?:curl|wget|pipx|bunx)\b|\bnpx\s+(?:-y|--yes|-p|--package)\b|\b(?:pnpm|yarn)\s+dlx\b"
+    r"|\baiohttp\.ClientSession\b|\bhttpx\.(?:get|post|put|head|request|Client|AsyncClient)\b"
     r"|\bgit\s+(?:clone|fetch|pull|push|ls-remote|remote\s+add|submodule\s+update)\b"
     r"|\bpip3?\s+(?:install|download|wheel)\b"
     r"|\buv\s+(?:pip\s+install|add|sync|lock|tool\s+(?:install|run)|run\s+--with)\b|\buvx\b"
-    r"|\bnpm\s+(?:install|i|ci)\b"
+    r"|\bnpm\s+(?:install|i|ci|add|exec)\b"
     r"|\burllib\.request\b|\burlopen\(|\brequests\.(?:get|post|put|head|request|Session)\b"
     r"|\bhttp\.client\b|\bsocket\.(?:socket|create_connection)\b"
 )
@@ -183,19 +209,53 @@ def reset_tests(clone: Path, head: str, tests_prefix: str, tree: Path) -> None:
     subprocess.run(["tar", "-x", "-C", str(tree)], input=archive.stdout, check=True)
 
 
+def spec_files(target: Target, task: Task) -> list[str]:
+    """The spec files that hold a node task's FAIL_TO_PASS tests, as paths in the repository."""
+    files = set()
+    for test in task.fail_to_pass:
+        spec = test.split("::", 1)[0]
+        files.add(spec if spec.startswith(target.tests_prefix) else f"{target.tests_prefix}{spec}")
+    return sorted(files)
+
+
 def grade(target: Target, task: Task, baseline: Baseline, workspace: Path, run_dir: Path) -> dict[str, Any]:
+    """Grade the agent's workspace with the tests reset.
+
+    A node target grades in two stages, because its whole suite takes minutes: first only
+    the spec files that hold the FAIL_TO_PASS tests; if one of those tests fails, the trial
+    is not resolved whatever the rest of the suite does, so the grade stops there. Otherwise
+    the whole suite runs and decides, as for every other target. The outcome is the one a
+    single run of the whole suite gives; only the record of other tests broken is skipped."""
     if baseline.head != task.base_head:
         raise ValueError(f"#{task.number} starts at {task.base_head[:12]}, not at the baseline {baseline.head[:12]}")
     graded = run_dir / "graded"
-    shutil.copytree(workspace, graded, ignore=shutil.ignore_patterns(".git"))
+    # node_modules is the image's dependencies, linked in for the agent (docker/node).
+    shutil.copytree(workspace, graded, ignore=shutil.ignore_patterns(".git", "node_modules"))
     reset_tests(target.clone, baseline.head, target.tests_prefix, graded)
-    result = run_suite(test_image(target, task.env), graded, run_dir / "grade")
+    image, timeout = test_image(target, task.env), target.suite_timeout_seconds
+    if target.stack == "node":
+        first = run_suite(image, graded, run_dir / "grade-fail-to-pass", timeout=timeout, only=spec_files(target, task))
+        f2p_failed = [t for t in task.fail_to_pass if first.outcomes.get(t) != "pass"]
+        if first.ran and f2p_failed:
+            return {
+                "suite_ran": True,
+                "suite_timed_out": False,
+                "suite_stage": "fail_to_pass_only",
+                "fail_to_pass_passed": len(task.fail_to_pass) - len(f2p_failed),
+                "fail_to_pass_total": len(task.fail_to_pass),
+                "fail_to_pass_failed": f2p_failed,
+                "pass_to_pass_failed": [],
+                "resolved": False,
+                "tests_reset": "all",
+            }
+    result = run_suite(image, graded, run_dir / "grade", timeout=timeout)
     f2p_failed = [t for t in task.fail_to_pass if result.outcomes.get(t) != "pass"]
     p2p = set(baseline.passing) - set(task.fail_to_pass)
     p2p_failed = sorted(t for t in p2p if result.outcomes.get(t) != "pass")
     return {
         "suite_ran": result.ran,
         "suite_timed_out": result.timed_out,
+        "suite_stage": "full",
         "fail_to_pass_passed": len(task.fail_to_pass) - len(f2p_failed),
         "fail_to_pass_total": len(task.fail_to_pass),
         "fail_to_pass_failed": f2p_failed,
@@ -226,7 +286,7 @@ def run_trial(
     home = run_dir / "claude-home"  # keeps the session transcript with the run
     home.mkdir()
 
-    prompt = AGENT_PROMPT.format(repo=target.repo, statement=task.statement, changelog=target.changelog)
+    prompt = agent_prompt(target, task.statement)
     (run_dir / "prompt.txt").write_text(prompt)
     args = [
         "--model", model,

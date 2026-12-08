@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shlex
 import time
 import uuid
 import xml.etree.ElementTree as ET
@@ -16,24 +17,38 @@ SUITE_TIMEOUT_SECONDS = 600
 
 @dataclass
 class SuiteResult:
-    outcomes: dict[str, str]  # test id -> pass, fail or skip
+    outcomes: dict[str, str]  # test id -> pass, fail, skip or crash
     seconds: float
     timed_out: bool = False
 
     @property
+    def crashed(self) -> bool:
+        return "crash" in self.outcomes.values()
+
+    @property
     def ran(self) -> bool:
-        return bool(self.outcomes)
+        """Whether the run says anything about the code. A run in which a test worker was
+        killed (by the machine running out of memory, say) does not: the tests that worker
+        held failed for a reason that has nothing to do with the code."""
+        return bool(self.outcomes) and not self.crashed
+
+
+# What Playwright reports for the tests of a worker process that was killed.
+WORKER_CRASH = "worker process exited unexpectedly"
 
 
 def parse_junit(path: Path) -> dict[str, str]:
-    """Map each test id (classname::name) to pass, fail or skip. Errors count as fail."""
+    """Map each test id (classname::name) to pass, fail, skip or crash. Errors count as fail,
+    except a test whose worker process was killed, which is a crash."""
     outcomes: dict[str, str] = {}
     if not path.exists():
         return outcomes
     for case in ET.parse(path).getroot().iter("testcase"):
         test_id = f"{case.get('classname')}::{case.get('name')}"
-        if case.find("failure") is not None or case.find("error") is not None:
-            outcomes[test_id] = "fail"
+        problem = case.find("failure") if case.find("failure") is not None else case.find("error")
+        if problem is not None:
+            text = f"{problem.get('message') or ''} {problem.text or ''}"
+            outcomes[test_id] = "crash" if WORKER_CRASH in text else "fail"
         elif case.find("skipped") is not None:
             outcomes[test_id] = "skip"
         else:
@@ -41,10 +56,14 @@ def parse_junit(path: Path) -> dict[str, str]:
     return outcomes
 
 
-def run_suite(image: str, tree: Path, out: Path, *, pytest_addopts: str | None = None) -> SuiteResult:
+def run_suite(
+    image: str, tree: Path, out: Path, *, pytest_addopts: str | None = None,
+    timeout: float = SUITE_TIMEOUT_SECONDS, only: list[str] | None = None,
+) -> SuiteResult:  # fmt: skip
     """Run the whole suite on a source tree in a test image (proving_ground.env.test_image).
     A hung suite is killed and reported as timed out. `pytest_addopts` adds pytest options
-    that change only what is reported, never which tests run or how."""
+    that change only what is reported, never which tests run or how. `only` runs just these
+    test files, in a node test image (docker/node), which appends them to its test command."""
     out.mkdir(parents=True, exist_ok=True)
     junit = out / "junit.xml"
     junit.unlink(missing_ok=True)
@@ -52,10 +71,12 @@ def run_suite(image: str, tree: Path, out: Path, *, pytest_addopts: str | None =
     cmd = ["nice", "-n", "10", "docker", "run", "--rm", "--name", name]
     if pytest_addopts:
         cmd += ["-e", f"PYTEST_ADDOPTS={pytest_addopts}"]
+    if only:
+        cmd += ["-e", f"SUITE_ARGS={shlex.join(only)}"]
     cmd += ["-v", f"{tree}:/repo", "-v", f"{out}:/out", image]
     start = time.monotonic()
     try:
-        sh(*cmd, check=False, timeout=SUITE_TIMEOUT_SECONDS)
+        sh(*cmd, check=False, timeout=timeout)
     except TimeoutExpired:
         sh("docker", "kill", name, check=False)
         return SuiteResult({}, time.monotonic() - start, timed_out=True)

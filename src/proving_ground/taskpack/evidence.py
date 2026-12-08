@@ -7,7 +7,7 @@ must actually change, and that is what the issue has to specify.
 
 The failures come from the grader's own path: the pre-fix workspace with the tests folder
 restored from the task's base commit, run in the task's test image. They are cached in
-WORK/evidence/<pack>/<task>.json, keyed by the base commit.
+<work>/evidence/<pack>/<task>.json, keyed by the base commit.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import shutil
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from proving_ground.config import WORK, Target
+from proving_ground.config import Target
 from proving_ground.env import test_image
 from proving_ground.runner import reset_tests
 from proving_ground.suite import run_suite
@@ -75,7 +75,7 @@ def collection_error(messages: dict[str, str], test: str) -> str | None:
 
 
 def cache_path(target: Target, task: Task) -> Path:
-    return WORK / "evidence" / target.name / f"{task.number}.json"
+    return target.work / "evidence" / target.name / f"{task.number}.json"
 
 
 def failures_at_base(target: Target, task: Task) -> dict[str, str]:

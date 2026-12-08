@@ -9,7 +9,7 @@
    decision for every reviewed unit in the task files (`spec.review`), and report how
    often the judge agreed with the review.
 
-The files live in one folder (by default WORK/review/<target>). The reviewers' and
+The files live in one folder (by default <work>/review/<target>). The reviewers' and
 settlers' prompts are in the pack's review README; this module only moves labels around.
 """
 
@@ -19,7 +19,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from proving_ground.config import WORK, Target
+from proving_ground.config import Target
 from proving_ground.env import test_image
 from proving_ground.taskpack import report, spec
 from proving_ground.taskpack.model import Task, load_tasks, update_task
@@ -33,7 +33,7 @@ Labels = dict[str, dict[str, dict[str, Any]]]  # task number -> unit key -> {"sp
 
 
 def folder(target: Target) -> Path:
-    return WORK / "review" / target.name
+    return target.work / "review" / target.name
 
 
 def to_review(tasks: list[Task]) -> list[Task]:

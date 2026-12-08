@@ -21,24 +21,27 @@ For each pull request, in a fresh worktree at the baseline commit:
 
 from __future__ import annotations
 
+import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
 
 from proving_ground import env as envs
 from proving_ground import github
-from proving_ground.config import WORK, Target
+from proving_ground.config import Target
 from proving_ground.shell import git_ok, sh, write_output
 from proving_ground.suite import run_suite
 from proving_ground.taskpack.model import Baseline, Task, load_commit_baseline, save_commit_baseline
-from proving_ground.taskpack.testids import PrTests, is_test_module, module_paths, split_test_id
+from proving_ground.taskpack.testids import PrTests, is_test_module, module_paths, spec_file_linked, split_test_id
 
 LEAK_MIN_LINE_LENGTH = 30
 
 
 def make_baseline(target: Target) -> Baseline:
     head = sh("git", "rev-parse", "HEAD", cwd=target.clone).stdout.strip()
-    result = run_suite(envs.test_image(target, None), target.clone, WORK / "out" / target.name / "baseline")
+    out = target.work / "out" / target.name / "baseline"
+    result = run_suite(envs.test_image(target, None), target.clone, out, timeout=target.suite_timeout_seconds)
     if not result.ran:
         raise RuntimeError("the suite did not run on main")
     passing = sorted(t for t, o in result.outcomes.items() if o == "pass" and t not in target.env_excluded)
@@ -150,13 +153,39 @@ def export_workspace(tree: Path, dest: Path) -> None:
        "commit", "-q", "-m", "Task workspace", cwd=dest)  # fmt: skip
 
 
+def statement_path(target: Target, number: int) -> Path:
+    return target.pack / "statements" / f"{number}.json"
+
+
+def file_statement(target: Target, number: int) -> dict:
+    """A task statement prepared outside the harness: {"id", "title", "body"} and optionally
+    "created_at". The id is the ticket's key, such as ABC-123; its digits are the issue number."""
+    path = statement_path(target, number)
+    if not path.exists():
+        raise ValueError(f"#{number} has no statement file ({path.name})")
+    data = json.loads(path.read_text())
+    digits = re.sub(r"\D", "", str(data["id"]))
+    if not digits:
+        raise ValueError(f"#{number}: statement id {data['id']!r} has no number")
+    return {
+        "number": int(digits), "title": data["title"], "body": data["body"],
+        "createdAt": data.get("created_at", ""), "key": str(data["id"]),
+    }  # fmt: skip
+
+
 def new_task(target: Target, number: int, baseline: Baseline, pr: dict | None = None) -> Task:
     pr = pr or github.pull_request(target.repo, number)
-    issues = pr["closingIssuesReferences"]
-    if len(issues) != 1:
-        raise ValueError(f"#{number} closes {len(issues)} issues; a task needs exactly one")
-    iss = github.issue(target.repo, issues[0]["number"])
+    if target.statements == "file":
+        iss = file_statement(target, number)
+    else:
+        issues = pr["closingIssuesReferences"]
+        if len(issues) != 1:
+            raise ValueError(f"#{number} closes {len(issues)} issues; a task needs exactly one")
+        iss = github.issue(target.repo, issues[0]["number"])
     paths = [f["path"] for f in pr["files"]]
+    details = {"author": pr["author"]["login"], "issue_created_at": iss["createdAt"]}
+    if "key" in iss:
+        details["ticket"] = iss["key"]
     return Task(
         target=target.name,
         number=number,
@@ -169,24 +198,31 @@ def new_task(target: Target, number: int, baseline: Baseline, pr: dict | None = 
         issue_body=iss["body"],
         test_files=[p for p in paths if p.startswith(target.tests_prefix)],
         other_files=[p for p in paths if not p.startswith(target.tests_prefix) and p != target.changelog],
-        details={"author": pr["author"]["login"], "issue_created_at": iss["createdAt"]},
+        details=details,
     )
+
+
+def without_changelog(target: Target) -> list[str]:
+    """Pathspecs for the whole tree except the changelog, if the target keeps one."""
+    return [".", f":!{target.changelog}"] if target.changelog else ["."]
 
 
 def baseline_at(target: Target, sha: str, env: str) -> Baseline:
     """Run the suite at a commit in its environment. Failing tests are recorded, not fatal:
     they are neither FAIL_TO_PASS nor PASS_TO_PASS."""
-    tree = WORK / "trees" / target.name / f"base-{sha[:12]}"
+    tree = target.work / "trees" / target.name / f"base-{sha[:12]}"
     if tree.exists():
         sh("git", "worktree", "remove", "--force", tree, cwd=target.clone)
     tree.parent.mkdir(parents=True, exist_ok=True)
     sh("git", "worktree", "add", "--detach", tree, sha, cwd=target.clone)
     try:
-        result = run_suite(envs.test_image(target, env), tree, WORK / "out" / target.name / f"base-{sha[:12]}")
+        out = target.work / "out" / target.name / f"base-{sha[:12]}"
+        result = run_suite(envs.test_image(target, env), tree, out, timeout=target.suite_timeout_seconds)
     finally:
         sh("git", "worktree", "remove", "--force", tree, cwd=target.clone, check=False)
     if not result.ran:
-        raise RuntimeError(f"the suite did not run at {sha[:12]}")
+        why = "a test worker crashed" if result.crashed else "no results"
+        raise RuntimeError(f"the suite did not run at {sha[:12]} ({why})")
     passing = sorted(t for t, o in result.outcomes.items() if o == "pass" and t not in target.env_excluded)
     failing = sorted(t for t, o in result.outcomes.items() if o == "fail" and t not in target.env_excluded)
     return Baseline(head=sha, passing=passing, seconds=round(result.seconds, 1), failing=failing, env=env)
@@ -232,7 +268,7 @@ def build_at_merge(target: Target, number: int) -> Task:
 def build_task(target: Target, number: int, baseline: Baseline, env: str | None = None, pr: dict | None = None) -> Task:
     task = new_task(target, number, baseline, pr)
     task.env = env
-    image = envs.test_image(target, env)
+    image, timeout = envs.test_image(target, env), target.suite_timeout_seconds
     head, sha, clone = baseline.head, task.merge_sha, target.clone
     problems = task.problems
     if not git_ok("merge-base", "--is-ancestor", sha, head, cwd=clone):
@@ -247,7 +283,7 @@ def build_task(target: Target, number: int, baseline: Baseline, env: str | None 
     patch = tree.parent / f"pr-{number}.patch"
     try:
         # 1. Agent tree.
-        write_output(patch, sh("git", "diff", f"{sha}^", sha, "--", ".", f":!{target.changelog}", cwd=clone).stdout)
+        write_output(patch, sh("git", "diff", f"{sha}^", sha, "--", *without_changelog(target), cwd=clone).stdout)
         # A clean reversal first; if later changes touched the same lines, a three-way
         # reversal. The no-op and oracle checks below hold either kind to the same bar.
         if git_ok("apply", "-R", "--check", str(patch), cwd=tree):
@@ -259,7 +295,9 @@ def build_task(target: Target, number: int, baseline: Baseline, env: str | None 
         else:
             problems.append("reverse_failed")
             return task
-        changelog_diff = sh("git", "diff", f"{sha}^", sha, "--", target.changelog, cwd=clone).stdout
+        changelog_diff = (
+            sh("git", "diff", f"{sha}^", sha, "--", target.changelog, cwd=clone).stdout if target.changelog else ""
+        )
         if changelog_diff and (tree / target.changelog).exists():
             text, removed = drop_lines((tree / target.changelog).read_text(), added_lines(changelog_diff))
             (tree / target.changelog).write_text(text)
@@ -288,15 +326,19 @@ def build_task(target: Target, number: int, baseline: Baseline, env: str | None 
         # 2. No-op check.
         at_head = [p for p in task.test_files if git_ok("cat-file", "-e", f"{head}:{p}", cwd=clone)]
         sh("git", "checkout", head, "--", *at_head, cwd=tree)
-        out = WORK / "out" / target.name / f"pr-{number}"
-        noop = run_suite(image, tree, out / "noop")
+        out = target.work / "out" / target.name / f"pr-{number}"
+        noop = run_suite(image, tree, out / "noop", timeout=timeout)
         broken = {t for t in baseline.passing if noop.outcomes.get(t) != "pass"}
-        for test in broken:
-            for path in module_paths(split_test_id(test)[0]):
-                if is_test_module(path) and (tree / path).is_file():
-                    pr_tests.add_module(path, (tree / path).read_text())
-                    break
-        task.fail_to_pass = sorted(t for t in broken if pr_tests.linked(t))
+        if target.stack == "node":
+            prefix = target.tests_prefix
+            task.fail_to_pass = sorted(t for t in broken if spec_file_linked(t, task.test_files, prefix))
+        else:
+            for test in broken:
+                for path in module_paths(split_test_id(test)[0]):
+                    if is_test_module(path) and (tree / path).is_file():
+                        pr_tests.add_module(path, (tree / path).read_text())
+                        break
+            task.fail_to_pass = sorted(t for t in broken if pr_tests.linked(t))
         other_broken = sorted(broken - set(task.fail_to_pass))
         task.details["other_tests_broken"] = other_broken[:20]
         if noop.timed_out or not noop.ran:
@@ -310,14 +352,22 @@ def build_task(target: Target, number: int, baseline: Baseline, env: str | None 
         rest = [p for p in task.other_files if git_ok("cat-file", "-e", f"{head}:{p}", cwd=clone)]
         if rest:
             sh("git", "checkout", head, "--", *rest, cwd=tree)
-        residue = sh("git", "diff", "--name-only", head, "--", ".", f":!{target.changelog}", cwd=tree).stdout.split()
-        oracle = run_suite(image, tree, out / "oracle")
-        regressions = sorted(t for t in baseline.passing if oracle.outcomes.get(t) != "pass")
+        residue = sh("git", "diff", "--name-only", head, "--", *without_changelog(target), cwd=tree).stdout.split()
+        if target.stack == "node" and not residue and head == sha:
+            # The tree is the merge commit again, and the baseline ran the whole suite on that
+            # commit in this environment, so its run is the oracle's: every test it counts as
+            # passing passed there. A node suite takes minutes, so it is not run a second time.
+            regressions, oracle_ran, oracle_seconds = [], True, baseline.seconds
+            task.details["oracle"] = "the baseline's run of the same tree"
+        else:
+            oracle = run_suite(image, tree, out / "oracle", timeout=timeout)
+            regressions = sorted(t for t in baseline.passing if oracle.outcomes.get(t) != "pass")
+            oracle_ran, oracle_seconds = oracle.ran, oracle.seconds
         task.details["oracle_regressions"] = regressions[:20]
-        task.details["suite_seconds"] = round(max(noop.seconds, oracle.seconds), 1)
+        task.details["suite_seconds"] = round(max(noop.seconds, oracle_seconds), 1)
         if residue:
             problems.append("oracle_differs_from_main")
-        if regressions or not oracle.ran:
+        if regressions or not oracle_ran:
             problems.append("oracle_fails")
 
         # 5. Export the agent tree, saved before the checks changed the worktree.

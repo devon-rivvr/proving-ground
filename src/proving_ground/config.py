@@ -1,14 +1,26 @@
-"""Paths, images and per-repository settings."""
+"""Paths, images and per-repository settings.
+
+The public targets are defined here. A private target (a repository whose code, tasks and
+results must stay off this repository) is defined in a local TOML file instead, by default
+~/.config/proving-ground/targets.toml, with a `root` folder that holds its pack, its work
+folder and its experiments, all outside this repository.
+"""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+import os
+import tomllib
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / ".work"  # regenerable: clones, workspaces, run output
 PACKS = ROOT / "taskpacks"  # committed: task definitions and baselines
-TOKEN_FILE = Path.home() / ".config" / "proving-ground" / "oauth-token"
+EXPERIMENTS = ROOT / "experiments"
+CONFIG_DIR = Path.home() / ".config" / "proving-ground"
+TOKEN_FILE = CONFIG_DIR / "oauth-token"
+LOCAL_TARGETS = Path(os.environ.get("PROVING_GROUND_TARGETS", CONFIG_DIR / "targets.toml"))
 AGENT_IMAGE = "pg-agent"
 DOCKER = ROOT / "docker"
 # Network mode "api_only": agent containers sit on an internal Docker network whose only
@@ -50,24 +62,57 @@ class Target:
     agent_pythonpath: str = "/work/src"
     # Which probe `proving-ground repro` runs the issue's examples with ("" for none).
     probe: str = ""
+    # "python": environments are pip locks and tests run with pytest. "node": an environment
+    # is the commit's npm lockfile and Node version, installed with `npm ci` in the image,
+    # and the test image runs `test_command`, which writes JUnit to /out/junit.xml.
+    stack: str = "python"
+    test_command: str = ""
+    # Where task statements come from. "github": the issue the pull request closes. "file":
+    # <pack>/statements/<number>.json, prepared outside the harness ({"id", "title", "body"}).
+    statements: str = "github"
+    # What the agent is told the statement is, in its prompt.
+    statement_kind: str = "GitHub issue"
+    # How long one run of the whole suite may take before it is killed as hung.
+    suite_timeout_seconds: int = 600
+    # A private target's own folder: pack/, work/ and experiments/ live there, so nothing of
+    # the target reaches this repository. None keeps them in this repository.
+    root: Path | None = None
+
+    def __post_init__(self) -> None:
+        if self.stack not in ("python", "node"):
+            raise ValueError(f"{self.name}: unknown stack {self.stack!r}")
+        if self.statements not in ("github", "file"):
+            raise ValueError(f"{self.name}: unknown statement source {self.statements!r}")
+        if self.stack == "node" and not self.test_command:
+            raise ValueError(f"{self.name}: a node target needs a test_command")
+        if self.stack == "node" and self.base != "merge":
+            raise ValueError(f'{self.name}: a node target builds each task at its merge commit (base = "merge")')
+
+    @property
+    def work(self) -> Path:
+        return self.root / "work" if self.root else WORK
+
+    @property
+    def experiments(self) -> Path:
+        return self.root / "experiments" if self.root else EXPERIMENTS
 
     @property
     def clone(self) -> Path:
         """One clone per repository, shared by every pack mined from it."""
-        return WORK / self.repo.split("/")[-1]
+        return self.work / self.repo.split("/")[-1]
 
     @property
     def pack(self) -> Path:
-        return PACKS / self.name
+        return self.root / "pack" if self.root else PACKS / self.name
 
     def workspace(self, number: int) -> Path:
-        return WORK / "workspaces" / self.name / f"pr-{number}"
+        return self.work / "workspaces" / self.name / f"pr-{number}"
 
     def tree(self, number: int) -> Path:
-        return WORK / "trees" / self.name / f"pr-{number}"
+        return self.work / "trees" / self.name / f"pr-{number}"
 
     def runs(self) -> Path:
-        return WORK / "runs" / self.name
+        return self.work / "runs" / self.name
 
 
 BLACK = Target(
@@ -106,4 +151,41 @@ SQLGLOT = Target(
     probe="sqlglot",
 )
 
-TARGETS = {t.name: t for t in (BLACK, BLACK_AT_MERGE, SQLGLOT)}
+
+def target_from_table(name: str, table: dict[str, Any]) -> Target:
+    """A Target from one table of a local targets file."""
+    known = {f.name for f in fields(Target)}
+    unknown = set(table) - known
+    if unknown:
+        raise ValueError(f"target {name}: unknown settings {sorted(unknown)}")
+    values = dict(table)
+    values["env_excluded"] = frozenset(values.get("env_excluded", ()))
+    for key in ("env_extras", "env_groups", "env_requirements"):
+        if key in values:
+            values[key] = tuple(values[key])
+    for key in ("root", "requirements"):
+        if key in values:
+            values[key] = Path(values[key]).expanduser()
+    return Target(name=name, **values)
+
+
+def local_targets(path: Path = LOCAL_TARGETS) -> dict[str, Target]:
+    """The private targets in the local file, one table each: [targets.<name>]."""
+    if not path.exists():
+        return {}
+    tables = tomllib.loads(path.read_text()).get("targets", {})
+    return {name: target_from_table(name, table) for name, table in tables.items()}
+
+
+PUBLIC_TARGETS = {t.name: t for t in (BLACK, BLACK_AT_MERGE, SQLGLOT)}
+
+
+def all_targets(path: Path = LOCAL_TARGETS) -> dict[str, Target]:
+    local = local_targets(path)
+    clash = set(local) & set(PUBLIC_TARGETS)
+    if clash:
+        raise ValueError(f"local targets reuse public names: {sorted(clash)}")
+    return PUBLIC_TARGETS | local
+
+
+TARGETS = all_targets()

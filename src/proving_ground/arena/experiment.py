@@ -1,6 +1,7 @@
 """Experiments: a frozen design, a randomized schedule and an append-only table of trials.
 
-Each experiment lives in experiments/<name>/:
+Each experiment lives in <experiments>/<name>/, where <experiments> is this repository's
+experiments/ folder, or a private target's own (config.Target.experiments):
 - experiment.json: the design, frozen before the first trial (arms, tasks, trials, seed,
   limits and the pre-registered analysis settings).
 - preregistration.md: the hypothesis, primary metric, guardrails and decision rule, in words.
@@ -16,13 +17,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from proving_ground.config import ROOT
+from proving_ground.config import EXPERIMENTS
 from proving_ground.runner import EFFORT_LEVELS
 from proving_ground.taskpack import rewrite
 
 STATEMENTS = ("issue", rewrite.VERSION)
-
-EXPERIMENTS = ROOT / "experiments"
 
 
 @dataclass(frozen=True)
@@ -70,10 +69,12 @@ class Experiment:
     assumed_sd: float = 0.4  # sd of per-task paired differences, assumed for the planned MDE
     bootstrap_resamples: int = 10_000
     notes: dict[str, Any] = field(default_factory=dict)
+    # The folder that holds this experiment's folder; not part of the design.
+    experiments_dir: Path = field(default=EXPERIMENTS, repr=False, compare=False)
 
     @property
     def folder(self) -> Path:
-        return EXPERIMENTS / self.name
+        return self.experiments_dir / self.name
 
     def arm(self, name: str) -> Arm:
         return next(a for a in self.arms if a.name == name)
@@ -85,10 +86,10 @@ class Experiment:
         return cells
 
 
-def load_experiment(name: str) -> Experiment:
-    data = json.loads((EXPERIMENTS / name / "experiment.json").read_text())
+def load_experiment(name: str, experiments_dir: Path = EXPERIMENTS) -> Experiment:
+    data = json.loads((experiments_dir / name / "experiment.json").read_text())
     data["arms"] = [Arm(**a) for a in data["arms"]]
-    return Experiment(**data)
+    return Experiment(**data, experiments_dir=experiments_dir)
 
 
 def load_trials(experiment: Experiment) -> list[dict[str, Any]]:

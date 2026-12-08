@@ -6,8 +6,8 @@ New entries are added as they happen, and nothing important is kept only outside
 
 ## Running now
 
-Nothing. e005 finished on 2026-12-08 (see Findings); next is Plan step 5, the private task pack with the interface stated.
-Its two pauses while the machine hibernated, the raised 7-day stop and the hand checks are in the results notes ([sqlglot](../experiments/e005-rewrite-sqlglot/results-notes.md), [black](../experiments/e005b-rewrite-black/results-notes.md)).
+Plan step 5, started 2026-12-08: the harness now runs a node (TypeScript) target, and the private pack's first task is building end to end.
+The pack itself, its tasks and its results stay outside this repository; here it is "the private pack", and only the harness changes are public.
 
 ## Plan
 
@@ -25,6 +25,7 @@ Ideas not on this list stay under Ideas until Devon moves them here.
    Rewrites done 2026-12-05: 118 of 120 sqlglot and 35 of 38 black tasks passed every check, and a hand check of 12 found all correct ([rewrites](../taskpacks/sqlglot/rewrites/README.md)); the five left out have tests that pin how the code is built. Done 2026-12-08: the rewrite took Sonnet 5.5 from 5% to 87% on sqlglot (+82 points, 95% interval +75 to +88) and from 21% to 75% on black (+54, +39 to +69); see Findings.
 5. **A private task pack on that codebase, with the interface stated** (idea 9), then the same rewrite experiment on its own tickets.
    The spike said go only with that changed task design, and Devon chose it on 2026-12-05.
+   Started 2026-12-08, in four parts: node support in the harness (about a day), building the pack (about a day of machine time), the task statements with the interface stated and their review (about a day), and a pre-registration for Devon to approve before any trial.
 6. **A public TypeScript web-app target** (for example Next.js with Postgres), scouted as sqlglot was, so the results cover more than Python libraries.
 
 Later, unordered: the project's own context file (idea 2), effort (idea 4), a realistic checkout (idea 7), and labeling pull-request-added tests (idea 8).
@@ -63,6 +64,10 @@ Claude makes small calls itself and lists them here for Devon.
 - **2026-12-05**: Devon approved the e005 pre-registration (rewrite the issue): Sonnet 5.5 only, sqlglot's 120 sampled tasks decide and black's 38 replicate, rewrites written while e004 runs and trials after e004's results.
 - **2026-12-05**: the private-codebase spike found that most hidden tests there import files or names the ticket never gives; Devon chose to build that pack with task statements that state the interface the tests use (idea 9), over grading only behavior tests or dropping the pack.
 - **2026-12-05**: Devon approved the e004 pre-registration: 126 tasks, 3 trials per task and arm (756), medium effort, and a 7-day stop at 40% (raised from 25%, since the run should use about 20 points of the window), resuming after the window resets.
+- **2026-12-08**: the harness runs a private target (Claude, to start Plan step 5). A target can be defined in a local file outside this repository (`~/.config/proving-ground/targets.toml`), with a root folder that holds its pack, work folder and experiments, so nothing of a private codebase reaches this repository; only the generic harness code is public. A target can also be a node project: its environment is the merge commit's npm lockfile and Node version, installed with `npm ci` in one multi-stage image (`docker/node`) whose test and agent stages share the dependency and browser layers, and task statements can come from files instead of GitHub issues.
+- **2026-12-08**: Devon raised Docker's memory from 7.75 GB to 14 GB for the private pack's suite, which at 7.75 GB fit only 3 test workers. Its specs start an in-memory Postgres and some a browser, about 2.3 GB per worker at peak, so it runs on 4 workers (Claude): 6 still ran out of memory, and the machine's other work keeps the CPU busy, so more workers made the run slower, not faster.
+- **2026-12-08**: a node target is graded in two stages (Claude): first only the spec files that hold the FAIL_TO_PASS tests, and the whole suite only if they all pass. A FAIL_TO_PASS test that fails decides the trial whatever else runs, so the outcome is the one a single full run gives; only the list of other tests broken is skipped for those trials. The build likewise uses the baseline's run as the oracle's when the restored tree is the merge commit, the tree the baseline ran. A full run of that suite takes 8 to 10 minutes, so this halves the build and most grading.
+- **2026-12-08**: a bare `npx` no longer flags a trial as fetching (Claude). In a node project it runs a tool the project installed (`npx tsc`), so the private pack's first trial was flagged three times for nothing; the flag now matches only the forms that install a package (`npx --yes` or `--package`, `pnpm dlx`, `yarn dlx`, `bunx`, `npm install`, `npm ci`, `npm exec`). Run over the 2,001 trials of e003 to e005 it flags exactly the trials the old pattern flagged.
 - **2026-12-07**: Devon raised e005's 7-day stop from 40% to 50% during the run, in both experiments' `experiment.json`: at about 1.85 points per 100 trials the window would have reached 40% about 70 trials into black and paused until the 2026-12-08 17:00 UTC reset. The stop guards Devon's own use of the subscription, not the measurement, so no design, metric or analysis changes; the pre-registration keeps its original text and the results notes record the change. The sqlglot process loaded 40% at its start, so if it stops near its end, black starts under 50% and sqlglot is resumed after it.
 
 ## Findings
@@ -145,6 +150,8 @@ Claude makes small calls itself and lists them here for Devon.
   A pack there needs task statements that give the interface (idea 9).
 
 ### Measurement problems found and fixed
+
+- **A test worker killed for memory looked like a failing test** (found 2026-12-08 on the private pack's first suite runs, before any task was built). With 4 workers in 7.75 GB, 10 tests failed only because the machine killed their worker, and which tests depends on timing. In a build that marks tests broken at random; in grading it would score an agent failure for the machine. The harness now reads a killed worker's tests as a crash, and a run with a crash as one that did not run: a build stops, and a trial is an infrastructure failure, retried under the pre-registered rule.
 
 - A trial could pass by editing another test to agree with its fix; grading now restores the whole tests folder, and e002 was regraded.
 - Diffs read in text mode lost CRLF line endings, which wrongly excluded a task.

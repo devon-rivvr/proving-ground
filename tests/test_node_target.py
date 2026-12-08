@@ -126,11 +126,11 @@ def test_pathspecs_leave_out_the_changelog_only_when_there_is_one(tmp_path: Path
 
 
 def test_a_node_test_belongs_to_the_task_when_its_spec_file_is_one_the_pull_request_changed() -> None:
-    files = ["tests/logic/excel.spec.ts", "tests/helpers/stub.ts"]
-    assert spec_file_linked("logic/excel.spec.ts::lists funds", files, "tests/")
-    assert spec_file_linked("tests/logic/excel.spec.ts::lists funds", files, "tests/")
-    assert not spec_file_linked("logic/other.spec.ts::lists funds", files, "tests/")
-    assert not spec_file_linked("helpers/stub.ts::x", ["tests/logic/excel.spec.ts"], "tests/")
+    files = ["tests/unit/cart.spec.ts", "tests/helpers/stub.ts"]
+    assert spec_file_linked("unit/cart.spec.ts::totals the items", files, "tests/")
+    assert spec_file_linked("tests/unit/cart.spec.ts::totals the items", files, "tests/")
+    assert not spec_file_linked("unit/other.spec.ts::totals the items", files, "tests/")
+    assert not spec_file_linked("helpers/stub.ts::x", ["tests/unit/cart.spec.ts"], "tests/")
 
 
 def test_the_python_prompt_is_unchanged_and_a_node_target_gets_its_own(tmp_path: Path) -> None:
@@ -156,8 +156,8 @@ def test_an_experiment_lives_under_its_targets_experiments_folder(tmp_path: Path
 def graded_task() -> Task:
     return Task(
         target="app", number=7, title="t", merged_at="", merge_sha="m1", base_head="m1", issue_number=1,
-        issue_title="i", issue_body="b", test_files=["tests/logic/a.spec.ts"], other_files=["src/a.ts"],
-        fail_to_pass=["logic/a.spec.ts::adds", "logic/a.spec.ts::rounds"], env="e1",
+        issue_title="i", issue_body="b", test_files=["tests/unit/a.spec.ts"], other_files=["src/a.ts"],
+        fail_to_pass=["unit/a.spec.ts::adds", "unit/a.spec.ts::rounds"], env="e1",
     )  # fmt: skip
 
 
@@ -185,18 +185,18 @@ def workspace(tmp_path: Path) -> Path:
 
 
 BASELINE = Baseline(
-    head="m1", passing=["logic/a.spec.ts::adds", "logic/a.spec.ts::rounds", "logic/b.spec.ts::x"], seconds=1
+    head="m1", passing=["unit/a.spec.ts::adds", "unit/a.spec.ts::rounds", "unit/b.spec.ts::x"], seconds=1
 )
 
 
 def test_a_node_trial_that_fails_a_fail_to_pass_test_is_graded_without_the_whole_suite(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    asked = fake_suite(monkeypatch, [{"logic/a.spec.ts::adds": "pass", "logic/a.spec.ts::rounds": "fail"}])
+    asked = fake_suite(monkeypatch, [{"unit/a.spec.ts::adds": "pass", "unit/a.spec.ts::rounds": "fail"}])
     result = runner.grade(node_target(tmp_path), graded_task(), BASELINE, workspace(tmp_path), tmp_path / "run")
-    assert asked == [["tests/logic/a.spec.ts"]]
+    assert asked == [["tests/unit/a.spec.ts"]]
     assert result["suite_stage"] == "fail_to_pass_only"
-    assert result["fail_to_pass_failed"] == ["logic/a.spec.ts::rounds"]
+    assert result["fail_to_pass_failed"] == ["unit/a.spec.ts::rounds"]
     assert not result["resolved"]
     assert runner.classify({"result_subtype": "success"}, result) == ("agent_failure", "tests_fail")
 
@@ -204,15 +204,15 @@ def test_a_node_trial_that_fails_a_fail_to_pass_test_is_graded_without_the_whole
 def test_a_node_trial_that_passes_its_fail_to_pass_tests_is_decided_by_the_whole_suite(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    passing = {"logic/a.spec.ts::adds": "pass", "logic/a.spec.ts::rounds": "pass"}
-    asked = fake_suite(monkeypatch, [passing, passing | {"logic/b.spec.ts::x": "fail"}])
+    passing = {"unit/a.spec.ts::adds": "pass", "unit/a.spec.ts::rounds": "pass"}
+    asked = fake_suite(monkeypatch, [passing, passing | {"unit/b.spec.ts::x": "fail"}])
     result = runner.grade(node_target(tmp_path), graded_task(), BASELINE, workspace(tmp_path), tmp_path / "run")
-    assert asked == [["tests/logic/a.spec.ts"], None]
+    assert asked == [["tests/unit/a.spec.ts"], None]
     assert result["suite_stage"] == "full"
-    assert result["pass_to_pass_failed"] == ["logic/b.spec.ts::x"]
+    assert result["pass_to_pass_failed"] == ["unit/b.spec.ts::x"]
     assert not result["resolved"]
 
-    asked = fake_suite(monkeypatch, [passing, passing | {"logic/b.spec.ts::x": "pass"}])
+    asked = fake_suite(monkeypatch, [passing, passing | {"unit/b.spec.ts::x": "pass"}])
     result = runner.grade(node_target(tmp_path), graded_task(), BASELINE, workspace(tmp_path / "2"), tmp_path / "run2")
     assert result["resolved"]
 
@@ -230,25 +230,25 @@ def test_a_python_trial_is_graded_by_one_run_of_the_whole_suite(
 def test_a_test_whose_worker_was_killed_is_a_crash_and_the_run_says_nothing(tmp_path: Path) -> None:
     junit = tmp_path / "junit.xml"
     junit.write_text(
-        '<testsuites><testsuite name="logic/a.spec.ts">'
-        '<testcase classname="logic/a.spec.ts" name="adds"/>'
-        '<testcase classname="logic/a.spec.ts" name="rounds"><failure message="expect(received).toBe(2)"/></testcase>'
-        '<testcase classname="logic/b.spec.ts" name="x"><error message="worker process exited unexpectedly'
+        '<testsuites><testsuite name="unit/a.spec.ts">'
+        '<testcase classname="unit/a.spec.ts" name="adds"/>'
+        '<testcase classname="unit/a.spec.ts" name="rounds"><failure message="expect(received).toBe(2)"/></testcase>'
+        '<testcase classname="unit/b.spec.ts" name="x"><error message="worker process exited unexpectedly'
         ' (code=null, signal=SIGKILL)"/></testcase>'
         "</testsuite></testsuites>"
     )
     outcomes = parse_junit(junit)
     assert outcomes == {
-        "logic/a.spec.ts::adds": "pass",
-        "logic/a.spec.ts::rounds": "fail",
-        "logic/b.spec.ts::x": "crash",
+        "unit/a.spec.ts::adds": "pass",
+        "unit/a.spec.ts::rounds": "fail",
+        "unit/b.spec.ts::x": "crash",
     }
     assert not SuiteResult(outcomes, 1.0).ran
-    assert SuiteResult({"logic/a.spec.ts::rounds": "fail"}, 1.0).ran
+    assert SuiteResult({"unit/a.spec.ts::rounds": "fail"}, 1.0).ran
 
 
 def test_a_bare_npx_runs_an_installed_tool_and_is_not_a_fetch() -> None:
-    assert runner.network_flags(["npx tsc --noEmit", "CI=1 npx playwright test --project=logic x"]) == []
+    assert runner.network_flags(["npx tsc --noEmit", "CI=1 npx playwright test --project=unit x"]) == []
     fetches = [
         "npx --yes cowsay hi", "npx -p typescript tsc", "pnpm dlx x", "yarn dlx x", "bunx x", "npm i lodash",
         "npm ci", "npm exec --package=x y", "curl https://example.com",

@@ -8,6 +8,7 @@ New entries are added as they happen, and nothing important is kept only outside
 
 e005, rewrite the issue: Sonnet 5.5 with the issue as written against the rewritten issue, on 118 sqlglot tasks (e005-rewrite-sqlglot, 708 trials) and then 35 black tasks (e005b-rewrite-black, 210 trials), started on 2026-12-06 after e004's results ([pre-registration](../experiments/e005-rewrite-sqlglot/preregistration.md)).
 The machine hibernated from 22:57 UTC on 2026-12-06 to 02:01 UTC on 2026-12-07, when its battery ran out; the batch resumed on wake, with the trial in flight (started 22:56) still running, and `caffeinate -s` now keeps the machine awake on AC power until the batch ends. This goes into the results notes; the trial timer does not count sleep, so no trial was cut short.
+It happened again on 2026-12-07 from 00:52 to 02:44 UTC on 2026-12-08 (battery out while unplugged), with 688 of 708 sqlglot trials settled; the batch again resumed on wake, the trial being graded then (#8588 rewritten t2) settled normally, and nothing was retried or lost.
 The feasibility spike on a private codebase (step 3 of the Plan) finished on 2026-12-05: go on infrastructure, no-go on fairness as tasks are defined today; Devon chose to build its pack with task statements that give the interface (Plan step 5).
 
 ## Plan

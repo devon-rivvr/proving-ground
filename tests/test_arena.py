@@ -8,7 +8,7 @@ from proving_ground.arena.batch import WindowExhaustedError, wait_for_window, wi
 from proving_ground.arena.experiment import Arm, Experiment, final_rows
 from proving_ground.arena.regrade import edited_other_tests
 from proving_ground.runner import bash_commands, classify, diff_files, network_flags, summarize_stream
-from proving_ground.taskpack import rewrite
+from proving_ground.taskpack import build, rewrite
 from proving_ground.taskpack.model import Task
 
 
@@ -322,3 +322,19 @@ def test_each_arm_runs_with_its_own_statement_and_rows_record_it(monkeypatch) ->
     assert by_arm["issue"]["statement_sha"] == rewrite.sha(original.statement)
     assert by_arm["rewritten"]["statement"] == rewrite.VERSION
     assert by_arm["rewritten"]["statement_sha"] == rewrite.sha(rewritten.statement)
+
+
+def test_an_experiment_refuses_a_task_whose_statement_is_still_pending(monkeypatch) -> None:
+    pending = Task(
+        target="sqlglot", number=7, title="t", merged_at="d", merge_sha="m", base_head="m", issue_number=1,
+        issue_title="(pending)", issue_body="(pending)", test_files=[], other_files=[],
+        details={"statement_source": build.PENDING},
+    )  # fmt: skip
+    experiment = Experiment(
+        name="e-test", target="sqlglot", tasks=[7], baseline_arm="a", trials=1, seed=1,
+        arms=[Arm("a", "claude-sonnet-5-5")],
+    )  # fmt: skip
+    monkeypatch.setattr(batch, "load_labels", lambda e: {})
+    monkeypatch.setattr(batch, "load_task", lambda target, n: pending)
+    with pytest.raises(ValueError, match="no statement yet"):
+        batch.run_experiment(experiment, log=lambda *_: None)

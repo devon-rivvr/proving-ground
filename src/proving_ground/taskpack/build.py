@@ -157,9 +157,15 @@ def statement_path(target: Target, number: int) -> Path:
     return target.pack / "statements" / f"{number}.json"
 
 
+# A statement file whose "source" is this holds no statement yet: the task can be built
+# and checked, but no experiment runs it (arena.batch refuses).
+PENDING = "pending"
+
+
 def file_statement(target: Target, number: int) -> dict:
     """A task statement prepared outside the harness: {"id", "title", "body"} and optionally
-    "created_at". The id is the ticket's key, such as ABC-123; its digits are the issue number."""
+    "created_at" and "source" (where the text came from, or PENDING). The id is the ticket's
+    key, such as ABC-123; its digits are the issue number."""
     path = statement_path(target, number)
     if not path.exists():
         raise ValueError(f"#{number} has no statement file ({path.name})")
@@ -169,7 +175,7 @@ def file_statement(target: Target, number: int) -> dict:
         raise ValueError(f"#{number}: statement id {data['id']!r} has no number")
     return {
         "number": int(digits), "title": data["title"], "body": data["body"],
-        "createdAt": data.get("created_at", ""), "key": str(data["id"]),
+        "createdAt": data.get("created_at", ""), "key": str(data["id"]), "source": data.get("source", ""),
     }  # fmt: skip
 
 
@@ -186,6 +192,7 @@ def new_task(target: Target, number: int, baseline: Baseline, pr: dict | None = 
     details = {"author": pr["author"]["login"], "issue_created_at": iss["createdAt"]}
     if "key" in iss:
         details["ticket"] = iss["key"]
+        details["statement_source"] = iss["source"]
     return Task(
         target=target.name,
         number=number,

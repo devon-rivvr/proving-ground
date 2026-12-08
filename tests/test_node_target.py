@@ -114,7 +114,7 @@ def test_a_file_statement_gives_the_ticket_key_and_number(tmp_path: Path) -> Non
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps({"id": "ABC-345", "title": "Fix it", "body": "Steps.", "created_at": "2026-11-01"}))
     assert build.file_statement(target, 12) == {
-        "number": 345, "title": "Fix it", "body": "Steps.", "createdAt": "2026-11-01", "key": "ABC-345",
+        "number": 345, "title": "Fix it", "body": "Steps.", "createdAt": "2026-11-01", "key": "ABC-345", "source": "",
     }  # fmt: skip
     with pytest.raises(ValueError, match="no statement file"):
         build.file_statement(target, 13)

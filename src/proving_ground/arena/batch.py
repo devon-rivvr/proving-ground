@@ -11,7 +11,7 @@ from proving_ground.arena.units import load_labels
 from proving_ground.config import TARGETS
 from proving_ground.env import ensure_images
 from proving_ground.runner import run_trial
-from proving_ground.taskpack import rewrite
+from proving_ground.taskpack import build, rewrite
 from proving_ground.taskpack.model import load_task, load_task_baseline
 from proving_ground.taskpack.rewrite import sha
 
@@ -101,6 +101,9 @@ def run_experiment(experiment: Experiment, log: Any = print) -> None:
     load_labels(experiment)  # the analysis needs the labels as they were before the first trial
     target = TARGETS[experiment.target]
     tasks = {n: load_task(target, n) for n in experiment.tasks}
+    pending = sorted(n for n, t in tasks.items() if t.details.get("statement_source") == build.PENDING)
+    if pending:
+        raise ValueError(f"tasks with no statement yet: {pending}")
     baselines = {n: load_task_baseline(target, t) for n, t in tasks.items()}
     # Each arm's task statements, loaded (and their rewrites checked) before the first trial.
     statements = {

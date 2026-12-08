@@ -19,7 +19,7 @@ from proving_ground.arena import units
 from proving_ground.arena.experiment import load_experiment
 from proving_ground.config import TARGETS, Target
 from proving_ground.runner import EFFORT_LEVELS, run_trial
-from proving_ground.taskpack import blind_review, build, report, repro, rewrite, spec
+from proving_ground.taskpack import blind_review, build, interface, report, repro, rewrite, spec
 from proving_ground.taskpack.model import (
     Task,
     load_baseline,
@@ -199,6 +199,26 @@ def cmd_statements(target: Target, args: argparse.Namespace) -> None:
     print(f"{len(numbers)} tasks read, {len(changed)} changed: {' '.join(map(str, changed)) or '-'}")
 
 
+def cmd_interface(target: Target, args: argparse.Namespace) -> None:
+    """Extract what each valid task's hidden specs use from the code (taskpack.interface)."""
+    tasks = [load_task(target, n) for n in args.prs] if args.prs else load_tasks(target)
+    for task in tasks:
+        if task.status != "valid":
+            continue
+        if interface.load(target, task.number) and not args.force:
+            continue
+        try:
+            data = interface.extract(target, task)
+        except (RuntimeError, ValueError) as e:
+            print(f"#{task.number} error: {e}", flush=True)
+            continue
+        stated = sum(1 for m in data["modules"] for n in m["names"] if interface.stated(n))
+        reads = len(data["source_text_reads"])
+        print(
+            f"#{task.number}: {stated} names stated, {len(data['types'])} types, {reads} source-text reads", flush=True
+        )
+
+
 def cmd_images(target: Target, args: argparse.Namespace) -> None:
     """Build the test and agent images: the target's default environment, or every pinned one."""
     envs_needed = sorted({t.env for t in load_tasks(target)} - {None}) if target.base == "merge" else [None]
@@ -296,6 +316,9 @@ def main(argv: list[str] | None = None) -> None:
     ):
         p = sub.add_parser(name, help=text)
         p.add_argument("--dir", type=Path, help="the review folder (default: .work/review/<target>)")
+    p = sub.add_parser("interface", help="extract what each task's hidden specs use from the code (node targets)")
+    p.add_argument("prs", nargs="*", type=int)
+    p.add_argument("--force", action="store_true", help="extract again even if already extracted")
     p = sub.add_parser("statements", help="put each task's statement file into the task again (file statements)")
     p.add_argument("prs", nargs="*", type=int)
     sub.add_parser("summary", help="counts of valid, invalid and specified tasks")
@@ -341,6 +364,7 @@ def main(argv: list[str] | None = None) -> None:
         "rewrite": cmd_rewrite,
         "run": cmd_run,
         "review-packets": cmd_review_packets,
+        "interface": cmd_interface,
         "statements": cmd_statements,
         "summary": cmd_summary,
         "review-sheet": cmd_review_sheet,

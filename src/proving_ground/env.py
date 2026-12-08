@@ -250,7 +250,8 @@ def ensure_node_images(target: Target, env: str, *, rebuild: bool = False) -> No
         for name in ("package.json", "package-lock.json", ".npmrc"):  # the Dockerfile copies all three
             context[name] = Path(tmp) / name
             context[name].write_text(files.get(name, ""))
-        context["playwright-suite.mjs"] = NODE_DOCKER / "playwright-suite.mjs"
+        for script in ("playwright-suite.mjs", "ts-interface.mjs"):
+            context[script] = NODE_DOCKER / script
         for stage, image in (("test", test_image(target, env)), ("agent", agent_image(env))):
             if rebuild:
                 build_image(NODE_DOCKER, None, image, args, context=context, stage=stage)

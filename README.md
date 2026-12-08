@@ -47,8 +47,9 @@ Phase 1: the first task pack and the first experiments.
 - [x] [e003-three-models](experiments/e003-three-models/): Haiku, Sonnet and Opus 5.5, all at medium effort, on the 36 headline tasks of the second pack, 324 trials.
   Opus resolves 12 points more than Sonnet (76% against 64%, 97.5% interval +1 to +24), a called but fragile difference; Haiku (61%) and Sonnet still cannot be told apart ([notes](experiments/e003-three-models/results-notes.md))
 - [x] [e004-sqlglot-opus-sonnet](experiments/e004-sqlglot-opus-sonnet/): Opus against Sonnet 5.5 at medium effort on sqlglot's 126 headline tasks, 756 trials.
-  No difference can be called: Opus 91%, Sonnet 88%, +3 points (95% interval -1 to +7), on tasks where both models resolved every trial of 101 ([notes](experiments/e004-sqlglot-opus-sonnet/results-notes.md))
-- [ ] [e005-rewrite-sqlglot](experiments/e005-rewrite-sqlglot/) and [e005b-rewrite-black](experiments/e005b-rewrite-black/): does adding to an unclear issue the behavior its tests check make Sonnet 5.5 resolve more tasks? Running
+  No difference can be called: Opus 91%, Sonnet 88%, +3 points (95% interval -1 to +7); both models resolved every trial on 101 of the 126 tasks, so the tasks were near the ceiling ([notes](experiments/e004-sqlglot-opus-sonnet/results-notes.md))
+- [x] [e005-rewrite-sqlglot](experiments/e005-rewrite-sqlglot/) and [e005b-rewrite-black](experiments/e005b-rewrite-black/): does adding to an unclear issue the behavior its tests check make Sonnet 5.5 resolve more tasks? 918 trials.
+  Yes: from 5% to 87% on 118 sqlglot tasks (+82 points, 95% interval +75 to +88) and from 21% to 75% on 35 black tasks (+54, +39 to +69), an upper bound because the rewrites were written from the hidden tests ([sqlglot notes](experiments/e005-rewrite-sqlglot/results-notes.md), [black notes](experiments/e005b-rewrite-black/results-notes.md))
 
 ## Usage
 

@@ -26,6 +26,7 @@ Verdict: rewritten resolves more tasks: the interval excludes zero.
 - Infrastructure failures: 0 of 708 attempts; 0 trials excluded after retries.
 - Network: api_only (only the model API is reachable). Trials with a network command flagged for review: 0.
 - Trials that broke tests outside the task: 39.
+- Trials that failed only by breaking another test, graded again in a fresh workspace (`recheck.jsonl`): 16 of 16 failed the same way.
 - Grading reset the whole tests folder for every trial, so no edit to a test can count.
 - API key source across attempts: {'none': 708} (must be only `none`: the subscription, never an API key).
 - Effort: issue medium, rewritten medium. Attempts whose transcript reports any other level: 0 of 708.

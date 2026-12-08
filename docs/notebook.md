@@ -6,11 +6,8 @@ New entries are added as they happen, and nothing important is kept only outside
 
 ## Running now
 
-e005, rewrite the issue: Sonnet 5.5 with the issue as written against the rewritten issue, on 118 sqlglot tasks (e005-rewrite-sqlglot, 708 trials) and then 35 black tasks (e005b-rewrite-black, 210 trials), started on 2026-12-06 after e004's results ([pre-registration](../experiments/e005-rewrite-sqlglot/preregistration.md)).
-The machine hibernated from 22:57 UTC on 2026-12-06 to 02:01 UTC on 2026-12-07, when its battery ran out; the batch resumed on wake, with the trial in flight (started 22:56) still running, and `caffeinate -s` now keeps the machine awake on AC power until the batch ends. This goes into the results notes; the trial timer does not count sleep, so no trial was cut short.
-It happened again from 00:52 to 02:44 UTC on 2026-12-08 (battery out while unplugged), with 688 of 708 sqlglot trials settled; the batch again resumed on wake, the trial being graded then (#8588 rewritten t2) settled normally, and nothing was retried or lost.
-e005-rewrite-sqlglot finished at 03:27 UTC on 2026-12-08 with all 708 trials settled, no infrastructure failure, and no fetch command in any of its 6,017 tool calls (the e004 search, which finds e004's two known fetches); its generated report is in, and the recheck of the 39 trials that broke another test, the results notes and the reading follow when e005b-rewrite-black ends. e005b's one network flag so far, #5395 issue t3 (agent_failure), is `pip download nothing >/dev/null 2>&1` inside a longer command: a request for a package named `nothing`, output discarded, that the egress proxy blocks; nothing was fetched, so the outcome stands.
-The feasibility spike on a private codebase (step 3 of the Plan) finished on 2026-12-05: go on infrastructure, no-go on fairness as tasks are defined today; Devon chose to build its pack with task statements that give the interface (Plan step 5).
+Nothing. e005 finished on 2026-12-08 (see Findings); next is Plan step 5, the private task pack with the interface stated.
+Its two pauses while the machine hibernated, the raised 7-day stop and the hand checks are in the results notes ([sqlglot](../experiments/e005-rewrite-sqlglot/results-notes.md), [black](../experiments/e005b-rewrite-black/results-notes.md)).
 
 ## Plan
 
@@ -23,9 +20,9 @@ Ideas not on this list stay under Ideas until Devon moves them here.
 3. **While e004 runs: a feasibility spike on a private codebase** (a TypeScript web app), approved by Devon (done 2026-12-05: go on infrastructure, no-go on fairness as tasks are defined today; see Findings).
    It is read-only on that codebase, and its details and results stay out of this repository; here it is recorded only as go or no-go.
    It checks whether merged changes there make valid tasks: tests that fail before the fix and pass after it, in a sealed container, with a linked ticket as the task statement.
-4. **Rewrite the issue** (idea 1) on black and sqlglot: the causal test of e002's finding that unclear issues cost about 40 points.
+4. **Rewrite the issue** (idea 1, done 2026-12-08) on black and sqlglot: the causal test of e002's finding that unclear issues cost about 40 points.
    Approved by Devon on 2026-12-05 as e005 ([pre-registration](../experiments/e005-rewrite-sqlglot/preregistration.md)): Sonnet 5.5 with the issue as written against the issue plus an addition that states what the hidden tests check (`proving-ground rewrite`), on 120 sqlglot tasks and the 38 black ones; a pilot on 6 tasks passed every check.
-   Rewrites done 2026-12-05: 118 of 120 sqlglot and 35 of 38 black tasks passed every check, and a hand check of 12 found all correct ([rewrites](../taskpacks/sqlglot/rewrites/README.md)); the five left out have tests that pin how the code is built. The trials (708 and 210) start after e004's results.
+   Rewrites done 2026-12-05: 118 of 120 sqlglot and 35 of 38 black tasks passed every check, and a hand check of 12 found all correct ([rewrites](../taskpacks/sqlglot/rewrites/README.md)); the five left out have tests that pin how the code is built. Done 2026-12-08: the rewrite took Sonnet 5.5 from 5% to 87% on sqlglot (+82 points, 95% interval +75 to +88) and from 21% to 75% on black (+54, +39 to +69); see Findings.
 5. **A private task pack on that codebase, with the interface stated** (idea 9), then the same rewrite experiment on its own tickets.
    The spike said go only with that changed task design, and Devon chose it on 2026-12-05.
 6. **A public TypeScript web-app target** (for example Next.js with Postgres), scouted as sqlglot was, so the results cover more than Python libraries.
@@ -74,7 +71,12 @@ Claude makes small calls itself and lists them here for Devon.
   The same 82 black pull requests give 79 valid tasks at their own merge commits, against 28 on today's main ([pack](../taskpacks/black-at-merge/README.md)).
 - **Unclear issues cost about 40 points** (e002, black).
   Within the same trials, tests the issue specifies pass about 75 to 83% of the time, and tests it does not specify about 30% ([notes](../experiments/e002-unspecified/results-notes.md)).
-  This is a correlation on one repository; a causal test is in the ideas below.
+  This was a correlation on one repository; e005 tested the cause (next).
+- **Stating what the tests check makes unclear tasks solvable** (e005, Sonnet 5.5 at medium effort, the issue as written against the issue plus an addition that states the behavior the hidden tests check; [sqlglot notes](../experiments/e005-rewrite-sqlglot/results-notes.md), [black notes](../experiments/e005b-rewrite-black/results-notes.md)).
+  On 118 unclear sqlglot tasks the resolve rate went from 5% to 87%, +82 points (95% interval +75 to +88), and on 35 unclear black tasks from 21% to 75%, +54 points (+39 to +69); no sqlglot task and one black task did worse.
+  The gain sits in the tests the issue left open (7% to 94% on sqlglot, 19% to 87% on black), and after the rewrite the unclear tasks resolve at about the rate of the clear ones (sqlglot 87% against e004's 88%; black 75% against e003's 64%, different tasks).
+  So most of the gap on unclear tasks is missing information, not harder code. It is an upper bound: the writer saw the hidden tests, which a ticket writer cannot.
+  The one task that did worse (black #5686) had a correct addition that framed the fix as "keep the parentheses", which steered two of three agents to a broader change; how an addition is worded can steer the approach even when it states only behavior.
 - **Opus 5.5 resolves more black tasks than Sonnet 5.5, by 12 points, and the call is fragile** (e003, 36 headline tasks, all at medium effort: Opus 76%, Sonnet 64%, Haiku 61%; [results](../experiments/e003-three-models/results.md), [notes](../experiments/e003-three-models/results-notes.md)).
   The 97.5% interval is +1 to +24 points, below the planned 21-point MDE; Opus wins 8 tasks and loses 1, and leaving out any one of the 8 puts zero in the interval.
   Its list-price estimate is about 3.6 times Sonnet's.
@@ -158,9 +160,11 @@ None of these is approved yet.
    Take not fully specified tasks, add only the missing details to the issue (an exact message, the extra cases) without hinting at the fix, and rerun the same models.
    It would show whether better written issues cause better agent results, which would carry over to how tickets for agents are written.
    Devon called the underlying finding one to use in the future.
+   Done as e005 (2026-12-08; see Findings).
 2. **The project's own context file.**
    sqlglot ships `CLAUDE.md` and `AGENTS.md`: compare agents with and without them on the same tasks.
 3. **Repeat e003's most interesting comparison on sqlglot**, to see whether it holds on a second repository: Opus against Sonnet, the only called difference, and a fragile one.
+   Done as e004 (2026-12-06; see Findings).
 4. **Effort**: Opus at medium against Opus at high.
 5. **Judge cost**: `spec-v3` did as well as `spec-v4` without reading the code; use it if judging cost matters, and record the judge's time per unit next time.
 6. **The rest of sqlglot**: done on 2026-12-05 (300 valid tasks, 126 in the headline set).
@@ -169,6 +173,10 @@ None of these is approved yet.
 9. **State the interface** (chosen for the private pack, Plan step 5).
    Add to each task statement the files, exported names and signatures the hidden tests use, taken from the fix's diff, and compare solve rates with and without it.
    It came from the private-codebase spike, where most hidden tests import a file the fix creates; it would also apply to the TypeScript target of Plan step 6.
+10. **A rewrite without the tests** (from e005).
+    e005's writer saw the hidden tests, so its +82 points is what a fully specified ticket is worth, not what a person can write.
+    A writer that sees only the issue and the code before the fix, told to state the expected behavior and edge cases a reviewer would want, would measure what a ticket-writing habit gains, which is the number a team can act on.
+    The same design as e005 on the same tasks, with a third arm, would place it between 5% and 87%.
 
 ## Open questions
 

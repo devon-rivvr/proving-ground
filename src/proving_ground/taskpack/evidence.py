@@ -21,7 +21,7 @@ from pathlib import Path
 from proving_ground.config import Target
 from proving_ground.env import test_image
 from proving_ground.runner import reset_tests
-from proving_ground.suite import run_suite
+from proving_ground.suite import CRASH_RETRY, parse_junit, run_suite
 from proving_ground.taskpack.model import Task
 
 MAX_FAILURE_CHARS = 6_000
@@ -115,6 +115,10 @@ def node_failures_at_base(target: Target, task: Task) -> dict[str, str]:
     if not junit.exists():
         raise RuntimeError(f"#{task.number}: the build's no-op run is missing; build the task again")
     messages = failure_messages(junit)
+    retry = folder / CRASH_RETRY / "junit.xml"
+    if retry.exists():  # spec files run again after a worker was killed (suite.run_suite)
+        rerun = parse_junit(retry)
+        messages = {t: m for t, m in messages.items() if t not in rerun} | failure_messages(retry)
     unloadable_file = folder / "unloadable.json"
     unloadable = json.loads(unloadable_file.read_text()) if unloadable_file.exists() else {}
     by_spec = {path.split("/" + target.tests_prefix, 1)[-1]: error for path, error in unloadable.items()}

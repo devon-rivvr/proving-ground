@@ -41,7 +41,10 @@ LEAK_MIN_LINE_LENGTH = 30
 def make_baseline(target: Target) -> Baseline:
     head = sh("git", "rev-parse", "HEAD", cwd=target.clone).stdout.strip()
     out = target.work / "out" / target.name / "baseline"
-    result = run_suite(envs.test_image(target, None), target.clone, out, timeout=target.suite_timeout_seconds)
+    result = run_suite(
+        envs.test_image(target, None), target.clone, out,
+        timeout=target.suite_timeout_seconds, tests_prefix=target.tests_prefix,
+    )  # fmt: skip
     if not result.ran:
         raise RuntimeError("the suite did not run on main")
     passing = sorted(t for t, o in result.outcomes.items() if o == "pass" and t not in target.env_excluded)
@@ -238,7 +241,10 @@ def baseline_at(target: Target, sha: str, env: str) -> Baseline:
     sh("git", "worktree", "add", "--detach", tree, sha, cwd=target.clone)
     try:
         out = target.work / "out" / target.name / f"base-{sha[:12]}"
-        result = run_suite(envs.test_image(target, env), tree, out, timeout=target.suite_timeout_seconds)
+        result = run_suite(
+            envs.test_image(target, env), tree, out,
+            timeout=target.suite_timeout_seconds, tests_prefix=target.tests_prefix,
+        )  # fmt: skip
     finally:
         sh("git", "worktree", "remove", "--force", tree, cwd=target.clone, check=False)
     if not result.ran:
@@ -348,7 +354,7 @@ def build_task(target: Target, number: int, baseline: Baseline, env: str | None 
         at_head = [p for p in task.test_files if git_ok("cat-file", "-e", f"{head}:{p}", cwd=clone)]
         sh("git", "checkout", head, "--", *at_head, cwd=tree)
         out = target.work / "out" / target.name / f"pr-{number}"
-        noop = run_suite(image, tree, out / "noop", timeout=timeout)
+        noop = run_suite(image, tree, out / "noop", timeout=timeout, tests_prefix=target.tests_prefix)
         broken = {t for t in baseline.passing if noop.outcomes.get(t) != "pass"}
         if target.stack == "node":
             prefix = target.tests_prefix
@@ -360,6 +366,8 @@ def build_task(target: Target, number: int, baseline: Baseline, env: str | None 
                         pr_tests.add_module(path, (tree / path).read_text())
                         break
             task.fail_to_pass = sorted(t for t in broken if pr_tests.linked(t))
+        if noop.isolated:
+            task.details["noop_crash_retried"] = noop.isolated
         other_broken = sorted(broken - set(task.fail_to_pass))
         task.details["other_tests_broken"] = other_broken[:20]
         if noop.timed_out or not noop.ran:
@@ -381,9 +389,11 @@ def build_task(target: Target, number: int, baseline: Baseline, env: str | None 
             regressions, oracle_ran, oracle_seconds = [], True, baseline.seconds
             task.details["oracle"] = "the baseline's run of the same tree"
         else:
-            oracle = run_suite(image, tree, out / "oracle", timeout=timeout)
+            oracle = run_suite(image, tree, out / "oracle", timeout=timeout, tests_prefix=target.tests_prefix)
             regressions = sorted(t for t in baseline.passing if oracle.outcomes.get(t) != "pass")
             oracle_ran, oracle_seconds = oracle.ran, oracle.seconds
+            if oracle.isolated:
+                task.details["oracle_crash_retried"] = oracle.isolated
         task.details["oracle_regressions"] = regressions[:20]
         task.details["suite_seconds"] = round(max(noop.seconds, oracle_seconds), 1)
         if residue:

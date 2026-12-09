@@ -21,7 +21,7 @@ from proving_ground.claude import run_claude
 from proving_ground.config import Target
 from proving_ground.env import agent_image, test_image
 from proving_ground.shell import sh, write_output
-from proving_ground.suite import run_suite
+from proving_ground.suite import run_suite, spec_path
 from proving_ground.taskpack.model import Baseline, Task
 
 # The CLI's --effort levels. With no flag, Claude Code 2.1.336 runs `claude -p` at "medium" for
@@ -211,11 +211,7 @@ def reset_tests(clone: Path, head: str, tests_prefix: str, tree: Path) -> None:
 
 def spec_files(target: Target, task: Task) -> list[str]:
     """The spec files that hold a node task's FAIL_TO_PASS tests, as paths in the repository."""
-    files = set()
-    for test in task.fail_to_pass:
-        spec = test.split("::", 1)[0]
-        files.add(spec if spec.startswith(target.tests_prefix) else f"{target.tests_prefix}{spec}")
-    return sorted(files)
+    return sorted({spec_path(test, target.tests_prefix) for test in task.fail_to_pass})
 
 
 def grade(target: Target, task: Task, baseline: Baseline, workspace: Path, run_dir: Path) -> dict[str, Any]:
@@ -234,13 +230,17 @@ def grade(target: Target, task: Task, baseline: Baseline, workspace: Path, run_d
     reset_tests(target.clone, baseline.head, target.tests_prefix, graded)
     image, timeout = test_image(target, task.env), target.suite_timeout_seconds
     if target.stack == "node":
-        first = run_suite(image, graded, run_dir / "grade-fail-to-pass", timeout=timeout, only=spec_files(target, task))
+        first = run_suite(
+            image, graded, run_dir / "grade-fail-to-pass", timeout=timeout,
+            only=spec_files(target, task), tests_prefix=target.tests_prefix,
+        )  # fmt: skip
         f2p_failed = [t for t in task.fail_to_pass if first.outcomes.get(t) != "pass"]
         if first.ran and f2p_failed:
             return {
                 "suite_ran": True,
                 "suite_timed_out": False,
                 "suite_stage": "fail_to_pass_only",
+                "suite_crash_retried": first.isolated,
                 "fail_to_pass_passed": len(task.fail_to_pass) - len(f2p_failed),
                 "fail_to_pass_total": len(task.fail_to_pass),
                 "fail_to_pass_failed": f2p_failed,
@@ -248,7 +248,7 @@ def grade(target: Target, task: Task, baseline: Baseline, workspace: Path, run_d
                 "resolved": False,
                 "tests_reset": "all",
             }
-    result = run_suite(image, graded, run_dir / "grade", timeout=timeout)
+    result = run_suite(image, graded, run_dir / "grade", timeout=timeout, tests_prefix=target.tests_prefix)
     f2p_failed = [t for t in task.fail_to_pass if result.outcomes.get(t) != "pass"]
     p2p = set(baseline.passing) - set(task.fail_to_pass)
     p2p_failed = sorted(t for t in p2p if result.outcomes.get(t) != "pass")
@@ -256,6 +256,7 @@ def grade(target: Target, task: Task, baseline: Baseline, workspace: Path, run_d
         "suite_ran": result.ran,
         "suite_timed_out": result.timed_out,
         "suite_stage": "full",
+        "suite_crash_retried": result.isolated,
         "fail_to_pass_passed": len(task.fail_to_pass) - len(f2p_failed),
         "fail_to_pass_total": len(task.fail_to_pass),
         "fail_to_pass_failed": f2p_failed,

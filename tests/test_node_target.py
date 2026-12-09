@@ -7,12 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from proving_ground import env, runner
+from proving_ground import env, runner, suite
 from proving_ground.arena.experiment import load_experiment
 from proving_ground.config import BLACK, EXPERIMENTS, PACKS, WORK, Target, all_targets, local_targets
 from proving_ground.runner import AGENT_PROMPT, agent_prompt
 from proving_ground.suite import SuiteResult, parse_junit
-from proving_ground.taskpack import build
+from proving_ground.taskpack import build, evidence
 from proving_ground.taskpack.model import Baseline, Task
 from proving_ground.taskpack.testids import spec_file_linked
 
@@ -165,7 +165,9 @@ def fake_suite(monkeypatch: pytest.MonkeyPatch, runs: list[dict[str, str]]) -> l
     """Replace the suite with one that returns `runs` in order and records what it was asked to run."""
     asked: list[list[str] | None] = []
 
-    def run(image: str, tree: Path, out: Path, *, timeout: float, only: list[str] | None = None) -> SuiteResult:
+    def run(
+        image: str, tree: Path, out: Path, *, timeout: float, only: list[str] | None = None, tests_prefix: str
+    ) -> SuiteResult:
         assert not (tree / "node_modules").exists() and not (tree / ".git").exists()
         asked.append(only)
         return SuiteResult(runs[len(asked) - 1], 1.0)
@@ -247,6 +249,59 @@ def test_a_test_whose_worker_was_killed_is_a_crash_and_the_run_says_nothing(tmp_
     assert SuiteResult({"unit/a.spec.ts::rounds": "fail"}, 1.0).ran
 
 
+def fake_runs(monkeypatch: pytest.MonkeyPatch, runs: list[SuiteResult]) -> list[dict]:
+    """Replace one run of the suite with `runs` in order, recording how each was asked for."""
+    asked: list[dict] = []
+
+    def run_once(image: str, tree: Path, out: Path, **kwargs: object) -> SuiteResult:
+        asked.append({"out": out.name, **kwargs})
+        return runs[len(asked) - 1]
+
+    monkeypatch.setattr(suite, "run_once", run_once)
+    return asked
+
+
+CRASHED = {
+    "logic/a.spec.ts::adds": "pass",
+    "logic/heavy.spec.ts::one": "crash",
+    "logic/heavy.spec.ts::two": "pass",
+    "logic/b.spec.ts::x": "fail",
+}
+
+
+def test_the_spec_files_of_a_killed_worker_run_again_alone_and_decide_their_tests(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    alone = {"logic/heavy.spec.ts::one": "pass", "logic/heavy.spec.ts::two": "pass"}
+    asked = fake_runs(monkeypatch, [SuiteResult(CRASHED, 500.0), SuiteResult(alone, 40.0)])
+    result = suite.run_suite("img", tmp_path, tmp_path / "out", tests_prefix="tests/")
+    assert asked[1]["out"] == suite.CRASH_RETRY
+    assert asked[1]["options"] == ["--workers=1"] and asked[1]["only"] == ["tests/logic/heavy.spec.ts"]
+    assert result.outcomes == CRASHED | alone
+    assert result.ran and result.isolated == ["tests/logic/heavy.spec.ts"] and result.seconds == 540.0
+
+
+def test_a_spec_file_whose_worker_is_killed_even_alone_leaves_the_run_not_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    alone = {"logic/heavy.spec.ts::one": "crash", "logic/heavy.spec.ts::two": "pass"}
+    fake_runs(monkeypatch, [SuiteResult(CRASHED, 500.0), SuiteResult(alone, 40.0)])
+    assert not suite.run_suite("img", tmp_path, tmp_path / "out", tests_prefix="tests/").ran
+    fake_runs(monkeypatch, [SuiteResult(CRASHED, 500.0), SuiteResult({}, 900.0, timed_out=True)])
+    assert not suite.run_suite("img", tmp_path, tmp_path / "out", tests_prefix="tests/").ran
+
+
+def test_a_run_without_a_tests_folder_or_without_a_crash_runs_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = fake_runs(monkeypatch, [SuiteResult(CRASHED, 500.0)])
+    assert not suite.run_suite("img", tmp_path, tmp_path / "out").ran
+    passing = {"logic/a.spec.ts::adds": "pass"}
+    asked = fake_runs(monkeypatch, [SuiteResult(passing, 500.0)])
+    assert suite.run_suite("img", tmp_path, tmp_path / "out", tests_prefix="tests/").outcomes == passing
+    assert len(asked) == 1
+
+
 def test_a_bare_npx_runs_an_installed_tool_and_is_not_a_fetch() -> None:
     assert runner.network_flags(["npx tsc --noEmit", "CI=1 npx playwright test --project=unit x"]) == []
     fetches = [
@@ -281,3 +336,24 @@ def test_refreshing_a_statement_replaces_the_text_and_voids_the_labels_only_when
     task.spec = {"units": {}}
     assert not build.refresh_statement(target, task)
     assert task.spec == {"units": {}}
+
+
+def junit_of(cases: str) -> str:
+    return f'<testsuites><testsuite name="s">{cases}</testsuite></testsuites>'
+
+
+def test_the_failure_evidence_of_a_spec_file_run_again_comes_from_that_run(tmp_path: Path) -> None:
+    target = node_target(tmp_path)
+    task = replace(graded_task(), fail_to_pass=["unit/a.spec.ts::adds", "unit/c.spec.ts::y"])
+    noop = target.work / "out" / target.name / "pr-7" / "noop"
+    (noop / suite.CRASH_RETRY).mkdir(parents=True)
+    (noop / "junit.xml").write_text(junit_of(
+        '<testcase classname="unit/a.spec.ts" name="adds">'
+        '<failure message="worker process exited unexpectedly (code=null, signal=SIGKILL)"/></testcase>'
+        '<testcase classname="unit/c.spec.ts" name="y"><failure message="expected 3"/></testcase>'
+    ))  # fmt: skip
+    (noop / suite.CRASH_RETRY / "junit.xml").write_text(junit_of(
+        '<testcase classname="unit/a.spec.ts" name="adds"><failure message="expected 2"/></testcase>'
+    ))  # fmt: skip
+    failures = evidence.node_failures_at_base(target, task)
+    assert failures == {"unit/a.spec.ts::adds": "expected 2", "unit/c.spec.ts::y": "expected 3"}

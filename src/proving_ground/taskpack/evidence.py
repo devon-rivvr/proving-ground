@@ -105,6 +105,32 @@ def failures_at_base(target: Target, task: Task) -> dict[str, str]:
     return failures
 
 
+def node_failures_at_base(target: Target, task: Task) -> dict[str, str]:
+    """For a node target, each FAIL_TO_PASS test's failure in the build's no-op run (the
+    code before the fix with the pull request's tests in place), which the build keeps. A
+    test in a spec file that could not load gets the load error: that is what the fix must
+    change, usually a module it creates."""
+    folder = target.work / "out" / target.name / f"pr-{task.number}" / "noop"
+    junit = folder / "junit.xml"
+    if not junit.exists():
+        raise RuntimeError(f"#{task.number}: the build's no-op run is missing; build the task again")
+    messages = failure_messages(junit)
+    unloadable_file = folder / "unloadable.json"
+    unloadable = json.loads(unloadable_file.read_text()) if unloadable_file.exists() else {}
+    by_spec = {path.split("/" + target.tests_prefix, 1)[-1]: error for path, error in unloadable.items()}
+    failures = {}
+    for test in task.fail_to_pass:
+        spec = test.split("::", 1)[0]
+        load_error = by_spec.get(spec) or by_spec.get(spec.removeprefix(target.tests_prefix))
+        if test in messages:
+            failures[test] = messages[test]
+        elif load_error:
+            failures[test] = f"The spec file could not load, so the test did not run: {load_error}"
+        else:
+            failures[test] = "(no failure text)"
+    return failures
+
+
 def unit_failure(failures: dict[str, str], tests: list[str]) -> str:
     """The failure text for a unit's tests, each test once, trimmed to a readable size."""
     parts = []

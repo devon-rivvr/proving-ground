@@ -84,13 +84,62 @@ does now, and whether a string the test expects already exists. A test that need
 signature, message or option that neither the issue nor the code gives is not specified. A test whose \
 expectation follows from the code's existing behavior once the issue's bug is fixed is specified."""
 
+# spec-ts-v1: spec-v4's question for a node target, whose statements are tickets and may end
+# with an interface section (taskpack.interface), and whose hidden tests are spec files.
+TS_SYSTEM_PROMPT = """You review tasks for a coding-agent benchmark. Each task gives an agent a \
+ticket and the repository as it was before the fix. The agent never sees the tests. Its change is \
+graded by hidden tests that the original fix added or changed.
+
+You get the ticket and one hidden spec file: its code, and any test support files the fix changed. \
+Decide whether the spec is specified by the ticket: would a competent engineer who reads only the \
+ticket and the codebase, and makes a reasonable fix, pass every test in it?
+
+Answer specified when every behavior the spec checks is stated in the ticket or follows directly \
+from doing what the ticket asks.
+
+Answer not specified when the spec checks something the ticket does not ask for and a reasonable fix \
+could get wrong. Examples: a separate scenario the ticket never mentions; an exact message, value, \
+file path, export name or function signature the ticket does not give; one of several reasonable \
+outputs that the ticket does not choose between.
+
+The ticket may end with a section headed "The interface the tests use". It lists file paths, names \
+and signatures the tests use that the fix adds or changes. Treat everything it lists as given: a \
+spec that needs only those names and signatures is not unspecified for needing them. It says nothing \
+about behavior, so behavior must still come from the rest of the ticket or the code.
+
+A spec that reads source files as text and checks how the code is written (a string in a file, an \
+import, a call, a file's name) is not specified unless the ticket gives exactly that text.
+
+Judge only what is required, not how hard the fix is. Details that any reasonable fix would get \
+right do not make a spec not specified.
+
+You also get the change the original pull request made to this spec: a diff from the spec as it was \
+before the fix to the spec as it is now. Content outside that diff existed before the fix and already \
+passed, so it is not a requirement of this task. Judge only the behavior the diff adds or changes."""
+
+TS_FAILURE_GUIDANCE = """
+
+You also get each failing test's failure on the code before the fix, run with the hidden spec in \
+place. It shows what the fix must change. A spec that could not load at all (usually because it \
+imports a module the fix creates) fails every test with the load error; then judge from the spec \
+code and the diff. If the failure turns on an exact message, name, signature or value that the \
+ticket does not give and a reasonable fix could choose differently, the spec is not specified."""
+
 SYSTEM_PROMPTS = {
     "spec-v2": SYSTEM_PROMPT,
     "spec-v3": SYSTEM_PROMPT + FAILURE_GUIDANCE,
     "spec-v4": SYSTEM_PROMPT + FAILURE_GUIDANCE + CODE_GUIDANCE,
+    "spec-ts-v1": TS_SYSTEM_PROMPT + TS_FAILURE_GUIDANCE + CODE_GUIDANCE.replace("the issue", "the ticket"),
 }
-NEEDS_FAILURE = {"spec-v3", "spec-v4"}
-READS_CODE = {"spec-v4"}
+NEEDS_FAILURE = {"spec-v3", "spec-v4", "spec-ts-v1"}
+READS_CODE = {"spec-v4", "spec-ts-v1"}
+TS_PROMPT_VERSION = "spec-ts-v1"
+
+
+def version_for(target: Target) -> str:
+    return TS_PROMPT_VERSION if target.stack == "node" else PROMPT_VERSION
+
+
 JUDGE_MAX_TURNS = 30
 
 SCHEMA = {
@@ -210,11 +259,47 @@ def strings_not_in_issue(test_diff: str, statement: str, source: str) -> list[st
     return sorted(t for t in found if t not in statement and t not in source)
 
 
-def source_corpus(tree: Path, prefix: str) -> str:
-    return "\n".join(p.read_text(errors="ignore") for p in sorted((tree / prefix).rglob("*.py")))
+SOURCE_SUFFIXES = {"python": (".py",), "node": (".ts", ".tsx", ".js", ".jsx", ".mjs", ".sql")}
+
+
+def source_corpus(tree: Path, prefix: str, suffixes: tuple[str, ...] = (".py",)) -> str:
+    paths = sorted(p for p in (tree / prefix).rglob("*") if p.suffix in suffixes and p.is_file())
+    return "\n".join(p.read_text(errors="ignore") for p in paths)
+
+
+def node_units_for(target: Target, task: Task) -> list[Unit]:
+    """For a node target, one unit per hidden spec file: its FAIL_TO_PASS tests, the spec as
+    it is at the merge commit, its change, and the test support files the fix changed
+    (helpers and fixtures the spec may use), which grading restores like the spec."""
+    workspace = target.workspace(task.number)
+    corpus = source_corpus(workspace, target.source_prefix, SOURCE_SUFFIXES["node"])
+    support = [f for f in task.test_files if not re.search(r"\.(spec|test)\.[cm]?[jt]sx?$", f)]
+    by_spec: dict[str, list[str]] = {}
+    for test_id in task.fail_to_pass:
+        spec = test_id.split("::", 1)[0]
+        by_spec.setdefault(spec if spec.startswith(target.tests_prefix) else target.tests_prefix + spec, []).append(
+            test_id
+        )
+    units = []
+    for spec, tests in sorted(by_spec.items()):
+        text = show(target.clone, task.base_head, spec)
+        if text is None:
+            raise ValueError(f"cannot find {spec} at {task.base_head[:12]}")
+        change = unified(read_or_empty(workspace / spec), text, spec)
+        new_strings = strings_not_in_issue(change, task.statement, corpus)
+        source = f"// {spec}\n{text}"
+        for path in support:
+            after = show(target.clone, task.base_head, path) or ""
+            source += f"\n\n// Test support file: {path}\n{after}"
+            change += unified(read_or_empty(workspace / path), after, path)
+        units.append(Unit(key=spec, source=truncate(source), change=truncate(change or "(no change)"),
+                          new_strings=new_strings, tests=sorted(tests)))  # fmt: skip
+    return units
 
 
 def units_for(target: Target, task: Task) -> list[Unit]:
+    if target.stack == "node":
+        return node_units_for(target, task)
     units: dict[str, Unit] = {}
     corpus = source_corpus(target.workspace(task.number), target.source_prefix)
     for test_id in task.fail_to_pass:
@@ -251,10 +336,14 @@ def units_for(target: Target, task: Task) -> list[Unit]:
 
 
 def judge(
-    task: Task, unit: Unit, version: str = PROMPT_VERSION, failure: str | None = None, workspace: Path | None = None
-) -> dict[str, Any]:
+    task: Task, unit: Unit, version: str = PROMPT_VERSION, failure: str | None = None, workspace: Path | None = None,
+    *, statement: str | None = None,
+) -> dict[str, Any]:  # fmt: skip
+    """Label one unit. `statement` replaces the task's statement, to judge another version of
+    it (a ticket with its interface section, say)."""
+    tag = "ticket" if version == TS_PROMPT_VERSION else "issue"
     prompt = (
-        f"<issue>\n{task.statement}\n</issue>\n\n"
+        f"<{tag}>\n{statement if statement is not None else task.statement}\n</{tag}>\n\n"
         f'<hidden_test ids="{", ".join(unit.tests)}">\n{unit.source}\n</hidden_test>\n\n'
         f"<change_made_by_the_pull_request>\n{unit.change}\n</change_made_by_the_pull_request>"
     )
@@ -287,23 +376,33 @@ def judge(
     return label
 
 
-def judge_units(target: Target, task: Task, version: str = PROMPT_VERSION) -> list[tuple[Unit, dict[str, Any]]]:
+def judge_units(
+    target: Target, task: Task, version: str = PROMPT_VERSION, statement: str | None = None
+) -> list[tuple[Unit, dict[str, Any]]]:
     """Every unit of the task with the judge's label, under one prompt version."""
     units = units_for(target, task)
-    failures = evidence.failures_at_base(target, task) if version in NEEDS_FAILURE else {}
+    failures: dict[str, str] = {}
+    if version in NEEDS_FAILURE:
+        failures = (
+            evidence.node_failures_at_base(target, task)
+            if target.stack == "node"
+            else evidence.failures_at_base(target, task)
+        )
     workspace = target.workspace(task.number) if version in READS_CODE else None
 
     def one(unit: Unit) -> dict[str, Any]:
         failure = evidence.unit_failure(failures, unit.tests) if version in NEEDS_FAILURE else None
-        return judge(task, unit, version, failure, workspace)
+        return judge(task, unit, version, failure, workspace, statement=statement)
 
     with ThreadPoolExecutor(PARALLEL_JUDGES) as pool:
         labels = list(pool.map(one, units))
     return list(zip(units, labels, strict=True))
 
 
-def check_task(target: Target, task: Task, version: str = PROMPT_VERSION) -> dict[str, Any]:
-    judged = judge_units(target, task, version)
+def check_task(
+    target: Target, task: Task, version: str = PROMPT_VERSION, *, statement: str | None = None
+) -> dict[str, Any]:
+    judged = judge_units(target, task, version, statement)
     units = [u for u, _ in judged]
     labels = [label for _, label in judged]
     return {

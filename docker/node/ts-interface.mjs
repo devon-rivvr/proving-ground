@@ -12,9 +12,12 @@
 //       { "name", "kind", "status": "new" | "changed" | "unchanged", "signature",
 //         "members": [ { "name", "status", "signature" } ] } ] } ],
 //     "types": [ { "path", "name", "status", "declaration" } ],
+//     "files": [ { "path", "named_as" } ],
 //     "source_text_reads": [ { "spec", "line", "text" } ] }
 // "types" are the declarations of the types those signatures name that the fix adds or
 // changes, followed up to three levels, so the shape of a new return value is stated too.
+// "files" are the files the fix adds that the specs name in a string (a migration a spec reads
+// by its file name, say) rather than import: their paths are part of the interface too.
 // A name's members are the properties the specs use on it (`service.method(...)`) that the
 // repository's own code declares: services in this kind of code are often objects of
 // functions, or instances of a class. Members a library type brings (a schema's `parse`)
@@ -127,6 +130,7 @@ function exportedShapes(path) {
 
 const modules = new Map() // repository path -> { path, status, names: Map }
 const sourceTextReads = []
+const specStrings = new Set() // string literals in the specs, for files they name
 
 for (const specPath of specs) {
   const spec = program.getSourceFile(specPath)
@@ -151,6 +155,9 @@ for (const specPath of specs) {
   }
   const usedMembers = new Map() // local identifier -> Set of property names used
   const visit = (node) => {
+    if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && node.text.length >= 8) {
+      specStrings.add(node.text)
+    }
     if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && imported.has(node.expression.text)) {
       const set = usedMembers.get(node.expression.text) || new Set()
       set.add(node.name.text)
@@ -240,12 +247,22 @@ for (let depth = 0; depth < 3 && frontier.length; depth++) {
   frontier = next
 }
 
+// Files the fix adds that a spec names in a string: by its path, its name, or a distinctive end.
+const files = []
+for (const path of fixFiles) {
+  if (existsSync(join(BEFORE, path)) || !existsSync(join(REPO, path))) continue
+  const name = path.split('/').pop()
+  const named = [...specStrings].find((s) => s === path || s === name || (s.length >= 12 && path.endsWith(s)))
+  if (named) files.push({ path, named_as: named })
+}
+
 const out = {
   modules: [...modules.values()].map((m) => ({
     ...m,
     names: [...m.names.values()].map((n) => ({ ...n, members: [...n.members.values()] })),
   })),
   types: [...types.values()],
+  files,
   source_text_reads: sourceTextReads,
 }
 process.stdout.write(JSON.stringify(out, null, 2) + '\n')

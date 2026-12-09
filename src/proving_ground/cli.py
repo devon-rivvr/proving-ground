@@ -77,15 +77,31 @@ def cmd_build(target: Target, args: argparse.Namespace) -> None:
 
 def cmd_spec(target: Target, args: argparse.Namespace) -> None:
     tasks = [load_task(target, n) for n in args.prs] if args.prs else load_tasks(target)
+    version = spec.version_for(target)
     for task in tasks:
-        if task.status != "valid" or (task.spec and not args.force):
+        if task.status != "valid":
             continue
-        try:
-            result = spec.check_task(target, task)
-        except Exception as e:
-            print(f"#{task.number} error: {e}", file=sys.stderr)
-            continue
-        update_task(target, task.number, lambda t, r=result: setattr(t, "spec", r))
+        if args.with_interface:
+            # The same check against the ticket with its interface section; stored with the interface.
+            data = interface.load(target, task.number)
+            if data is None or (data.get("spec") and not args.force):
+                continue
+            statement = task.statement + "\n\n" + interface.section(data) if interface.section(data) else task.statement
+            try:
+                result = spec.check_task(target, task, version, statement=statement)
+            except Exception as e:
+                print(f"#{task.number} error: {e}", file=sys.stderr)
+                continue
+            interface.save_spec(target, task.number, result)
+        else:
+            if task.spec and not args.force:
+                continue
+            try:
+                result = spec.check_task(target, task, version)
+            except Exception as e:
+                print(f"#{task.number} error: {e}", file=sys.stderr)
+                continue
+            update_task(target, task.number, lambda t, r=result: setattr(t, "spec", r))
         flagged = [u["key"] for u in result["units"] if not u["specified"]]
         verdict = "fully specified" if result["fully_specified"] else f"not specified: {flagged}"
         print(f"#{task.number} {verdict}")
@@ -293,6 +309,9 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--since", default="2026-06-01")
     p = sub.add_parser("spec", help="check that each FAIL_TO_PASS test is specified by the issue")
     p.add_argument("prs", nargs="*", type=int)
+    p.add_argument(
+        "--with-interface", action="store_true", help="judge the statement with its interface section (node)"
+    )
     p.add_argument("--force", action="store_true", help="judge again even if already judged")
     p = sub.add_parser("rewrite", help="add to the issue the details its hidden tests check, and check the addition")
     p.add_argument("prs", nargs="+", type=int)

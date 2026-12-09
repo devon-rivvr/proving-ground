@@ -77,6 +77,14 @@ def extract(target: Target, task: Task) -> dict[str, Any]:
     return data
 
 
+def save_spec(target: Target, number: int, result: dict[str, Any]) -> None:
+    """Store the task statement check of the ticket with this interface section."""
+    data = load(target, number)
+    if data is None:
+        raise ValueError(f"#{number} has no interface")
+    write_json(path(target, number), data | {"spec": result})
+
+
 def load(target: Target, number: int) -> dict[str, Any] | None:
     p = path(target, number)
     return json.loads(p.read_text()) if p.exists() else None
@@ -107,6 +115,8 @@ def section(data: dict[str, Any]) -> str:
                     lines.append(f"    - `{m['name']}: {m['signature']}` ({m['status']})")
             else:
                 lines.append(f"  - `{name['name']}: {name.get('signature') or '?'}` ({label})")
+    for f in data.get("files", []):
+        lines.append(f"- `{f['path']}` (a new file; the tests find it by `{f['named_as']}`)")
     if not lines:
         return ""
     text = [

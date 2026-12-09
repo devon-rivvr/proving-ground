@@ -45,3 +45,10 @@ def test_the_section_states_only_what_the_fix_adds_or_changes() -> None:
 def test_a_fix_that_adds_nothing_the_tests_use_has_no_section() -> None:
     unchanged = {"modules": [DATA["modules"][2]], "types": [], "source_text_reads": []}
     assert interface.section(unchanged) == ""
+
+
+def test_a_new_file_the_tests_name_in_a_string_is_stated() -> None:
+    data = {"modules": [], "types": [], "source_text_reads": [],
+            "files": [{"path": "db/migrations/0042_add_index.sql", "named_as": "_add_index.sql"}]}  # fmt: skip
+    text = interface.section(data)
+    assert "- `db/migrations/0042_add_index.sql` (a new file; the tests find it by `_add_index.sql`)" in text

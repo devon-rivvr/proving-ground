@@ -8,6 +8,7 @@ New entries are added as they happen, and nothing important is kept only outside
 
 Plan step 5, started 2026-12-08: the harness now runs a node (TypeScript) target, and the private pack's first task is building end to end.
 The pack itself, its tasks and its results stay outside this repository; here it is "the private pack", and only the harness changes are public.
+As of 2026-12-10: 82 valid tasks, all judged with and without the interface, a blind spot-check of the judge and a list of what the tickets leave out (see Findings). Next is the e006 pre-registration for Devon's approval; work paused that afternoon for the usage limit.
 
 ## Plan
 

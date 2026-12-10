@@ -1,10 +1,18 @@
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from proving_ground.config import SQLGLOT, Target
-from proving_ground.taskpack.build import added_lines, changed_lines_by_file, commit_on_main, drop_lines, leaked_lines
+from proving_ground.taskpack.build import (
+    added_lines,
+    changed_lines_by_file,
+    commit_on_main,
+    drop_lines,
+    fix_patch,
+    leaked_lines,
+)  # fmt: skip
 
 
 def test_added_lines_skips_file_headers() -> None:
@@ -80,3 +88,27 @@ def test_commit_on_main_finds_the_copy_of_a_rewritten_merge(tmp_path: Path, monk
     assert commit_on_main(SQLGLOT, 8, kept) == kept
     with pytest.raises(ValueError, match="0 copies"):
         commit_on_main(SQLGLOT, 9, off_main)
+
+
+def test_a_fix_that_adds_a_binary_file_reverses(tmp_path: Path) -> None:
+    target = replace(SQLGLOT, changelog="", root=tmp_path)
+    clone = target.clone
+    clone.mkdir(parents=True)
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=clone, check=True, capture_output=True, text=True).stdout
+
+    git("init", "-q")
+    (clone / "a.txt").write_text("before\n")
+    git("add", ".")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base")
+    (clone / "a.txt").write_text("after\n")
+    (clone / "shot.png").write_bytes(bytes(range(256)) * 4)
+    git("add", ".")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "fix")
+    sha = git("rev-parse", "HEAD").strip()
+    patch = tmp_path / "fix.patch"
+    patch.write_text(fix_patch(target, sha))
+    git("apply", "-R", str(patch))
+    assert (clone / "a.txt").read_text() == "before\n"
+    assert not (clone / "shot.png").exists()

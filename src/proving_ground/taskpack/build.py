@@ -231,6 +231,13 @@ def without_changelog(target: Target) -> list[str]:
     return [".", f":!{target.changelog}"] if target.changelog else ["."]
 
 
+def fix_patch(target: Target, sha: str) -> str:
+    """The pull request's change, without the changelog, as a patch git can apply in reverse.
+    Binary files (screenshots a pull request adds, say) are in it in full: without them git
+    cannot apply the patch at all."""
+    return sh("git", "diff", "--binary", f"{sha}^", sha, "--", *without_changelog(target), cwd=target.clone).stdout
+
+
 def baseline_at(target: Target, sha: str, env: str) -> Baseline:
     """Run the suite at a commit in its environment. Failing tests are recorded, not fatal:
     they are neither FAIL_TO_PASS nor PASS_TO_PASS."""
@@ -248,7 +255,7 @@ def baseline_at(target: Target, sha: str, env: str) -> Baseline:
     finally:
         sh("git", "worktree", "remove", "--force", tree, cwd=target.clone, check=False)
     if not result.ran:
-        why = "a test worker crashed" if result.crashed else "no results"
+        why = "a test worker crashed" if result.crashed else "timed out" if result.timed_out else "no results"
         raise RuntimeError(f"the suite did not run at {sha[:12]} ({why})")
     passing = sorted(t for t, o in result.outcomes.items() if o == "pass" and t not in target.env_excluded)
     failing = sorted(t for t, o in result.outcomes.items() if o == "fail" and t not in target.env_excluded)
@@ -310,7 +317,7 @@ def build_task(target: Target, number: int, baseline: Baseline, env: str | None 
     patch = tree.parent / f"pr-{number}.patch"
     try:
         # 1. Agent tree.
-        write_output(patch, sh("git", "diff", f"{sha}^", sha, "--", *without_changelog(target), cwd=clone).stdout)
+        write_output(patch, fix_patch(target, sha))
         # A clean reversal first; if later changes touched the same lines, a three-way
         # reversal. The no-op and oracle checks below hold either kind to the same bar.
         if git_ok("apply", "-R", "--check", str(patch), cwd=tree):

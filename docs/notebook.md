@@ -162,6 +162,8 @@ Claude makes small calls itself and lists them here for Devon.
   They agreed with 11 of the 12 "not specified" labels but only 7 of the 12 "specified" ones; of the 5 overturned, one checked by hand was a source-text check the judge's own rule calls not specified.
   So the judge's "not specified" can be trusted and its "specified" leans generous: the true unspecified share with the interface is likely higher than 68%, plausibly near 80%, though 12 units give a wide range.
   Before e006 uses "specified" as a stratum, every specified label gets the full blind review (two reviewers and settlers, as on the public packs).
+  What the tickets leave out (694 gap reasons, grouped and checked on a random 25; share of the 190 unspecified spec files): a rule choice among reasonable ones 40%, exact internal names 36%, tests that read the source as text 34%, exact user-facing wording 31%, edge cases 28%, format and order 18%, out of the ticket's scope or against it 17%, error contract 15%, data shape 15%.
+  For 12% of those spec files the only gaps are source-text checks or out-of-scope checks, which no ticket can fix; the rest is a checklist for the refine step, kept with the private pack.
 
 ### Measurement problems found and fixed
 

@@ -31,6 +31,10 @@ from proving_ground.taskpack.model import Task, write_json
 
 VERSION = "interface-v1"
 HEADING = "**The interface the tests use**"
+# A signature or type declaration longer than this is named, not pasted: the compiler can
+# print a whole generated schema type or an inferred service type, hundreds of thousands
+# of characters that would bury the ticket.
+MAX_SIGNATURE_CHARS = 10_000
 TIMEOUT_SECONDS = 900
 
 
@@ -96,6 +100,12 @@ def stated(name: dict[str, Any]) -> bool:
     return name["status"] != "unchanged" or any(m["status"] != "unchanged" for m in name["members"])
 
 
+def shown(text: str) -> str:
+    if len(text) <= MAX_SIGNATURE_CHARS:
+        return text
+    return f"<a type of {len(text):,} characters, not shown; read it in the file>"
+
+
 def section(data: dict[str, Any]) -> str:
     """The interface section of a statement: the files, names and signatures the hidden
     specs use that the fix adds or changes, and the declarations of the types they name.
@@ -112,9 +122,9 @@ def section(data: dict[str, Any]) -> str:
             if members:
                 lines.append(f"  - `{name['name']}` ({label}), with:")
                 for m in members:
-                    lines.append(f"    - `{m['name']}: {m['signature']}` ({m['status']})")
+                    lines.append(f"    - `{m['name']}: {shown(m['signature'])}` ({m['status']})")
             else:
-                lines.append(f"  - `{name['name']}: {name.get('signature') or '?'}` ({label})")
+                lines.append(f"  - `{name['name']}: {shown(name.get('signature') or '?')}` ({label})")
     for f in data.get("files", []):
         lines.append(f"- `{f['path']}` (a new file; the tests find it by `{f['named_as']}`)")
     if not lines:
@@ -126,6 +136,6 @@ def section(data: dict[str, Any]) -> str:
     ]  # fmt: skip
     if data.get("types"):
         text += ["", "Types these use:", "", "```ts"]
-        text += [f"// {t['path']}\n{t['declaration']}" for t in data["types"]]
+        text += [f"// {t['path']}\n{shown(t['declaration'])}" for t in data["types"]]
         text += ["```"]
     return "\n".join(text) + "\n"

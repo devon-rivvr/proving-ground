@@ -52,3 +52,18 @@ def test_a_new_file_the_tests_name_in_a_string_is_stated() -> None:
             "files": [{"path": "db/migrations/0042_add_index.sql", "named_as": "_add_index.sql"}]}  # fmt: skip
     text = interface.section(data)
     assert "- `db/migrations/0042_add_index.sql` (a new file; the tests find it by `_add_index.sql`)" in text
+
+
+def test_a_signature_too_long_to_read_is_named_not_pasted() -> None:
+    huge = "{ " + "column: string; " * 1_000 + "}"
+    data = {
+        "modules": [{"path": "src/lib/types.ts", "status": "existing",
+                     "names": [name("Database", "changed", huge)]}],
+        "types": [{"path": "src/lib/types.ts", "name": "Row", "status": "changed", "declaration": huge}],
+        "source_text_reads": [],
+    }  # fmt: skip
+    text = interface.section(data)
+    assert huge not in text
+    note = f"<a type of {len(huge):,} characters, not shown; read it in the file>"
+    assert f"  - `Database: {note}` (changed)" in text
+    assert f"// src/lib/types.ts\n{note}" in text

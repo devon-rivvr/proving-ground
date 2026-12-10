@@ -216,6 +216,16 @@ def same_test_files(a: Task, b: Task) -> bool:
     )
 
 
+def is_text(content: str) -> bool:
+    """Whether git output is text a prompt can carry: a binary file, such as a screenshot,
+    holds NUL bytes or bytes that are not UTF-8, which decode to surrogate escapes."""
+    try:
+        content.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return "\x00" not in content
+
+
 def read_or_empty(path: Path) -> str:
     return path.read_text(errors="ignore") if path.is_file() else ""
 
@@ -290,6 +300,10 @@ def node_units_for(target: Target, task: Task) -> list[Unit]:
         source = f"// {spec}\n{text}"
         for path in support:
             after = show(target.clone, task.base_head, path) or ""
+            if not is_text(after):
+                source += f"\n\n// Test support file: {path} (binary, not shown)"
+                change += f"Binary test support file changed: {path}\n"
+                continue
             source += f"\n\n// Test support file: {path}\n{after}"
             change += unified(read_or_empty(workspace / path), after, path)
         units.append(Unit(key=spec, source=truncate(source), change=truncate(change or "(no change)"),

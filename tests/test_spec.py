@@ -1,4 +1,15 @@
-from proving_ground.taskpack.spec import data_files_for, function_literals, function_source, strings_not_in_issue
+import subprocess
+from pathlib import Path
+
+from proving_ground.config import Target
+from proving_ground.taskpack.model import Task
+from proving_ground.taskpack.spec import (
+    data_files_for,
+    function_literals,
+    function_source,
+    node_units_for,
+    strings_not_in_issue,
+)
 
 MODULE = """
 import pytest
@@ -81,3 +92,44 @@ def test_strings_not_in_issue_flags_new_messages_only() -> None:
     )
     flagged = strings_not_in_issue(diff, statement="black should say the issue says this", source='err("Aborted!")')
     assert flagged == ["Aborting..."]
+
+
+def node_target(root: Path) -> Target:
+    return Target(
+        name="app", repo="org/app", test_image="pg-app-test", changelog="", source_prefix="src/",
+        tests_prefix="tests/", env_excluded=frozenset(), base="merge", stack="node",
+        test_command="npx run-tests", statements="file", statement_kind="ticket", root=root,
+    )  # fmt: skip
+
+
+def test_a_binary_test_support_file_is_named_not_pasted_into_the_judge_prompt(tmp_path: Path) -> None:
+    target = node_target(tmp_path)
+    clone = target.clone
+    clone.mkdir(parents=True)
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=clone, check=True, capture_output=True, text=True).stdout
+
+    spec = "tests/logic/export.spec.ts"
+    shot = "tests/storybook/__screenshots__/export.png"
+    helper = "tests/logic/helpers.ts"
+    git("init", "-q")
+    for path, content in ((spec, b"test('exports', () => {});\n"), (shot, bytes(range(256)) * 4),
+                          (helper, b"export const seed = 1;\n")):  # fmt: skip
+        (clone / path).parent.mkdir(parents=True, exist_ok=True)
+        (clone / path).write_bytes(content)
+    (clone / "src").mkdir()
+    git("add", ".")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "fix")
+    task = Task(
+        target="app", number=7, title="t", merged_at="", merge_sha="", base_head=git("rev-parse", "HEAD").strip(),
+        issue_number=7, issue_title="Export", issue_body="", test_files=[spec, shot, helper], other_files=[],
+        fail_to_pass=[f"{spec}::exports"],
+    )  # fmt: skip
+    target.workspace(task.number).mkdir(parents=True)
+    (unit,) = node_units_for(target, task)
+    for text in (unit.source, unit.change):
+        text.encode("utf-8")
+    assert f"// Test support file: {shot} (binary, not shown)" in unit.source
+    assert f"Binary test support file changed: {shot}" in unit.change
+    assert "export const seed = 1;" in unit.source and "+export const seed = 1;" in unit.change

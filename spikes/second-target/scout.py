@@ -2,17 +2,49 @@ import json
 import subprocess
 
 repos = [
-    "tobymao/sqlglot", "pydantic/pydantic", "encode/httpx", "Textualize/rich", "python-attrs/attrs",
-    "PyCQA/isort", "pylint-dev/pylint", "pytest-dev/pytest", "pallets/click", "pallets/jinja",
-    "marshmallow-code/marshmallow", "sphinx-doc/sphinx", "networkx/networkx", "more-itertools/more-itertools",
-    "pyparsing/pyparsing", "PyCQA/flake8", "jazzband/pip-tools", "python/mypy", "sympy/sympy", "pypa/pip",
+    "tobymao/sqlglot",
+    "pydantic/pydantic",
+    "encode/httpx",
+    "Textualize/rich",
+    "python-attrs/attrs",
+    "PyCQA/isort",
+    "pylint-dev/pylint",
+    "pytest-dev/pytest",
+    "pallets/click",
+    "pallets/jinja",
+    "marshmallow-code/marshmallow",
+    "sphinx-doc/sphinx",
+    "networkx/networkx",
+    "more-itertools/more-itertools",
+    "pyparsing/pyparsing",
+    "PyCQA/flake8",
+    "jazzband/pip-tools",
+    "python/mypy",
+    "sympy/sympy",
+    "pypa/pip",
 ]
 for repo in repos:
     try:
         out = subprocess.run(
-            ["gh", "pr", "list", "-R", repo, "--state", "merged", "--search", "merged:>=2026-06-01",
-             "--limit", "400", "--json", "number,files,closingIssuesReferences"],
-            capture_output=True, text=True, timeout=300, check=False,
+            [
+                "gh",
+                "pr",
+                "list",
+                "-R",
+                repo,
+                "--state",
+                "merged",
+                "--search",
+                "merged:>=2026-06-01",
+                "--limit",
+                "400",
+                "--json",
+                "number,files,closingIssuesReferences",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=300,
+            check=False,
         )
         prs = json.loads(out.stdout)
     except Exception as e:

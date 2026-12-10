@@ -158,6 +158,10 @@ Claude makes small calls itself and lists them here for Devon.
   Tickets that had their own refined spec as a comment before work started were no better specified than tickets with none (84% against 88% unspecified, 66% against 75% with the interface); the few written from an epic's refined spec did better (61%, 6 tasks).
   So what the hidden tests check is mostly not in the ticket even after refinement: exact wording, names, error contracts, edge cases and rule choices the refine step does not settle (a grouped list is being made for the refine step).
   The judge is a model; these are its labels until the blind spot-check reports.
+  Blind spot-check (2026-12-10): two blind reviewers labeled a stratified sample of 24 spec files, 12 the judge called specified and 12 it called not specified, one per task.
+  They agreed with 11 of the 12 "not specified" labels but only 7 of the 12 "specified" ones; of the 5 overturned, one checked by hand was a source-text check the judge's own rule calls not specified.
+  So the judge's "not specified" can be trusted and its "specified" leans generous: the true unspecified share with the interface is likely higher than 68%, plausibly near 80%, though 12 units give a wide range.
+  Before e006 uses "specified" as a stratum, every specified label gets the full blind review (two reviewers and settlers, as on the public packs).
 
 ### Measurement problems found and fixed
 
